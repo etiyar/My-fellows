@@ -1336,3 +1336,38 @@ fn a_pet_with_only_sitting_and_walking_clips_works() {
 fn a_pet_with_the_basic_idle_set_works() {
     runs_with_only(&ALL);
 }
+
+#[test]
+fn inactive_cat_does_not_move_and_does_not_count_as_a_neighbour() {
+    let params = Params::from_temperament(&Temperament::enerjik_deli());
+    let mut a = Cat::new("a", pack_with(&ALL), params, Rng::new(3), 300.0);
+    let b = Cat::new("b", pack_with(&ALL), params, Rng::new(4), 320.0);
+    a.set_active(false);
+    assert!(!a.is_active());
+    let mut cats = vec![a, b];
+    for _ in 0..4_000 {
+        update_all(&mut cats, 50, 100.0, 800.0);
+    }
+    assert_eq!(cats[0].x, 300.0, "kapali hayvan yerinden oynamaz");
+    assert!(cats[1].x >= 100.0 && cats[1].x <= 800.0);
+}
+
+#[test]
+fn re_enabled_cat_starts_calmly_and_apply_settings_toggles_it() {
+    let params = Params::from_temperament(&Temperament::dengeli());
+    let mut c = Cat::new("a", pack_with(&ALL), params, Rng::new(9), 300.0);
+    for _ in 0..200 {
+        c.update(50, 100.0, 800.0);
+    }
+    let mut cs = CatSettings::default();
+    cs.enabled = false;
+    c.apply_settings(&cs);
+    assert!(!c.is_active());
+    cs.enabled = true;
+    c.apply_settings(&cs);
+    assert!(c.is_active());
+    for _ in 0..4_000 {
+        c.update(50, 100.0, 800.0);
+        assert!(c.x >= 100.0 && c.x <= 800.0);
+    }
+}

@@ -37,7 +37,7 @@ Diğer klipler için [İngilizce README](README.md) sayfasındaki tablolara bak.
 
 ## Özellikler
 
-- İstediğin sayıda hayvan. Her birinin kendi görünümü, mizacı ve ayar sayfası var. Yeni bir hayvan klasörü ekle, görünsün.
+- İstediğin sayıda hayvan. Her birinin kendi görünümü, mizacı ve ayar sayfası var. Yeni bir hayvan klasörü ekle, görünsün. Panelden tek tek kapatıp açabilirsin.
 - Boşta davranışlar: yürüme, oturma, göz kırpma, gerinme, esneme, yuvarlanma, farklı pozlarda uyuma.
 - Fareyle oyun, hepsi isteğe bağlı: okşama, imlece pati atma, sinsi yaklaşıp atlama.
 - İmleçle tutup bırakabildiğin oyun topu. En yakın kedi koşup topa vurur.

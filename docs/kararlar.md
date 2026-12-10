@@ -135,3 +135,14 @@
 ## 10 Aralık 2026: hayvanlar veriyle tanımlanır
 
 Motor artık "hanim" ve "refik" adlarını bilmez. `kediler/<anahtar>/paketler/temel/runtime.json` olan her klasör bir hayvandır (`PetInfo::discover`). Ad, mizaç ve simge renkleri `kediler/<anahtar>/kedi.json` içinden gelir; bu dosyayı `paketle.py`, `uretim/onayli/<anahtar>.pet.json` dosyasından üretir. Olmayan klip oynatılmaz, bu yüzden yeni bir hayvan iki klip ile (oturma, yürüme) çalışır. Amaç: herkes kendi evcil hayvanını koyabilsin, Hanım ve Refik yalnızca örnek. Rehber: `rehber/`.
+
+## 10 Aralık 2026: hayvanı masaüstünden kapatma
+
+Her hayvanın ayar panelinde "Masaüstünde" şalteri var (`CatSettings.enabled`, varsayılan açık, eski ayar dosyaları açık kalır). Kapalı hayvan çizilmez, ilerlemez, fareye, topa ve diğer hayvanlara karşılık vermez, ayarları saklanır. Yeniden açılınca kendi başlangıç yerinde sakin bir oturuşla belirir.
+
+## 10 Aralık 2026: ayar penceresi görünümü ve ikon
+
+- Kartların sağ üstünde hayvanın küçük bir önizlemesi var: `sit_breath` ilk karesi, görünür piksellere kırpılıp tam sayı katıyla küçültülür (`pet::thumbnail`). Kapalı hayvanın önizlemesi soluk çizilir.
+- "Masaüstünde göster" şalteri kartın altında.
+- Başlık çubuğu Windows 11'de panelin renklerine boyanır (DWM). Eski Windows'ta sistem rengi kalır.
+- Uygulama ikonu `kod/araclar/ikon_uret.py` ile 16x16 piksel tasarımdan üretilir (`kod/kedi-win/ikon/`), `build.rs` ile exe'ye gömülür, ayar penceresi ve görev çubuğu aynı ikonu kullanır. Gömme başarısız olursa derleme yine çalışır, ikon varsayılan kalır.

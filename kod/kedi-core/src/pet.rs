@@ -157,3 +157,66 @@ pub fn start_fraction(i: usize) -> f32 {
 pub fn seed_for(i: usize) -> u64 {
     11 + 12 * i as u64
 }
+
+/// Küçük önizleme resmi (RGBA, düz alfa).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Thumb {
+    pub w: u32,
+    pub h: u32,
+    pub rgba: Vec<u8>,
+}
+
+/// Bir kareyi (RGBA) görünür piksellerine kırpar ve `max_w` x `max_h` kutusuna sığacak tam sayı
+/// katıyla küçültür (kutu ortalaması, alfa ağırlıklı). Boş kare için `None`.
+pub fn thumbnail(rgba: &[u8], w: u32, h: u32, max_w: u32, max_h: u32) -> Option<Thumb> {
+    if w == 0 || h == 0 || rgba.len() < (w * h * 4) as usize || max_w == 0 || max_h == 0 {
+        return None;
+    }
+    let (mut x0, mut y0, mut x1, mut y1) = (w, h, 0u32, 0u32);
+    for y in 0..h {
+        for x in 0..w {
+            if rgba[((y * w + x) * 4 + 3) as usize] > 0 {
+                x0 = x0.min(x);
+                y0 = y0.min(y);
+                x1 = x1.max(x);
+                y1 = y1.max(y);
+            }
+        }
+    }
+    if x1 < x0 {
+        return None;
+    }
+    let (bw, bh) = (x1 - x0 + 1, y1 - y0 + 1);
+    let f = bw.div_ceil(max_w).max(bh.div_ceil(max_h)).max(1);
+    let (tw, th) = (bw.div_ceil(f), bh.div_ceil(f));
+    let mut out = vec![0u8; (tw * th * 4) as usize];
+    for ty in 0..th {
+        for tx in 0..tw {
+            let (mut r, mut g, mut b, mut a, mut n) = (0u32, 0u32, 0u32, 0u32, 0u32);
+            for dy in 0..f {
+                for dx in 0..f {
+                    let (sx, sy) = (x0 + tx * f + dx, y0 + ty * f + dy);
+                    if sx > x1 || sy > y1 {
+                        continue;
+                    }
+                    let o = ((sy * w + sx) * 4) as usize;
+                    let al = rgba[o + 3] as u32;
+                    r += rgba[o] as u32 * al;
+                    g += rgba[o + 1] as u32 * al;
+                    b += rgba[o + 2] as u32 * al;
+                    a += al;
+                    n += 1;
+                }
+            }
+            if a > 0 && n > 0 {
+                let o = ((ty * tw + tx) * 4) as usize;
+                out[o] = (r / a) as u8;
+                out[o + 1] = (g / a) as u8;
+                out[o + 2] = (b / a) as u8;
+                // Yarıdan fazlası doluysa tam opak: piksel sanatında yarı saydam kenar istemiyoruz.
+                out[o + 3] = if a * 2 >= n * 255 { 255 } else { 0 };
+            }
+        }
+    }
+    Some(Thumb { w: tw, h: th, rgba: out })
+}

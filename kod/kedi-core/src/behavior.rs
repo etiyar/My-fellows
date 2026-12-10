@@ -140,6 +140,8 @@ pub struct Cat {
     pub x: f32,
     pub facing: Facing,
     pub last_moved_ms: u64,
+    /// Kapalı hayvan çizilmez, ilerlemez, fareye ve topa karşılık vermez.
+    active: bool,
     pub pack: Arc<Pack>,
     params: Params,
     base_params: Params,
@@ -215,6 +217,7 @@ impl Cat {
             x,
             facing: Facing::Right,
             last_moved_ms: 0,
+            active: true,
             pack,
             params,
             base_params: params,
@@ -337,10 +340,30 @@ impl Cat {
     pub fn apply_settings(&mut self, cs: &CatSettings) {
         self.base_params = Params::from_temperament(&cs.effective_temperament());
         self.actions = cs.actions;
+        self.set_active(cs.enabled);
         let t = cs.effective_temperament();
         self.play_drive = ((t.playfulness as u32 * 2 + t.energy as u32) / 3) as u8;
         self.play_energy = t.energy;
         self.set_test_mode(self.test_mode);
+    }
+
+    /// Masaüstünde görünsün mü? Yeniden açılırken sakin bir oturuşla başlar.
+    pub fn set_active(&mut self, on: bool) {
+        if on && !self.active {
+            self.queue.clear();
+            self.asleep = false;
+            self.pending_pet = false;
+            self.mouse_req = None;
+            self.forced = None;
+            let idle = self.rng.range_u32(self.params.idle_ms.0, self.params.idle_ms.1) as i64;
+            self.state = State::Sit { idle_left_ms: idle, blink_in_ms: 3000, blinking: false };
+            self.clip.clear();
+        }
+        self.active = on;
+    }
+
+    pub fn is_active(&self) -> bool {
+        self.active
     }
 
     /// Fare oyunlarının sıklığı (kapalı, seyrek, normal, sık).
@@ -1355,10 +1378,13 @@ impl Cat {
 pub fn update_all(cats: &mut [Cat], dt_ms: u32, min_x: f32, max_x: f32) {
     let xs: Vec<f32> = cats.iter().map(|c| c.x).collect();
     for i in 0..cats.len() {
+        if !cats[i].active {
+            continue;
+        }
         let others: Vec<f32> = xs
             .iter()
             .enumerate()
-            .filter(|(j, _)| *j != i)
+            .filter(|(j, _)| *j != i && cats[*j].active)
             .map(|(_, x)| *x)
             .collect();
         cats[i].set_neighbors(&others);

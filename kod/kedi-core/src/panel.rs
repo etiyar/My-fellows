@@ -38,6 +38,8 @@ pub enum PanelEvent {
     BallPlay(Frequency),
     /// (kedi sırası, sürgü sırası, değer 0 ile 100)
     Trait(usize, usize, u8),
+    /// (kedi sırası, masaüstünde görünsün mü)
+    Enabled(usize, bool),
 }
 
 type Rgb = (u8, u8, u8);
@@ -67,6 +69,8 @@ enum Kind {
     Action(usize, usize),
     Autostart,
     Slider(usize, usize),
+    /// Hayvanın masaüstünde görünüp görünmeyeceği.
+    Enabled(usize),
 }
 
 #[derive(Clone, Debug)]
@@ -92,6 +96,7 @@ struct CatState {
     profile: Profile,
     traits: [u8; Temperament::TRAIT_COUNT],
     actions: [bool; 6],
+    enabled: bool,
 }
 
 struct Text {
@@ -111,6 +116,7 @@ pub struct Panel {
     autostart: bool,
     cats: Vec<CatState>,
     icons: Vec<crate::pet::IconStyle>,
+    thumbs: Vec<Option<crate::pet::Thumb>>,
     widgets: Vec<Widget>,
     texts: Vec<Text>,
     cards: Vec<(i32, i32, i32, i32, usize)>,
@@ -132,6 +138,7 @@ impl Panel {
             autostart,
             cats: Vec::new(),
             icons: Vec::new(),
+            thumbs: Vec::new(),
             widgets: Vec::new(),
             texts: Vec::new(),
             cards: Vec::new(),
@@ -148,6 +155,7 @@ impl Panel {
                 profile: Profile::Dengeli,
                 traits: [50; Temperament::TRAIT_COUNT],
                 actions: [true; 6],
+                enabled: true,
             });
         }
         p.layout();
@@ -162,6 +170,16 @@ impl Panel {
     }
 
     /// Sanal piksel olarak panelin boyutu.
+    /// Her hayvanın kartının sağ üstündeki küçük önizleme (oturuş karesi). Sırası `cat_keys` ile aynı.
+    pub fn set_thumbs(&mut self, thumbs: &[Option<crate::pet::Thumb>]) {
+        self.thumbs = thumbs.to_vec();
+        self.dirty = true;
+    }
+
+    /// Önizleme kutusunun boyutu (panel pikseli).
+    pub const THUMB_W: u32 = 44;
+    pub const THUMB_H: u32 = 28;
+
     pub fn size(&self) -> (i32, i32) {
         (self.w, self.h)
     }
@@ -175,6 +193,7 @@ impl Panel {
         for c in self.cats.iter_mut() {
             let cs = settings.cat(&c.key);
             c.profile = cs.profile;
+            c.enabled = cs.enabled;
             let t = cs.effective_temperament();
             for i in 0..Temperament::TRAIT_COUNT {
                 c.traits[i] = t.get(i);
@@ -288,6 +307,9 @@ impl Panel {
                 self.add(ix + col * 92, cy + row * 12, w, 11, Kind::Action(ci, k), label);
             }
             cy += 36;
+            let ew = 13 + text_width("Masaüstünde göster");
+            self.add(ix, cy + 2, ew, 11, Kind::Enabled(ci), "Masaüstünde göster");
+            cy += 16;
             card_h = cy + 6 - card_y;
             self.cards.push((cx, card_y, COL_W, card_h, ci));
         }
@@ -309,6 +331,7 @@ impl Panel {
             Kind::ProfileChip(c, p) => self.cats[c].profile == p,
             Kind::Action(c, k) => self.cats[c].actions[k],
             Kind::Autostart => self.autostart,
+            Kind::Enabled(c) => self.cats[c].enabled,
             Kind::Slider(..) => false,
         }
     }
@@ -427,6 +450,11 @@ impl Panel {
                 self.autostart = !self.autostart;
                 out.push(PanelEvent::Autostart(self.autostart));
             }
+            Kind::Enabled(c) => {
+                let on = !self.cats[c].enabled;
+                self.cats[c].enabled = on;
+                out.push(PanelEvent::Enabled(c, on));
+            }
             Kind::Slider(..) => {}
         }
         out
@@ -512,6 +540,31 @@ impl Panel {
         }
     }
 
+    /// Kartın sağ üst köşesine hayvanın küçük resmi: kutunun altına ortalı. Kapalıysa soluk.
+    fn draw_thumb(&mut self, ci: usize, bx: i32, by: i32) {
+        let Some(t) = self.thumbs.get(ci).and_then(|t| t.clone()) else {
+            return;
+        };
+        let off = !self.cats[ci].enabled;
+        let ox = bx + (Self::THUMB_W as i32 - t.w as i32) / 2;
+        let oy = by + Self::THUMB_H as i32 - t.h as i32;
+        for y in 0..t.h as i32 {
+            for x in 0..t.w as i32 {
+                let o = ((y as u32 * t.w + x as u32) * 4) as usize;
+                if t.rgba[o + 3] == 0 {
+                    continue;
+                }
+                let mut c = (t.rgba[o], t.rgba[o + 1], t.rgba[o + 2]);
+                if off {
+                    // soluk: kart rengine karıştır
+                    let mix = |a: u8, b: u8| ((a as u32 * 45 + b as u32 * 55) / 100) as u8;
+                    c = (mix(c.0, CARD.0), mix(c.1, CARD.1), mix(c.2, CARD.2));
+                }
+                self.put(ox + x, oy + y, c);
+            }
+        }
+    }
+
     fn draw_chip(&mut self, w: &Widget, on: bool, hover: bool, pressed: bool) {
         let fill = if on {
             ACCENT
@@ -577,6 +630,7 @@ impl Panel {
             self.pixel_box(x, y, w, h, INK, CARD);
             let key = self.cats[ci].key.clone();
             self.cat_icon(x + 8, y + 7, &key);
+            self.draw_thumb(ci, x + w - 8 - Self::THUMB_W as i32, y + 5);
         }
         for t in std::mem::take(&mut self.texts) {
             self.text_at(t.x, t.y, &t.s, t.color, t.bold);
@@ -591,7 +645,7 @@ impl Panel {
                 Kind::ScaleChip(_) | Kind::MouseChip(_) | Kind::BallChip(_) | Kind::ProfileChip(..) => {
                     self.draw_chip(&w, on, hover, pressed)
                 }
-                Kind::Action(..) | Kind::Autostart => self.draw_check(&w, on, hover),
+                Kind::Action(..) | Kind::Autostart | Kind::Enabled(_) => self.draw_check(&w, on, hover),
                 Kind::Slider(c, k) => {
                     let v = self.cats[c].traits[k];
                     self.draw_slider(&w, v, hover, self.drag == Some(i));

@@ -189,3 +189,17 @@ fn ball_play_defaults_to_off_and_old_files_still_load() {
     assert_eq!(loaded.ball_play, Frequency::Off);
     assert_eq!(loaded.scale, 3);
 }
+
+#[test]
+fn pets_are_enabled_by_default_and_old_settings_files_stay_enabled() {
+    use kedi_core::settings::{CatSettings, Settings};
+    assert!(CatSettings::default().enabled);
+    let json = r#"{"cats":{"hanim":{"profile":"sakin_nazli"}}}"#;
+    let s: Settings = serde_json::from_str(json).expect("eski ayar dosyasi okunur");
+    assert!(s.cat("hanim").enabled);
+    let mut s = Settings::default();
+    s.cat_mut("refik").enabled = false;
+    let back: Settings = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+    assert!(!back.cat("refik").enabled);
+    assert!(back.cat("hanim").enabled);
+}

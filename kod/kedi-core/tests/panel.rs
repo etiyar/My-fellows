@@ -218,3 +218,48 @@ fn panel_without_icons_uses_neutral_default() {
     // Varsayılan yüz rengi (200,196,190) BGRA = 190,196,200
     assert!(buf.chunks(4).any(|px| px[0] == 190 && px[1] == 196 && px[2] == 200));
 }
+
+#[test]
+fn panel_can_switch_a_pet_off_and_on_and_reflects_saved_state() {
+    let mut s = Settings::default();
+    s.cat_mut("refik").enabled = false;
+    let mut p = Panel::new(&s, &keys(), &names(), false);
+    // Panel kaydedilmis durumu gosterir: hanim acik, refik kapali. Ilk "Masaustunde" tiklamasi hanim'i kapatir.
+    let (w, h) = p.size();
+    let mut found = Vec::new();
+    for y in (0..h).step_by(2) {
+        for x in (0..w).step_by(2) {
+            let mut q = Panel::new(&s, &keys(), &names(), false);
+            for e in click(&mut q, x, y) {
+                if let PanelEvent::Enabled(i, on) = e {
+                    found.push((i, on));
+                }
+            }
+        }
+    }
+    assert!(found.contains(&(0, false)), "hanim acikti, tiklayinca kapanir: {found:?}");
+    assert!(found.contains(&(1, true)), "refik kapaliydi, tiklayinca acilir: {found:?}");
+    // sync ile disaridan degisen ayar panele yansir
+    s.cat_mut("refik").enabled = true;
+    p.sync(&s, false);
+    assert!(p.take_dirty());
+}
+
+
+#[test]
+fn panel_draws_a_pet_thumbnail_in_the_card_and_fades_it_when_the_pet_is_off() {
+    use kedi_core::pet::Thumb;
+    let t = Thumb { w: 10, h: 10, rgba: [255u8, 0, 0, 255].repeat(100) };
+    let mut on = Panel::new(&Settings::default(), &keys(), &names(), false);
+    let plain = on.render().to_vec();
+    on.set_thumbs(&[Some(t.clone()), None]);
+    let with = on.render().to_vec();
+    assert_ne!(plain, with, "onizleme cizilir");
+    let reds = |b: &[u8]| b.chunks(4).filter(|p| p[2] == 255 && p[1] == 0 && p[0] == 0).count();
+    assert_eq!(reds(&with), 100, "tam renkli");
+    let mut s = Settings::default();
+    s.cat_mut("hanim").enabled = false;
+    let mut off = Panel::new(&s, &keys(), &names(), false);
+    off.set_thumbs(&[Some(t), None]);
+    assert_eq!(reds(off.render()), 0, "kapali hayvanin onizlemesi soluk");
+}

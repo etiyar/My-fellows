@@ -121,6 +121,8 @@ pub fn run() {
     settings.ensure_pets(&pets);
     let mut cats: Vec<Cat> = Vec::new();
     let mut tray_icon_src: Option<(Vec<u8>, u32, u32)> = None;
+    // Ayar penceresindeki kart önizlemeleri: her hayvanın oturuş karesi.
+    let mut cat_thumbs: Vec<Option<kedi_core::pet::Thumb>> = Vec::new();
     let mut max_h = 64u32;
     for (i, pet) in pets.iter().enumerate() {
         let name = pet.key.as_str();
@@ -133,6 +135,16 @@ pub fn run() {
         for c in pack.clips.values() {
             max_h = max_h.max(c.frame_h);
         }
+        cat_thumbs.push(pack.get("sit_breath").and_then(|c| {
+            let n = (c.frame_w * c.frame_h * 4) as usize;
+            kedi_core::pet::thumbnail(
+                &c.rgba[..n],
+                c.frame_w,
+                c.frame_h,
+                kedi_core::panel::Panel::THUMB_W,
+                kedi_core::panel::Panel::THUMB_H,
+            )
+        }));
         if tray_icon_src.is_none() {
             if let Some(c) = pack.get("sit_breath") {
                 let n = (c.frame_w * c.frame_h * 4) as usize;
@@ -181,7 +193,7 @@ pub fn run() {
     let cat_names: Vec<String> = pets.iter().map(|p| p.name.clone()).collect();
     let cat_keys: Vec<String> = pets.iter().map(|p| p.key.clone()).collect();
     let cat_icons: Vec<_> = pets.iter().map(|p| p.icon.clone()).collect();
-    let settings_hwnd = settings_win::create(&settings, &cat_keys, &cat_names, &cat_icons, autostart::is_enabled());
+    let settings_hwnd = settings_win::create(&settings, &cat_keys, &cat_names, &cat_icons, &cat_thumbs, autostart::is_enabled());
     let tray = match Tray::new(icon_rgba, iw, ih, &cat_names) {
         Ok(t) => Some(t),
         Err(e) => {
@@ -291,6 +303,18 @@ pub fn run() {
                         save_settings(&settings, &settings_path);
                     }
                 }
+                SettingsEvent::Enabled(i, on) => {
+                    if let Some(c) = cats.get_mut(i) {
+                        let key = c.name.clone();
+                        settings.cat_mut(&key).enabled = on;
+                        c.apply_settings(&settings.cat(&key));
+                        if on {
+                            // Yeniden açılan hayvan, kendi başlangıç yerinde belirir.
+                            c.x = lay.game_w * start_fraction(i);
+                        }
+                        save_settings(&settings, &settings_path);
+                    }
+                }
                 SettingsEvent::MousePlay(f) => {
                     settings.mouse_play = f;
                     for c in cats.iter_mut() {
@@ -394,6 +418,7 @@ pub fn run() {
             let near = cats
                 .iter()
                 .enumerate()
+                .filter(|(_, c)| c.is_active())
                 .min_by(|a, c| {
                     (a.1.x - b.x()).abs().partial_cmp(&(c.1.x - b.x()).abs()).unwrap_or(std::cmp::Ordering::Equal)
                 })

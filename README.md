@@ -47,7 +47,7 @@ These are the animation clips the engine plays. Each one started as a generated 
 
 ## Features
 
-- Any number of pets. Each has its own look, temperament and settings page. Drop in a new pet folder and it appears.
+- Any number of pets. Each has its own look, temperament and settings page, and can be switched off or on from the panel. Drop in a new pet folder and it appears.
 - Idle behaviour: walking, sitting, blinking, stretching, yawning, rolling, falling asleep in several poses.
 - Mouse play, all optional: petting, swatting at the cursor, stalking and pouncing.
 - A toy ball you can pick up with the cursor and drop. The nearest cat runs over and bats it.

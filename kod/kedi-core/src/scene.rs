@@ -2,7 +2,7 @@ use crate::behavior::Cat;
 
 /// Önden arkaya çizim sırası: önce en eski hareket eden, en son en yeni hareket eden (önde).
 fn draw_order(cats: &[&Cat]) -> Vec<usize> {
-    let mut idx: Vec<usize> = (0..cats.len()).collect();
+    let mut idx: Vec<usize> = (0..cats.len()).filter(|&i| cats[i].is_active()).collect();
     idx.sort_by_key(|&i| cats[i].last_moved_ms);
     idx
 }

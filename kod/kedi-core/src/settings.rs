@@ -123,6 +123,8 @@ pub struct CatSettings {
     /// Yalnızca `profile == Ozel` iken kullanılır (ileride sürgüler).
     pub temperament: Temperament,
     pub actions: Actions,
+    /// Masaüstünde görünsün mü? Kapalıysa hayvan hiç çıkmaz (ayarları saklanır).
+    pub enabled: bool,
     /// Ileride: giyilen aksesuarlar.
     pub accessories: Vec<String>,
 }
@@ -140,6 +142,7 @@ impl CatSettings {
             profile,
             temperament: profile.preset().unwrap_or_else(Temperament::dengeli),
             actions: Actions::default(),
+            enabled: true,
             accessories: Vec::new(),
         }
     }

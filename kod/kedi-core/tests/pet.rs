@@ -107,3 +107,24 @@ fn many_pets_stay_inside_the_screen_and_apart() {
         }
     }
 }
+
+#[test]
+fn thumbnail_crops_to_visible_pixels_and_downscales_by_an_integer_factor() {
+    use kedi_core::pet::thumbnail;
+    // 40x40 kare, ortada 20x16 opak dikdortgen
+    let (w, h) = (40u32, 40u32);
+    let mut px = vec![0u8; (w * h * 4) as usize];
+    for y in 10..26 {
+        for x in 10..30 {
+            let o = ((y * w + x) * 4) as usize;
+            px[o..o + 4].copy_from_slice(&[200, 100, 50, 255]);
+        }
+    }
+    let t = thumbnail(&px, w, h, 44, 28).unwrap();
+    assert_eq!((t.w, t.h), (20, 16), "sigiyorsa kucultmez");
+    let t = thumbnail(&px, w, h, 10, 10).unwrap();
+    assert_eq!((t.w, t.h), (10, 8), "2 kat kucultur");
+    assert!(t.rgba.chunks(4).all(|p| p[3] == 255 && p[0] == 200));
+    assert!(thumbnail(&vec![0u8; 16], 2, 2, 10, 10).is_none(), "bos kare");
+    assert!(thumbnail(&px, 0, 0, 10, 10).is_none());
+}

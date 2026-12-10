@@ -94,3 +94,15 @@ fn render_clips_offscreen_without_panic() {
     let c = cat_with(one_pixel_clip(8, 8, 6, 3, 2, [1, 2, 3]), -100.0, 1);
     let _ = render(&[&c], 20, 20, 4, 15);
 }
+
+#[test]
+fn inactive_cat_is_neither_drawn_nor_hit() {
+    let mut c = cat_with(one_pixel_clip(8, 8, 6, 3, 2, [200, 100, 50]), 4.0, 1);
+    let on = render(&[&c], 60, 60, 3, 40);
+    assert!(on.iter().any(|&b| b != 0));
+    assert_eq!(hit_test(&[&c], 3, 40, 10, 29), Some(0));
+    c.set_active(false);
+    let off = render(&[&c], 60, 60, 3, 40);
+    assert!(off.iter().all(|&b| b == 0), "kapali hayvan cizilmez");
+    assert_eq!(hit_test(&[&c], 3, 40, 10, 29), None);
+}

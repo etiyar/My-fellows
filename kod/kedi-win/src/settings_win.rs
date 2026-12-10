@@ -188,6 +188,7 @@ pub fn create(
     cat_keys: &[String],
     cat_names: &[String],
     cat_icons: &[kedi_core::pet::IconStyle],
+    cat_thumbs: &[Option<kedi_core::pet::Thumb>],
     autostart_on: bool,
 ) -> HWND {
     unsafe {
@@ -198,10 +199,13 @@ pub fn create(
         wc.hInstance = hinst;
         wc.lpszClassName = class.as_ptr();
         wc.hCursor = LoadCursorW(0, IDC_ARROW);
+        // Uygulama ikonu exe kaynağından (kedi-win/ikon). Yoksa varsayılan simge kalır.
+        wc.hIcon = LoadIconW(hinst, 1 as *const u16);
         RegisterClassW(&wc);
 
         let mut panel = Panel::new(settings, cat_keys, cat_names, autostart_on);
         panel.set_icons(cat_icons);
+        panel.set_thumbs(cat_thumbs);
         let (vw, vh) = panel.size();
         let dpi = (GetDpiForSystem() as i32).max(96);
         let sx = GetSystemMetrics(SM_CXSCREEN);
@@ -237,6 +241,7 @@ pub fn create(
         if hwnd == 0 {
             return 0;
         }
+        theme_title_bar(hwnd);
         if let Ok(mut g) = CTX.lock() {
             *g = Some(Ctx {
                 panel,
@@ -257,5 +262,21 @@ pub fn open(hwnd: HWND) {
         ShowWindow(hwnd, SW_SHOW);
         SetForegroundWindow(hwnd);
         InvalidateRect(hwnd, null(), 0);
+    }
+}
+
+/// Başlık çubuğunu panelin renklerine boyar (Windows 11). Eski Windows'ta çağrı sessizce başarısız
+/// olur ve çubuk sistem rengiyle kalır.
+fn theme_title_bar(hwnd: HWND) {
+    use windows_sys::Win32::Graphics::Dwm::DwmSetWindowAttribute;
+    // COLORREF = 0x00BBGGRR
+    let rgb = |r: u32, g: u32, b: u32| (b << 16) | (g << 8) | r;
+    let caption = rgb(236, 222, 192); // panel zemini
+    let text = rgb(62, 44, 40); // koyu kahve
+    let border = rgb(200, 176, 136);
+    unsafe {
+        for (attr, value) in [(34u32, border), (35u32, caption), (36u32, text)] {
+            DwmSetWindowAttribute(hwnd, attr as _, &value as *const u32 as *const _, 4);
+        }
     }
 }
