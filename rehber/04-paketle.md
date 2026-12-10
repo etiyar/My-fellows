@@ -21,6 +21,7 @@ Create `uretim/onayli/pamuk.pet.json`. Start from [`sablon/pet.json`](sablon/pet
 | `name` | shown in the settings panel |
 | `profile` | starting temperament: `sakin_nazli` (calm and gentle), `dengeli` (balanced), `enerjik_deli` (wild and lively), `tembel` (lazy), `hareketli` (active). The user can change it later. |
 | `icon` | colours of the little head icon in the panel. `marks` are `[x, y]` pixels of a second colour on an 11x8 grid. |
+| `asymmetric` | `true` if a marking differs left and right. Packaging then warns about left clips that are plain mirrors. |
 | `run` | running speed in pixels per second and milliseconds per frame |
 | `canvas` | optional frame size per clip name (`walk`, `sit`, `run`, ...). Everything left out uses the defaults of Chapter 3. |
 

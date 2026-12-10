@@ -5,4 +5,9 @@ This project started from the idea and the clip pack concept of **DeskLoaf**
 No DeskLoaf code or artwork is copied into this repository. The runtime format
 here is our own (`runtime.json`, see `docs/kararlar.md`).
 
+The guided, approval-at-every-step way of making a pet (`SKILL.md`), the clip checking tool
+and the privacy and asymmetric-marking notes were inspired by how DeskLoaf's own
+SKILL.md and sprite pipeline are organised. They are written independently, in our own words,
+for our own pipeline. Thank you to the DeskLoaf author, freakme83, for showing the way.
+
 The sprite sheets were generated with Google Gemini from reference art of the author's own cats.

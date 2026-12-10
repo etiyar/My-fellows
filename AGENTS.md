@@ -1,0 +1,18 @@
+# For agents and contributors
+
+Short map of the repository. Start with `README.md`, then `SKILL.md` if the task is making a pet.
+
+- `kod/kedi-core`: platform neutral Rust engine (behaviour, ball physics, settings, panel layout, pet discovery in `pet.rs`). `cargo test -p kedi-core`.
+- `kod/kedi-win`: Windows shell. Cannot be built on Linux; type-check only.
+- `kod/kedi-onizleme`: headless frame renderer, handy to try a pack without the desktop.
+- `kod/araclar`: Python tools. `sheet_cikar.py` (generated sheet to frames), `paketle.py` (frames to runtime pack), `dogrula.py` (clip checks), `test_paketle.py` (`python3 -m pytest -q kod/araclar`).
+- `uretim/onayli`: approved sheets and `<pet>.pet.json`. `uretim/promptlar`: prompts that made them.
+- `kediler/<pet>`: generated packs. Do not edit by hand, run `paketle.py`.
+- `rehber`: the guide and templates. `docs`: design notes and decisions (`docs/kararlar.md`).
+
+Rules that matter:
+- Pets are data. Never hard code a pet name in engine or shell code.
+- The engine plays only the clips a pet has. Keep it that way.
+- Never commit anything from `ozel/` (real photos and videos of the animals).
+- `paketle.py` rebuilds `kediler/` from scratch. Run tools and tests on a copy if the folder sits on a flaky network drive.
+- Art is CC BY-NC 4.0, code is MIT.

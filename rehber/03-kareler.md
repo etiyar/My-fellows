@@ -34,3 +34,14 @@ Open the preview GIF. If it warns that the frame is larger than the canvas, rais
 | roll, lie, sleep | 112x88 |
 
 If your animal is small or big, use other sizes and put them in the pet file (`canvas`, see Chapter 4).
+
+## Check the clips
+
+```
+python3 kod/araclar/paketle.py
+python3 kod/araclar/dogrula.py pamuk --onizleme
+```
+
+`dogrula.py` flags semi-transparent pixels (an error) and, as warnings to look at: pixels touching the frame edge, stray specks, feet that do not stand on one ground line, a looping clip whose last frame does not lead back into the first, and, if you set `"asymmetric": true` in the pet file, left clips that are plain mirrors of the right ones. `--onizleme` also writes the first frame at 1x, 2x and 3x so you can judge it at the size it will have on the desktop.
+
+If your animal has a one-sided marking (a patch, a missing eye), mirroring puts it on the wrong side. Either accept that, or generate the left-facing clip separately and save it as `<pet>_<clip>_sol_sheet.png`.

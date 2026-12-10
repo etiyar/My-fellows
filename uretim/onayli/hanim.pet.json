@@ -1,6 +1,7 @@
 {
   "name": "Hanım",
   "profile": "sakin_nazli",
+  "asymmetric": true,
   "icon": {
     "body": [
       252,

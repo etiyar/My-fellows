@@ -10,7 +10,10 @@ You do not need to be a programmer for most of this. The engine is generic: it f
 4. Cut each generated sheet into clean frames. `kod/araclar/sheet_cikar.py` [Chapter 3](03-kareler.md)
 5. Write `uretim/onayli/pamuk.pet.json` (name, temperament, icon colours). Copy [`sablon/pet.json`](sablon/pet.json).
 6. Run `python3 kod/araclar/paketle.py`. It builds `kediler/pamuk/`. [Chapter 4](04-paketle.md)
-7. Start the app. Your pet appears, with its own entry in the settings panel. [Chapter 5](05-calistir.md)
+7. Check the clips with `python3 kod/araclar/dogrula.py pamuk`. [Chapter 3](03-kareler.md)
+8. Start the app. Your pet appears, with its own entry in the settings panel. [Chapter 5](05-calistir.md)
+
+If you work with an AI assistant, point it at [`SKILL.md`](../SKILL.md) in the repository root: it runs this guide as a conversation with a yes needed at each stage. Privacy notes are in [Chapter 7](07-gizlilik.md).
 
 Add more clips later, one at a time. The engine plays only the clips a pet has, so a pet with just sitting and walking already works. [What each clip is used for](06-klip-listesi.md)
 

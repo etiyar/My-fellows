@@ -129,3 +129,44 @@ def test_sheet_cikar_extracts_pixel_frames_and_places_them_on_the_ground(tmp_pat
     assert Image.open(cikti[0]).size == (32 * 3, 24) and Image.open(cikti[1]).size == (32 * 3, 24)
     tek = sheet_cikar.yaz(zeminde, "deneme", "oturma_nefes", 100, tek_yon=True)
     assert tek[0].name == "deneme_oturma_nefes_sheet.png" and Image.open(tek[0]).size == (32 * 3, 24)
+
+
+def test_dogrula_flags_partial_alpha_edge_contact_islands_and_hard_loops():
+    import numpy as np
+    import dogrula
+
+    def kare(x0=8, y1=30, al=255, ada=False, kenar=False):
+        k = np.zeros((32, 32, 4), np.uint8)
+        k[10:y1 + 1, x0:x0 + 8] = (200, 100, 50, al)
+        if ada:
+            k[2, 28] = (200, 100, 50, 255)
+        if kenar:
+            k[10:16, 0] = (200, 100, 50, 255)
+        return k
+
+    klip = {"ground_y": 30, "loop": True}
+    temiz = [kare(), kare(), kare()]
+    assert dogrula.klip_denetle("walk_right", klip, temiz) == []
+    sev = {(s, c) for s, c, _ in dogrula.klip_denetle("walk_right", klip, [kare(al=128), kare(), kare()])}
+    assert ("HATA", "saydamlik") in sev
+    sev = {(s, c) for s, c, _ in dogrula.klip_denetle("walk_right", klip, [kare(kenar=True), kare(), kare()])}
+    assert ("UYARI", "kenar") in sev
+    sev = {(s, c) for s, c, _ in dogrula.klip_denetle("walk_right", klip, [kare(ada=True), kare(), kare()])}
+    assert ("UYARI", "adacik") in sev
+    sert = [kare(x0=2), kare(x0=3), kare(x0=4), kare(x0=5)]  # her adim kucuk, son->ilk 3 piksellik ziplama
+    sev = {(s, c) for s, c, _ in dogrula.klip_denetle("walk_right", klip, sert)}
+    assert ("UYARI", "dongu") in sev
+
+
+def test_asymmetric_pet_gets_a_warning_for_mirrored_left_clips(tmp_path):
+    import numpy as np
+    import dogrula
+
+    sag = [np.zeros((8, 8, 4), np.uint8) for _ in range(2)]
+    sag[0][2:5, 1:3] = (9, 9, 9, 255)
+    sol = [k[:, ::-1].copy() for k in sag]
+    assert dogrula.ayna_mi(sag, sol)
+    sol[0][6, 6] = (1, 1, 1, 255)  # elle duzeltilmis sol kare artik ayna degil
+    assert not dogrula.ayna_mi(sag, sol)
+    rt = {"walk_right": {}, "walk_left": {}}
+    assert dogrula.asimetri_bulgulari(rt, {"walk_right": sag, "walk_left": [k[:, ::-1].copy() for k in sag]})[0][2] == "asimetri"

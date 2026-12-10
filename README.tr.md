@@ -56,6 +56,10 @@ Kısaca: `pamuk.pet.json` yaz (ad, mizaç, simge renkleri), bir kimlik sayfası 
 
 Rust ve Visual Studio C++ Build Tools kur, `kod\build.bat` dosyasını çalıştır, `kod\dagitim\KediMasaustu.exe` ile başlat. Ayrıntı: [kod/OKU_BENI.md](kod/OKU_BENI.md).
 
+## Teşekkür
+
+**Teşekkürler DeskLoaf.** Bu proje, freakme83'ün [DeskLoaf](https://github.com/freakme83/deskloaf) projesinden ilham aldı: macOS için bir masaüstü hayvanı ve kendi hayvanını yapman için yol gösteren bir skill. Hayvanın fotoğraflarını masaüstü arkadaşına çevirme fikri ve bunu her adımda onayla yürütme düzeni, [SKILL.md](SKILL.md) dosyasını ve `kod/araclar/dogrula.py` denetimlerini şekillendirdi. Mac kullanıyorsan mutlaka dene. Buraya DeskLoaf'tan kod, metin ya da görsel alınmadı.
+
 ## Lisanslar
 
 Kod MIT, kedi görselleri CC BY-NC 4.0. Ayrıntı için [LICENSE](LICENSE), [LICENSE-ART.md](LICENSE-ART.md) ve [NOTICE.md](NOTICE.md).

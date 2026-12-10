@@ -71,6 +71,8 @@ Details: [kod/OKU_BENI.md](kod/OKU_BENI.md) (Turkish).
 - `kod/kedi-core`: platform neutral engine. Behaviour state machine, ball physics, settings, panel layout, clip packs.
 - `kod/kedi-win`: thin Windows shell (layered windows, tray, input).
 - `kod/araclar/sheet_cikar.py`: cuts a generated sprite sheet into clean pixel frames.
+- `kod/araclar/dogrula.py`: checks packed clips (edge contact, stray pixels, ground line, loop closure, mirrored left clips).
+- `SKILL.md`: the guided, approval-at-every-step workflow for an AI assistant making a pet with you.
 - `kod/araclar/paketle.py`: turns approved sprite sheets into runtime packs. Works for any pet, configured by `uretim/onayli/<pet>.pet.json`.
 - `uretim/promptlar`: the image generator prompts and reference sheets that produced the animations.
 - `uretim/onayli`: the approved sprite sheets.
@@ -83,6 +85,8 @@ Details: [kod/OKU_BENI.md](kod/OKU_BENI.md) (Turkish).
 The short version: write a `pamuk.pet.json` (name, temperament, icon colours), make a look sheet and a few clips, run `python3 kod/araclar/sheet_cikar.py` on each generated sheet, then `python3 kod/araclar/paketle.py`, then start the app. The chapters are in [rehber/](rehber/README.md), with a [pet.json template](rehber/sablon/pet.json) and fill-in-the-brackets [prompts](rehber/sablon/prompt-klip.md). Not everything in the guide has been proven by a second person yet, so please open an issue if a step does not work for you.
 
 ## Licences and credits
+
+**Thank you, DeskLoaf.** This project was inspired by [DeskLoaf](https://github.com/freakme83/deskloaf) by freakme83, a macOS desktop pet with a guided skill for making your own. Its idea of turning a pet's photos into a desktop companion, and of walking a person through it with approval at each step, shaped [SKILL.md](SKILL.md) and the checks in `kod/araclar/dogrula.py`. If you use a Mac, go and try it. No DeskLoaf code, text or artwork is included here.
 
 - Code: [MIT](LICENSE).
 - Cat artwork (`kediler/`, `uretim/onayli/`, `docs/img/`): [CC BY-NC 4.0](LICENSE-ART.md).

@@ -190,6 +190,11 @@ def paketle(kedi, rapor):
     for alan in ("profile", "icon"):
         if alan in meta:
             bilgi[alan] = meta[alan]
+    if meta.get("asymmetric"):
+        import dogrula  # ayni klasorde
+        kc = {a: dogrula.kareleri_oku(hedef / k["sheet"], k["frame_w"], k["frame_count"]) for a, k in clips.items()}
+        for _, ad, _, msg in dogrula.asimetri_bulgulari(clips, kc):
+            rapor.append(f"{kedi}/{ad}: ASIMETRI: {msg}")
     (KEDILER / kedi / "kedi.json").write_text(
         json.dumps(bilgi, ensure_ascii=False), encoding="utf-8")
 
