@@ -1,8 +1,8 @@
 # My Fellows
 
-*Kedi Masaüstü: masaüstü kedileri*
+*Kedi Masaüstü: masaüstü evcil hayvanları*
 
-> Gerçek kedilerim Hanım ve Refik, masaüstünüzde piksel sanatı olarak yaşıyor.
+> **Kendi evcil hayvanını** masaüstüne piksel sanatı olarak koy. Hanım ve Refik, benim iki kedim, çalışan örnek.
 
 *English: [README.md](README.md)*
 
@@ -11,7 +11,11 @@
 <img src="docs/img/Refik_oturma_onizleme_acik.gif" width="192" alt="Refik oturuyor">
 </p>
 
-Küçük bir masaüstü evcil hayvan uygulaması. Kediler ekranın altında yürür, oturur, gerinir, esner, uyur, fare imlecinle ve bir oyun topuyla oynar. Aynı zamanda **kendi hayvanının fotoğraflarından kendi masaüstü evcil hayvanını yapman için çalışan bir örnek**: animasyon sayfaları için bir görsel üretici, davranış için küçük bir Rust motoru kullanıyor. Tüm komutlar, araçlar ve kararlar bu depoda, kendi kedin, köpeğin ya da tavşanınla aynı yolu izleyebilirsin.
+Küçük bir masaüstü evcil hayvan uygulaması ve kendininkini yapman için bir rehber. **Kendi** hayvanının (kedi, köpek, tavşan, dört ayaklı ve biraz sabırlı her şey) fotoğraflarından bir görsel üreticiyle piksel animasyon şeritleri üretirsin, bir paketleme betiği çalıştırırsın, hayvan ekranın altında yürür, oturur, uyur, imlecinle ve oyun topuyla oynar. Motor genel: bulduğu her hayvan klasörünü oynatır ve her hayvanın yalnızca sahip olduğu klipleri kullanır, ilk hayvan için iki klip yeter.
+
+Hanım ve Refik tam örnek olarak duruyor: tüm komutlar, araçlar ve kararlarla birlikte, bitmiş bir hayvanın neye benzediğini görebilirsin.
+
+**Buradan başla: [rehber/](rehber/README.md), kendi hayvanını yapma rehberi (İngilizce).**
 
 ## Çalışırken
 
@@ -33,7 +37,7 @@ Diğer klipler için [İngilizce README](README.md) sayfasındaki tablolara bak.
 
 ## Özellikler
 
-- Her biri kendi mizacı ve enerjisi olan iki kedi, her biri sakin ya da hareketli yapılabilir.
+- İstediğin sayıda hayvan. Her birinin kendi görünümü, mizacı ve ayar sayfası var. Yeni bir hayvan klasörü ekle, görünsün.
 - Boşta davranışlar: yürüme, oturma, göz kırpma, gerinme, esneme, yuvarlanma, farklı pozlarda uyuma.
 - Fareyle oyun, hepsi isteğe bağlı: okşama, imlece pati atma, sinsi yaklaşıp atlama.
 - İmleçle tutup bırakabildiğin oyun topu. En yakın kedi koşup topa vurur.
@@ -43,6 +47,10 @@ Diğer klipler için [İngilizce README](README.md) sayfasındaki tablolara bak.
 ## Durum
 
 Erken alfa, geliştirilmeye devam ediyor. Windows kabuğu çalışıyor. Avcılık ve oyun topu yeni eklendi ve ayarlanıyor. Sola bakan klipler şimdilik sağa bakanların aynalaması, bu yüzden Hanım'ın kör gözü yanlış tarafta görünebiliyor. Çekirdek platformdan bağımsız Rust, KDE Plasma kabuğu planlı. Şimdilik yalnızca Windows.
+
+## Kendi hayvanını yap
+
+Kısaca: `pamuk.pet.json` yaz (ad, mizaç, simge renkleri), bir kimlik sayfası ve birkaç klip üret, her sayfaya `python3 kod/araclar/sheet_cikar.py` çalıştır, sonra `python3 kod/araclar/paketle.py`, sonra uygulamayı başlat. Bölümler [rehber/](rehber/README.md) içinde; [pet.json şablonu](rehber/sablon/pet.json) ve boşlukları doldurulan [komutlar](rehber/sablon/prompt-klip.md) de var. Rehberin her adımını henüz ikinci biri denemedi, çalışmayan bir adım olursa issue aç.
 
 ## Çalıştırma (Windows)
 

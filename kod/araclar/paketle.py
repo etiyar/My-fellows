@@ -10,11 +10,36 @@ from PIL import Image
 KOK = Path(__file__).resolve().parents[2]
 ONAYLI = KOK / "uretim" / "onayli"
 KEDILER = KOK / "kediler"
-ISIMLER = {"hanim": "Hanım", "refik": "Refik"}
-GROUND = {(96, 128): 126, (96, 96): 94, (80, 80): 78, (104, 80): 78, (112, 88): 86, (112, 80): 78, (112, 96): 94}
 
-RUN_HIZ = {"refik": 120.0, "hanim": 95.0}
-RUN_MS = {"refik": 80, "hanim": 90}  # Hanim biraz daha yavas kosar
+# Genel varsayilan tuvaller (w, h). Bir hayvana ozel boyutlar onun <ad>.pet.json dosyasindaki
+# "canvas" bolumunden gelir ve bunlarin uzerine yazar. Bir deger [[w,h],[w,h]] ise sheet'in
+# yuksekligine uyan ilk secenek alinir.
+VARSAYILAN_TUVAL = {
+    "default": [96, 96],
+    "swat": [96, 128],  # arka ayak ustunde boy uzar
+    "stalk": [112, 96],
+    "pounce": [112, 96],
+    "roll": [112, 88],
+    "lie": [112, 88],  # yatis ve uyku, yuvarlanmayla ayni tuval
+    "sleepin": [112, 88],
+    "sleep": [112, 88],
+}
+VARSAYILAN_KOSU = {"speed": 110.0, "frame_ms": 85}
+
+
+def meta_oku(kedi):
+    """uretim/onayli/<kedi>.pet.json: ad, profil, simge renkleri, kosu hizi, tuval boyutlari."""
+    yol = ONAYLI / f"{kedi}.pet.json"
+    return json.loads(yol.read_text(encoding="utf-8")) if yol.exists() else {}
+
+
+def kediler():
+    """Paketlenecek hayvanlar: .pet.json dosyasi olanlar ve onayli klasorde sheet'i olanlar."""
+    adlar = {p.name[:-len(".pet.json")] for p in ONAYLI.glob("*.pet.json")}
+    for p in ONAYLI.glob("*_sheet*.png"):
+        adlar.add(p.name.split("_")[0].lower())
+    return sorted(adlar)
+
 
 # klip -> (dosya eki, kare ms, loop, facing)
 KLIPLER = {
@@ -65,37 +90,21 @@ KLIPLER = {
     "sleep_head_left": ("uyku_head_nefes_sol_sheet", 1200, True, "left"),
 }
 
-# (kedi, eylem) -> tuval (w, h). Yurume icin Hanim 80 yuksekse 96x96'ya tasinir.
-def tuval(kedi, klip, yukseklik):
-    eylem = klip.split("_")[0]
-    if eylem == "swat":
-        return (96, 128)  # arka ayak ustunde boy uzar
-    if eylem in ("stalk", "pounce"):
-        return (112, 96)
-    if kedi == "hanim" and eylem in ("run", "ballhit"):
-        return (112, 96)  # uzanma karesi 96 pikselden genis
-    if kedi == "hanim" and eylem in ("sleepin", "sleep") and "_head_" in klip:
-        return (112, 96)  # bas kalkik poz yatistan hem genis hem yuksek
-    if kedi == "hanim" and eylem in ("sleepin", "sleep") and "_flop_" in klip:
-        return (112, 80)  # yan yatis kivrik uykudan genis
-    if eylem in ("lie", "sleepin", "sleep"):
-        eylem = "roll"  # yatis ve uyku, yuvarlanmayla ayni tuval
-    if kedi == "hanim":
-        if eylem == "sit" or eylem == "yawn" or eylem == "turn":
-            return (80, 80)
-        if eylem == "stand":
-            return (96, 96)
-        if eylem == "walk":
-            return (80, 80) if yukseklik == 80 else (96, 96)
-        if eylem == "stretch":
-            return (96, 96)
-        if eylem == "roll":
-            return (104, 80)
-    else:
-        if eylem == "roll":
-            return (112, 88)
-        return (96, 96)
-    raise ValueError((kedi, klip))
+def tuval(meta, klip, yukseklik):
+    """Klibin kare boyutu (w, h). Once "<eylem>_<varyant>" (ornek sleep_head), sonra "<eylem>", sonra default."""
+    tablo = {**VARSAYILAN_TUVAL, **meta.get("canvas", {})}
+    parcalar = klip.split("_")
+    adaylar = []
+    if len(parcalar) > 2 and parcalar[1] in ("head", "flop"):
+        adaylar.append(f"{parcalar[0]}_{parcalar[1]}")
+    adaylar += [parcalar[0], "default"]
+    for ad in adaylar:
+        if ad in tablo:
+            v = tablo[ad]
+            if v and isinstance(v[0], list):
+                v = next((o for o in v if o[1] == yukseklik), v[-1])
+            return tuple(v)
+    raise ValueError(klip)
 
 
 def zemin_hizi(img, fw, ground_y, ms, facing):
@@ -132,6 +141,8 @@ def pad_96(img, frame_w):
 
 
 def paketle(kedi, rapor):
+    meta = meta_oku(kedi)
+    kosu = {**VARSAYILAN_KOSU, **meta.get("run", {})}
     hedef = KEDILER / kedi / "paketler" / "temel"
     if hedef.exists():
         shutil.rmtree(hedef)
@@ -146,42 +157,46 @@ def paketle(kedi, rapor):
                 rapor.append(f"{kedi}/{klip}: EKSIK ({ek})")
             continue
         img = Image.open(src).convert("RGBA")
-        fw, fh = tuval(kedi, klip, img.height)
+        fw, fh = tuval(meta, klip, img.height)
         if img.height != fh:
             raise SystemExit(f"{src.name}: yukseklik {img.height}, beklenen {fh}")
         if img.width % fw:
             raise SystemExit(f"{src.name}: genislik {img.width} % {fw} != 0")
         n = img.width // fw
         notu = ""
-        if kedi == "hanim" and klip.startswith("walk") and fh == 80:
+        if meta.get("pad_walk_80_to_96") and klip.startswith("walk") and fh == 80:
             img = pad_96(img, fw)
             fw, fh = 96, 96
             notu = " (80->96 padded)"
         if klip.startswith("run_"):
-            ms = RUN_MS[kedi]
+            ms = kosu["frame_ms"]
         ad = f"{klip}.png"
         img.save(hedef / "sheets" / ad)
         clips[klip] = {
             "sheet": f"sheets/{ad}", "frame_w": fw, "frame_h": fh,
-            "frame_count": n, "ground_y": GROUND[(fw, fh)],
+            "frame_count": n, "ground_y": fh - 2,
             "frame_ms": ms, "loop": loop, "facing": facing,
         }
         if klip.startswith("run_"):
-            clips[klip]["ground_speed_px_s"] = RUN_HIZ[kedi]
+            clips[klip]["ground_speed_px_s"] = float(kosu["speed"])
         if klip.startswith("walk"):
-            hiz = zemin_hizi(img, fw, GROUND[(fw, fh)], ms, facing)
+            hiz = zemin_hizi(img, fw, fh - 2, ms, facing)
             if hiz:
                 clips[klip]["ground_speed_px_s"] = hiz
         print(f"{kedi} {klip}: {fw}x{fh} x{n}{notu}")
     (hedef / "runtime.json").write_text(
         json.dumps({"clips": clips}, indent=2, ensure_ascii=False), encoding="utf-8")
+    bilgi = {"name": meta.get("name", kedi.capitalize())}
+    for alan in ("profile", "icon"):
+        if alan in meta:
+            bilgi[alan] = meta[alan]
     (KEDILER / kedi / "kedi.json").write_text(
-        json.dumps({"name": ISIMLER[kedi]}, ensure_ascii=False), encoding="utf-8")
+        json.dumps(bilgi, ensure_ascii=False), encoding="utf-8")
 
 
 def main():
     rapor = []
-    for kedi in ISIMLER:
+    for kedi in kediler():
         paketle(kedi, rapor)
     for r in rapor:
         print(r)

@@ -1,0 +1,192 @@
+"""Bir gorsel uretici sayfasindan (macenta zeminli, tek satir, n kare) piksel kareleri cikarir
+ve uretim/onayli/<hayvan>_<ek>_sag_sheet.png (+ aynalanmis _sol_sheet.png) olarak yazar.
+
+Ornek:
+  python sheet_cikar.py ham/Pamuk_yurume.jpeg pamuk yurume 8 --tuval 96x96
+  python sheet_cikar.py ham/Pamuk_atlama.jpeg pamuk atlama 8 --tuval 112x96 --havada
+  python sheet_cikar.py ham/Pamuk_oturma.jpeg pamuk oturma_nefes 2 --yonsuz --palet ham/Pamuk_kimlik.jpeg
+
+Adimlar: macenta zemini sil, piksel buyuklugunu (periyot) bul, her kareyi bir piksel
+izgarasina ornekle, (istenirse) renkleri bir referans sayfasindaki renklere yuvarla, kareleri
+ayni zemin cizgisine ve ayni ayak noktasina oturt, onizleme GIF'i yaz.
+Cikan sheet'i GOZLE kontrol et: burada yalnizca mekanik is yapilir.
+"""
+import argparse
+import sys
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+from scipy import ndimage
+
+KOK = Path(__file__).resolve().parents[2]
+ONAYLI = KOK / "uretim" / "onayli"
+TASLAK = KOK / "uretim" / "taslak"
+
+
+def macenta(a):
+    return (a[..., 0] > 180) & (a[..., 2] > 180) & (a[..., 1] < 120)
+
+
+def kutular(a, n):
+    """Macenta olmayan en buyuk n parcanin kutulari, soldan saga."""
+    fg = ndimage.binary_opening(~macenta(a), iterations=2)
+    lab, _ = ndimage.label(ndimage.binary_dilation(fg, iterations=3))
+    objs = ndimage.find_objects(lab)
+    buyuk = sorted(objs, key=lambda o: -fg[o].sum())[:n]
+    if len(buyuk) < n:
+        raise SystemExit(f"{n} kare bekleniyordu, {len(buyuk)} parca bulundu (zemin macenta mi?)")
+    return sorted(buyuk, key=lambda o: o[1].start), fg
+
+
+def faz(sig, p):
+    z = np.sum((sig - sig.mean()) * np.exp(-2j * np.pi * np.arange(len(sig)) / p))
+    return (-np.angle(z) / (2 * np.pi) * p) % p
+
+
+def periyot_bul(parcalar, pmin, pmax):
+    def skor(p):
+        t = 0
+        for gx, gy in parcalar:
+            for s in (gx, gy):
+                t += abs(np.sum((s - s.mean()) * np.exp(-2j * np.pi * np.arange(len(s)) / p))) / len(s)
+        return t
+    ps = np.arange(pmin, pmax, 0.005)
+    return float(ps[int(np.argmax([skor(p) for p in ps]))])
+
+
+def kareleri_cikar(yol, n, pmin=3.0, pmax=12.0, periyot=None):
+    """Doner: (kareler [HxWx4 uint8], alt_kenar [kare basina, piksel cinsinden], periyot)."""
+    a = np.asarray(Image.open(yol).convert("RGB")).astype(float)
+    kutu, fg = kutular(a, n)
+    kirpik = []
+    for o in kutu:
+        y0, y1 = max(o[0].start - 6, 0), o[0].stop + 6
+        x0, x1 = max(o[1].start - 6, 0), o[1].stop + 6
+        c = a[y0:y1, x0:x1]
+        gx = np.abs(np.diff(c, axis=1)).sum(2).sum(0)
+        gy = np.abs(np.diff(c, axis=0)).sum(2).sum(1)
+        alt = o[0].start + np.where(fg[o].any(1))[0].max()
+        kirpik.append((c, gx, gy, alt))
+    P = periyot or periyot_bul([(k[1], k[2]) for k in kirpik], pmin, pmax)
+    kareler, altlar = [], []
+    for c, gx, gy, alt in kirpik:
+        ox, oy = faz(gx, P) + 0.5, faz(gy, P) + 0.5
+        xs = np.arange(ox, c.shape[1] - P, P)
+        ys = np.arange(oy, c.shape[0] - P, P)
+        g = np.zeros((len(ys), len(xs), 4), np.uint8)
+        for j, y in enumerate(ys):
+            for i, x in enumerate(xs):
+                blk = c[int(y + P * .3):int(y + P * .7) + 1, int(x + P * .3):int(x + P * .7) + 1].reshape(-1, 3)
+                m = np.median(blk, 0)
+                g[j, i, :3] = m.clip(0, 255)
+                g[j, i, 3] = 0 if (m[0] > 170 and m[2] > 170 and m[1] < 130) else 255
+        yy, xx = np.where(g[..., 3] > 0)
+        g = g[yy.min():yy.max() + 1, xx.min():xx.max() + 1]
+        lab, k = ndimage.label(g[..., 3] > 0)  # 3 pikselden kucuk lekeleri at
+        boy = ndimage.sum(g[..., 3] > 0, lab, range(1, k + 1))
+        g[~np.isin(lab, [i + 1 for i, v in enumerate(boy) if v >= 3]), 3] = 0
+        kareler.append(g)
+        altlar.append(alt / P)
+    return kareler, altlar, P
+
+
+def palet_oku(yol, n=None):
+    """Bir referans sayfasindan (macenta zeminli) renk paleti: tum opak piksel renkleri."""
+    a = np.asarray(Image.open(yol).convert("RGB"))
+    px = a.reshape(-1, 3)
+    px = px[~macenta(px.astype(float))]
+    return np.unique(px, axis=0)
+
+
+def palete_yuvarla(g, palet):
+    g = g.copy()
+    m = g[..., 3] > 0
+    px = g[m][:, :3].astype(int)
+    d = ((px[:, None, :] - palet[None].astype(int)) ** 2).sum(2)
+    g[m, :3] = palet[d.argmin(1)]
+    return g
+
+
+def ayak_x(g):
+    ys, xs = np.where(g[..., 3] > 0)
+    return xs[ys >= ys.max() - 3].mean()
+
+
+def tuvale_oturt(kareler, altlar, W, H, havada=False):
+    """Ayak noktasi tuvalin ortasinda, zemin cizgisi H-2. `havada`: karenin zemine gore kalkikligi korunur."""
+    zemin = H - 2
+    en_alt = max(altlar)
+    cikti = []
+    for g, alt in zip(kareler, altlar):
+        kal = int(round(en_alt - alt)) if havada else 0
+        x0 = int(round(W / 2 - ayak_x(g)))
+        y0 = zemin - kal - (g.shape[0] - 1)
+        cv = np.zeros((H, W, 4), np.uint8)
+        for y in range(g.shape[0]):
+            for x in range(g.shape[1]):
+                if g[y, x, 3] > 0 and 0 <= x0 + x < W and 0 <= y0 + y < H:
+                    cv[y0 + y, x0 + x] = g[y, x]
+        cikti.append(cv)
+    return cikti
+
+
+def yaz(kareler, kedi, ek, ms, tek_yon=False):
+    ONAYLI.mkdir(parents=True, exist_ok=True)
+    TASLAK.mkdir(parents=True, exist_ok=True)
+    sag = np.concatenate(kareler, axis=1)
+    sol = np.concatenate([k[:, ::-1] for k in kareler], axis=1)
+    cikti = []
+    if tek_yon:  # yonsuz klipler (oturma): <hayvan>_<ek>_sheet.png
+        yol = ONAYLI / f"{kedi}_{ek}_sheet.png"
+        Image.fromarray(sag).save(yol)
+        cikti.append(yol)
+    else:
+        for yon, dizi in (("sag", sag), ("sol", sol)):
+            yol = ONAYLI / f"{kedi}_{ek}_{yon}_sheet.png"
+            Image.fromarray(dizi).save(yol)
+            cikti.append(yol)
+    W, H = kareler[0].shape[1], kareler[0].shape[0]
+    kv = []
+    for k in kareler + kareler:
+        b = Image.new("RGBA", (W, H), (238, 238, 238, 255))
+        b.alpha_composite(Image.fromarray(k))
+        kv.append(b.convert("RGB").resize((W * 3, H * 3), Image.NEAREST))
+    gif = TASLAK / f"{kedi}_{ek}_sag_onizleme.gif"
+    kv[0].save(gif, save_all=True, append_images=kv[1:], duration=ms, loop=0)
+    return cikti + [gif]
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("gorsel")
+    ap.add_argument("hayvan")
+    ap.add_argument("ek", help="klip eki, ornek: yurume, atlama, oturma_nefes (sag/sol ve _sheet otomatik eklenir)")
+    ap.add_argument("kare", type=int)
+    ap.add_argument("--tuval", default="96x96", help="kare boyutu GENISLIKxYUKSEKLIK (varsayilan 96x96)")
+    ap.add_argument("--palet", help="renkleri bu referans sayfasinin renklerine yuvarla")
+    ap.add_argument("--periyot", type=float, help="piksel buyuklugu (otomatik bulunamazsa elle)")
+    ap.add_argument("--aralik", default="3,12", help="otomatik periyot arama araligi, ornek 3,12")
+    ap.add_argument("--havada", action="store_true", help="havadaki kareler zeminden kalkik kalsin (atlama)")
+    ap.add_argument("--yonsuz", action="store_true", help="oturma gibi yonsuz klip: tek dosya yaz, aynalama yok")
+    ap.add_argument("--ms", type=int, default=130, help="onizleme GIF kare suresi")
+    a = ap.parse_args(argv)
+    W, H = (int(x) for x in a.tuval.lower().split("x"))
+    pmin, pmax = (float(x) for x in a.aralik.split(","))
+    kareler, altlar, P = kareleri_cikar(a.gorsel, a.kare, pmin, pmax, a.periyot)
+    print(f"periyot {P:.3f}; kare boyutlari {[k.shape[:2] for k in kareler]}")
+    if a.palet:
+        pal = palet_oku(a.palet)
+        kareler = [palete_yuvarla(k, pal) for k in kareler]
+    kb = max(max(k.shape[0] for k in kareler), 1)
+    kg = max(k.shape[1] for k in kareler)
+    if kb > H or kg > W:
+        print(f"UYARI: en buyuk kare {kg}x{kb}, tuval {W}x{H}: tasar. --tuval degerini buyut ya da --periyot kontrol et.",
+              file=sys.stderr)
+    for yol in yaz(tuvale_oturt(kareler, altlar, W, H, a.havada), a.hayvan, a.ek, a.ms, a.yonsuz):
+        print("yazildi:", yol)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

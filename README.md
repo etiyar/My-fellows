@@ -1,8 +1,8 @@
 # My Fellows
 
-*Kedi Masaüstü: desktop cats*
+*Kedi Masaüstü: desktop pets*
 
-> Two real cats, Hanım and Refik, living on your desktop as pixel art.
+> Put **your own pet** on your desktop as pixel art. Hanım and Refik, my two cats, are the worked example.
 
 *Türkçe: [README.tr.md](README.tr.md)*
 
@@ -11,7 +11,11 @@
 <img src="docs/img/Refik_oturma_onizleme_acik.gif" width="192" alt="Refik sitting">
 </p>
 
-This is a small desktop pet app. The cats walk along the bottom of your screen, sit, stretch, yawn, nap and play with your mouse cursor and a toy ball. It is also a **worked example of how to make your own pet from photos of your own animal**, using an image generator for the animation sheets and a small Rust engine for the behaviour. Every prompt, tool and decision is in this repository, so you can follow the same path with your own cat, dog or rabbit.
+This is a small desktop pet app and a guide to making your own. You turn photos of **your** animal (cat, dog, rabbit, anything with four legs and some patience) into pixel art animation strips with an image generator, run one packaging script, and the pet walks along the bottom of your screen, sits, naps and plays with your cursor and a toy ball. The engine is generic: it plays every pet folder it finds and only the clips each pet has, so a first pet needs just two clips.
+
+Hanım and Refik are included as complete examples, with every prompt, tool and decision, so you can see what a finished pet looks like.
+
+**Start here: [rehber/](rehber/README.md), the guide to making your own pet.**
 
 ## In action
 
@@ -43,7 +47,7 @@ These are the animation clips the engine plays. Each one started as a generated 
 
 ## Features
 
-- Two cats with their own looks, moods and energy. You can make each one calmer or more active.
+- Any number of pets. Each has its own look, temperament and settings page. Drop in a new pet folder and it appears.
 - Idle behaviour: walking, sitting, blinking, stretching, yawning, rolling, falling asleep in several poses.
 - Mouse play, all optional: petting, swatting at the cursor, stalking and pouncing.
 - A toy ball you can pick up with the cursor and drop. The nearest cat runs over and bats it.
@@ -52,7 +56,7 @@ These are the animation clips the engine plays. Each one started as a generated 
 
 ## Status
 
-Early alpha, and still being developed. The Windows shell works. Hunting and the toy ball are newly added and are being tuned, so expect rough edges. For example, the left-facing clips are currently mirrored from the right-facing ones, which puts Hanım's blind eye on the wrong side. The core is platform neutral Rust, and a KDE Plasma shell is planned. Windows is the only platform at the moment.
+Early alpha, and still being developed. The Windows shell works. Hunting and the toy ball are newly added and are being tuned, so expect rough edges. The guide and the generic pet loading are new too and have been tested on the two example cats only. For example, the left-facing clips are currently mirrored from the right-facing ones, which puts Hanım's blind eye on the wrong side. The core is platform neutral Rust, and a KDE Plasma shell is planned. Windows is the only platform at the moment.
 
 ## Run it (Windows)
 
@@ -66,15 +70,17 @@ Details: [kod/OKU_BENI.md](kod/OKU_BENI.md) (Turkish).
 
 - `kod/kedi-core`: platform neutral engine. Behaviour state machine, ball physics, settings, panel layout, clip packs.
 - `kod/kedi-win`: thin Windows shell (layered windows, tray, input).
-- `kod/araclar/paketle.py`: turns approved sprite sheets into runtime packs.
+- `kod/araclar/sheet_cikar.py`: cuts a generated sprite sheet into clean pixel frames.
+- `kod/araclar/paketle.py`: turns approved sprite sheets into runtime packs. Works for any pet, configured by `uretim/onayli/<pet>.pet.json`.
 - `uretim/promptlar`: the image generator prompts and reference sheets that produced the animations.
 - `uretim/onayli`: the approved sprite sheets.
-- `kediler`: the packaged cats.
+- `kediler`: the packaged pets (here the two example cats).
+- `rehber`: the guide to making your own pet, with templates.
 - `docs`: design notes and the decisions behind them.
 
 ## Make your own pet
 
-The step by step guide is in [rehber/](rehber/). It covers the whole pipeline from photos to a running pet, including the mistakes I made.
+The short version: write a `pamuk.pet.json` (name, temperament, icon colours), make a look sheet and a few clips, run `python3 kod/araclar/sheet_cikar.py` on each generated sheet, then `python3 kod/araclar/paketle.py`, then start the app. The chapters are in [rehber/](rehber/README.md), with a [pet.json template](rehber/sablon/pet.json) and fill-in-the-brackets [prompts](rehber/sablon/prompt-klip.md). Not everything in the guide has been proven by a second person yet, so please open an issue if a step does not work for you.
 
 ## Licences and credits
 

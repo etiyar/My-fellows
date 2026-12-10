@@ -1,16 +1,26 @@
 # Make your own desktop pet: the guide
 
-Work in progress. Chapters, in the order you do them:
+You do not need to be a programmer for most of this. The engine is generic: it finds every pet folder next to the app and plays whatever clips each pet has. Your job is to produce **pixel art animation strips of your animal**. Hanım and Refik are only the worked example.
 
-| # | Chapter | Status |
-|---|---|---|
-| 0 | Idea, scope and how the project is split (core plus thin shells) | draft |
-| 1 | Reference photos and an identity sheet for your animal | todo |
-| 2 | Generating sprite sheets with an image generator, prompt by prompt | todo |
-| 3 | Extracting clean pixel frames from generated sheets | todo |
-| 4 | Packaging clips (`paketle.py`) | todo |
-| 5 | The Rust core and the Windows shell | todo |
-| 6 | Behaviour: idle, mouse play, hunting, the ball | todo |
-| 7 | Test mode, debugging and the mistakes I made | todo |
+## The short version
 
-Until the chapters are written, the real source material is in `docs/` and `uretim/promptlar/`.
+1. Pick a name for your pet, in lower case without spaces or accents. Below it is `pamuk`.
+2. Make a **look sheet** (one approved pixel sprite of your animal) from photos. [Chapter 1](01-kimlik.md)
+3. Make the **clips** one by one with an image generator. Start with only `sit_breath` and `walk`. [Chapter 2](02-klipler.md)
+4. Cut each generated sheet into clean frames. `kod/araclar/sheet_cikar.py` [Chapter 3](03-kareler.md)
+5. Write `uretim/onayli/pamuk.pet.json` (name, temperament, icon colours). Copy [`sablon/pet.json`](sablon/pet.json).
+6. Run `python3 kod/araclar/paketle.py`. It builds `kediler/pamuk/`. [Chapter 4](04-paketle.md)
+7. Start the app. Your pet appears, with its own entry in the settings panel. [Chapter 5](05-calistir.md)
+
+Add more clips later, one at a time. The engine plays only the clips a pet has, so a pet with just sitting and walking already works. [What each clip is used for](06-klip-listesi.md)
+
+## Things that save time
+
+- The image generator is the unreliable part. Expect two or three tries per clip. Keep the prompts in `uretim/promptlar/` so you can repeat what worked.
+- Judge every sheet **by looking at the animation**, not at a single frame. Loops that jump are the most common fault.
+- Stay inside one canvas size per clip type. Every frame must stand on the same ground line.
+- Left-facing clips are made by mirroring the right-facing ones. If your animal is not symmetrical (a patch, a blind eye, a bent ear), generate the left-facing clip separately.
+
+## About this repository
+
+The prompts and notes for Hanım and Refik are in `uretim/promptlar/` (Turkish, with the English prompts inside). The design decisions are in `docs/`. The guide chapters here are the cleaned up English version of that material.

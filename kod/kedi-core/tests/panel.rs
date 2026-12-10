@@ -193,3 +193,28 @@ fn panel_preview_png() {
     }
     image::save_buffer(path, &rgb, (w * sc) as u32, (h * sc) as u32, image::ColorType::Rgb8).unwrap();
 }
+
+#[test]
+fn panel_icons_follow_each_pets_own_colours() {
+    use kedi_core::pet::IconStyle;
+    let mut p = panel();
+    p.set_icons(&[
+        IconStyle { body: (10, 200, 30), mark: (250, 0, 0), marks: vec![(2, 2)] },
+        IconStyle { body: (30, 10, 200), mark: (0, 0, 0), marks: vec![] },
+    ]);
+    let (w, _h) = p.size();
+    let buf = p.render().to_vec();
+    let has = |b: u8, g: u8, r: u8| buf.chunks(4).any(|px| px[0] == b && px[1] == g && px[2] == r);
+    assert!(has(30, 200, 10), "ilk simgenin yüz rengi (BGRA) yok");
+    assert!(has(200, 10, 30), "ikinci simgenin yüz rengi yok");
+    assert!(has(0, 0, 250), "ilk simgenin leke rengi yok");
+    assert!(w > 0);
+}
+
+#[test]
+fn panel_without_icons_uses_neutral_default() {
+    let mut p = panel();
+    let buf = p.render().to_vec();
+    // Varsayılan yüz rengi (200,196,190) BGRA = 190,196,200
+    assert!(buf.chunks(4).any(|px| px[0] == 190 && px[1] == 196 && px[2] == 200));
+}

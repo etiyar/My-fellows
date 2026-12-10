@@ -1,9 +1,15 @@
+use kedi_core::pet::{IconStyle, PetInfo};
 use kedi_core::settings::{Actions, Frequency, Profile, Settings};
 use kedi_core::temperament::{Params, Temperament};
 
 #[test]
 fn defaults_keep_current_characters() {
-    let s = Settings::default();
+    let mut s = Settings::default();
+    let pets = [
+        PetInfo { key: "hanim".into(), name: "Hanım".into(), profile: Profile::SakinNazli, icon: IconStyle::default() },
+        PetInfo { key: "refik".into(), name: "Refik".into(), profile: Profile::EnerjikDeli, icon: IconStyle::default() },
+    ];
+    s.ensure_pets(&pets);
     assert_eq!(s.scale, 3);
     assert_eq!(s.cat("hanim").profile, Profile::SakinNazli);
     assert_eq!(s.cat("refik").profile, Profile::EnerjikDeli);
@@ -90,7 +96,7 @@ fn out_of_range_scale_is_reset() {
 #[test]
 fn unknown_cat_gets_defaults_and_custom_temperament_survives_presets() {
     let mut s = Settings::default();
-    assert_eq!(s.cat_mut("yeni").profile, Profile::EnerjikDeli);
+    assert_eq!(s.cat_mut("yeni").profile, Profile::Dengeli);
     let c = s.cat_mut("hanim");
     c.temperament = Temperament {
         energy: 1,

@@ -131,3 +131,7 @@
 - Oyun: kedi topa 45 piksel kalana kadar yürür ya da koşar, `swat` klibinin 4. karesinde topu vurur (200 ile 400 px/sn, kedinin baktığı yöne), arkasından 2 ile 4 tur gider. Top arkada kalırsa oyun biter.
 - Tek ayar satırı: "Oyun topu" Kapalı / Seyrek / Normal / Sık. Kapalıyken top hiç çıkmaz (varsayılan). İstenirse sonra "bırakılan topa koş" ayrı bir ayar olur.
 - Bilinen eksik: vuruş animasyonu havaya pati vurma klibi; yerdeki topa özel bir vuruş klibi yok (ileride Gemini ile "topa pati atma" klibi).
+
+## 10 Aralık 2026: hayvanlar veriyle tanımlanır
+
+Motor artık "hanim" ve "refik" adlarını bilmez. `kediler/<anahtar>/paketler/temel/runtime.json` olan her klasör bir hayvandır (`PetInfo::discover`). Ad, mizaç ve simge renkleri `kediler/<anahtar>/kedi.json` içinden gelir; bu dosyayı `paketle.py`, `uretim/onayli/<anahtar>.pet.json` dosyasından üretir. Olmayan klip oynatılmaz, bu yüzden yeni bir hayvan iki klip ile (oturma, yürüme) çalışır. Amaç: herkes kendi evcil hayvanını koyabilsin, Hanım ve Refik yalnızca örnek. Rehber: `rehber/`.

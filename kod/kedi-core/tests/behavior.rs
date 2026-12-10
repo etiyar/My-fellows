@@ -528,7 +528,7 @@ fn requested_action_wakes_sleeper_and_skips_front_sit() {
 }
 
 fn only(actions: &[&str]) -> CatSettings {
-    let mut cs = CatSettings::for_cat("refik");
+    let mut cs = CatSettings::for_profile(Profile::EnerjikDeli);
     for a in ["walk", "run", "stretch", "yawn", "roll", "sleep"] {
         cs.actions.set(a, actions.contains(&a));
     }
@@ -578,7 +578,7 @@ fn requested_action_ignores_the_off_switch() {
 #[test]
 fn sleep_switch_off_means_no_sleep() {
     let mut c = sleepy_cat(3);
-    let mut cs = CatSettings::for_cat("hanim");
+    let mut cs = CatSettings::for_profile(Profile::SakinNazli);
     cs.actions.set("sleep", false);
     c.apply_settings(&cs);
     let seen = seen_clips(&mut c, 40_000);
@@ -590,7 +590,7 @@ fn profile_changes_how_far_the_cat_wanders() {
     let travelled = |p: Profile| {
         let params = Params::from_temperament(&Temperament::dengeli());
         let mut c = Cat::new("t", pack_with(&ALL), params, Rng::new(9), 450.0);
-        let mut cs = CatSettings::for_cat("refik");
+        let mut cs = CatSettings::for_profile(Profile::EnerjikDeli);
         cs.set_profile(p);
         c.apply_settings(&cs);
         let mut total = 0.0f32;
@@ -982,7 +982,7 @@ fn awake_cat_can_walk_past_a_sleeping_one() {
 }
 
 fn tuned_cat(seed: u64, set: &[(usize, u8)]) -> Cat {
-    let mut cs = CatSettings::for_cat("x");
+    let mut cs = CatSettings::default();
     cs.actions = only(&[]).actions;
     for &(i, v) in set {
         cs.set_trait(i, v);
@@ -1303,4 +1303,36 @@ fn ball_hit_clip_is_preferred_over_the_air_swat() {
     }
     assert!(hit > 0 && kicks > 0, "ballhit {hit}, kicks {kicks}");
     assert_eq!(swat, 0, "havaya vuran klip seçilmemeli");
+}
+
+// Kendi hayvanını ekleyen biri hemen tüm klipleri üretemez: eksik klipli paket çökmemeli,
+// yalnızca elindeki klipleri oynamalı.
+fn runs_with_only(names: &[&str]) {
+    for profile in Profile::PRESETS {
+        for seed in 1..=4u64 {
+            let params = Params::from_temperament(&profile.preset().unwrap());
+            let mut c = Cat::new("yeni", pack_with(names), params, Rng::new(seed), 300.0);
+            c.set_mouse_play(Frequency::Often);
+            c.set_ball_play(Frequency::Often);
+            let seen = seen_clips(&mut c, 30_000);
+            for s in &seen {
+                assert!(names.contains(&s.as_str()), "pakette olmayan klip oynandı: {s} ({names:?})");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_pet_with_only_a_sitting_clip_just_sits() {
+    runs_with_only(&["sit_breath"]);
+}
+
+#[test]
+fn a_pet_with_only_sitting_and_walking_clips_works() {
+    runs_with_only(&["sit_breath", "walk_right", "walk_left"]);
+}
+
+#[test]
+fn a_pet_with_the_basic_idle_set_works() {
+    runs_with_only(&ALL);
 }

@@ -110,6 +110,7 @@ pub struct Panel {
     ball: Frequency,
     autostart: bool,
     cats: Vec<CatState>,
+    icons: Vec<crate::pet::IconStyle>,
     widgets: Vec<Widget>,
     texts: Vec<Text>,
     cards: Vec<(i32, i32, i32, i32, usize)>,
@@ -130,6 +131,7 @@ impl Panel {
             ball: settings.ball_play,
             autostart,
             cats: Vec::new(),
+            icons: Vec::new(),
             widgets: Vec::new(),
             texts: Vec::new(),
             cards: Vec::new(),
@@ -151,6 +153,12 @@ impl Panel {
         p.layout();
         p.sync(settings, autostart);
         p
+    }
+
+    /// Her hayvanın kafa simgesinin renkleri (sırası `cat_keys` ile aynı). Verilmeyenler nötr çizilir.
+    pub fn set_icons(&mut self, icons: &[crate::pet::IconStyle]) {
+        self.icons = icons.to_vec();
+        self.dirty = true;
     }
 
     /// Sanal piksel olarak panelin boyutu.
@@ -474,16 +482,15 @@ impl Panel {
             "..ObbbbbO..",
             "...OOOOO...",
         ];
-        let (body, mark): (Rgb, Rgb) = if key == "hanim" {
-            ((252, 248, 240), (112, 86, 72))
-        } else {
-            ((150, 146, 142), (66, 64, 68))
-        };
-        let marks: &[(i32, i32)] = if key == "hanim" {
-            &[(2, 2), (3, 2), (2, 3), (3, 3)]
-        } else {
-            &[(4, 2), (6, 2), (5, 3), (4, 3), (6, 3)]
-        };
+        let style = self
+            .cats
+            .iter()
+            .position(|c| c.key == key)
+            .and_then(|i| self.icons.get(i))
+            .cloned()
+            .unwrap_or_default();
+        let (body, mark) = (style.body, style.mark);
+        let marks: &[(i32, i32)] = &style.marks;
         for (r, row) in ROWS.iter().enumerate() {
             for (c, ch) in row.chars().enumerate() {
                 let col = match ch {

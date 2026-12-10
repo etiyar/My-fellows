@@ -182,8 +182,14 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
     }
 }
 
-/// Pencereyi gizli olarak oluşturur. `cat_keys`: "hanim", `cat_names`: "Hanım".
-pub fn create(settings: &Settings, cat_keys: &[String], cat_names: &[String], autostart_on: bool) -> HWND {
+/// Pencereyi gizli olarak oluşturur. `cat_keys`: klasör adları, `cat_names`: gösterilen adlar, `cat_icons`: simge renkleri.
+pub fn create(
+    settings: &Settings,
+    cat_keys: &[String],
+    cat_names: &[String],
+    cat_icons: &[kedi_core::pet::IconStyle],
+    autostart_on: bool,
+) -> HWND {
     unsafe {
         let hinst = GetModuleHandleW(null());
         let class = wide("KediMasaustuAyarlar");
@@ -194,7 +200,8 @@ pub fn create(settings: &Settings, cat_keys: &[String], cat_names: &[String], au
         wc.hCursor = LoadCursorW(0, IDC_ARROW);
         RegisterClassW(&wc);
 
-        let panel = Panel::new(settings, cat_keys, cat_names, autostart_on);
+        let mut panel = Panel::new(settings, cat_keys, cat_names, autostart_on);
+        panel.set_icons(cat_icons);
         let (vw, vh) = panel.size();
         let dpi = (GetDpiForSystem() as i32).max(96);
         let sx = GetSystemMetrics(SM_CXSCREEN);

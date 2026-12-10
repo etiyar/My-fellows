@@ -8,7 +8,7 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).parent))
 import paketle  # noqa: E402
 
-KEDILER = ("hanim", "refik")
+KEDILER = tuple(paketle.kediler())
 
 
 def test_zemin_hizi_synthetic():
@@ -44,3 +44,88 @@ def test_frame_count_matches_width(kedi):
 def test_all_clips_present(kedi):
     _, clips = runtime(kedi)
     assert set(clips) == set(paketle.KLIPLER)
+
+
+def sahte_sheet(yol, w, h):
+    Image.new("RGBA", (w, h), (200, 100, 50, 255)).save(yol)
+
+
+def test_unknown_pet_is_packaged_with_generic_defaults(tmp_path, monkeypatch):
+    onayli, kediler = tmp_path / "onayli", tmp_path / "kediler"
+    onayli.mkdir()
+    monkeypatch.setattr(paketle, "ONAYLI", onayli)
+    monkeypatch.setattr(paketle, "KEDILER", kediler)
+    sahte_sheet(onayli / "pamuk_oturma_nefes_sheet.png", 192, 96)  # 2 kare 96x96
+    sahte_sheet(onayli / "pamuk_yurume_sag_sheet.png", 768, 96)  # 8 kare
+    sahte_sheet(onayli / "pamuk_pati_vurma_sag_sheet.png", 768, 128)  # swat: 96x128 varsayilan
+    assert paketle.kediler() == ["pamuk"]
+    rapor = []
+    paketle.paketle("pamuk", rapor)
+    hedef = kediler / "pamuk" / "paketler" / "temel"
+    clips = json.loads((hedef / "runtime.json").read_text(encoding="utf-8"))["clips"]
+    assert set(clips) == {"sit_breath", "walk_right", "swat_right"}
+    assert (clips["sit_breath"]["frame_w"], clips["sit_breath"]["frame_h"]) == (96, 96)
+    assert clips["sit_breath"]["ground_y"] == 94
+    assert clips["swat_right"]["ground_y"] == 126
+    assert clips["walk_right"]["frame_count"] == 8
+    bilgi = json.loads((kediler / "pamuk" / "kedi.json").read_text(encoding="utf-8"))
+    assert bilgi == {"name": "Pamuk"}
+    assert any("EKSIK" in r for r in rapor)  # eksik klipler raporlanir, hata vermez
+
+
+def test_pet_json_overrides_canvas_run_speed_and_info(tmp_path, monkeypatch):
+    onayli, kediler = tmp_path / "onayli", tmp_path / "kediler"
+    onayli.mkdir()
+    monkeypatch.setattr(paketle, "ONAYLI", onayli)
+    monkeypatch.setattr(paketle, "KEDILER", kediler)
+    (onayli / "tavsan.pet.json").write_text(json.dumps({
+        "name": "Tavşan", "profile": "tembel",
+        "icon": {"body": [1, 2, 3], "mark": [4, 5, 6], "marks": [[1, 1]]},
+        "run": {"speed": 150.0, "frame_ms": 60},
+        "canvas": {"sit": [64, 64], "run": [[80, 80], [96, 96]]},
+    }), encoding="utf-8")
+    sahte_sheet(onayli / "tavsan_oturma_nefes_sheet.png", 128, 64)  # sit -> 64x64, 2 kare
+    sahte_sheet(onayli / "tavsan_kosma_sag_sheet.png", 480, 96)  # run -> 96 yuksek secenek, 96 genis, 5 kare
+    paketle.paketle("tavsan", [])
+    hedef = kediler / "tavsan" / "paketler" / "temel"
+    clips = json.loads((hedef / "runtime.json").read_text(encoding="utf-8"))["clips"]
+    assert (clips["sit_breath"]["frame_w"], clips["sit_breath"]["frame_h"]) == (64, 64)
+    assert clips["run_right"]["frame_h"] == 96 and clips["run_right"]["frame_w"] == 96
+    assert clips["run_right"]["frame_ms"] == 60
+    assert clips["run_right"]["ground_speed_px_s"] == 150.0
+    bilgi = json.loads((kediler / "tavsan" / "kedi.json").read_text(encoding="utf-8"))
+    assert bilgi["name"] == "Tavşan" and bilgi["profile"] == "tembel"
+    assert bilgi["icon"]["marks"] == [[1, 1]]
+
+
+def test_sheet_cikar_extracts_pixel_frames_and_places_them_on_the_ground(tmp_path, monkeypatch):
+    import numpy as np
+    import sheet_cikar
+
+    monkeypatch.setattr(sheet_cikar, "ONAYLI", tmp_path / "onayli")
+    monkeypatch.setattr(sheet_cikar, "TASLAK", tmp_path / "taslak")
+    # 3 kare, her biri 12x10 "piksel", buyutme 7: macenta zemin ustunde kirmizi dikdortgen, ikincisi 3 piksel havada
+    P, n, fw, fh = 7, 3, 20, 16
+    sayfa = np.zeros((fh * P, fw * P * n, 3), np.uint8)
+    sayfa[:] = (255, 0, 255)
+    rng = np.random.default_rng(1)
+    for i, kal in enumerate((0, 3, 0)):
+        for y in range(10):
+            for x in range(12):
+                renk = (180 + int(rng.integers(0, 3)) * 20, 60 + (x * 11) % 120, 40 + (y * 17) % 120)
+                x0, y0 = (i * fw + 4 + x) * P, (4 + y - kal) * P
+                sayfa[y0:y0 + P, x0:x0 + P] = renk
+    yol = tmp_path / "sayfa.png"
+    Image.fromarray(sayfa).save(yol)
+    kareler, altlar, periyot = sheet_cikar.kareleri_cikar(str(yol), n, 5, 9)
+    assert abs(periyot - P) < 0.1
+    assert all(k.shape[:2] == (10, 12) for k in kareler)
+    cv = sheet_cikar.tuvale_oturt(kareler, altlar, 32, 24, havada=True)
+    alt = [int(np.where(c[..., 3] > 0)[0].max()) for c in cv]
+    assert alt[0] == alt[2] == 22 and alt[1] == 19  # zemin = H-2; ortadaki kare 3 piksel havada
+    zeminde = sheet_cikar.tuvale_oturt(kareler, altlar, 32, 24, havada=False)
+    assert all(int(np.where(c[..., 3] > 0)[0].max()) == 22 for c in zeminde)
+    cikti = sheet_cikar.yaz(zeminde, "deneme", "yurume", 100)
+    assert Image.open(cikti[0]).size == (32 * 3, 24) and Image.open(cikti[1]).size == (32 * 3, 24)
+    tek = sheet_cikar.yaz(zeminde, "deneme", "oturma_nefes", 100, tek_yon=True)
+    assert tek[0].name == "deneme_oturma_nefes_sheet.png" and Image.open(tek[0]).size == (32 * 3, 24)

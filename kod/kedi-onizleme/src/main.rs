@@ -1,7 +1,8 @@
-//! Başsız önizleme: iki kediyi simüle eder, kareleri PNG olarak yazar.
+//! Başsız önizleme: kediler klasöründeki tüm hayvanları simüle eder, kareleri PNG olarak yazar.
 //! Kullanım: kedi-onizleme <kediler_klasoru> <cikis_klasoru> [saniye] [olcek]
 use kedi_core::behavior::Cat;
 use kedi_core::pack::Pack;
+use kedi_core::pet::{seed_for, start_fraction, PetInfo};
 use kedi_core::rng::Rng;
 use kedi_core::scene::render;
 use kedi_core::temperament::{Params, Temperament};
@@ -20,21 +21,24 @@ fn main() {
     let scale: u32 = args.get(4).and_then(|s| s.parse().ok()).unwrap_or(2);
     std::fs::create_dir_all(&out).unwrap();
 
+    let pets = PetInfo::discover(&root);
+    if pets.is_empty() {
+        eprintln!("{} içinde hayvan paketi yok", root.display());
+        std::process::exit(1);
+    }
     let mut cats = Vec::new();
-    for (name, temp, seed, x) in [
-        ("hanim", Temperament::sakin_nazli(), 11u64, 120.0f32),
-        ("refik", Temperament::enerjik_deli(), 23u64, 330.0f32),
-    ] {
-        let (pack, warns) = Pack::load(&root.join(name).join("paketler").join("temel"));
+    for (i, pet) in pets.iter().enumerate() {
+        let temp = pet.profile.preset().unwrap_or_else(Temperament::dengeli);
+        let (pack, warns) = Pack::load(&root.join(&pet.key).join("paketler").join("temel"));
         for w in warns {
-            eprintln!("[{name}] {w}");
+            eprintln!("[{}] {w}", pet.key);
         }
         cats.push(Cat::new(
-            name,
+            &pet.key,
             Arc::new(pack),
             Params::from_temperament(&temp),
-            Rng::new(seed),
-            x,
+            Rng::new(seed_for(i)),
+            480.0 * start_fraction(i),
         ));
     }
     let (w_game, h_game) = (480u32, 120u32);

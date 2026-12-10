@@ -1,0 +1,13 @@
+{
+  "name": "Pamuk",
+  "profile": "dengeli",
+  "icon": {
+    "body": [240, 230, 215],
+    "mark": [120, 90, 70],
+    "marks": [[2, 2], [3, 2], [2, 3]]
+  },
+  "run": { "speed": 110.0, "frame_ms": 85 },
+  "canvas": {
+    "walk": [96, 96]
+  }
+}

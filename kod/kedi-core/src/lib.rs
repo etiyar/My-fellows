@@ -6,6 +6,7 @@ pub mod font;
 pub mod layout;
 pub mod pack;
 pub mod panel;
+pub mod pet;
 pub mod rng;
 pub mod scene;
 pub mod settings;

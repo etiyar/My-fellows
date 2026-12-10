@@ -6,6 +6,7 @@ use kedi_core::ball::{self, Ball};
 use kedi_core::behavior::{Cat, CursorInfo};
 use kedi_core::layout::{overlay_height, HoverTimer};
 use kedi_core::pack::Pack;
+use kedi_core::pet::{seed_for, start_fraction, PetInfo};
 use kedi_core::rng::Rng;
 use kedi_core::scene::{hit_test, render};
 use kedi_core::settings::{Frequency, Settings};
@@ -64,7 +65,7 @@ fn find_packs_root() -> Option<PathBuf> {
         dir.join("..").join("..").join("..").join("kediler"),
         dir.join("..").join("kediler"),
     ] {
-        if cand.join("hanim").exists() || cand.join("refik").exists() {
+        if !PetInfo::discover(&cand).is_empty() {
             return Some(cand);
         }
     }
@@ -112,10 +113,18 @@ pub fn run() {
     if let Some(w) = settings_warn {
         log(&w);
     }
+    // Hayvanlar `kediler` klasöründen bulunur: her alt klasör bir hayvandır.
+    let pets = PetInfo::discover(&root);
+    if pets.is_empty() {
+        log("kediler klasöründe hiç hayvan paketi yok");
+    }
+    settings.ensure_pets(&pets);
     let mut cats: Vec<Cat> = Vec::new();
     let mut tray_icon_src: Option<(Vec<u8>, u32, u32)> = None;
     let mut max_h = 64u32;
-    for (name, seed, frac) in [("hanim", 11u64, 0.30f32), ("refik", 23u64, 0.62f32)] {
+    for (i, pet) in pets.iter().enumerate() {
+        let name = pet.key.as_str();
+        let (seed, frac) = (seed_for(i), start_fraction(i));
         let cs = settings.cat(name);
         let (pack, warns) = Pack::load(&root.join(name).join("paketler").join("temel"));
         for w in warns {
@@ -152,7 +161,7 @@ pub fn run() {
     let mut scale = settings.scale;
     let mut lay = compute_layout(scale, max_h);
     for (i, c) in cats.iter_mut().enumerate() {
-        c.x = lay.game_w * if i == 0 { 0.30 } else { 0.62 };
+        c.x = lay.game_w * start_fraction(i);
     }
     let hwnd = window::create_overlay(lay.w, lay.h, lay.x, lay.y);
     if hwnd == 0 {
@@ -169,16 +178,10 @@ pub fn run() {
     let mut ball_hittable = false;
 
     let (icon_rgba, iw, ih) = tray_icon_src.unwrap_or((vec![255; 16 * 16 * 4], 16, 16));
-    let cat_names: Vec<String> = cats
-        .iter()
-        .map(|c| match c.name.as_str() {
-            "hanim" => "Hanım".to_string(),
-            "refik" => "Refik".to_string(),
-            other => other.to_string(),
-        })
-        .collect();
-    let cat_keys: Vec<String> = cats.iter().map(|c| c.name.clone()).collect();
-    let settings_hwnd = settings_win::create(&settings, &cat_keys, &cat_names, autostart::is_enabled());
+    let cat_names: Vec<String> = pets.iter().map(|p| p.name.clone()).collect();
+    let cat_keys: Vec<String> = pets.iter().map(|p| p.key.clone()).collect();
+    let cat_icons: Vec<_> = pets.iter().map(|p| p.icon.clone()).collect();
+    let settings_hwnd = settings_win::create(&settings, &cat_keys, &cat_names, &cat_icons, autostart::is_enabled());
     let tray = match Tray::new(icon_rgba, iw, ih, &cat_names) {
         Ok(t) => Some(t),
         Err(e) => {

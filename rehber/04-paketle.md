@@ -1,0 +1,36 @@
+# Chapter 4: Packaging
+
+`uretim/onayli/` holds the approved sheets. `python3 kod/araclar/paketle.py` turns them into `kediler/<key>/paketler/temel/` with a `runtime.json` the engine reads.
+
+## The pet file
+
+Create `uretim/onayli/pamuk.pet.json`. Start from [`sablon/pet.json`](sablon/pet.json).
+
+```json
+{
+  "name": "Pamuk",
+  "profile": "dengeli",
+  "icon": { "body": [240, 230, 215], "mark": [120, 90, 70], "marks": [[2, 2], [3, 2]] },
+  "run": { "speed": 110.0, "frame_ms": 85 },
+  "canvas": { "walk": [96, 96] }
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `name` | shown in the settings panel |
+| `profile` | starting temperament: `sakin_nazli` (calm and gentle), `dengeli` (balanced), `enerjik_deli` (wild and lively), `tembel` (lazy), `hareketli` (active). The user can change it later. |
+| `icon` | colours of the little head icon in the panel. `marks` are `[x, y]` pixels of a second colour on an 11x8 grid. |
+| `run` | running speed in pixels per second and milliseconds per frame |
+| `canvas` | optional frame size per clip name (`walk`, `sit`, `run`, ...). Everything left out uses the defaults of Chapter 3. |
+
+Every field is optional. A pet with no pet file still works, with a neutral grey icon and the balanced temperament.
+
+## Run it
+
+```
+python3 kod/araclar/paketle.py
+python3 -m pytest -q kod/araclar
+```
+
+The first writes the packs. The second checks the packaging tool itself. A new folder `kediler/pamuk/` with `kedi.json` and `paketler/temel/runtime.json` is the result.

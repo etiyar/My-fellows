@@ -129,18 +129,13 @@ pub struct CatSettings {
 
 impl Default for CatSettings {
     fn default() -> Self {
-        CatSettings::for_cat("")
+        CatSettings::for_profile(Profile::Dengeli)
     }
 }
 
 impl CatSettings {
-    /// Kedinin adına göre varsayılan: Hanım sakin nazlı, diğerleri enerjik deli.
-    pub fn for_cat(name: &str) -> CatSettings {
-        let profile = if name == "hanim" {
-            Profile::SakinNazli
-        } else {
-            Profile::EnerjikDeli
-        };
+    /// Verilen başlangıç profiliyle varsayılan ayarlar (profil hayvanın `kedi.json` dosyasından gelir).
+    pub fn for_profile(profile: Profile) -> CatSettings {
         CatSettings {
             profile,
             temperament: profile.preset().unwrap_or_else(Temperament::dengeli),
@@ -184,7 +179,7 @@ pub struct Settings {
     pub mouse_play: Frequency,
     /// Oyun topu: kapalıysa top hiç çıkmaz; diğerleri kedilerin topla oynama sıklığı.
     pub ball_play: Frequency,
-    /// Kedi adı ("hanim", "refik") ile ayarları.
+    /// Hayvan anahtarı (klasör adı) ile ayarları.
     pub cats: BTreeMap<String, CatSettings>,
     /// Ileride: bakım ve aksesuar envanteri.
     pub inventory: Vec<String>,
@@ -192,16 +187,12 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        let mut cats = BTreeMap::new();
-        for n in ["hanim", "refik"] {
-            cats.insert(n.to_string(), CatSettings::for_cat(n));
-        }
         Settings {
             version: VERSION,
             scale: 3,
             mouse_play: Frequency::Rare,
             ball_play: Frequency::Off,
-            cats,
+            cats: BTreeMap::new(),
             inventory: Vec::new(),
         }
     }
@@ -212,7 +203,7 @@ impl Settings {
     pub fn cat_mut(&mut self, name: &str) -> &mut CatSettings {
         self.cats
             .entry(name.to_string())
-            .or_insert_with(|| CatSettings::for_cat(name))
+            .or_default()
     }
 
     /// Kedinin ayarlarının kopyası (yoksa varsayılan).
@@ -220,7 +211,16 @@ impl Settings {
         self.cats
             .get(name)
             .cloned()
-            .unwrap_or_else(|| CatSettings::for_cat(name))
+            .unwrap_or_default()
+    }
+
+    /// Ayar dosyasında olmayan hayvanları kendi başlangıç profilleriyle ekler; var olanlara dokunmaz.
+    pub fn ensure_pets(&mut self, pets: &[crate::pet::PetInfo]) {
+        for p in pets {
+            self.cats
+                .entry(p.key.clone())
+                .or_insert_with(|| CatSettings::for_profile(p.profile));
+        }
     }
 
     /// Geçersiz değerleri düzeltir.
