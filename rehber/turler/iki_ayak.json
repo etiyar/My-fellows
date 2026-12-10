@@ -1,0 +1,59 @@
+{
+  "tur": "iki_ayak",
+  "baslik": "İki ayaklı (kişi)",
+  "not": "Denenmedi. Yüz ve kıyafet tutarlılığı için her klipte kimlik satırını aynen kullan. Kendi fotoğrafını bir bulut servisine yüklediğini unutma (rehber/07-gizlilik.md).",
+  "klipler": [
+    {
+      "ad": "oturma_nefes",
+      "kare": 2,
+      "tuval": [
+        96,
+        96
+      ],
+      "yonlu": false,
+      "zorunlu": true,
+      "havada": false,
+      "ms": 500,
+      "hareket": "Sitting on the ground or on a small stool, facing the viewer. Frame 1 and frame 2 differ only by a tiny chest rise, one pixel at most."
+    },
+    {
+      "ad": "yurume",
+      "kare": 8,
+      "tuval": [
+        96,
+        96
+      ],
+      "yonlu": true,
+      "zorunlu": true,
+      "havada": false,
+      "ms": 110,
+      "hareket": "Side view walk cycle in place, facing right. Standard 8 frame contact, down, passing, up pattern. Arms swing opposite to the legs. Body stays in place, feet slide."
+    },
+    {
+      "ad": "esneme",
+      "kare": 8,
+      "tuval": [
+        96,
+        96
+      ],
+      "yonlu": true,
+      "zorunlu": false,
+      "havada": false,
+      "ms": 300,
+      "hareket": "Standing, side view, facing right. Arms rise overhead in a big stretch with a yawn, then come back down. First and last frame are the standing pose."
+    },
+    {
+      "ad": "gerinme",
+      "kare": 8,
+      "tuval": [
+        96,
+        96
+      ],
+      "yonlu": true,
+      "zorunlu": false,
+      "havada": false,
+      "ms": 300,
+      "hareket": "Standing, side view, facing right. Both arms rise overhead in a big stretch, then come back down. First and last frame are the standing pose."
+    }
+  ]
+}

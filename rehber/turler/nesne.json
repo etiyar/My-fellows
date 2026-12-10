@@ -1,0 +1,33 @@
+{
+  "tur": "nesne",
+  "baslik": "Nesne (bitki, oyuncak, eşya...)",
+  "not": "Tek klip yeter. Nesne yerinde durur, nefes alır gibi hafifçe kıpırdar. İstersen yürüme klibi ekleyip zıplayarak gezen bir nesne yapabilirsin.",
+  "klipler": [
+    {
+      "ad": "oturma_nefes",
+      "kare": 2,
+      "tuval": [
+        96,
+        96
+      ],
+      "yonlu": false,
+      "zorunlu": true,
+      "havada": false,
+      "ms": 500,
+      "hareket": "The object stands still. Frame 1 and frame 2 differ only by a tiny motion that suggests life (a gentle sway or a one pixel squash and stretch). Everything else identical."
+    },
+    {
+      "ad": "yurume",
+      "kare": 6,
+      "tuval": [
+        96,
+        96
+      ],
+      "yonlu": true,
+      "zorunlu": false,
+      "havada": false,
+      "ms": 120,
+      "hareket": "Side view, facing right. The object hops or waddles in place with a simple repeating motion. Same ground line in every frame. Body stays in place."
+    }
+  ]
+}

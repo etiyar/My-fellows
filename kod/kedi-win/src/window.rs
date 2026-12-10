@@ -221,3 +221,13 @@ pub fn pump() -> bool {
     }
     true
 }
+
+/// Bir klasörü Windows Gezgini'nde açar (karakter ekleme için `karakterler`).
+pub fn open_folder(path: &std::path::Path) {
+    use windows_sys::Win32::UI::Shell::ShellExecuteW;
+    let verb = wide("open");
+    let target = wide(&path.to_string_lossy());
+    unsafe {
+        ShellExecuteW(0, verb.as_ptr(), target.as_ptr(), null(), null(), SW_SHOWNORMAL as i32);
+    }
+}

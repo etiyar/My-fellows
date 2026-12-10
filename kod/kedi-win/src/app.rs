@@ -54,6 +54,14 @@ fn save_settings(s: &Settings, path: &std::path::Path) {
     }
 }
 
+/// `.karakter` dosyalarının atıldığı klasör: exe yanında `karakterler`.
+fn characters_dir() -> PathBuf {
+    std::env::current_exe()
+        .ok()
+        .map(|e| e.with_file_name("karakterler"))
+        .unwrap_or_else(|| PathBuf::from("karakterler"))
+}
+
 fn find_packs_root() -> Option<PathBuf> {
     if let Some(a) = std::env::args().nth(1) {
         return Some(PathBuf::from(a));
@@ -112,6 +120,16 @@ pub fn run() {
     let (mut settings, settings_warn) = Settings::load(&settings_path);
     if let Some(w) = settings_warn {
         log(&w);
+    }
+    // Yeni `.karakter` dosyaları varsa önce kur.
+    for r in kedi_core::karakter::import_dir(&characters_dir(), &root) {
+        match r.status {
+            kedi_core::karakter::ImportStatus::Imported => log(&format!("karakter kuruldu: {}", r.key)),
+            kedi_core::karakter::ImportStatus::AlreadyInstalled => {}
+            kedi_core::karakter::ImportStatus::Rejected(why) => {
+                log(&format!("karakter kurulamadı ({}): {why}", r.file.display()))
+            }
+        }
     }
     // Hayvanlar `kediler` klasöründen bulunur: her alt klasör bir hayvandır.
     let pets = PetInfo::discover(&root);
@@ -212,6 +230,8 @@ pub fn run() {
     let mut hittable = false;
     let mut last = Instant::now();
     let mut last_top = Instant::now();
+    // Son çizilen sahnenin özeti: değişmediyse çizim ve ekrana verme atlanır.
+    let mut last_key: Option<u64> = None;
     let mut last_watch = Instant::now()
         .checked_sub(Duration::from_secs(10))
         .unwrap_or_else(Instant::now);
@@ -330,11 +350,19 @@ pub fn run() {
                     save_settings(&settings, &settings_path);
                 }
                 SettingsEvent::Autostart(on) => autostart::set_enabled(on),
+                SettingsEvent::AddCharacter => {
+                    // `.karakter` dosyaları exe yanındaki `karakterler` klasörüne atılır; uygulama
+                    // bir sonraki açılışta onları kurar.
+                    let dir = characters_dir();
+                    let _ = std::fs::create_dir_all(&dir);
+                    window::open_folder(&dir);
+                }
             }
         }
         if window::LAYOUT_DIRTY.swap(false, Ordering::Relaxed) {
             lay = compute_layout(scale, max_h);
             window::place(hwnd, lay.x, lay.y, lay.w, lay.h);
+            last_key = None;
         }
 
         // Tam ekran ve kilit: yarım saniyede bir bakılır, askıdayken çizim durur.
@@ -353,6 +381,7 @@ pub fn run() {
                 hittable = false;
                 window::set_hittable(hwnd, false);
             }
+            last_key = None; // tekrar görünürken sahne baştan verilsin
             std::thread::sleep(Duration::from_millis(if suspended { 400 } else { 100 }));
             last = Instant::now();
             continue;
@@ -495,8 +524,12 @@ pub fn run() {
             }
         }
         let pet = hover.update(dt, hit.is_some(), PET_HOLD_MS);
-        let buf = render(&refs, lay.w as u32, lay.h as u32, scale, ground);
-        window::present(hwnd, &buf, lay.w, lay.h);
+        let key = kedi_core::scene::render_key(&refs, lay.w as u32, lay.h as u32, scale, ground);
+        if last_key != Some(key) {
+            let buf = render(&refs, lay.w as u32, lay.h as u32, scale, ground);
+            window::present(hwnd, &buf, lay.w, lay.h);
+            last_key = Some(key);
+        }
         if pet {
             if let Some(i) = hit {
                 cats[i].pet();

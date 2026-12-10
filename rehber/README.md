@@ -17,6 +17,8 @@ If you work with an AI assistant, point it at [`SKILL.md`](../SKILL.md) in the r
 
 Add more clips later, one at a time. The engine plays only the clips a pet has, so a pet with just sitting and walking already works. [What each clip is used for](06-klip-listesi.md)
 
+**Shortcut:** `python3 kod/araclar/karakter_ekle.py yeni "Pamuk" --tur dort_ayak` prepares the pet file and a prompt for every clip, and `isle` processes what you bring back. A finished character can be packed into one `.karakter` file. See [Chapter 8](08-karakter-ekle.md).
+
 ## Things that save time
 
 - The image generator is the unreliable part. Expect two or three tries per clip. Keep the prompts in `uretim/promptlar/` so you can repeat what worked.

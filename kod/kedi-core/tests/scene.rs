@@ -1,7 +1,7 @@
 use kedi_core::behavior::Cat;
 use kedi_core::pack::{Clip, Facing, Pack};
 use kedi_core::rng::Rng;
-use kedi_core::scene::{hit_test, render};
+use kedi_core::scene::{hit_test, render, render_key};
 use kedi_core::temperament::{Params, Temperament};
 use std::sync::Arc;
 
@@ -105,4 +105,23 @@ fn inactive_cat_is_neither_drawn_nor_hit() {
     let off = render(&[&c], 60, 60, 3, 40);
     assert!(off.iter().all(|&b| b == 0), "kapali hayvan cizilmez");
     assert_eq!(hit_test(&[&c], 3, 40, 10, 29), None);
+}
+
+#[test]
+fn render_key_is_stable_until_the_picture_changes() {
+    let mut c = cat_with(one_pixel_clip(8, 8, 6, 3, 2, [200, 100, 50]), 4.0, 1);
+    let k0 = render_key(&[&c], 60, 60, 3, 40);
+    assert_eq!(k0, render_key(&[&c], 60, 60, 3, 40));
+    // ölçek, tuval ya da zemin değişince değişir
+    assert_ne!(k0, render_key(&[&c], 60, 60, 4, 40));
+    assert_ne!(k0, render_key(&[&c], 61, 60, 3, 40));
+    assert_ne!(k0, render_key(&[&c], 60, 60, 3, 41));
+    // kedi kayınca değişir
+    c.x += 5.0;
+    assert_ne!(k0, render_key(&[&c], 60, 60, 3, 40));
+    // kapalı kedi sahnede yoksa anahtar boş sahneyle aynıdır
+    let mut cs = kedi_core::settings::CatSettings::for_profile(kedi_core::settings::Profile::Dengeli);
+    cs.enabled = false;
+    c.apply_settings(&cs);
+    assert_eq!(render_key(&[&c], 60, 60, 3, 40), render_key(&[], 60, 60, 3, 40));
 }

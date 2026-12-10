@@ -1,0 +1,36 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  release:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: kod
+      - name: Derle
+        working-directory: kod
+        run: cargo build --release -p kedi-win
+      - name: Paketle
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path KediMasaustu | Out-Null
+          Copy-Item kod/target/release/kedi-win.exe KediMasaustu/KediMasaustu.exe
+          Copy-Item kediler KediMasaustu/kediler -Recurse
+          Copy-Item README.md KediMasaustu/
+          Copy-Item LICENSE KediMasaustu/
+          Compress-Archive -Path KediMasaustu -DestinationPath "KediMasaustu-${{ github.ref_name }}-windows.zip"
+      - name: Surum olustur
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${{ github.ref_name }}" "KediMasaustu-${{ github.ref_name }}-windows.zip" --title "Kedi Masaustu ${{ github.ref_name }}" --generate-notes

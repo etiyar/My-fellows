@@ -1,0 +1,137 @@
+{
+  "tur": "dort_ayak",
+  "baslik": "Dört ayaklı (kedi, köpek, tavşan...)",
+  "not": "Kedi klipleri Hanım ve Refik ile denendi. Diğer dört ayaklılar için hareket cümlelerini hayvana göre düzelt.",
+  "klipler": [
+    {
+      "ad": "oturma_nefes",
+      "kare": 2,
+      "tuval": [
+        96,
+        96
+      ],
+      "yonlu": false,
+      "zorunlu": true,
+      "havada": false,
+      "ms": 500,
+      "hareket": "Sitting upright, facing the viewer or slightly sideways. Frame 1 and frame 2 differ only by a tiny chest and shoulder rise, one pixel at most. Tail resting. Everything else identical."
+    },
+    {
+      "ad": "yurume",
+      "kare": 8,
+      "tuval": [
+        96,
+        96
+      ],
+      "yonlu": true,
+      "zorunlu": true,
+      "havada": false,
+      "ms": 110,
+      "hareket": "Side view walk cycle in place, facing right. Leg order: far back leg, far front leg, near back leg, near front leg. At least 3 paws on the ground in every frame. Frame 8 leads back into frame 1. Back stays level, head low, tail sways slowly. Body stays in place, paws slide."
+    },
+    {
+      "ad": "oturma_goz_kirpma",
+      "kare": 3,
+      "tuval": [
+        96,
+        96
+      ],
+      "yonlu": false,
+      "zorunlu": false,
+      "havada": false,
+      "ms": 150,
+      "hareket": "Same sitting pose as the sitting clip. Frame 1 eyes open, frame 2 eyes half closed, frame 3 eyes closed. Nothing else moves."
+    },
+    {
+      "ad": "kosma",
+      "kare": 6,
+      "tuval": [
+        112,
+        96
+      ],
+      "yonlu": true,
+      "zorunlu": false,
+      "havada": false,
+      "ms": 80,
+      "hareket": "Side view run cycle in place, facing right: gallop with a stretched body in the middle frames and a gathered body in the first and last. Body stays in place."
+    },
+    {
+      "ad": "gerinme",
+      "kare": 8,
+      "tuval": [
+        96,
+        96
+      ],
+      "yonlu": true,
+      "zorunlu": false,
+      "havada": false,
+      "ms": 300,
+      "hareket": "Side view, facing right. The animal stretches: front legs forward and chest low, rear up, then comes back to standing. First and last frame are the standing pose."
+    },
+    {
+      "ad": "esneme",
+      "kare": 8,
+      "tuval": [
+        96,
+        96
+      ],
+      "yonlu": true,
+      "zorunlu": false,
+      "havada": false,
+      "ms": 300,
+      "hareket": "Side view, facing right, standing or sitting. Mouth opens wide in a yawn in the middle frames and closes again. First and last frame are the resting pose."
+    },
+    {
+      "ad": "yuvarlanma",
+      "kare": 14,
+      "tuval": [
+        112,
+        88
+      ],
+      "yonlu": true,
+      "zorunlu": false,
+      "havada": false,
+      "ms": 220,
+      "hareket": "Side view, facing right. The animal lies down, rolls on its back with paws up, and returns upright. Body stays in place."
+    },
+    {
+      "ad": "pati_vurma",
+      "kare": 8,
+      "tuval": [
+        96,
+        128
+      ],
+      "yonlu": true,
+      "zorunlu": false,
+      "havada": false,
+      "ms": 130,
+      "hareket": "Side view, facing right. Sits or stands and swats once with a front paw high in the air and back down. Body stays in place."
+    },
+    {
+      "ad": "sinsi_yuruyus",
+      "kare": 8,
+      "tuval": [
+        112,
+        96
+      ],
+      "yonlu": true,
+      "zorunlu": false,
+      "havada": false,
+      "ms": 190,
+      "hareket": "Side view stalking walk, facing right: body very low, head low, slow deliberate steps. At least 3 paws on the ground in every frame. Body stays in place."
+    },
+    {
+      "ad": "atlama",
+      "kare": 8,
+      "tuval": [
+        112,
+        96
+      ],
+      "yonlu": true,
+      "zorunlu": false,
+      "havada": true,
+      "ms": 130,
+      "hareket": "Side view pounce, facing right: crouch, spring, fully airborne in the middle frames, land. Keep the height above the ground between frames."
+    }
+  ]
+}

@@ -40,6 +40,8 @@ pub enum PanelEvent {
     Trait(usize, usize, u8),
     /// (kedi sırası, masaüstünde görünsün mü)
     Enabled(usize, bool),
+    /// "Karakter ekle" düğmesi: kabuk `karakterler` klasörünü açar.
+    AddCharacter,
 }
 
 type Rgb = (u8, u8, u8);
@@ -71,6 +73,8 @@ enum Kind {
     Slider(usize, usize),
     /// Hayvanın masaüstünde görünüp görünmeyeceği.
     Enabled(usize),
+    /// "Karakter ekle" düğmesi.
+    AddCharacter,
 }
 
 #[derive(Clone, Debug)]
@@ -278,7 +282,7 @@ impl Panel {
             let name = self.cats[ci].name.clone();
             self.text(ix + 16, cy + 1, &name, ACCENT_DARK, false);
             cy += 16;
-            self.text(ix, cy + 3, "Karakter", INK_SOFT, false);
+            self.text(ix, cy + 3, "Mizaç", INK_SOFT, false);
             cy += 12;
             // Hazır profiller, sığmayınca alt satıra sarar.
             let (mut px, mut py) = (ix, cy);
@@ -316,6 +320,8 @@ impl Panel {
         let yb = card_y + card_h + 8;
         let w = 13 + text_width("Windows ile başlat");
         self.add(PAD, yb, w, 11, Kind::Autostart, "Windows ile başlat");
+        let bw = Self::chip_w("Karakter ekle");
+        self.add(self.w - PAD - bw, yb - 2, bw, CHIP_H, Kind::AddCharacter, "Karakter ekle");
         self.h = yb + 11 + 8;
         self.buf = vec![0; (self.w * self.h * 4) as usize];
         self.dirty = true;
@@ -332,6 +338,7 @@ impl Panel {
             Kind::Action(c, k) => self.cats[c].actions[k],
             Kind::Autostart => self.autostart,
             Kind::Enabled(c) => self.cats[c].enabled,
+            Kind::AddCharacter => false,
             Kind::Slider(..) => false,
         }
     }
@@ -455,6 +462,7 @@ impl Panel {
                 self.cats[c].enabled = on;
                 out.push(PanelEvent::Enabled(c, on));
             }
+            Kind::AddCharacter => out.push(PanelEvent::AddCharacter),
             Kind::Slider(..) => {}
         }
         out
@@ -642,7 +650,7 @@ impl Panel {
             let pressed = self.pressed == Some(i) && hover;
             let on = self.is_on(&w);
             match w.kind {
-                Kind::ScaleChip(_) | Kind::MouseChip(_) | Kind::BallChip(_) | Kind::ProfileChip(..) => {
+                Kind::ScaleChip(_) | Kind::MouseChip(_) | Kind::BallChip(_) | Kind::ProfileChip(..) | Kind::AddCharacter => {
                     self.draw_chip(&w, on, hover, pressed)
                 }
                 Kind::Action(..) | Kind::Autostart | Kind::Enabled(_) => self.draw_check(&w, on, hover),

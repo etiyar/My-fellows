@@ -16,6 +16,22 @@ fn placement(c: &Cat, scale: u32, ground_px: i32) -> Option<(i32, i32)> {
 }
 
 /// BGRA, önceden çarpılmış alfa, `width * height * 4` bayt.
+/// Sahnenin görüntüsünü belirleyen her şeyin özeti: iki çağrıda aynı çıkarsa `render` aynı
+/// pikselleri üretir, kabuk çizimi ve ekrana vermeyi atlayabilir.
+pub fn render_key(cats: &[&Cat], width: u32, height: u32, scale: u32, ground_px: i32) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    (width, height, scale.max(1), ground_px).hash(&mut h);
+    for i in draw_order(cats) {
+        let c = cats[i];
+        i.hash(&mut h);
+        c.clip_name().hash(&mut h);
+        c.frame_index().hash(&mut h);
+        placement(c, scale.max(1), ground_px).hash(&mut h);
+    }
+    h.finish()
+}
+
 pub fn render(cats: &[&Cat], width: u32, height: u32, scale: u32, ground_px: i32) -> Vec<u8> {
     let mut out = vec![0u8; (width * height * 4) as usize];
     let scale = scale.max(1);

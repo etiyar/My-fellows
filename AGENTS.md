@@ -5,7 +5,7 @@ Short map of the repository. Start with `README.md`, then `SKILL.md` if the task
 - `kod/kedi-core`: platform neutral Rust engine (behaviour, ball physics, settings, panel layout, pet discovery in `pet.rs`). `cargo test -p kedi-core`.
 - `kod/kedi-win`: Windows shell. Cannot be built on Linux; type-check only.
 - `kod/kedi-onizleme`: headless frame renderer, handy to try a pack without the desktop.
-- `kod/araclar`: Python tools. `ikon_uret.py` makes the app icon. `sheet_cikar.py` (generated sheet to frames), `paketle.py` (frames to runtime pack), `dogrula.py` (clip checks), `test_paketle.py` (`python3 -m pytest -q kod/araclar`).
+- `kod/araclar`: Python tools. `ikon_uret.py` makes the app icon. `karakter_ekle.py` is the new-character wizard (`yeni`, `isle`, `disa-aktar`; templates in `rehber/turler/`). `kedi-core/src/karakter.rs` installs `.karakter` files at startup. `sheet_cikar.py` (generated sheet to frames), `paketle.py` (frames to runtime pack), `dogrula.py` (clip checks), `test_paketle.py` (`python3 -m pytest -q kod/araclar`).
 - `uretim/onayli`: approved sheets and `<pet>.pet.json`. `uretim/promptlar`: prompts that made them.
 - `kediler/<pet>`: generated packs. Do not edit by hand, run `paketle.py`.
 - `rehber`: the guide and templates. `docs`: design notes and decisions (`docs/kararlar.md`).

@@ -263,3 +263,11 @@ fn panel_draws_a_pet_thumbnail_in_the_card_and_fades_it_when_the_pet_is_off() {
     off.set_thumbs(&[Some(t), None]);
     assert_eq!(reds(off.render()), 0, "kapali hayvanin onizlemesi soluk");
 }
+
+#[test]
+fn add_character_button_emits_an_event_and_fits_in_the_panel() {
+    let mut p = panel();
+    let (w, h) = p.size();
+    let hit = find_events(&mut p, |e| matches!(e, PanelEvent::AddCharacter)).expect("Karakter ekle düğmesi yok");
+    assert!(hit.0 < w && hit.1 < h);
+}

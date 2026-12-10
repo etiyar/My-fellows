@@ -3,6 +3,7 @@ pub mod anim;
 pub mod ball;
 pub mod behavior;
 pub mod font;
+pub mod karakter;
 pub mod layout;
 pub mod pack;
 pub mod panel;

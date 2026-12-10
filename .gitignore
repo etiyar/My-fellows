@@ -9,3 +9,11 @@ uretim/ham/
 uretim/taslak/
 uretim/reddedilen/
 *.exe
+
+# Yalnızca Hanım ve Refik depoya girer. Sonradan eklenen her hayvan (paketi ve sheet'leri) yerelde kalır.
+kediler/*
+!kediler/hanim/
+!kediler/refik/
+uretim/onayli/*
+!uretim/onayli/hanim*
+!uretim/onayli/refik*

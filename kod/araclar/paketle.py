@@ -143,7 +143,9 @@ def pad_96(img, frame_w):
 def paketle(kedi, rapor):
     meta = meta_oku(kedi)
     kosu = {**VARSAYILAN_KOSU, **meta.get("run", {})}
-    hedef = KEDILER / kedi / "paketler" / "temel"
+    son = KEDILER / kedi / "paketler" / "temel"
+    # Once yan klasore yazilir, bitince yerine tasinir: yarida kalan bir calistirma eski paketi bozmaz.
+    hedef = son.with_name("temel.yeni")
     if hedef.exists():
         shutil.rmtree(hedef)
     (hedef / "sheets").mkdir(parents=True)
@@ -195,6 +197,9 @@ def paketle(kedi, rapor):
         kc = {a: dogrula.kareleri_oku(hedef / k["sheet"], k["frame_w"], k["frame_count"]) for a, k in clips.items()}
         for _, ad, _, msg in dogrula.asimetri_bulgulari(clips, kc):
             rapor.append(f"{kedi}/{ad}: ASIMETRI: {msg}")
+    if son.exists():
+        shutil.rmtree(son)
+    hedef.rename(son)
     (KEDILER / kedi / "kedi.json").write_text(
         json.dumps(bilgi, ensure_ascii=False), encoding="utf-8")
 

@@ -146,3 +146,13 @@ Her hayvanın ayar panelinde "Masaüstünde" şalteri var (`CatSettings.enabled`
 - "Masaüstünde göster" şalteri kartın altında.
 - Başlık çubuğu Windows 11'de panelin renklerine boyanır (DWM). Eski Windows'ta sistem rengi kalır.
 - Uygulama ikonu `kod/araclar/ikon_uret.py` ile 16x16 piksel tasarımdan üretilir (`kod/kedi-win/ikon/`), `build.rs` ile exe'ye gömülür, ayar penceresi ve görev çubuğu aynı ikonu kullanır. Gömme başarısız olursa derleme yine çalışır, ikon varsayılan kalır.
+
+## 10 Aralık 2026: karakter ekleme sistemi
+
+- Terim: arayüzde ve belgelerde "hayvan" yerine **karakter** denir. Ayar panelindeki eski "Karakter" başlığı (mizaç) **"Mizaç"** oldu. Kodda `pet` adı kalır.
+- Tür şablonları `rehber/turler/*.json` (dört ayaklı, iki ayaklı, nesne): klip listesi, kare sayısı, tuval, hareket cümlesi. Yeni tür eklemek yeni bir JSON dosyasıdır. İki ayaklı şablon denenmedi.
+- `kod/araclar/karakter_ekle.py`: `yeni` (pet.json ve klip başına hazır komut), `isle` (ham sheet'ten kare, paket ve denetim), `disa-aktar` (`.karakter`). Sihirbaz görseli kendisi üretmez; üretim hâlâ elle yapılır ve her sheet gözle onaylanır.
+- `.karakter` = zip: `kedi.json`, `paketler/temel/runtime.json`, `paketler/temel/sheets/*.png`. Uygulama `karakterler/` klasöründekileri açılışta `kediler/<anahtar>/` altına kurar. Kurallar: yalnız bu üç dosya türü, sınırlı boyut ve sayı, sahte PNG ve bozuk JSON reddedilir, yol dışına yazılamaz, var olan karakterin üstüne yazılmaz, yarım kurulum kalmaz (önce geçici klasör). Reddedilen dosyanın nedeni günlüğe yazılır. Bilinçli sınır: kurulum yalnız açılışta olur, "Karakter ekle" düğmesi klasörü açar.
+- Çizim atlama: sahne özeti (`scene::render_key`) önceki kareyle aynıysa çizim ve ekrana verme yapılmaz (uyuyan ya da oturan kediler). İmleç yoklaması ve oyun mantığı her karede çalışmaya devam eder.
+- `paketle.py` önce `temel.yeni` klasörüne yazar, bitince yerine taşır: yarıda kalan çalıştırma eski paketi bozmaz.
+- Yayın tarafı: GitHub Actions (`.github/workflows/`) testleri çalıştırır ve `v*` etiketinde Windows zip'i yayımlar. Güncelleme zip'leri yalnız değişen dosyaları taşır (`fark_paketi.py`, depo dışında).
