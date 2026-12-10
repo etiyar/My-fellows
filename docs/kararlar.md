@@ -1,0 +1,133 @@
+# Karar Günlüğü
+
+## 9 Aralık 2026
+- Refik gerinme onaylandı (Gemini 5 kare, kimlik sayfası referansı, ping-pong döngü). Sola bakan aynalama.
+- Hanım esneme onaylandı (sağ ve sol). Gemini istemine Hanım için "saf yan profil, tek göz" kuralı eklendi, yoksa iki göz çiziyor.
+- Refik esneme onaylandı (iki göz görünür, Refik'te sorun değil). Küçültmede sarı göz önceliği kuralı eklendi.
+- Hanım yuvarlanma onaylandı (sonra yeniden analiz). Gemini'ye gerçek kedi hareketini adım adım tarif etmek, genel "roll over" isteminden çok daha iyi çıktı. Sırt üstü karelerde kör göz tarafı çıkarım.
+- Refik yuvarlanma kabul edildi (Che: "idare edelim"). Karın rengi sonra düzeltilecek.
+- Proje GitHub'da aşama aşama rehber olarak paylaşılacak (Che). Fotoğraflar ve özel görseller depoya girmez.
+
+## 8 Aralık 2026
+- Tasarım belgesi onaylandı (Che).
+- Göz kuralı düzeltildi: kör göz Hanım'ın kendi solunda. Sağa yürürken sağlam göz, sola yürürken kör göz görünür. Önden kör göz izleyicinin sağında. Kaynak: yan fotoğraflar.
+- Hanım normal yürür, yürüyüşe yalpalama yansıtılmaz (Che).
+- İki kedide de tasma çizilmez (Che).
+- Refik'in turuncu-karamel tonları gerçek tüy (Che).
+- Pozlar gerçek ev kedisi gibi doğal olur. Maskot ya da vitrin pozu yok (Che).
+- Kimlik özetleri onaylandı.
+- Ana karakter aracı: Nano Banana 2.1, görsel 4 (ozbx). GPT Image şimdilik atlandı (Che).
+- Tuval 64x64 yerine 80x80 (Che onayladı).
+- Palet sınırı 24 yerine 32 renk (Che onayladı).
+- Hanım'ın oturuşu şimdilik olduğu gibi kalır, gerekirse sonra bakılır (Che).
+- Hanım oturma klipleri (nefes 2 kare, göz kırpma 3 kare) kodla üretildi ve onaylandı (Che).
+- Yürüme için gerçek yürüme videosu gerekmez, normal kedi yürüyüşü yeterli (Che).
+- Zorlanılan klipler için yedek yol: başka bir araçla GIF üretip karelerini ayırmak (Che'nin önerisi).
+- Hanım sağa yürüme klibi (PixelLab Interpolate, deneme 3) onaylandı (Che).
+- Refik'in sola klipleri sağa kliplerin aynalanmasıyla yapılabilir (Che).
+- Hanım'ın sola klipleri, sağa kliplerin aynalanması ve görünen gözün her karede kodla kör göze çevrilmesiyle yapılır (Che onayladı, ileride revize edilebilir).
+- Refik ana karakteri: Gemini (Nano Banana) çıktısı 3'ün çizimi, kürk rengi 3 ile 4 arasına çekilmiş "ara" sürüm onaylandı (Che). Dosyalar: Refik_oturma_96_v1.png, Refik_yurume_sag_96_v1.png.
+- Refik oturuşta 84 px boyunda (Hanım 78 px), 80x80'e sığmadığı için tuval iki kedide de 96x96 oldu. Zemin çizgisi y=94. Kedilerin ekrandaki boyu değişmez (Claude önerisi, Che'nin onayıyla ara sürüm seçildi).
+- Refik görselleri Gemini uygulamasında, hesapta model eğitimi açıkken üretildi. Che durumu bilerek böyle devam edilmesini istedi.
+- Promptta "warm grey-brown" yazmak Refik'i fazla açık ve bej yaptı. Refik'in tabanı soğuk gri, hafif kahverengi tonlu, çizgiler kalın ve koyu.
+- Refik oturma klipleri (nefes 2 kare, göz kırpma 3 kare) kodla üretildi ve onaylandı (Che).
+- Genel kural: onaylanan her şey gerekirse sonradan revize edilebilir (Che).
+- Refik sağa yürüme: PixelLab Interpolate 6 kare (topal) ve 8 kare (doğal değil) reddedildi (Che). Animation to Animation başarısız. Yedek yol olarak Gemini'den sprite sayfası denendi, sonucu sonraki oturumda incelenecek.
+- Refik sağa yürüme onaylandı (Che, 9 Aralık): Gemini, Hanım referansı olmadan, doğal kedi adımı tarifiyle üretti (8 kare). Sola yürüme aynalamayla yapıldı. Hanım'ı taklit eden ilk Gemini sayfasında ilk kare döngüde sıçrama yapıyordu.
+- Che'nin isteği: yürüyüş kedinin kendi doğal yürüyüşü olacak, Hanım'a benzemek zorunda değil.
+- Sonraki iş (Che): tüm animasyonlar gözden geçirilip iki kedi için uyumlu hale getirilecek, gerekirse bunun için bir sistem kurulacak.
+- Hanım gerinme onaylandı (Che, 9 Aralık). Gemini sola bakan sayfada yönü ve gözü tutturamadı, sola bakan klip sağa bakanın aynası ve onaylı kör göz deseniyle yapıldı. Sırt çevirmeden gidip gelen 5 karelik döngü kullanıldı (6 ve 7. karelerde kuyruk aşağı düşüyordu).
+- Che'nin önerisi (değerlendirilecek): iki kedi için sağ ve sol yönlerden, farklı pozlarda piksel kimlik sayfası üretip Gemini'ye referans vermek.
+- Kimlik sayfaları onaylandı (Che, 9 Aralık): Hanım v1, Refik v3 (Gemini, 5 poz). Refik v3 rengi onaylı sprite'a göre biraz sıcak, Che 'fena değil' dedi. Sol yan çizgiler fotoğraflardan tarif edildi.
+- Bundan sonra Gemini komutlarında kimlik sayfası referans verilecek. Çıktı kareleri onaylı paletle eşlenir.
+- Kod 1. aşama kararları (9 Aralık): Rust çalışma alanı, çekirdek ile Windows kabuğu ayrı (KDE için kabuk sonra eklenir). DeskLoaf'ın runtime.json biçimi okunamadığı için kendi şemamız var: `clips.<ad>.{sheet,frame_w,frame_h,frame_count,ground_y,frame_ms,loop,facing}`. Klip adları: sit_breath, sit_blink, walk/stretch/yawn/roll_right/left. Tek kare tuvali kedi başına farklı, ayak zemini `ground_y` ile hizalanır. Tek seferlik klipler paketteki loop işaretinden bağımsız bir tam döngü oynar. Önde çizilen kedi en son hareket eden. Çıktı BGRA, tam sayı ölçek (2, 3, 4).
+- Derleme yolu: bu ortamda Windows hedefi kurulamıyor (static.rust-lang.org kapalı) ve gh belirteci geçersiz. Exe Che'nin bilgisayarında `kod\build.bat` ile derlenir, `build.log` köprüyle okunur. Windows API kodu bu yüzden Che'nin bilgisayarında ilk kez derlenecek, hata beklenir.
+- Bilinen sınırlar: yalnızca birincil monitör, boyut kaydedilmez (her açılışta 3x), otomatik gizlenen görev çubuğunda tam ekran algısı yanılabilir.
+- İlk çalıştırma incelemesi (Che, 9 Aralık, 50 saniyelik ekran kaydı): kediler görev çubuğunda doğru çalışıyor. Bulgular: (1) poz geçişleri ani kesme: oturma, yürüme ve gerinme arasında kalkma/oturma kareleri yok, en büyük sorun bu; (2) önden oturuştan yan oturma (esneme) pozuna da kesme var; (3) gerinme ve esneme tek tip hızda, doruk noktasında durmuyordu; (4) kediler birbirinin üstüne yürüyordu; (5) bekleme düzensiz, aynı hareket art arda gelebiliyordu; (6) Hanım'ın yürüme hızı düşük (adım uzunluğuna göre ayak kayması olabilir, ölçülmedi).
+- Aynı gün kodla çözülenler: gerinme ve esnemede doruk karesinde 0,9 ile 1,6 sn tutma, klip süreleri (gerinme ve esneme 300 ms, yuvarlanma 220 ms kare), aynı hareketin art arda seçilmemesi, kediler arası en az 64 piksel mesafe, kısa yürüyüşler (50 ile 180 piksel), iki zar ortalamasıyla daha dengeli bekleme süresi.
+- Çizim gerektirenler (toplu konuşmaya bırakıldı): kalkma ve oturma geçiş klipleri (her kedi 3 ile 4 kare), önden oturuştan yan oturuşa dönüş ya da yan oturma bekleme pozu, uzun süreli yatma ve uyuma pozları, kedi oran ve renk uyumu (Hanım oturmada geniş: 57x78 px, Refik 53x84 px, alanlar neredeyse eşit ama Refik daha iri olmalı), yürüyüş hızı ile adım uzunluğu eşleşmesi (ayak kayması ölçümü).
+
+
+## 9 Aralık 2026, geçiş klipleri
+- Altı köprü klibi onaylandı (dön, kalk, yat; iki kedi, sağ ve sol). Motor iki oturuş haliyle çalışıyor: önden bekleme, yandan hazır. Ayrıntı: docs/gecis_klipleri_plani.md.
+- Karar: yan oturuşta yarı yarıya kısa bekleme, yoksa önden oturuşa dönüş; yürüyüş tam adımda biter.
+- Karar: Gemini orta karelerinin piksel ölçeği çıkarmada uçlara göre düzeltilir.
+
+## 9 Aralık 2026, ayarlar (adım 1)
+- Ayarlar çekirdekte (`kedi-core/src/settings.rs`), JSON olarak `kedi_ayarlar.json` (exe yanında). Eksik alan varsayılana düşer, geçersiz değer düzeltilir, bozuk dosya `.bozuk` uzantısıyla kenara kopyalanıp varsayılanlarla açılır. Yazma önce `.tmp`, sonra yerine taşıma.
+- Kapsam: ekran ölçeği (kalıcı), kedi başına karakter profili (Sakin nazlı, Enerjik deli, Dengeli, Tembel, Hareketli; "Özel" için mizaç alanı hazır, sürgüler sonra) ve eylem şalterleri (yürüyüş, gerinme, esneme, yuvarlanma, uyku). Boş yer tutucular: `mouse_play`, `accessories`, `inventory`.
+- Kapalı eylem kendiliğinden seçilmez. Test menüsünden istenen eylem şalteri aşar. Hepsi kapalıysa kedi oturur.
+- Tepsi menüsü: Duraklat, Gizle, Boyut, Ayarlar (kedi başına Karakter ve Eylemler, Windows ile başlat), Test, Çıkış. Test modu kalıcı değil.
+- Fare oyunları ayarı menüde yok: davranış gelince eklenecek (ölü ayar göstermemek için).
+- Kedi-win kodu (tray.rs, app.rs) bu ortamda derlenemez; tray.rs sahte bir menü API'siyle tür denetiminden geçirildi, app.rs yalnız sözdizimi denetimi. İlk derleme Che'nin bilgisayarında.
+
+## 9 Aralık 2026, koşma (adım 3)
+- Koşma yürümeden ayrı bir eylem (`run_right`, `run_left`, `kedi-core` eylem adı "run"). Refik: 6 kare, 80 ms, 96x96, saniyede 120 piksel. Hanım: 8 kare, 90 ms, 112x96, saniyede 95 piksel (Refik'ten biraz yavaş).
+- Koşu hızı ölçülemiyor (havada kare var, ayak kayması hesabı çalışmaz); `paketle.py` içinde `RUN_HIZ` ve `RUN_MS` ile elle verilir.
+- Seçilme ağırlığı `zoomies` mizacından (`w_run = 0.025 * zoomies`). Mesafe 120 ile 400 piksel. Klibi olmayan kedi koşmaz. Ayarlarda "Koşma" şalteri, Test menüsünde "Koş".
+- Refik'in koşusu Gemini'nin ilk sayfasından 6 kareye kısaltıldı (yürüyüşe benzeyen 1. ve 8. kare atıldı). Hanım'ınki ikinci denemede kuyruk "alçak ve yatay" isteğiyle, tam 8 kare.
+- Hanım'ın sol koşusunda 6. karede kör göz elle kapatıldı (`blind()` bulamadı).
+
+## 9 Aralık 2026, ayarlar penceresi
+- Tepsi menüsünde her ayar için menüyü yeniden açmak zordu (Windows menüsü her tıklamada kapanır). Ayarlar artık ayrı küçük bir pencerede (`kedi-win/src/settings_win.rs`): boyut, her kedi için karakter profili ve eylem şalterleri, Windows ile başlat. Pencere açık kalır, her tıklama anında uygulanır ve kaydedilir.
+- Tepsi menüsü sadeleşti: Ayarlar..., Duraklat, Gizle, Test, Çıkış.
+- Pencere standart Windows denetimleriyle yapıldı (pikselli stil sonra, plan adım 6). Doğrulama: pencere kodu ve app.rs gerçek `windows-sys 0.52` türlerine karşı Linux'ta `cargo check` ile derlendi (tepsi modülü sahte). `tray.rs` gerçek `tray-icon` ile yalnız Che'nin derlemesinde denenir.
+
+## 9 Aralık 2026, fare ilgisi
+- Kediler imleç yakında hareket ederken oturup ona bakar ("watch": imlece döner, 2,5 ile 6 sn bekler). İmleç başının hemen üstündeyse (yatayda 45, zeminden 30 ile 110 oyun pikseli) pati vurur. Pati artık yalnız rastgele değil, imleçle tetiklenir.
+- Ayarlarda "Fare oyunları": Kapalı, Seyrek (varsayılan, oyunlar arası 300 sn), Normal (120 sn), Sık (45 sn). Her kedinin ayrı bekleme süresi var; açılıştan sonraki ilk 30 sn tepki yok. Test modunda bekleme onda birine iner.
+- Uyku ve okşama önceliklidir (yalnız oturma ve yan oturuşta tetiklenir). Tam ekran uygulamada kediler zaten askıda.
+- Kabuk her karede `CursorInfo{x, above, moved}` verir (app.rs). Çekirdekte 5 yeni test.
+- Düzeltme (aynı gün): ilk sürüm imleç yanından geçince bile tetikleniyordu. Artık imleç ilgi bölgesinde kalmalı: izleme için 1,5 sn, pati için 1 sn (hareket ediyor olmalı; durursa 1,5 sn sonra ilgi biter). Bölgeden çıkınca sayaç sıfırlanır. Süre dolunca da saniyede yaklaşık 0,5 olasılıkla başlar.
+- 8 yeni uç durum testi: hızlı geçiş, kıpırdamayan imleç, imleç bilinmiyor, zemin altı ve çok yüksek imleç, pati bölgesi sınırları, bölgeden çıkıp dönme, 20 dk içinde tepki sayısı tavanı (seyrek en çok 5, normal 11, sık 28), uyuyan kedi.
+
+## 9 Aralık 2026, fare oyunları ikinci düzeltme (Che'nin videosu)
+- Videoda imleç kedilerin başının hemen üstünde yavaşça geziyordu ve oyun yalnız bir kez oldu. İki neden bulundu. (1) Kabuk imleci "hareket etti" saymak için karede 4 pikselden fazla yol arıyordu; yavaş hareket hiç sayılmıyordu. Artık 120 ms'lik pencerede toplam yol 5 pikseli geçerse hareket sayılır. (2) "İzleme" için esneme klibi oynuyordu, kedi esniyor gibi görünüyordu. Artık dönüş klibinin son karesinde (yan oturuş) donup bakar.
+- Bölgeler genişledi: pati yatayda 60, yukarıda 30 ile 140 oyun pikseli; izleme 200 yatay, 220 yukarı.
+- Yeni oyun "kovalama": imleç kediden 75 ile 500 piksel uzakta, kedi düzeyinde ve 2 sn hareket ediyorsa kedi imlecin altına yürür (230 pikselden uzaksa koşar), imleç hâlâ başının üstündeyse pati vurur. Yeni klip gerekmedi (yürü, koş, pati). Yakın bölgede izleme ile kovalama arasında rastgele seçer.
+- Seyrek ayar yaklaşık 5 dakikada bir oyun demek (günlük kullanım için). Denerken Sık ve Test modu kullanılmalı.
+
+## 9 Aralık 2026, karakter sürgüleri
+- Ayarlar penceresinde her kedi için 6 sürgü (0 ile 100): Enerji, Uykululuk, Oyunculuk, Yapışkanlık, Sosyallik, Çılgınlık. Sürgü oynatılınca profil "Özel" olur; diğer beş değer o anki profilden korunur. Hazır profil seçilince sürgüler o profilin değerine atlar, hazır profil düğmeleri Özel iken işaretsiz kalır.
+- Sürgü sürüklenirken olaylar birleştirilir (aynı sürgünün bekleyen olayı yenisiyle değişir). Kaydetme her olayda yapılır.
+- Çekirdek: `CatSettings::set_trait`, `Temperament::get/set` ve etiketler. 4 yeni test. Pencere kodu `windows-sys` `Win32_UI_Controls` özelliği ile Linux'ta derlenerek denendi; trackbar görünümü yalnız Che'nin derlemesinde görülür.
+
+## 9 Aralık 2026, kediler arası mesafe
+- Koşan kedi uyanık bir kediye `RUN_GAP` (96 piksel) altında yaklaşmaz ve koşu hedefi de komşulardan en az bu kadar uzakta seçilir. Yürüyen ve oturan için `MIN_GAP` (64) aynı. Sebep: videoda koşan Hanım Refik'in üzerinden geçiyordu.
+- Uyuyan kedinin önünden geçilebilir. Yürüyen kedi çizimde öne alınır (son hareket eden önde, mevcut kural). Hedef nokta yine uyuyanın üstünde seçilmez, yani kedi geçip öbür tarafta durur. Uyuyan kedi kulak oynatma ya da uyanma gibi tepki vermez (istenirse `ileri_ozellikler.md` fikri).
+- Uyuyor sayılma: yatma, uyku ve kalkma dahil tüm uyku dizisi.
+- 3 yeni test: uyuyanın önünden geçme, uyanık kediden geçilememe, koşarken geniş mesafe.
+
+## 9 Aralık 2026, fare oyunları karakterden etkilenir
+- Oyun sıklığı: bekleme süresi, "oyunculuk" ve "enerji" değerlerinden (eğilim = (2 x oyunculuk + enerji) / 3) hesaplanan çarpanla değişir: eğilim 100 iken 0,6 kat, 0 iken 1,6 kat. Oyuncu kedi sık, tembel kedi seyrek oyun oynar.
+- Oyun türü: imleç hem izleme hem kovalama bölgesindeyse kovalama ağırlığı 20 + enerji, izleme ağırlığı 20 + (100 - enerji). Enerjili Refik daha çok kovalar, sakin Hanım daha çok izler. Pati her zaman önceliklidir.
+- Not: yürüyüş hızı da karaktere (enerjiye) bağlı olduğu için testlerde kare sayısı değil yürüyüş başlangıçları sayılır.
+- Seyrek, normal ve sık ayarların üst sınır testleri en kısa bekleme (0,6 kat) hesabıyla gevşetildi: 20 dakikada en çok 7, 17 ve 45 tepki.
+
+## 9 Aralık 2026, kediler uyanıkken de birbirinin yanından geçer (Che'nin kararı)
+- Önceki kural (uyanık kedi yolu keser, koşan kedi 96 piksel durur) kaldırıldı. Yürüyen ya da koşan kedi uyanık ya da uyuyan, diğer kedinin yanından geçer. Çizimde son hareket eden kedi öndedir.
+- Yalnız duracakları nokta hâlâ diğer kediden uzak seçilir (yürüyüş 64, koşu 96 piksel). Bir kedi yine de diğerinin tam yanında (56 pikselden yakın) durursa bekleme bitince kısa bir yürüyüşle açılır.
+- Testler: kediler hiç geçmiyorsa ya da 5 saniyeden uzun süre üst üste duruyorsa test kırılır.
+
+## 9 Aralık 2026, pikselli ayarlar paneli
+- Ayarlar penceresi standart Windows denetimleri yerine kendi piksel çizimimizle yapıldı. Çizim, yerleşim ve fare davranışı çekirdekte (`kedi-core/src/panel.rs`, `font.rs`): panel kendi 424x266 sanal piksel tuvalinde çizilir, Windows kabuğu tam sayı katıyla (100% ekranda 2) büyütüp gösterir (`StretchDIBits`, en yakın komşu). Böylece görünümü Linux'ta PNG olarak görüp ayarlayabildik ve fare davranışı testlenebildi.
+- Piksel yazı tipi `font.rs`: 5 piksel genişlik, Türkçe harflerin hepsi (Ç ç Ğ ğ İ ı Ö ö Ş ş Ü ü) var. Harfler elle çizildi, dış yazı tipi lisansı yok.
+- Görünüm: krem zemin, kahverengi çerçeve, terakota seçili düğme, köşeleri kesik düğmeler, basılınca bir piksel çöker, üzerine gelince açılır. Her kedi kartında küçük piksel kedi yüzü (Hanım beyaz, Refik gri). Sürgüler tıklanıp sürüklenir, değer yanında yazılır. Kartlar yan yana.
+- Olay türü artık çekirdekte (`PanelEvent`); kabuk onu `SettingsEvent` adıyla kullanır. Sürgü olayları birleştirilir.
+- Windows'ta denenmedi: pencere kodu (`settings_win.rs`) gerçek `windows-sys 0.52` türlerine karşı Linux'ta derlendi. Kontrol sırasında `WM_MOUSELEAVE` sabitinin windows-sys'te olmadığı ortaya çıktı (desen değişken gibi eşleşirdi), sabit elle tanımlandı.
+- Klavye ile gezinme yok (yalnız fare). Gerekirse sonra eklenir.
+- Çekirdek testleri: panel 10, yazı tipi 4.
+
+## Pusu: sinsi yaklaşma ve atlama (9 Aralık 2026)
+- Yeni fare oyunu "hunt": imleç kediden en az 110 piksel uzaktaysa ve kovalama bölgesinde bekliyorsa, kedi imlece 70 piksel kalana kadar (en çok 200 piksel) sabit 35 px/sn ile `stalk` yürür, sonra `pounce` ile atlar. Atlama klibi yerinde çizilir; 4. ile 7. kareler arasında motor yatayda yaklaşık 50 piksel ilerletir.
+- Seçim ağırlığı: 20 + (enerji + oyunculuk) / 2. Kovalama ve izleme ile aynı bekleme süresi ve sıklık ayarına bağlı.
+- Klipler: Refik için hazır (stalk 190 ms/kare döngü, pounce 130 ms/kare tek sefer, tuval 112x96, sol yön sağın aynası). Hanım için Gemini turu bekliyor; klipler yoksa kedi bu oyunu hiç seçmez.
+- Kapsam dışı (sonra): atlamadan sonra kaç (`run`), tepsi test menüsüne ekleme.
+
+## Oyun topu (9 Aralık 2026)
+- Top kendi küçük penceresinde (ekranın her yüksekliğinde olabilsin diye); resmi kodla çizilen 12x12 piksellik terrakota top. Fizik çekirdekte (`ball.rs`, testli): yerçekimi, sekme (düşüş yüksekliğinin yaklaşık 0,3 katı), yuvarlanma, kenarlardan seğirme.
+- Tutma: imleç topun üstündeyken sol düğmeye basılı tutup sürükle, bırak. Top elin son hızıyla fırlar. Tutarken top pencere olarak fareyi alır, tık altındaki pencereye gitmez.
+- Kediler: topa en yakın kedi ilgilenir. Bırakılan top yavaşlayınca bir kez zar atılır (Seyrek %40, Normal %70, Sık %100). Yerde durgun toba (3 sn) fare oyunları gibi bekleme süresiyle ilgilenir (Seyrek 5 dk, Normal 2 dk, Sık 45 sn, karakterle çarpılır, test modunda 10'da biri).
+- Oyun: kedi topa 45 piksel kalana kadar yürür ya da koşar, `swat` klibinin 4. karesinde topu vurur (200 ile 400 px/sn, kedinin baktığı yöne), arkasından 2 ile 4 tur gider. Top arkada kalırsa oyun biter.
+- Tek ayar satırı: "Oyun topu" Kapalı / Seyrek / Normal / Sık. Kapalıyken top hiç çıkmaz (varsayılan). İstenirse sonra "bırakılan topa koş" ayrı bir ayar olur.
+- Bilinen eksik: vuruş animasyonu havaya pati vurma klibi; yerdeki topa özel bir vuruş klibi yok (ileride Gemini ile "topa pati atma" klibi).

@@ -1,0 +1,11 @@
+target/
+dagitim/
+*.log
+__pycache__/
+# Private material: never commit
+ozel/
+ozel_tmp/
+uretim/ham/
+uretim/taslak/
+uretim/reddedilen/
+*.exe

@@ -1,0 +1,22 @@
+{
+  "walk_px_s_base": 30.0,
+  "walk_px_s_per_energy": 0.9,
+  "idle_ms_max_base": 14000,
+  "idle_ms_max_per_energy": -90,
+  "idle_ms_min_base": 3000,
+  "idle_ms_min_per_energy": -20,
+  "w_walk_base": 1.0,
+  "w_walk_per_energy": 0.03,
+  "w_run_base": 0.0,
+  "w_run_per_zoomies": 0.025,
+  "w_stretch_base": 0.4,
+  "w_stretch_per_sleepiness": 0.01,
+  "w_yawn_base": 0.2,
+  "w_yawn_per_sleepiness": 0.03,
+  "w_roll_base": 0.1,
+  "w_roll_per_neediness": 0.02,
+  "w_sleep_base": 0.05,
+  "w_sleep_per_sleepiness": 0.006,
+  "sleep_ms_min": 30000,
+  "sleep_ms_max": 120000
+}

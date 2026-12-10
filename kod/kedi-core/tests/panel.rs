@@ -1,0 +1,195 @@
+use kedi_core::panel::{Panel, PanelEvent};
+use kedi_core::settings::{Frequency, Profile, Settings};
+
+fn keys() -> Vec<String> {
+    vec!["hanim".to_string(), "refik".to_string()]
+}
+fn names() -> Vec<String> {
+    vec!["Hanım".to_string(), "Refik".to_string()]
+}
+fn panel() -> Panel {
+    Panel::new(&Settings::default(), &keys(), &names(), false)
+}
+
+/// Her etkileşimli parçanın merkezini bulmak için tarama: etiket konumları bilinmediğinden
+/// panelin kendi hit-test'ini küçük adımlarla tarar ve tıklanabilir bölgeleri sayar.
+fn click(p: &mut Panel, x: i32, y: i32) -> Vec<PanelEvent> {
+    p.mouse_move(x, y);
+    let mut ev = p.mouse_down(x, y);
+    ev.extend(p.mouse_up(x, y));
+    ev
+}
+
+fn find_events(p: &mut Panel, want: impl Fn(&PanelEvent) -> bool) -> Option<(i32, i32)> {
+    let (w, h) = p.size();
+    for y in (0..h).step_by(2) {
+        for x in (0..w).step_by(2) {
+            let mut q = Panel::new(&Settings::default(), &keys(), &names(), false);
+            let ev = click(&mut q, x, y);
+            if ev.iter().any(&want) {
+                let _ = p;
+                return Some((x, y));
+            }
+        }
+    }
+    None
+}
+
+#[test]
+fn panel_has_a_sensible_size_and_renders_all_pixels() {
+    let mut p = panel();
+    let (w, h) = p.size();
+    assert!((380..=520).contains(&w), "{w}");
+    assert!((200..=330).contains(&h), "{h}");
+    let buf = p.render().to_vec();
+    assert_eq!(buf.len(), (w * h * 4) as usize);
+    assert!(buf.chunks(4).all(|px| px[3] == 255), "saydam piksel var");
+}
+
+#[test]
+fn clicking_every_kind_of_control_gives_the_right_event() {
+    let mut p = panel();
+    assert!(find_events(&mut p, |e| matches!(e, PanelEvent::Scale(3))).is_some());
+    assert!(find_events(&mut p, |e| matches!(e, PanelEvent::Scale(4))).is_some());
+    assert!(find_events(&mut p, |e| matches!(e, PanelEvent::MousePlay(Frequency::Often))).is_some());
+    assert!(find_events(&mut p, |e| matches!(e, PanelEvent::MousePlay(Frequency::Off))).is_some());
+    assert!(find_events(&mut p, |e| matches!(e, PanelEvent::Profile(0, Profile::Tembel))).is_some());
+    assert!(find_events(&mut p, |e| matches!(e, PanelEvent::Profile(1, Profile::Hareketli))).is_some());
+    assert!(find_events(&mut p, |e| matches!(e, PanelEvent::Action(0, "run", _))).is_some());
+    assert!(find_events(&mut p, |e| matches!(e, PanelEvent::Action(1, "sleep", _))).is_some());
+    assert!(find_events(&mut p, |e| matches!(e, PanelEvent::Autostart(true))).is_some());
+    assert!(find_events(&mut p, |e| matches!(e, PanelEvent::Trait(1, 5, _))).is_some());
+}
+
+#[test]
+fn checkbox_toggles_each_click_and_reports_the_new_state() {
+    let mut p = panel();
+    let (x, y) = find_events(&mut p, |e| matches!(e, PanelEvent::Action(0, "stretch", _))).unwrap();
+    // Varsayılan ayarda tüm eylemler açık: ilk tık kapatır, ikincisi açar.
+    let a = click(&mut p, x, y);
+    assert_eq!(a, vec![PanelEvent::Action(0, "stretch", false)]);
+    let b = click(&mut p, x, y);
+    assert_eq!(b, vec![PanelEvent::Action(0, "stretch", true)]);
+}
+
+#[test]
+fn slider_drag_follows_the_mouse_and_makes_the_profile_custom() {
+    let mut p = panel();
+    let (x, y) = find_events(&mut p, |e| matches!(e, PanelEvent::Trait(0, 0, _))).unwrap();
+    // Sürgünün satırında sola ve sağa sürükle.
+    let mut vals = vec![];
+    for e in p.mouse_down(x, y) {
+        if let PanelEvent::Trait(0, 0, v) = e {
+            vals.push(v);
+        }
+    }
+    for dx in [20, 40, 60] {
+        for e in p.mouse_move(x + dx, y) {
+            if let PanelEvent::Trait(0, 0, v) = e {
+                vals.push(v);
+            }
+        }
+    }
+    p.mouse_up(x + 60, y);
+    assert!(vals.len() >= 2, "{vals:?}");
+    assert!(vals.windows(2).all(|w| w[0] <= w[1]), "{vals:?}");
+    assert!(vals.last().unwrap() > vals.first().unwrap());
+    // Sürgüyü çok sağa çekince 100, çok sola çekince 0 olur (pencere dışına taşsa da).
+    let mut seen = vec![];
+    for e in p.mouse_down(x + 30, y) {
+        if let PanelEvent::Trait(_, _, v) = e {
+            seen.push(v);
+        }
+    }
+    for mx in [900, -50] {
+        for e in p.mouse_move(mx, y) {
+            if let PanelEvent::Trait(_, _, v) = e {
+                seen.push(v);
+            }
+        }
+    }
+    p.mouse_up(-50, y);
+    assert!(seen.contains(&100), "{seen:?}");
+    assert_eq!(*seen.last().unwrap(), 0, "{seen:?}");
+}
+
+#[test]
+fn releasing_the_mouse_elsewhere_cancels_the_click() {
+    let mut p = panel();
+    let (x, y) = find_events(&mut p, |e| matches!(e, PanelEvent::Scale(4))).unwrap();
+    p.mouse_move(x, y);
+    assert!(p.mouse_down(x, y).is_empty(), "tık fare bırakılınca olmalı");
+    assert!(p.mouse_up(1, 1).is_empty());
+}
+
+#[test]
+fn leaving_the_window_clears_hover_and_pressed() {
+    let mut p = panel();
+    let (x, y) = find_events(&mut p, |e| matches!(e, PanelEvent::Scale(4))).unwrap();
+    p.mouse_move(x, y);
+    p.mouse_down(x, y);
+    p.mouse_leave();
+    assert!(p.mouse_up(x, y).is_empty());
+}
+
+#[test]
+fn sync_follows_the_settings_and_marks_the_panel_dirty() {
+    let mut p = panel();
+    p.take_dirty();
+    let mut s = Settings::default();
+    s.cat_mut("hanim").set_trait(2, 90);
+    s.cat_mut("refik").actions.set("run", false);
+    p.sync(&s, true);
+    assert!(p.take_dirty());
+    assert!(!p.take_dirty());
+    // Özel profil: hazır profil düğmelerinden hiçbiri seçili değil, çizim hata vermeden yenilenir.
+    let _ = p.render();
+}
+
+#[test]
+fn panel_with_one_cat_is_narrower() {
+    let one = Panel::new(&Settings::default(), &keys()[..1], &names()[..1], false);
+    let two = panel();
+    assert!(one.size().0 < two.size().0);
+}
+
+#[test]
+fn hover_and_press_change_the_picture() {
+    let mut p = panel();
+    let (x, y) = find_events(&mut p, |e| matches!(e, PanelEvent::Scale(4))).unwrap();
+    let base = p.render().to_vec();
+    p.mouse_move(x, y);
+    let hovered = p.render().to_vec();
+    assert_ne!(base, hovered);
+    p.mouse_down(x, y);
+    let pressed = p.render().to_vec();
+    assert_ne!(hovered, pressed);
+}
+
+/// Görmek için: KEDI_PANEL_PNG=/yol/panel.png cargo test -p kedi-core --test panel
+#[test]
+fn panel_preview_png() {
+    let Ok(path) = std::env::var("KEDI_PANEL_PNG") else {
+        return;
+    };
+    let mut s = Settings::default();
+    s.cat_mut("refik").set_trait(5, 80);
+    s.cat_mut("hanim").actions.set("roll", false);
+    let mut p = Panel::new(&s, &keys(), &names(), true);
+    let (w, h) = p.size();
+    p.mouse_move(w / 2, 14);
+    let buf = p.render().to_vec();
+    let sc = 3usize;
+    let (w, h) = (w as usize, h as usize);
+    let mut rgb = vec![0u8; w * sc * h * sc * 3];
+    for y in 0..h * sc {
+        for x in 0..w * sc {
+            let s = ((y / sc) * w + x / sc) * 4;
+            let d = (y * w * sc + x) * 3;
+            rgb[d] = buf[s + 2];
+            rgb[d + 1] = buf[s + 1];
+            rgb[d + 2] = buf[s];
+        }
+    }
+    image::save_buffer(path, &rgb, (w * sc) as u32, (h * sc) as u32, image::ColorType::Rgb8).unwrap();
+}

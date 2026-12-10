@@ -1,0 +1,267 @@
+//! Kullanıcı ayarları: platformdan bağımsız, JSON olarak saklanır.
+//! Kabuklar yalnızca arayüzü çizer; değerler burada tutulur ve doğrulanır.
+use crate::temperament::Temperament;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::path::Path;
+
+/// Ayar dosyası sürümü (ileride göç gerekirse).
+pub const VERSION: u32 = 1;
+
+/// Hazır karakter profilleri. `Ozel`: kedinin kendi `temperament` değerleri kullanılır.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Profile {
+    SakinNazli,
+    EnerjikDeli,
+    Dengeli,
+    Tembel,
+    Hareketli,
+    Ozel,
+}
+
+impl Profile {
+    /// Menüde gösterilen, seçilebilir hazır profiller (Özel hariç).
+    pub const PRESETS: [Profile; 5] = [
+        Profile::SakinNazli,
+        Profile::EnerjikDeli,
+        Profile::Dengeli,
+        Profile::Tembel,
+        Profile::Hareketli,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Profile::SakinNazli => "Sakin nazlı",
+            Profile::EnerjikDeli => "Enerjik deli",
+            Profile::Dengeli => "Dengeli",
+            Profile::Tembel => "Tembel",
+            Profile::Hareketli => "Hareketli",
+            Profile::Ozel => "Özel",
+        }
+    }
+
+    /// Hazır profilin mizacı. `Ozel` için None.
+    pub fn preset(self) -> Option<Temperament> {
+        Some(match self {
+            Profile::SakinNazli => Temperament::sakin_nazli(),
+            Profile::EnerjikDeli => Temperament::enerjik_deli(),
+            Profile::Dengeli => Temperament::dengeli(),
+            Profile::Tembel => Temperament::tembel(),
+            Profile::Hareketli => Temperament::hareketli(),
+            Profile::Ozel => return None,
+        })
+    }
+}
+
+/// Fare oyunlarının sıklığı. Şimdilik yalnızca saklanır, davranışlar sonra gelecek.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Frequency {
+    Off,
+    Rare,
+    Normal,
+    Often,
+}
+
+/// Eylem bazında aç/kapa. Kapalı eylem kendiliğinden seçilmez (test isteği hariç).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Actions {
+    pub walk: bool,
+    pub run: bool,
+    pub stretch: bool,
+    pub yawn: bool,
+    pub roll: bool,
+    pub sleep: bool,
+}
+
+impl Default for Actions {
+    fn default() -> Self {
+        Actions {
+            walk: true,
+            run: true,
+            stretch: true,
+            yawn: true,
+            roll: true,
+            sleep: true,
+        }
+    }
+}
+
+impl Actions {
+    pub fn is_enabled(&self, action: &str) -> bool {
+        match action {
+            "walk" => self.walk,
+            "run" => self.run,
+            "stretch" => self.stretch,
+            "yawn" => self.yawn,
+            "roll" => self.roll,
+            "sleep" => self.sleep,
+            _ => true,
+        }
+    }
+
+    pub fn set(&mut self, action: &str, on: bool) {
+        match action {
+            "walk" => self.walk = on,
+            "run" => self.run = on,
+            "stretch" => self.stretch = on,
+            "yawn" => self.yawn = on,
+            "roll" => self.roll = on,
+            "sleep" => self.sleep = on,
+            _ => {}
+        }
+    }
+}
+
+/// Bir kedinin ayarları.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CatSettings {
+    pub profile: Profile,
+    /// Yalnızca `profile == Ozel` iken kullanılır (ileride sürgüler).
+    pub temperament: Temperament,
+    pub actions: Actions,
+    /// Ileride: giyilen aksesuarlar.
+    pub accessories: Vec<String>,
+}
+
+impl Default for CatSettings {
+    fn default() -> Self {
+        CatSettings::for_cat("")
+    }
+}
+
+impl CatSettings {
+    /// Kedinin adına göre varsayılan: Hanım sakin nazlı, diğerleri enerjik deli.
+    pub fn for_cat(name: &str) -> CatSettings {
+        let profile = if name == "hanim" {
+            Profile::SakinNazli
+        } else {
+            Profile::EnerjikDeli
+        };
+        CatSettings {
+            profile,
+            temperament: profile.preset().unwrap_or_else(Temperament::dengeli),
+            actions: Actions::default(),
+            accessories: Vec::new(),
+        }
+    }
+
+    /// Motorun kullanacağı mizaç.
+    pub fn effective_temperament(&self) -> Temperament {
+        self.profile.preset().unwrap_or(self.temperament)
+    }
+
+    /// Tek bir sürgüyü ayarlar. Profil "Özel" olur; sürgü başlangıç değerleri o ana kadarki
+    /// etkin mizaçtan gelir (hazır profil seçiliyken oynatılırsa diğer beş değer korunur).
+    pub fn set_trait(&mut self, idx: usize, v: u8) {
+        if idx >= Temperament::TRAIT_COUNT {
+            return;
+        }
+        self.temperament = self.effective_temperament();
+        self.temperament.set(idx, v);
+        self.profile = Profile::Ozel;
+    }
+
+    /// Hazır profil seç; "Özel" için son değerler korunur.
+    pub fn set_profile(&mut self, p: Profile) {
+        if let Some(t) = p.preset() {
+            self.temperament = t;
+        }
+        self.profile = p;
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Settings {
+    pub version: u32,
+    /// Ekran ölçeği: 2, 3 ya da 4.
+    pub scale: u32,
+    /// Fare oyunları (ileride).
+    pub mouse_play: Frequency,
+    /// Oyun topu: kapalıysa top hiç çıkmaz; diğerleri kedilerin topla oynama sıklığı.
+    pub ball_play: Frequency,
+    /// Kedi adı ("hanim", "refik") ile ayarları.
+    pub cats: BTreeMap<String, CatSettings>,
+    /// Ileride: bakım ve aksesuar envanteri.
+    pub inventory: Vec<String>,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        let mut cats = BTreeMap::new();
+        for n in ["hanim", "refik"] {
+            cats.insert(n.to_string(), CatSettings::for_cat(n));
+        }
+        Settings {
+            version: VERSION,
+            scale: 3,
+            mouse_play: Frequency::Rare,
+            ball_play: Frequency::Off,
+            cats,
+            inventory: Vec::new(),
+        }
+    }
+}
+
+impl Settings {
+    /// Kedinin ayarları; yoksa varsayılanla oluşturulur.
+    pub fn cat_mut(&mut self, name: &str) -> &mut CatSettings {
+        self.cats
+            .entry(name.to_string())
+            .or_insert_with(|| CatSettings::for_cat(name))
+    }
+
+    /// Kedinin ayarlarının kopyası (yoksa varsayılan).
+    pub fn cat(&self, name: &str) -> CatSettings {
+        self.cats
+            .get(name)
+            .cloned()
+            .unwrap_or_else(|| CatSettings::for_cat(name))
+    }
+
+    /// Geçersiz değerleri düzeltir.
+    pub fn sanitize(&mut self) {
+        if !(2..=4).contains(&self.scale) {
+            self.scale = 3;
+        }
+        self.version = VERSION;
+    }
+
+    /// Dosyadan yükler. Dosya yoksa varsayılan, bozuksa varsayılan ve uyarı döner;
+    /// bozuk dosya `.bozuk` uzantısıyla kenara kopyalanır.
+    pub fn load(path: &Path) -> (Settings, Option<String>) {
+        let text = match std::fs::read_to_string(path) {
+            Ok(t) => t,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                return (Settings::default(), None)
+            }
+            Err(e) => return (Settings::default(), Some(format!("ayar dosyası okunamadı: {e}"))),
+        };
+        match serde_json::from_str::<Settings>(&text) {
+            Ok(mut s) => {
+                s.sanitize();
+                (s, None)
+            }
+            Err(e) => {
+                let _ = std::fs::copy(path, path.with_extension("json.bozuk"));
+                (
+                    Settings::default(),
+                    Some(format!("ayar dosyası geçersiz, varsayılanlar kullanıldı: {e}")),
+                )
+            }
+        }
+    }
+
+    /// Önce geçici dosyaya yazar, sonra yerine taşır (yarım dosya kalmasın).
+    pub fn save(&self, path: &Path) -> std::io::Result<()> {
+        let json = serde_json::to_string_pretty(self)
+            .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
+        let tmp = path.with_extension("json.tmp");
+        std::fs::write(&tmp, json)?;
+        std::fs::rename(&tmp, path)
+    }
+}

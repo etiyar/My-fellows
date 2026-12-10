@@ -1,0 +1,9 @@
+[workspace]
+resolver = "2"
+members = ["kedi-core", "kedi-onizleme", "kedi-win"]
+default-members = ["kedi-core", "kedi-onizleme"]
+
+[profile.release]
+opt-level = 3
+lto = true
+strip = true
