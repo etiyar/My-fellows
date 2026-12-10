@@ -29,5 +29,11 @@
       "ms": 120,
       "hareket": "Side view, facing right. The object hops or waddles in place with a simple repeating motion. Same ground line in every frame. Body stays in place."
     }
-  ]
+  ],
+  "paketler": {
+    "temel": [
+      "oturma_nefes",
+      "yurume"
+    ]
+  }
 }

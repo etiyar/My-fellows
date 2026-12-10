@@ -271,3 +271,28 @@ fn add_character_button_emits_an_event_and_fits_in_the_panel() {
     let hit = find_events(&mut p, |e| matches!(e, PanelEvent::AddCharacter)).expect("Karakter ekle düğmesi yok");
     assert!(hit.0 < w && hit.1 < h);
 }
+
+#[test]
+fn remove_needs_two_clicks_and_export_is_one() {
+    let (w, h) = panel().size();
+    let hit_ex = find_events(&mut panel(), |e| matches!(e, PanelEvent::Export(0))).expect("Dışa aktar yok");
+    assert!(hit_ex.0 < w && hit_ex.1 < h);
+    // Kaldır: ilk tık olay vermez, ikinci tık verir. Başka yere tıklamak onayı iptal eder.
+    let mut p = panel();
+    let mut found = None;
+    'a: for y in (0..h).step_by(2) {
+        for x in (0..w).step_by(2) {
+            let mut q = panel();
+            click(&mut q, x, y);
+            if click(&mut q, x, y).iter().any(|e| matches!(e, PanelEvent::Remove(0))) {
+                found = Some((x, y));
+                break 'a;
+            }
+        }
+    }
+    let (x, y) = found.expect("Kaldır iki tıkta çalışmıyor");
+    assert!(click(&mut p, x, y).iter().all(|e| !matches!(e, PanelEvent::Remove(_))));
+    let sc = find_events(&mut panel(), |e| matches!(e, PanelEvent::Scale(_))).unwrap();
+    click(&mut p, sc.0, sc.1);
+    assert!(click(&mut p, x, y).iter().all(|e| !matches!(e, PanelEvent::Remove(_))));
+}

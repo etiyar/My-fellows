@@ -62,6 +62,17 @@ KLIPLER = {
     # Yerdeki topa pati atma: yan oturuştan eğilip yere yakın kısa vuruş, tekrar yan oturuş (tek sefer).
     "ballhit_right": ("top_vurus_sag_sheet", 140, False, "right"),
     "ballhit_left": ("top_vurus_sol_sheet", 140, False, "left"),
+    # Ejderha: yerde kanat cirpma, ates ufleme, havalanma, ucus, inis (motor destegi sonra).
+    "flap_right": ("kanat_cirpma_sag_sheet", 100, True, "right"),
+    "flap_left": ("kanat_cirpma_sol_sheet", 100, True, "left"),
+    "breath_right": ("ates_ufleme_sag_sheet", 140, False, "right"),
+    "breath_left": ("ates_ufleme_sol_sheet", 140, False, "left"),
+    "takeoff_right": ("havalanma_sag_sheet", 130, False, "right"),
+    "takeoff_left": ("havalanma_sol_sheet", 130, False, "left"),
+    "fly_right": ("ucus_sag_sheet", 110, True, "right"),
+    "fly_left": ("ucus_sol_sheet", 110, True, "left"),
+    "land_right": ("inis_sag_sheet", 150, False, "right"),
+    "land_left": ("inis_sol_sheet", 150, False, "left"),
     "stretch_right": ("gerinme_sag_sheet", 300, True, "right"),
     "stretch_left": ("gerinme_sol_sheet", 300, True, "left"),
     "yawn_right": ("esneme_sag_sheet", 300, True, "right"),
@@ -89,6 +100,10 @@ KLIPLER = {
     "sleep_head_right": ("uyku_head_nefes_sag_sheet", 1200, True, "right"),
     "sleep_head_left": ("uyku_head_nefes_sol_sheet", 1200, True, "left"),
 }
+
+# Yalniz ejderha turunde beklenen kliplar; kedilerde eksik sayilmaz.
+EJDERHA_ONEKLERI = ("flap_", "breath_", "takeoff_", "fly_", "land_")
+
 
 def tuval(meta, klip, yukseklik):
     """Klibin kare boyutu (w, h). Once "<eylem>_<varyant>" (ornek sleep_head), sonra "<eylem>", sonra default."""
@@ -153,7 +168,10 @@ def paketle(kedi, rapor):
     for klip, (ek, ms, loop, facing) in KLIPLER.items():
         src = dosya_bul(kedi, ek)
         if src is None:
-            if klip.startswith(("run_", "swat_", "stalk_", "pounce_", "ballhit_")):
+            if klip.startswith(EJDERHA_ONEKLERI):
+                if meta.get("tur") == "ejderha":
+                    rapor.append(f"{kedi}/{klip}: henuz uretilmedi ({ek})")
+            elif klip.startswith(("run_", "swat_", "stalk_", "pounce_", "ballhit_")):
                 rapor.append(f"{kedi}/{klip}: henuz uretilmedi ({ek})")
             elif not klip.startswith(("sleepin_", "sleep_")) or "_flop_" not in klip and "_head_" not in klip:
                 rapor.append(f"{kedi}/{klip}: EKSIK ({ek})")

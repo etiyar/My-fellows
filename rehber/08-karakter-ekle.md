@@ -17,6 +17,19 @@ python3 kod/araclar/karakter_ekle.py yeni "Pamuk" --tur dort_ayak --kimlik "crea
 
 Run each prompt in your image generator (attach the look sheet and your photos). Save every result as `uretim/ham/pamuk_<clip>.jpeg`, for example `pamuk_yurume.jpeg`. The look sheet is `pamuk_kimlik.jpeg`: its colours are used to clean up all other sheets. Judge every result by eye first.
 
+## 2b. Fewer rounds: grid pages
+
+```
+python3 kod/araclar/karakter_ekle.py acilar pamuk
+python3 kod/araclar/karakter_ekle.py toplu pamuk --paket temel
+```
+
+`acilar` writes a turnaround prompt (front, three-quarter, side, back views) and `toplu` writes one prompt per page of clips. Each `.md` file holds only the prompt. Its first line names the images to attach, in order: the approved look sheet, a grid, and (if `uretim/ham/pamuk_acilar.jpeg` exists) the turnaround as a consistency reference. Attach those images, attach the `.md` file, and send one line: `Follow the attached prompt file exactly and generate the image.`
+
+Grids are character independent and shared: `uretim/promptlar/_izgaralar/izgara_<frames per row>.png`, for example `izgara_8-6-6.png`. Save results as `uretim/ham/pamuk_paket_temel.jpeg` (page) and `uretim/ham/pamuk_acilar.jpeg` (turnaround). `isle` cuts every page into rows and treats each row as one clip; `acilar` is a reference only and is never processed as a clip. Use `toplu ... --cikar clip1,clip2` to leave clips out of a page. If the cut frames look far too small, `isle pamuk --aralik 2.8,3.8` narrows the pixel size search.
+
+Packs per type are in `rehber/turler/*.json` under `paketler`. Page size: 3 rows or fewer gave the most consistent frames. Known weak spots: the generator draws the character at a different size on each page, so check clip sizes against the sitting clip; flight and fire clips are not played by the engine yet; always give wide canvases to winged characters (wings touching the cell edge is the most common warning).
+
 ## 3. Process
 
 ```

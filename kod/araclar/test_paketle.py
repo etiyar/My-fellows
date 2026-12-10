@@ -43,7 +43,15 @@ def test_frame_count_matches_width(kedi):
 @pytest.mark.parametrize("kedi", KEDILER)
 def test_all_clips_present(kedi):
     _, clips = runtime(kedi)
-    assert set(clips) == set(paketle.KLIPLER)
+    if not clips:
+        pytest.skip(f"{kedi} bu calisma klasorunde paketlenmemis")
+    ejderha = paketle.meta_oku(kedi).get("tur") == "ejderha"
+    # Ejderha klipleri yalniz ejderha turunde beklenir; yoksa eksik sayilmaz.
+    beklenen = {k for k in paketle.KLIPLER if not k.startswith(paketle.EJDERHA_ONEKLERI)}
+    assert beklenen <= set(clips)
+    assert set(clips) <= set(paketle.KLIPLER)
+    if not ejderha:
+        assert not any(k.startswith(paketle.EJDERHA_ONEKLERI) for k in clips)
 
 
 def sahte_sheet(yol, w, h):

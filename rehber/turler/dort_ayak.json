@@ -133,5 +133,20 @@
       "ms": 130,
       "hareket": "Side view pounce, facing right: crouch, spring, fully airborne in the middle frames, land. Keep the height above the ground between frames."
     }
-  ]
+  ],
+  "paketler": {
+    "temel": [
+      "oturma_nefes",
+      "oturma_goz_kirpma",
+      "yurume",
+      "gerinme",
+      "esneme"
+    ],
+    "hareket": [
+      "kosma",
+      "sinsi_yuruyus",
+      "atlama",
+      "pati_vurma"
+    ]
+  }
 }

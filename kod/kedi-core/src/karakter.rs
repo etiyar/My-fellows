@@ -1,6 +1,7 @@
 //! `.karakter` dosyalarını (tek dosyalık karakter paketi, aslında zip) `kediler/<anahtar>/` altına açar.
 //!
-//! Paket içeriği: `kedi.json`, `paketler/temel/runtime.json`, `paketler/temel/sheets/*.png`.
+//! Paket içeriği: `kedi.json`, `karakter.json` (ad ve sürüm bilgisi), `paketler/temel/runtime.json`,
+//! `paketler/temel/sheets/*.png`.
 //! Dışarıdan gelen dosya güvenilmez sayılır: yalnız bu üç türde, bilinen adlarla, sınırlı boyutta
 //! dosya kabul edilir; var olan bir karakterin üstüne hiçbir zaman yazılmaz.
 
@@ -43,7 +44,7 @@ fn allowed(name: &str) -> bool {
         return false;
     }
     match name {
-        "kedi.json" | "paketler/temel/runtime.json" => true,
+        "kedi.json" | "karakter.json" | "paketler/temel/runtime.json" => true,
         _ => {
             let Some(rest) = name.strip_prefix("paketler/temel/sheets/") else { return false };
             rest.ends_with(".png")
@@ -153,4 +154,69 @@ pub fn import_dir(dir: &Path, kediler_root: &Path) -> Vec<ImportReport> {
         .collect();
     files.sort();
     files.iter().map(|f| import_file(f, kediler_root)).collect()
+}
+
+/// `kediler_root/<anahtar>/` klasörünü tek dosyalık `.karakter` paketi olarak yazar.
+/// `ozel` fotoğrafları gibi pakete ait olmayan hiçbir dosya girmez. Hedef dosya varsa üstüne yazılır.
+pub fn export(kediler_root: &Path, key: &str, out: &Path) -> Result<(), String> {
+    use std::io::Write;
+    if key_from_name(key).as_deref() != Some(key) {
+        return Err("geçersiz karakter anahtarı".into());
+    }
+    let dir = kediler_root.join(key);
+    let sheets = dir.join("paketler/temel/sheets");
+    let runtime = dir.join("paketler/temel/runtime.json");
+    let runtime_bytes = fs::read(&runtime).map_err(|e| format!("runtime.json okunamadı: {e}"))?;
+    let name = fs::read(dir.join("kedi.json"))
+        .ok()
+        .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+        .and_then(|v| v.get("name").and_then(|n| n.as_str()).map(str::to_string))
+        .unwrap_or_else(|| key.to_string());
+    let tmp = out.with_extension("karakter.yeni");
+    let f = fs::File::create(&tmp).map_err(|e| e.to_string())?;
+    let mut z = zip::ZipWriter::new(f);
+    let opt = zip::write::SimpleFileOptions::default();
+    let mut put = |name: &str, data: &[u8]| -> Result<(), String> {
+        z.start_file(name, opt).map_err(|e| e.to_string())?;
+        z.write_all(data).map_err(|e| e.to_string())
+    };
+    let info = serde_json::json!({ "ad": name, "anahtar": key, "bicim": 1 });
+    put("karakter.json", info.to_string().as_bytes())?;
+    if let Ok(b) = fs::read(dir.join("kedi.json")) {
+        put("kedi.json", &b)?;
+    }
+    put("paketler/temel/runtime.json", &runtime_bytes)?;
+    let mut names: Vec<_> = fs::read_dir(&sheets)
+        .map_err(|e| format!("sheets okunamadı: {e}"))?
+        .filter_map(|e| e.ok())
+        .filter(|e| e.path().extension().map_or(false, |x| x == "png"))
+        .collect();
+    names.sort_by_key(|e| e.file_name());
+    for e in names {
+        let n = format!("paketler/temel/sheets/{}", e.file_name().to_string_lossy());
+        put(&n, &fs::read(e.path()).map_err(|e| e.to_string())?)?;
+    }
+    z.finish().map_err(|e| e.to_string())?;
+    fs::rename(&tmp, out).map_err(|e| e.to_string())
+}
+
+/// Karakteri silmeden kenara taşır: `kediler_root/<anahtar>` -> `removed_root/<anahtar>` (varsa
+/// sonuna sayı eklenir). Geri almak için klasörü `kediler` altına geri taşımak yeter.
+pub fn remove(kediler_root: &Path, key: &str, removed_root: &Path) -> Result<PathBuf, String> {
+    if key_from_name(key).as_deref() != Some(key) {
+        return Err("geçersiz karakter anahtarı".into());
+    }
+    let from = kediler_root.join(key);
+    if !from.join("paketler/temel/runtime.json").exists() {
+        return Err("böyle bir karakter yok".into());
+    }
+    fs::create_dir_all(removed_root).map_err(|e| e.to_string())?;
+    let mut to = removed_root.join(key);
+    let mut n = 2;
+    while to.exists() {
+        to = removed_root.join(format!("{key}-{n}"));
+        n += 1;
+    }
+    fs::rename(&from, &to).map_err(|e| e.to_string())?;
+    Ok(to)
 }

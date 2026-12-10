@@ -156,3 +156,13 @@ Her hayvanın ayar panelinde "Masaüstünde" şalteri var (`CatSettings.enabled`
 - Çizim atlama: sahne özeti (`scene::render_key`) önceki kareyle aynıysa çizim ve ekrana verme yapılmaz (uyuyan ya da oturan kediler). İmleç yoklaması ve oyun mantığı her karede çalışmaya devam eder.
 - `paketle.py` önce `temel.yeni` klasörüne yazar, bitince yerine taşır: yarıda kalan çalıştırma eski paketi bozmaz.
 - Yayın tarafı: GitHub Actions (`.github/workflows/`) testleri çalıştırır ve `v*` etiketinde Windows zip'i yayımlar. Güncelleme zip'leri yalnız değişen dosyaları taşır (`fark_paketi.py`, depo dışında).
+
+## 11 Aralık 2026: toplu sayfalar, açılar, ejderha şablonu
+
+- Gemini'ye giden md dosyası yalnız prompt içerir (ilk satır hangi görsellerin hangi sırayla ekleneceğini söyler). Izgaralar karakterden bağımsızdır: `uretim/promptlar/_izgaralar/izgara_<satır başına kare>.png`. Kullanım özeti `uretim/promptlar/NASIL_KULLANILIR.md`.
+- `karakter_ekle.py acilar <anahtar>`: karakterin 5 açısı (ön, üç çeyrek, yan, arka üç çeyrek, arka), yalnız tutarlılık referansı. `isle` bu dosyayı klip saymaz. Sonraki toplu sayfalara 3. görsel olarak eklenir.
+- `toplu --cikar klip,klip`: bir sayfadan klip çıkarır. `isle --aralik a,b`: otomatik bulunan piksel boyutu yanlışsa aramayı daraltır. Kare tuvalin %35'inden küçükse uyarır.
+- Dört ayaklı bir karakter için örnek sayfa yerine başka karakterin gerçek karelerini referans vermek denendi ve bırakıldı: referans karakterin özelliklerini taşıma riski var. Kod `referans.ornek_sayfa_yaz` olarak kaldı, `ejderha` türünde kapalı. Gri siluet poz referansı da denendi, kaba bulundu.
+- Yeni tür `ejderha` (kanatlı, dört ayaklı): sinsi yürüyüş, kanat çırpma, ateş üfleme, havalanma, uçuş, iniş. Motor `flap`, `breath`, `takeoff`, `fly`, `land` kliplerini henüz oynatmaz; paketlenir ve dışa aktarılır. `paketle.py` bu klipleri yalnız `tur: ejderha` karakterlerde bekler.
+- Bilinen açık sorun: Gemini her sayfada karakteri farklı boyda çizer (örnekte oturma 80 px, kanat/ateş 86-105 px). Motorda klip geçişinde boyut sıçraması görünür. Çözüm (ölçek çapası ya da kesim sonrası kalibrasyon) henüz seçilmedi.
+- Karakter başına bağımsız boyut tasarlandı (`CatSettings.scale`, kart başına boyut düğmeleri) ama uygulanmadı: bu sürümde yok, ayrı bir güncelleme olacak.

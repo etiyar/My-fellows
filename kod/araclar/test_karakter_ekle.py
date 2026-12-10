@@ -77,10 +77,58 @@ def test_isle_packages_and_exports(kok):
     dosya = ke.disa_aktar(key)
     with zipfile.ZipFile(dosya) as z:
         adlar = z.namelist()
-    assert "kedi.json" in adlar and "paketler/temel/runtime.json" in adlar
+    assert "kedi.json" in adlar and "karakter.json" in adlar and "paketler/temel/runtime.json" in adlar
     assert "paketler/temel/sheets/sit_breath.png" in adlar
 
 
 def test_isle_unknown_character_fails(kok):
     with pytest.raises(SystemExit):
         ke.isle("yok")
+
+
+def sahte_paket(yol, kareler_per_satir, P=7, fw=20, fh=16):
+    cols = max(kareler_per_satir)
+    sayfa = np.zeros((fh * P * len(kareler_per_satir), fw * P * cols, 3), np.uint8)
+    sayfa[:] = (255, 0, 255)
+    rng = np.random.default_rng(5)
+    for r, n in enumerate(kareler_per_satir):
+        for i in range(n):
+            for y in range(10):
+                for x in range(12):
+                    renk = (180 + int(rng.integers(0, 3)) * 20, 60 + (x * 11) % 120, 40 + (y * 17) % 120)
+                    x0, y0 = (i * fw + 4 + x) * P, (r * fh + 4 + y) * P
+                    sayfa[y0:y0 + P, x0:x0 + P] = renk
+    Image.fromarray(sayfa).save(yol)
+
+
+def test_toplu_writes_grid_and_prompt(kok):
+    key, _ = ke.yeni("Pamuk", "dort_ayak")
+    yazilan = ke.toplu(key, "temel")
+    adlar = [p.name for p in yazilan]
+    assert "izgara_2-3-8-8-8.png" in adlar and "toplu_temel.md" in adlar
+    ig = [p for p in yazilan if p.name == "izgara_2-3-8-8-8.png"][0]
+    assert ig.parent.name == "_izgaralar"  # izgaralar karakterden bagimsiz, ortak klasorde
+    izg = Image.open(ig)
+    assert izg.size == (8 * 160, 5 * 160)  # 8 kare en genis satir, 5 satir
+    md = [p for p in yazilan if p.suffix == ".md"][0].read_text(encoding="utf-8")
+    assert "Row 3: yurume, 8 frames" in md and md.startswith("These are the instructions")
+    assert "uretim/ham" in md.split("\n")[0] or "izgara_2-3-8-8-8.png" in md.split("\n")[0]
+    assert "paket_temel.jpeg" not in md  # md yalniz prompt: kaydetme talimati icermez
+    with pytest.raises(SystemExit):
+        ke.toplu(key, "yok")
+
+
+def test_isle_cuts_a_multi_row_sheet_into_clips(kok):
+    key, _ = ke.yeni("Pamuk", "nesne")  # nesne/temel: oturma_nefes 2 kare, yurume 6 kare
+    sahte_paket(kok / "uretim" / "ham" / "pamuk_paket_temel.png", [2, 6])
+    islenen, atlanan, rapor, sonuc = ke.isle(key)
+    assert islenen == ["oturma_nefes", "yurume"], atlanan
+    rt = json.loads((kok / "kediler" / "pamuk" / "paketler" / "temel" / "runtime.json").read_text())["clips"]
+    assert rt["sit_breath"]["frame_count"] == 2 and rt["walk_right"]["frame_count"] == 6
+
+
+def test_isle_reports_wrong_row_count(kok):
+    key, _ = ke.yeni("Pamuk", "nesne")
+    sahte_paket(kok / "uretim" / "ham" / "pamuk_paket_temel.png", [2])  # 2 satir bekleniyor, 1 var
+    islenen, atlanan, rapor, sonuc = ke.isle(key)
+    assert islenen == [] and any("satir" in a for a in atlanan)

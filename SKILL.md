@@ -33,7 +33,7 @@ If the person has no image generator, give them the prompt and the frame count, 
 
 ## The wizard shortcut
 
-`python3 kod/araclar/karakter_ekle.py yeni "<Name>" --tur dort_ayak|iki_ayak|nesne` creates the pet file and one ready prompt per clip from `rehber/turler/`. Sheets the person brings back go to `uretim/ham/<key>_<clip>.jpeg`, then `karakter_ekle.py isle <key>` extracts, packages and checks them, and `disa-aktar <key>` writes a single `<key>.karakter` file. The gates above still apply: never run `isle` on a sheet the person has not looked at. Details: `rehber/08-karakter-ekle.md`.
+`python3 kod/araclar/karakter_ekle.py yeni "<Name>" --tur dort_ayak|iki_ayak|nesne` creates the pet file and one ready prompt per clip from `rehber/turler/`. Sheets the person brings back go to `uretim/ham/<key>_<clip>.jpeg`, then `karakter_ekle.py isle <key>` extracts, packages and checks them, and `disa-aktar <key>` writes a single `<key>.karakter` file. The gates above still apply: never run `isle` on a sheet the person has not looked at. `acilar <key>` and `toplu <key> --paket <pack>` write prompt-only `.md` files for grid pages; the person attaches the listed images plus the `.md` file in the generator. Details: `rehber/08-karakter-ekle.md`.
 
 ## The checker
 

@@ -39,6 +39,34 @@ def kutular(a, n):
     return sorted(buyuk, key=lambda o: o[1].start), fg
 
 
+def satirlara_bol(yol, n_satir):
+    """Macenta zeminli bir sayfayi ustten alta n_satir seride boler. Doner: [PIL.Image].
+    Satirlar, en cok icerik tasiyan n_satir yatay seritten alinir; birbirine 8 pikselden yakin seritler birlesir."""
+    im = Image.open(yol).convert("RGB")
+    a = np.asarray(im).astype(float)
+    fg = ndimage.binary_opening(~macenta(a), iterations=2)
+    var = fg.any(axis=1)
+    seritler, bas = [], None
+    for y, v in enumerate(var):
+        if v and bas is None:
+            bas = y
+        if not v and bas is not None:
+            seritler.append([bas, y])
+            bas = None
+    if bas is not None:
+        seritler.append([bas, len(var)])
+    birlesik = []
+    for s0, s1 in seritler:
+        if birlesik and s0 - birlesik[-1][1] < 8:
+            birlesik[-1][1] = s1
+        else:
+            birlesik.append([s0, s1])
+    birlesik = [b for b in birlesik if fg[b[0]:b[1]].sum() > 30]
+    if len(birlesik) != n_satir:
+        raise SystemExit(f"{n_satir} satir bekleniyordu, {len(birlesik)} seri bulundu")
+    return [im.crop((0, max(b[0] - 6, 0), im.width, min(b[1] + 6, im.height))) for b in birlesik]
+
+
 def faz(sig, p):
     z = np.sum((sig - sig.mean()) * np.exp(-2j * np.pi * np.arange(len(sig)) / p))
     return (-np.angle(z) / (2 * np.pi) * p) % p
@@ -91,12 +119,19 @@ def kareleri_cikar(yol, n, pmin=3.0, pmax=12.0, periyot=None):
     return kareler, altlar, P
 
 
-def palet_oku(yol, n=None):
-    """Bir referans sayfasindan (macenta zeminli) renk paleti: tum opak piksel renkleri."""
+def palet_oku(yol, n=32):
+    """Bir referans sayfasindan (macenta zeminli) renk paleti. JPEG gurultusu binlerce benzer renk
+    uretir; bu yuzden en fazla n renge indirilir (ortanca kesme). Az renkli temiz sayfalar oldugu gibi kalir."""
     a = np.asarray(Image.open(yol).convert("RGB"))
     px = a.reshape(-1, 3)
     px = px[~macenta(px.astype(float))]
-    return np.unique(px, axis=0)
+    tekil = np.unique(px, axis=0)
+    if len(tekil) <= n:
+        return tekil
+    ornek = px[:: max(1, len(px) // 200000)]
+    q = Image.fromarray(ornek.reshape(1, -1, 3).astype(np.uint8)).quantize(colors=n, method=Image.Quantize.MEDIANCUT)
+    pal = np.array(q.getpalette()[: 3 * n], np.uint8).reshape(-1, 3)
+    return np.unique(pal, axis=0)
 
 
 def palete_yuvarla(g, palet):

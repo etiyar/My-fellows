@@ -131,3 +131,47 @@ fn import_dir_handles_missing_dir_and_only_karakter_files() {
     assert_eq!(r.len(), 1);
     assert_eq!(r[0].status, ImportStatus::Imported);
 }
+
+#[test]
+fn export_then_import_round_trips_and_leaves_private_files_out() {
+    let d = tempfile::tempdir().unwrap();
+    let a = d.path().join("a");
+    let b = d.path().join("b");
+    let c = a.join("pamuk");
+    std::fs::create_dir_all(c.join("paketler/temel/sheets")).unwrap();
+    std::fs::create_dir_all(c.join("ozel")).unwrap();
+    std::fs::create_dir_all(&b).unwrap();
+    std::fs::write(c.join("kedi.json"), br#"{"name":"Pamuk"}"#).unwrap();
+    std::fs::write(c.join("paketler/temel/runtime.json"), br#"{"clips":{}}"#).unwrap();
+    std::fs::write(c.join("paketler/temel/sheets/sit_breath.png"), PNG).unwrap();
+    std::fs::write(c.join("ozel/foto.jpg"), b"gizli").unwrap();
+    let out = d.path().join("pamuk.karakter");
+    kedi_core::karakter::export(&a, "pamuk", &out).unwrap();
+    let names: Vec<String> = {
+        let z = zip::ZipArchive::new(std::fs::File::open(&out).unwrap()).unwrap();
+        z.file_names().map(str::to_string).collect()
+    };
+    assert!(names.contains(&"karakter.json".to_string()));
+    assert!(!names.iter().any(|n| n.contains("ozel") || n.contains("foto")));
+    assert_eq!(import_file(&out, &b).status, ImportStatus::Imported);
+    assert!(b.join("pamuk/paketler/temel/sheets/sit_breath.png").exists());
+    assert!(kedi_core::karakter::export(&a, "../x", &out).is_err());
+    assert!(kedi_core::karakter::export(&a, "yok", &out).is_err());
+}
+
+#[test]
+fn remove_moves_the_folder_aside_and_never_overwrites() {
+    let d = tempfile::tempdir().unwrap();
+    let k = d.path().join("kediler");
+    let r = d.path().join("kaldirilan");
+    for _ in 0..2 {
+        std::fs::create_dir_all(k.join("pamuk/paketler/temel")).unwrap();
+        std::fs::write(k.join("pamuk/paketler/temel/runtime.json"), b"{}").unwrap();
+        let to = kedi_core::karakter::remove(&k, "pamuk", &r).unwrap();
+        assert!(to.join("paketler/temel/runtime.json").exists());
+        assert!(!k.join("pamuk").exists());
+    }
+    assert!(r.join("pamuk").exists() && r.join("pamuk-2").exists());
+    assert!(kedi_core::karakter::remove(&k, "pamuk", &r).is_err());
+    assert!(kedi_core::karakter::remove(&k, "..", &r).is_err());
+}

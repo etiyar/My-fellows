@@ -40,6 +40,10 @@ pub enum PanelEvent {
     Trait(usize, usize, u8),
     /// (kedi sırası, masaüstünde görünsün mü)
     Enabled(usize, bool),
+    /// Karakteri `.karakter` dosyası olarak dışa aktar (kedi sırası).
+    Export(usize),
+    /// Karakteri kaldır (kedi sırası). Panel iki tık ister, olay ikinci tıkta gelir.
+    Remove(usize),
     /// "Karakter ekle" düğmesi: kabuk `karakterler` klasörünü açar.
     AddCharacter,
 }
@@ -75,6 +79,8 @@ enum Kind {
     Enabled(usize),
     /// "Karakter ekle" düğmesi.
     AddCharacter,
+    ExportChip(usize),
+    RemoveChip(usize),
 }
 
 #[derive(Clone, Debug)]
@@ -127,6 +133,8 @@ pub struct Panel {
     hover: Option<usize>,
     pressed: Option<usize>,
     drag: Option<usize>,
+    /// Kaldırma onayı bekleyen karakter.
+    confirm_remove: Option<usize>,
     dirty: bool,
     buf: Vec<u8>,
 }
@@ -149,6 +157,7 @@ impl Panel {
             hover: None,
             pressed: None,
             drag: None,
+            confirm_remove: None,
             dirty: true,
             buf: Vec::new(),
         };
@@ -314,6 +323,11 @@ impl Panel {
             let ew = 13 + text_width("Masaüstünde göster");
             self.add(ix, cy + 2, ew, 11, Kind::Enabled(ci), "Masaüstünde göster");
             cy += 16;
+            let ex = Self::chip_w("Dışa aktar");
+            self.add(ix, cy, ex, CHIP_H, Kind::ExportChip(ci), "Dışa aktar");
+            let rl = if self.confirm_remove == Some(ci) { "Emin misin?" } else { "Kaldır" };
+            self.add(ix + ex + 6, cy, Self::chip_w(rl), CHIP_H, Kind::RemoveChip(ci), rl);
+            cy += CHIP_H + 4;
             card_h = cy + 6 - card_y;
             self.cards.push((cx, card_y, COL_W, card_h, ci));
         }
@@ -338,7 +352,7 @@ impl Panel {
             Kind::Action(c, k) => self.cats[c].actions[k],
             Kind::Autostart => self.autostart,
             Kind::Enabled(c) => self.cats[c].enabled,
-            Kind::AddCharacter => false,
+            Kind::AddCharacter | Kind::ExportChip(_) | Kind::RemoveChip(_) => false,
             Kind::Slider(..) => false,
         }
     }
@@ -426,6 +440,13 @@ impl Panel {
             return out;
         }
         let kind = self.widgets[i].kind;
+        // Başka bir yere tıklamak kaldırma onayını iptal eder.
+        if let Some(c) = self.confirm_remove {
+            if kind != Kind::RemoveChip(c) {
+                self.confirm_remove = None;
+                self.layout();
+            }
+        }
         match kind {
             Kind::ScaleChip(s) => {
                 self.scale = s;
@@ -463,6 +484,17 @@ impl Panel {
                 out.push(PanelEvent::Enabled(c, on));
             }
             Kind::AddCharacter => out.push(PanelEvent::AddCharacter),
+            Kind::ExportChip(c) => out.push(PanelEvent::Export(c)),
+            Kind::RemoveChip(c) => {
+                if self.confirm_remove == Some(c) {
+                    self.confirm_remove = None;
+                    self.layout();
+                    out.push(PanelEvent::Remove(c));
+                } else {
+                    self.confirm_remove = Some(c);
+                    self.layout();
+                }
+            }
             Kind::Slider(..) => {}
         }
         out
@@ -650,7 +682,10 @@ impl Panel {
             let pressed = self.pressed == Some(i) && hover;
             let on = self.is_on(&w);
             match w.kind {
-                Kind::ScaleChip(_) | Kind::MouseChip(_) | Kind::BallChip(_) | Kind::ProfileChip(..) | Kind::AddCharacter => {
+                Kind::ScaleChip(_) | Kind::MouseChip(_) | Kind::BallChip(_) | Kind::ProfileChip(..)
+                | Kind::AddCharacter
+                | Kind::ExportChip(_)
+                | Kind::RemoveChip(_) => {
                     self.draw_chip(&w, on, hover, pressed)
                 }
                 Kind::Action(..) | Kind::Autostart | Kind::Enabled(_) => self.draw_check(&w, on, hover),

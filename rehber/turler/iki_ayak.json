@@ -55,5 +55,13 @@
       "ms": 300,
       "hareket": "Standing, side view, facing right. Both arms rise overhead in a big stretch, then come back down. First and last frame are the standing pose."
     }
-  ]
+  ],
+  "paketler": {
+    "temel": [
+      "oturma_nefes",
+      "yurume",
+      "esneme",
+      "gerinme"
+    ]
+  }
 }

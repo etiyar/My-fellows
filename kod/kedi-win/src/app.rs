@@ -350,6 +350,34 @@ pub fn run() {
                     save_settings(&settings, &settings_path);
                 }
                 SettingsEvent::Autostart(on) => autostart::set_enabled(on),
+                SettingsEvent::Export(i) => {
+                    if let Some(c) = cats.get(i) {
+                        let dir = characters_dir();
+                        let _ = std::fs::create_dir_all(&dir);
+                        let out = dir.join(format!("{}.karakter", c.name));
+                        match kedi_core::karakter::export(&root, &c.name, &out) {
+                            Ok(()) => {
+                                log(&format!("karakter dışa aktarıldı: {}", out.display()));
+                                window::open_folder(&dir);
+                            }
+                            Err(e) => log(&format!("dışa aktarılamadı ({}): {e}", c.name)),
+                        }
+                    }
+                }
+                SettingsEvent::Remove(i) => {
+                    if let Some(c) = cats.get_mut(i) {
+                        let key = c.name.clone();
+                        // Hemen ekrandan kalksın; klasör silinmez, `kaldirilan` altına taşınır.
+                        settings.cat_mut(&key).enabled = false;
+                        c.apply_settings(&settings.cat(&key));
+                        save_settings(&settings, &settings_path);
+                        let aside = characters_dir().with_file_name("kaldirilan");
+                        match kedi_core::karakter::remove(&root, &key, &aside) {
+                            Ok(to) => log(&format!("karakter kaldırıldı: {} (geri almak için {} klasörünü kediler içine taşı)", key, to.display())),
+                            Err(e) => log(&format!("karakter kaldırılamadı ({key}): {e}")),
+                        }
+                    }
+                }
                 SettingsEvent::AddCharacter => {
                     // `.karakter` dosyaları exe yanındaki `karakterler` klasörüne atılır; uygulama
                     // bir sonraki açılışta onları kurar.
