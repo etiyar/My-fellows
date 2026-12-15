@@ -1040,7 +1040,7 @@ impl Cat {
                 self.x = if arrived { target.clamp(lo, hi) } else { (self.x + step * dist.signum()).clamp(lo, hi) };
                 self.last_moved_ms = self.now_ms;
                 // İnişe yaklaşırken alçalma yükselmeden hızlıdır.
-                let rate = if land { ALT_RISE_PX_S * 2.5 } else { ALT_RISE_PX_S };
+                let rate = if land { ALT_RISE_PX_S * 2.0 } else { ALT_RISE_PX_S };
                 let climb = rate * dt as f32 / 1000.0;
                 // Son ayakta: kalan yola göre tavan, böylece iniş klibi yere yakın başlar.
                 let ceiling = if land { (target - self.x).abs() / self.size_ratio.max(0.1) * DESCENT_SLOPE } else { f32::MAX };

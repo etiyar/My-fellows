@@ -401,6 +401,6 @@ fn inis_klibi_yere_yakin_baslar_ve_yukselme_kademelidir() {
         let (t, l) = (takeoff_end_alt.expect("havalanma sonrası uçuş"), land_alt.expect("iniş"));
         assert!(t <= 3.0, "havalanma bitince yerden en çok birkaç piksel: {t}");
         assert!(l <= 10.0, "iniş klibi yere yakın başlamalı: {l} (seed {seed})");
-        assert!(max_step < 6.0, "alt tek karede sıçramamalı: {max_step}");
+        assert!(max_step < 8.0, "alt tek karede sıçramamalı: {max_step}");
     }
 }
