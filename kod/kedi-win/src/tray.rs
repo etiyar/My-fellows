@@ -34,12 +34,8 @@ impl Tray {
         let settings = MenuItem::new("Ayarlar...", true, None);
 
         // Test: geliştirme araçları.
-        let test = CheckMenuItem::new("Test modu (hızlı süreler + günlük)", true, false, None);
-        let test_menu = Submenu::new("Test", true);
-        test_menu.append(&test).map_err(|e| e.to_string())?;
-        test_menu
-            .append(&PredefinedMenuItem::separator())
-            .map_err(|e| e.to_string())?;
+        let test = CheckMenuItem::new("Test modu", true, false, None);
+        let test_menu = Submenu::new("Eylem başlat", true);
         let mut triggers: Vec<(MenuItem, usize, &'static str)> = Vec::new();
         for (i, name) in cat_names.iter().enumerate() {
             let sub = Submenu::new(name, true);
@@ -52,6 +48,9 @@ impl Tray {
                 ("Yuvarlan", "roll"),
                 ("Uyu", "sleep"),
                 ("Uyandır / okşa", "wake"),
+                ("Uç", "fly"),
+                ("Ateş püskürt", "fire"),
+                ("Kanat çırp", "flap"),
             ] {
                 let item = MenuItem::new(label, true, None);
                 sub.append(&item).map_err(|e| e.to_string())?;
@@ -67,6 +66,8 @@ impl Tray {
             &PredefinedMenuItem::separator(),
             &pause,
             &hide,
+            &PredefinedMenuItem::separator(),
+            &test,
             &test_menu,
             &PredefinedMenuItem::separator(),
             &quit,
