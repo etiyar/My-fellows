@@ -27,18 +27,39 @@ fn elle_secilen_mod_kurallardan_once_gelir() {
 }
 
 #[test]
-fn is_odagi_modu_kacar_kucuk_ve_saydam_olur() {
+fn is_odagi_modu_yalniz_kacar_saydamlasmaz_kuculmez() {
     let mut s = Settings::default();
     s.mode = Some(FOCUS.into());
     let e = s.effective(&ctx(0, 0, None));
     assert!(e.flee);
-    assert_eq!(e.opacity, 80);
+    assert_eq!(e.opacity, s.opacity);
+    assert_eq!(e.size_pct, 100);
     assert_eq!(e.mouse_play, Frequency::Off);
-    // 3x karakter 2x'e, 4x karakter 3x'e (yuvarlama), 1x yerinde kalır.
-    assert_eq!(e.size_for(Some(30), 3), 20);
-    assert_eq!(e.size_for(Some(40), 3), 30);
-    assert_eq!(e.size_for(Some(10), 3), 10);
-    assert_eq!(e.size_for(None, 3), 20);
+    assert_eq!(e.size_for(Some(40), 3), 40);
+}
+
+#[test]
+fn eski_is_odagi_varsayilani_yeniye_cevrilir_elle_degisen_korunur() {
+    use kedi_core::modlar::Mode;
+    let old = Mode {
+        flee: true,
+        opacity: Some(80),
+        size_pct: 67,
+        mouse_play: Some(Frequency::Off),
+        ball_play: Some(Frequency::Off),
+        ..Mode::named(FOCUS)
+    };
+    let mut v = vec![Mode::named(NORMAL), old.clone()];
+    Mode::ensure_defaults(&mut v);
+    let f = v.iter().find(|m| m.name == FOCUS).unwrap();
+    assert_eq!(f.opacity, None);
+    assert_eq!(f.size_pct, 100);
+    // Kullanıcı saydamlığı 60 yaptıysa dokunulmaz.
+    let mut mine = old;
+    mine.opacity = Some(60);
+    let mut v = vec![Mode::named(NORMAL), mine];
+    Mode::ensure_defaults(&mut v);
+    assert_eq!(v.iter().find(|m| m.name == FOCUS).unwrap().opacity, Some(60));
 }
 
 #[test]

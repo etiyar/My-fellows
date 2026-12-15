@@ -371,3 +371,36 @@ fn ayar_uygulamak_ucus_ve_boyut_ayarini_bozmaz() {
     assert!(c.can_fly());
 }
 
+
+#[test]
+fn inis_klibi_yere_yakin_baslar_ve_yukselme_kademelidir() {
+    for seed in 0..8 {
+        let mut c = dragon(seed);
+        c.request_action("fly");
+        let mut last_alt = 0.0f32;
+        let mut max_step = 0.0f32;
+        let mut land_alt: Option<f32> = None;
+        let mut takeoff_end_alt: Option<f32> = None;
+        let mut prev_clip = String::new();
+        for _ in 0..3000 {
+            c.update(50, 56.0, 1200.0);
+            max_step = max_step.max((c.alt() - last_alt).abs());
+            last_alt = c.alt();
+            let name = c.clip_name().to_string();
+            if prev_clip.starts_with("takeoff") && name.starts_with("fly") && takeoff_end_alt.is_none() {
+                takeoff_end_alt = Some(c.alt());
+            }
+            if !prev_clip.starts_with("land") && name.starts_with("land") && land_alt.is_none() {
+                land_alt = Some(c.alt());
+            }
+            prev_clip = name;
+            if c.alt() == 0.0 && c.clip_name().starts_with("sit") && land_alt.is_some() {
+                break;
+            }
+        }
+        let (t, l) = (takeoff_end_alt.expect("havalanma sonrası uçuş"), land_alt.expect("iniş"));
+        assert!(t <= 3.0, "havalanma bitince yerden en çok birkaç piksel: {t}");
+        assert!(l <= 10.0, "iniş klibi yere yakın başlamalı: {l} (seed {seed})");
+        assert!(max_step < 8.0, "alt tek karede sıçramamalı: {max_step}");
+    }
+}

@@ -50,18 +50,21 @@ impl Mode {
         Mode { name: name.to_string(), ..Mode::default() }
     }
 
+    /// İş odağı: yalnız fareden kaçar ve oyunları kapatır. Saydamlık ve küçülme ayrı seçenektir.
+    fn focus() -> Mode {
+        Mode {
+            flee: true,
+            mouse_play: Some(Frequency::Off),
+            ball_play: Some(Frequency::Off),
+            ..Mode::named(FOCUS)
+        }
+    }
+
     /// Hazır modlar.
     pub fn defaults() -> Vec<Mode> {
         vec![
             Mode::named(NORMAL),
-            Mode {
-                flee: true,
-                opacity: Some(80),
-                size_pct: 67,
-                mouse_play: Some(Frequency::Off),
-                ball_play: Some(Frequency::Off),
-                ..Mode::named(FOCUS)
-            },
+            Mode::focus(),
             Mode { sleep: true, mouse_play: Some(Frequency::Off), ball_play: Some(Frequency::Off), ..Mode::named(SLEEP) },
             Mode { hidden: true, ..Mode::named(QUIET) },
         ]
@@ -72,6 +75,21 @@ impl Mode {
         if modes.is_empty() {
             *modes = Mode::defaults();
             return;
+        }
+        // 0.2.0'ın İş odağı varsayılanı kaçışla birlikte saydamlaşıp küçülüyordu. Hiç elle
+        // değiştirilmemişse yeni varsayılana (yalnız kaçış) çevrilir.
+        let old_focus = Mode {
+            flee: true,
+            opacity: Some(80),
+            size_pct: 67,
+            mouse_play: Some(Frequency::Off),
+            ball_play: Some(Frequency::Off),
+            ..Mode::named(FOCUS)
+        };
+        for m in modes.iter_mut() {
+            if *m == old_focus {
+                *m = Mode::focus();
+            }
         }
         let mut seen = std::collections::HashSet::new();
         modes.retain(|m| !m.name.trim().is_empty() && seen.insert(m.name.clone()));
