@@ -23,6 +23,35 @@ fn placement(c: &Cat, world_scale: u32, ground_px: i32) -> Option<(i32, i32, f32
     Some((x0, y0, s))
 }
 
+
+/// Kedi bu yatağın üstünde yatıyor ya da uyuyor mu? Yalnız o zaman yatağın ön kenarı kediyi örter. Ayakta ya da
+/// oturan kedi yatağın önünde durur (ön kenar kediyi ortadan kesmesin).
+fn on_bed(c: &Cat, o: &Obj, scale: u32) -> bool {
+    use crate::objeler::Role;
+    let d = o.def();
+    if d.role != Role::Bed || d.front_y.is_none() {
+        return false;
+    }
+    let n = c.clip_name();
+    if !(n.starts_with("lie") || n.starts_with("sleep")) {
+        return false;
+    }
+    let half = d.frame_w as f32 * o.draw_scale(scale) / scale.max(1) as f32 / 2.0;
+    (c.x - o.x).abs() <= half * 0.8
+}
+
+/// Yatakta yatan kedi, yatağın ön kenarının arkasında kalıp yarısı kesilmiş görünmesin diye yukarı kaldırılır
+/// (ekran pikseli): kenar yüksekliğinin yarısına yakın.
+fn bed_rise(c: &Cat, world: Option<&World>, scale: u32) -> i32 {
+    let Some(w) = world.filter(|w| w.visible) else { return 0 };
+    for o in w.objs.iter().filter(|o| on_bed(c, o, scale)) {
+        let d = o.def();
+        let f = d.front_y.unwrap_or(0);
+        return ((d.frame_h - f) as f32 * o.draw_scale(scale) * 0.45).round() as i32;
+    }
+    0
+}
+
 /// Hedef boyuttaki bir piksel için kaynak karedeki konum (merkezden örnekleme; tam sayı ölçekte
 /// klasik "her piksel s x s" sonucunu verir, 1,5 gibi ölçeklerde en yakın komşu).
 fn src_index(d: i32, s: f32, max: u32) -> u32 {
@@ -63,6 +92,7 @@ pub fn render_key_scene(
         c.clip_name().hash(&mut h);
         c.frame_index().hash(&mut h);
         placement(c, scale.max(1), ground_px).map(|(x, y, s)| (x, y, s.to_bits())).hash(&mut h);
+        bed_rise(c, world, scale.max(1)).hash(&mut h);
     }
     h.finish()
 }
@@ -200,12 +230,17 @@ pub fn render_scene(
     };
     for o in objs.iter().filter(|o| o.def().role != Role::Butterfly) {
         draw_obj(&mut out, width, height, o, scale, ground_px, false);
+        // Boş yatak bütün hâliyle kedilerin arkasında kalır; ön kenar yalnız yatan kediyi örter.
+        if o.def().role == Role::Bed && !cats.iter().any(|c| on_bed(c, o, scale)) {
+            draw_obj(&mut out, width, height, o, scale, ground_px, true);
+        }
     }
     for i in draw_order(cats) {
         let c = cats[i];
         let (Some(clip), Some((x0, y0, s))) = (c.current_clip(), placement(c, scale, ground_px)) else {
             continue;
         };
+        let y0 = y0 - bed_rise(c, world, scale);
         let frame = c.frame_index().min(clip.frame_count - 1);
         blit(
             &mut out,
@@ -220,6 +255,9 @@ pub fn render_scene(
         );
     }
     for o in objs.iter().filter(|o| o.def().role != Role::Butterfly) {
+        if o.def().role == Role::Bed && !cats.iter().any(|c| on_bed(c, o, scale)) {
+            continue;
+        }
         draw_obj(&mut out, width, height, o, scale, ground_px, true);
     }
     for o in objs.iter().filter(|o| o.def().role == Role::Butterfly) {
