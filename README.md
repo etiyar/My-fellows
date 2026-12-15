@@ -17,6 +17,14 @@ Hanım and Refik are included as complete examples, with every prompt, tool and 
 
 **Start here: [rehber/](rehber/README.md), the guide to making your own pet.**
 
+## Download and run (Windows 10/11, 64-bit)
+
+1. Download the latest `KediMasaustu-...-windows-x64.zip` from [Releases](https://github.com/etiyar/My-fellows/releases/latest).
+2. Extract it first (right click, Extract All).
+3. Double-click `KediMasaustu.exe`. Hanım and Refik walk along your taskbar; settings are in the tray icon.
+
+No installer or extra runtime needed. The exe is not code-signed, so if Windows shows "Windows protected your PC", click More info, then Run anyway.
+
 ## In action
 
 Recorded from the real app on a Windows desktop (the cats walk along the top of the taskbar).

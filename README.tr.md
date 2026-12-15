@@ -17,6 +17,14 @@ Hanım ve Refik tam örnek olarak duruyor: tüm komutlar, araçlar ve kararlarla
 
 **Buradan başla: [rehber/](rehber/README.md), kendi hayvanını yapma rehberi (İngilizce).**
 
+## İndir ve çalıştır (Windows 10/11, 64 bit)
+
+1. [Releases](https://github.com/etiyar/My-fellows/releases/latest) sayfasından son `KediMasaustu-...-windows-x64.zip` dosyasını indir.
+2. Önce zip'i çıkar (sağ tık, Tümünü ayıkla).
+3. `KediMasaustu.exe` dosyasına çift tıkla. Hanım ve Refik görev çubuğunda gezer, ayarlar tepsideki simgede.
+
+Kurulum ve ek program gerekmez. Exe imzalı değil: Windows "Bilgisayarınızı korudu" derse Ek bilgi, sonra Yine de çalıştır.
+
 ## Çalışırken
 
 Gerçek uygulamadan, Windows masaüstünde kaydedildi. Kediler görev çubuğunun üstünde gezer.

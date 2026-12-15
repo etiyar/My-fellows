@@ -62,6 +62,23 @@ fn characters_dir() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("karakterler"))
 }
 
+/// Exe'ye gömülü Hanım ve Refik'i exe yanındaki `kediler` klasörüne açar (ilk açılış ya da sürüm güncellemesi).
+/// Ayarlar ve kullanıcının eklediği karakterler korunur, ayrıntı `kedi_core::gomulu` içinde.
+fn seed_embedded() {
+    if std::env::args().nth(1).is_some() {
+        return; // klasör elle verildi
+    }
+    let Some(exe_dir) = std::env::current_exe().ok().and_then(|e| e.parent().map(|p| p.to_path_buf())) else {
+        return;
+    };
+    let dir = exe_dir.join("kediler");
+    // Geliştirme düzeni: kediler başka bir yerde duruyorsa (ör. depodaki klasör) oraya dokunma.
+    if !dir.exists() && find_packs_root().is_some() {
+        return;
+    }
+    crate::gomulu::kur(&dir, &log);
+}
+
 fn find_packs_root() -> Option<PathBuf> {
     if let Some(a) = std::env::args().nth(1) {
         return Some(PathBuf::from(a));
@@ -108,6 +125,7 @@ pub fn run() {
     std::panic::set_hook(Box::new(|info| log(&format!("PANIC: {info}"))));
     window::set_dpi_aware();
 
+    seed_embedded();
     let Some(root) = find_packs_root() else {
         log("kediler klasörü bulunamadı (exe yanında 'kediler' olmalı)");
         return;

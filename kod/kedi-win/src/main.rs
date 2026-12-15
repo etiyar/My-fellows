@@ -5,6 +5,8 @@ fn main() {
     eprintln!("kedi-win yalnızca Windows için derlenir.");
 }
 
+mod gomulu;
+
 #[cfg(windows)]
 mod autostart;
 #[cfg(windows)]

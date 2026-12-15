@@ -637,8 +637,10 @@ version = "0.1.0"
 dependencies = [
  "embed-resource",
  "kedi-core",
+ "tempfile",
  "tray-icon",
  "windows-sys 0.52.0",
+ "zip",
 ]
 
 [[package]]

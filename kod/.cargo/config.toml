@@ -1,0 +1,4 @@
+# Windows (MSVC) derlemesinde C çalışma zamanı exe'ye gömülür: indiren kişinin
+# Visual C++ Redistributable kurmasına gerek kalmaz.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]

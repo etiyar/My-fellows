@@ -1,0 +1,140 @@
+//! Exe içine gömülü varsayılan karakterleri (Hanım, Refik) `kediler` klasörüne açar.
+//!
+//! Gömülü zip'in içinde her karakter `<anahtar>/kedi.json`, `<anahtar>/paketler/temel/...` olarak durur.
+//! Açma kuralları (kullanıcının dosyalarına zarar vermemek için):
+//! - `.gomulu_surum` dosyası yoksa (ilk kurulum): yalnız eksik karakterler açılır, var olana dokunulmaz.
+//! - Dosya var ve sürüm farklıysa (uygulama güncellendi): yalnız diskte zaten bulunan gömülü karakterler
+//!   yenisiyle değiştirilir. Kullanıcının kaldırdığı karakter geri gelmez, başka karakterlere dokunulmaz.
+//! - Sürüm aynıysa hiçbir şey yapılmaz.
+//!   Ayarlar (`kedi_ayarlar.json`) ayrı dosyadır, hiçbir zaman değişmez.
+
+use crate::karakter::{allowed_in_pack, key_from_name};
+use std::collections::BTreeMap;
+use std::fs;
+use std::io::Read;
+use std::path::Path;
+
+pub const STAMP_FILE: &str = ".gomulu_surum";
+const MAX_FILE: u64 = 8 * 1024 * 1024;
+const MAX_ENTRIES: usize = 400;
+
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct SeedReport {
+    /// Yeni kurulan karakterler.
+    pub installed: Vec<String>,
+    /// Yeni sürümle değiştirilen karakterler.
+    pub updated: Vec<String>,
+    /// Açılamayanlar: (anahtar, neden). Bu durumda sürüm damgası yazılmaz, sonraki açılışta yeniden denenir.
+    pub failed: Vec<(String, String)>,
+}
+
+fn read_limited<R: Read>(r: R) -> Result<Vec<u8>, String> {
+    let mut buf = Vec::new();
+    r.take(MAX_FILE + 1).read_to_end(&mut buf).map_err(|e| e.to_string())?;
+    if buf.len() as u64 > MAX_FILE {
+        return Err("dosya çok büyük".into());
+    }
+    Ok(buf)
+}
+
+type Packs = BTreeMap<String, Vec<(String, Vec<u8>)>>;
+
+fn parse(zip_bytes: &[u8]) -> Result<Packs, String> {
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(zip_bytes)).map_err(|e| e.to_string())?;
+    if zip.len() > MAX_ENTRIES {
+        return Err("gömülü paket beklenenden büyük".into());
+    }
+    let mut packs: Packs = BTreeMap::new();
+    for i in 0..zip.len() {
+        let entry = zip.by_index(i).map_err(|e| e.to_string())?;
+        if entry.is_dir() {
+            continue;
+        }
+        let full = entry.name().to_string();
+        let Some((key, rest)) = full.split_once('/') else {
+            return Err(format!("beklenmeyen kayıt: {full}"));
+        };
+        if key_from_name(key).as_deref() != Some(key) || !allowed_in_pack(rest) {
+            return Err(format!("izin verilmeyen kayıt: {full}"));
+        }
+        packs.entry(key.to_string()).or_default().push((rest.to_string(), read_limited(entry)?));
+    }
+    Ok(packs)
+}
+
+fn write_pack(root: &Path, key: &str, files: &[(String, Vec<u8>)], replace: bool) -> std::io::Result<()> {
+    let target = root.join(key);
+    let tmp = root.join(format!(".{key}.yeni"));
+    let old = root.join(format!(".{key}.eski"));
+    let _ = fs::remove_dir_all(&tmp);
+    let _ = fs::remove_dir_all(&old);
+    let build = || -> std::io::Result<()> {
+        for (name, data) in files {
+            let p = tmp.join(name);
+            if let Some(d) = p.parent() {
+                fs::create_dir_all(d)?;
+            }
+            fs::write(p, data)?;
+        }
+        Ok(())
+    };
+    if let Err(e) = build() {
+        let _ = fs::remove_dir_all(&tmp);
+        return Err(e);
+    }
+    if replace {
+        fs::rename(&target, &old)?;
+        if let Err(e) = fs::rename(&tmp, &target) {
+            let _ = fs::rename(&old, &target); // eskiyi geri koy
+            let _ = fs::remove_dir_all(&tmp);
+            return Err(e);
+        }
+        let _ = fs::remove_dir_all(&old);
+        Ok(())
+    } else {
+        fs::rename(&tmp, &target).inspect_err(|_| {
+            let _ = fs::remove_dir_all(&tmp);
+        })
+    }
+}
+
+/// Gömülü paketleri `root` altına kurar ya da günceller. `version`: uygulama sürümü.
+pub fn seed(zip_bytes: &[u8], root: &Path, version: &str) -> SeedReport {
+    let mut report = SeedReport::default();
+    let stamp_path = root.join(STAMP_FILE);
+    let stamp = fs::read_to_string(&stamp_path).ok().map(|s| s.trim().to_string());
+    if stamp.as_deref() == Some(version) {
+        return report;
+    }
+    let packs = match parse(zip_bytes) {
+        Ok(p) => p,
+        Err(e) => {
+            report.failed.push(("*".into(), e));
+            return report;
+        }
+    };
+    if let Err(e) = fs::create_dir_all(root) {
+        report.failed.push(("*".into(), format!("klasör oluşturulamadı: {e}")));
+        return report;
+    }
+    for (key, files) in &packs {
+        let exists = root.join(key).exists();
+        let replace = match (&stamp, exists) {
+            (None, true) => continue,       // ilk kurulum: var olana dokunma
+            (None, false) => false,         // ilk kurulum: eksik olanı kur
+            (Some(_), true) => true,        // güncelleme: diskteki gömülüyü yenile
+            (Some(_), false) => continue,   // güncelleme: kullanıcı kaldırmış, geri getirme
+        };
+        match write_pack(root, key, files, replace) {
+            Ok(()) if replace => report.updated.push(key.clone()),
+            Ok(()) => report.installed.push(key.clone()),
+            Err(e) => report.failed.push((key.clone(), e.to_string())),
+        }
+    }
+    if report.failed.is_empty() {
+        if let Err(e) = fs::write(&stamp_path, version) {
+            report.failed.push(("*".into(), format!("sürüm damgası yazılamadı: {e}")));
+        }
+    }
+    report
+}
