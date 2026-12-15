@@ -7,6 +7,7 @@ pub mod gomulu;
 pub mod karakter;
 pub mod layout;
 pub mod modlar;
+pub mod objeler;
 pub mod uygula;
 pub mod pack;
 pub mod panel;

@@ -1,4 +1,5 @@
 use crate::behavior::Cat;
+use crate::objeler::{Obj, World};
 
 /// Önden arkaya çizim sırası: önce en eski hareket eden, en son en yeni hareket eden (önde).
 fn draw_order(cats: &[&Cat]) -> Vec<usize> {
@@ -36,9 +37,26 @@ pub fn render_key(cats: &[&Cat], width: u32, height: u32, scale: u32, ground_px:
 }
 
 pub fn render_key_opts(cats: &[&Cat], width: u32, height: u32, scale: u32, ground_px: i32, opacity: u8) -> u64 {
+    render_key_scene(cats, None, width, height, scale, ground_px, opacity)
+}
+
+/// Objelerle birlikte sahne özeti.
+pub fn render_key_scene(
+    cats: &[&Cat],
+    world: Option<&World>,
+    width: u32,
+    height: u32,
+    scale: u32,
+    ground_px: i32,
+    opacity: u8,
+) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut h = std::collections::hash_map::DefaultHasher::new();
     (width, height, scale.max(1), ground_px, opacity).hash(&mut h);
+    if let Some(w) = world {
+        w.key().hash(&mut h);
+        w.edit.hash(&mut h);
+    }
     for i in draw_order(cats) {
         let c = cats[i];
         i.hash(&mut h);
@@ -53,45 +71,164 @@ pub fn render(cats: &[&Cat], width: u32, height: u32, scale: u32, ground_px: i32
     render_opts(cats, width, height, scale, ground_px, 100)
 }
 
+/// Bir sprite'ı hedef tamponun üstüne bindirir (önceden çarpılmış alfa, en yakın komşu örnekleme).
+/// `rows`: kaynak karede çizilecek satırlar [başla, bit). `amul`: ek saydamlık çarpanı, 0 ile 100.
+#[allow(clippy::too_many_arguments)]
+fn blit(
+    out: &mut [u8],
+    width: u32,
+    height: u32,
+    (x0, y0): (i32, i32),
+    s: f32,
+    (fw, fh): (u32, u32),
+    rows: (u32, u32),
+    amul: u32,
+    pix: &dyn Fn(u32, u32) -> [u8; 4],
+) {
+    let dw = (fw as f32 * s).round() as i32;
+    let dh = (fh as f32 * s).round() as i32;
+    for dy in 0..dh {
+        let py = y0 + dy;
+        if py < 0 || py >= height as i32 {
+            continue;
+        }
+        let sy = src_index(dy, s, fh);
+        if sy < rows.0 || sy >= rows.1 {
+            continue;
+        }
+        for dx in 0..dw {
+            let px = x0 + dx;
+            if px < 0 || px >= width as i32 {
+                continue;
+            }
+            let sx = src_index(dx, s, fw);
+            let [r, g, b, a0] = pix(sx, sy);
+            let a = (a0 as u32 * amul / 100) as u8;
+            if a == 0 {
+                continue;
+            }
+            let (pr, pg, pb) = (
+                (r as u32 * a as u32 / 255) as u8,
+                (g as u32 * a as u32 / 255) as u8,
+                (b as u32 * a as u32 / 255) as u8,
+            );
+            let o = ((py as u32 * width + px as u32) * 4) as usize;
+            let inv = 255 - a as u32;
+            out[o] = (pb as u32 + out[o] as u32 * inv / 255) as u8;
+            out[o + 1] = (pg as u32 + out[o + 1] as u32 * inv / 255) as u8;
+            out[o + 2] = (pr as u32 + out[o + 2] as u32 * inv / 255) as u8;
+            out[o + 3] = (a as u32 + out[o + 3] as u32 * inv / 255) as u32 as u8;
+        }
+    }
+}
+
+/// Objenin ekrandaki sol-üst köşesi (px) ve çizim ölçeği.
+fn obj_placement(o: &Obj, world_scale: u32, ground_px: i32) -> (i32, i32, f32) {
+    let s = o.draw_scale(world_scale);
+    let d = o.def();
+    let ws = world_scale.max(1) as f32;
+    let x0 = (o.x * ws - d.frame_w as f32 * s / 2.0).round() as i32;
+    let y0 = ground_px - ((o.lift * ws) + d.frame_h as f32 * s).round() as i32;
+    (x0, y0, s)
+}
+
+/// Ekranda objenin kapladığı dikdörtgen: (sol, üst, genişlik, yükseklik).
+pub fn obj_rect(o: &Obj, world_scale: u32, ground_px: i32) -> (i32, i32, i32, i32) {
+    let (x0, y0, s) = obj_placement(o, world_scale, ground_px);
+    let d = o.def();
+    (x0, y0, (d.frame_w as f32 * s).round() as i32, (d.frame_h as f32 * s).round() as i32)
+}
+
+fn draw_obj(out: &mut [u8], width: u32, height: u32, o: &Obj, scale: u32, ground_px: i32, front: bool) {
+    let d = o.def();
+    let (x0, y0, s) = obj_placement(o, scale, ground_px);
+    let frame = o.frame().min(d.frame_count - 1);
+    let rows = match (d.front_y, front) {
+        (Some(f), false) => (0, f),
+        (Some(f), true) => (f, d.frame_h),
+        (None, false) => (0, d.frame_h),
+        (None, true) => (0, 0),
+    };
+    blit(out, width, height, (x0, y0), s, (d.frame_w, d.frame_h), rows, o.opacity as u32, &|x, y| d.pixel(frame, x, y));
+}
+
+/// Düzenleme modunda tutulabilir objelerin çevresine ince çerçeve.
+fn draw_frame(out: &mut [u8], width: u32, height: u32, r: (i32, i32, i32, i32)) {
+    let (x, y, w, h) = r;
+    let mut put = |px: i32, py: i32| {
+        if px >= 0 && py >= 0 && px < width as i32 && py < height as i32 {
+            let o = ((py as u32 * width + px as u32) * 4) as usize;
+            out[o..o + 4].copy_from_slice(&[255, 255, 255, 230]);
+        }
+    };
+    for dx in 0..w {
+        if (dx / 4) % 2 == 0 {
+            put(x + dx, y);
+            put(x + dx, y + h - 1);
+        }
+    }
+    for dy in 0..h {
+        if (dy / 4) % 2 == 0 {
+            put(x, y + dy);
+            put(x + w - 1, y + dy);
+        }
+    }
+}
+
 /// `opacity`: yüzde (20 ile 100). 100'den azsa tüm sahne bu oranda saydamlaşır (önceden çarpılmış alfa).
 pub fn render_opts(cats: &[&Cat], width: u32, height: u32, scale: u32, ground_px: i32, opacity: u8) -> Vec<u8> {
+    render_scene(cats, None, width, height, scale, ground_px, opacity)
+}
+
+/// Katmanlar (arkadan öne): zemin objeleri ve ön kenarı olanların arka kısmı, karakterler,
+/// ön kenarların ön kısmı, kelebek.
+pub fn render_scene(
+    cats: &[&Cat],
+    world: Option<&World>,
+    width: u32,
+    height: u32,
+    scale: u32,
+    ground_px: i32,
+    opacity: u8,
+) -> Vec<u8> {
     let mut out = vec![0u8; (width * height * 4) as usize];
     let scale = scale.max(1);
+    use crate::objeler::Role;
+    let objs: Vec<&Obj> = match world {
+        Some(w) if w.visible => w.objs.iter().collect(),
+        _ => Vec::new(),
+    };
+    for o in objs.iter().filter(|o| o.def().role != Role::Butterfly) {
+        draw_obj(&mut out, width, height, o, scale, ground_px, false);
+    }
     for i in draw_order(cats) {
         let c = cats[i];
         let (Some(clip), Some((x0, y0, s))) = (c.current_clip(), placement(c, scale, ground_px)) else {
             continue;
         };
         let frame = c.frame_index().min(clip.frame_count - 1);
-        let dw = (clip.frame_w as f32 * s).round() as i32;
-        let dh = (clip.frame_h as f32 * s).round() as i32;
-        for dy in 0..dh {
-            let py = y0 + dy;
-            if py < 0 || py >= height as i32 {
-                continue;
-            }
-            let sy = src_index(dy, s, clip.frame_h);
-            for dx in 0..dw {
-                let px = x0 + dx;
-                if px < 0 || px >= width as i32 {
-                    continue;
-                }
-                let sx = src_index(dx, s, clip.frame_w);
-                let [r, g, b, a] = clip.pixel(frame, sx, sy);
-                if a == 0 {
-                    continue;
-                }
-                let (pr, pg, pb) = (
-                    (r as u32 * a as u32 / 255) as u8,
-                    (g as u32 * a as u32 / 255) as u8,
-                    (b as u32 * a as u32 / 255) as u8,
-                );
-                let o = ((py as u32 * width + px as u32) * 4) as usize;
-                let inv = 255 - a as u32;
-                out[o] = (pb as u32 + out[o] as u32 * inv / 255) as u8;
-                out[o + 1] = (pg as u32 + out[o + 1] as u32 * inv / 255) as u8;
-                out[o + 2] = (pr as u32 + out[o + 2] as u32 * inv / 255) as u8;
-                out[o + 3] = (a as u32 + out[o + 3] as u32 * inv / 255) as u8;
+        blit(
+            &mut out,
+            width,
+            height,
+            (x0, y0),
+            s,
+            (clip.frame_w, clip.frame_h),
+            (0, clip.frame_h),
+            100,
+            &|x, y| clip.pixel(frame, x, y),
+        );
+    }
+    for o in objs.iter().filter(|o| o.def().role != Role::Butterfly) {
+        draw_obj(&mut out, width, height, o, scale, ground_px, true);
+    }
+    for o in objs.iter().filter(|o| o.def().role == Role::Butterfly) {
+        draw_obj(&mut out, width, height, o, scale, ground_px, false);
+    }
+    if let Some(w) = world {
+        if w.visible && w.edit {
+            for o in &w.objs {
+                draw_frame(&mut out, width, height, obj_rect(o, scale, ground_px));
             }
         }
     }
