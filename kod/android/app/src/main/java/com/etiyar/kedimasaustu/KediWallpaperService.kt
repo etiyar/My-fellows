@@ -1,0 +1,320 @@
+package com.etiyar.kedimasaustu
+
+import android.app.WallpaperManager
+import android.content.SharedPreferences
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Rect
+import android.net.Uri
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.service.wallpaper.WallpaperService
+import android.util.Log
+import android.view.MotionEvent
+import android.view.SurfaceHolder
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import kotlin.math.max
+import kotlin.math.min
+
+class KediWallpaperService : WallpaperService() {
+
+    override fun onCreateEngine(): Engine = KediEngine()
+
+    private inner class KediEngine : Engine() {
+        private val handler = Handler(Looper.getMainLooper())
+        private lateinit var prefs: Prefs
+
+        private var handle = 0L
+        private var screenW = 0
+        private var screenH = 0
+        private var stripH = 0
+        /** Şeridin ekran altından uzaklığı (px); motorun dokunma eşlemesiyle aynı değer. */
+        private var marginPx = 0
+        private var strip: Bitmap? = null
+        private var buffer: ByteBuffer? = null
+
+        private var bgBitmap: Bitmap? = null
+        private var bgColor = Prefs.VARSAYILAN_RENK
+
+        private var visible = false
+        private var needRedraw = true
+        private var lastTick = 0L
+        private var surfaceReady = false
+
+        private val prefListener =
+            SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+                handler.post { rebuild() }
+            }
+
+        private val tick = object : Runnable {
+            override fun run() {
+                if (!visible) return
+                val now = SystemClock.uptimeMillis()
+                val dt = min(max(now - lastTick, 0L), 250L).toInt()
+                lastTick = now
+                frame(dt)
+                if (visible) handler.postDelayed(this, FRAME_MS)
+            }
+        }
+
+        override fun onCreate(surfaceHolder: SurfaceHolder) {
+            super.onCreate(surfaceHolder)
+            prefs = Prefs(this@KediWallpaperService)
+            setTouchEventsEnabled(true)
+            prefs.sp.registerOnSharedPreferenceChangeListener(prefListener)
+        }
+
+        override fun onSurfaceCreated(holder: SurfaceHolder) {
+            super.onSurfaceCreated(holder)
+            surfaceReady = true
+        }
+
+        override fun onSurfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+            super.onSurfaceChanged(holder, format, width, height)
+            surfaceReady = true
+            if (width != screenW || height != screenH || handle == 0L) {
+                screenW = width
+                screenH = height
+                rebuild()
+            } else {
+                needRedraw = true
+                if (visible) frame(0)
+            }
+        }
+
+        override fun onSurfaceDestroyed(holder: SurfaceHolder) {
+            surfaceReady = false
+            handler.removeCallbacks(tick)
+            releaseNative()
+            super.onSurfaceDestroyed(holder)
+        }
+
+        override fun onVisibilityChanged(visible: Boolean) {
+            this.visible = visible
+            handler.removeCallbacks(tick)
+            if (visible) {
+                lastTick = SystemClock.uptimeMillis()
+                needRedraw = true
+                handler.post(tick)
+            }
+        }
+
+        override fun onTouchEvent(event: MotionEvent) {
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                sendTouch(event.x, event.y)
+            }
+            super.onTouchEvent(event)
+        }
+
+        override fun onCommand(
+            action: String?,
+            x: Int,
+            y: Int,
+            z: Int,
+            extras: Bundle?,
+            resultRequested: Boolean,
+        ): Bundle? {
+            if (action == WallpaperManager.COMMAND_TAP || action == "android.wallpaper.tap") {
+                sendTouch(x.toFloat(), y.toFloat())
+            }
+            return super.onCommand(action, x, y, z, extras, resultRequested)
+        }
+
+        override fun onDestroy() {
+            handler.removeCallbacksAndMessages(null)
+            try {
+                prefs.sp.unregisterOnSharedPreferenceChangeListener(prefListener)
+            } catch (e: Throwable) {
+                Log.w(TAG, "Dinleyici kaldirilamadi", e)
+            }
+            releaseNative()
+            bgBitmap = null
+            super.onDestroy()
+        }
+
+        private fun sendTouch(x: Float, y: Float) {
+            val h = handle
+            if (h == 0L) return
+            try {
+                Native.touch(h, x, y)
+            } catch (e: Throwable) {
+                Log.e(TAG, "touch hatasi", e)
+            }
+        }
+
+        private fun releaseNative() {
+            val h = handle
+            handle = 0L
+            if (h != 0L) {
+                try {
+                    Native.destroy(h)
+                } catch (e: Throwable) {
+                    Log.e(TAG, "destroy hatasi", e)
+                }
+            }
+            strip = null
+            buffer = null
+            stripH = 0
+        }
+
+        /** Motoru, serit bitmap'ini ve arka plani ayarlara gore bastan kurar. */
+        private fun rebuild() {
+            handler.removeCallbacks(tick)
+            releaseNative()
+            if (screenW <= 0 || screenH <= 0) return
+
+            bgColor = prefs.bgColor
+            loadBackground()
+
+            val density = resources.displayMetrics.density
+            val scaleOv = prefs.scaleOverride
+            val scale = if (scaleOv == 0) max(2, screenW / 480) else scaleOv
+            val margin = (prefs.bottomMarginDp * density).toInt()
+            marginPx = margin
+
+            try {
+                val h = Native.create(
+                    filesDir.absolutePath, screenW, screenH, scale, margin, prefs.objects
+                )
+                if (h == 0L) {
+                    Log.e(TAG, "Motor kurulamadi: " + Native.lastError())
+                } else {
+                    val sh = Native.stripHeight(h)
+                    if (sh <= 0) {
+                        Log.e(TAG, "Gecersiz serit yuksekligi: $sh")
+                        Native.destroy(h)
+                    } else {
+                        stripH = sh
+                        strip = Bitmap.createBitmap(screenW, sh, Bitmap.Config.ARGB_8888)
+                        buffer = ByteBuffer.allocateDirect(screenW * sh * 4)
+                            .order(ByteOrder.nativeOrder())
+                        handle = h
+                    }
+                }
+            } catch (e: Throwable) {
+                Log.e(TAG, "Motor kurulum hatasi", e)
+                releaseNative()
+            }
+
+            needRedraw = true
+            if (visible) {
+                lastTick = SystemClock.uptimeMillis()
+                handler.post(tick)
+            } else {
+                drawNow(true)
+            }
+        }
+
+        private fun loadBackground() {
+            bgBitmap = null
+            val uriStr = prefs.bgImageUri ?: return
+            try {
+                val uri = Uri.parse(uriStr)
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                contentResolver.openInputStream(uri)?.use {
+                    BitmapFactory.decodeStream(it, null, bounds)
+                }
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return
+                var sample = 1
+                while (bounds.outWidth / (sample * 2) >= screenW &&
+                    bounds.outHeight / (sample * 2) >= screenH
+                ) {
+                    sample *= 2
+                }
+                val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+                val raw = contentResolver.openInputStream(uri)?.use {
+                    BitmapFactory.decodeStream(it, null, opts)
+                } ?: return
+                bgBitmap = cropToScreen(raw)
+            } catch (e: Throwable) {
+                Log.e(TAG, "Arka plan gorseli yuklenemedi", e)
+                bgBitmap = null
+            }
+        }
+
+        /** Ekrani dolduracak sekilde ortadan kirpip olceklendirir. */
+        private fun cropToScreen(src: Bitmap): Bitmap {
+            val sw = src.width
+            val sh = src.height
+            val target = screenW.toFloat() / screenH
+            val cw: Int
+            val ch: Int
+            if (sw.toFloat() / sh > target) {
+                ch = sh
+                cw = max(1, (sh * target).toInt())
+            } else {
+                cw = sw
+                ch = max(1, (sw / target).toInt())
+            }
+            val x = (sw - cw) / 2
+            val y = (sh - ch) / 2
+            val cropped = Bitmap.createBitmap(src, x, y, cw, ch)
+            val scaled = Bitmap.createScaledBitmap(cropped, screenW, screenH, true)
+            if (cropped !== src && cropped !== scaled) cropped.recycle()
+            if (src !== scaled && src !== cropped) src.recycle()
+            return scaled
+        }
+
+        private fun frame(dtMs: Int) {
+            val h = handle
+            var changed = false
+            if (h != 0L) {
+                try {
+                    Native.step(h, dtMs)
+                    val buf = buffer
+                    val bmp = strip
+                    if (buf != null && bmp != null && Native.render(h, buf)) {
+                        buf.rewind()
+                        bmp.copyPixelsFromBuffer(buf)
+                        changed = true
+                    }
+                } catch (e: Throwable) {
+                    Log.e(TAG, "Kare hatasi", e)
+                }
+            }
+            if (needRedraw) drawNow(true) else if (changed) drawNow(false)
+        }
+
+        /** `full`: tüm yüzeyi (arka plan dahil) çizer. Değilse yalnız şerit bölgesini yeniler (daha ucuz). */
+        private fun drawNow(full: Boolean) {
+            if (!surfaceReady) return
+            val holder = surfaceHolder
+            var canvas: Canvas? = null
+            try {
+                val top = screenH - stripH - marginPx
+                canvas = if (full || stripH <= 0) holder.lockCanvas() else holder.lockCanvas(Rect(0, top, screenW, top + stripH))
+                if (canvas == null) return
+                val bg = bgBitmap
+                if (bg != null) {
+                    canvas.drawBitmap(bg, 0f, 0f, null)
+                } else {
+                    canvas.drawColor(bgColor)
+                }
+                val s = strip
+                if (s != null) {
+                    canvas.drawBitmap(s, 0f, (screenH - stripH - marginPx).toFloat(), null)
+                }
+                needRedraw = false
+            } catch (e: Throwable) {
+                Log.e(TAG, "Cizim hatasi", e)
+            } finally {
+                if (canvas != null) {
+                    try {
+                        holder.unlockCanvasAndPost(canvas)
+                    } catch (e: Throwable) {
+                        Log.e(TAG, "unlockCanvasAndPost hatasi", e)
+                    }
+                }
+            }
+        }
+    }
+
+    companion object {
+        private const val TAG = "KediDuvar"
+        private const val FRAME_MS = 83L
+    }
+}
