@@ -96,6 +96,14 @@ impl Engine {
         settings.ground_offset = 0;
         settings.ensure_pets(&pets);
         settings.ensure_objects();
+        // Dar telefon şeridinde mama ve su kabı üst üste binmesin: aralarını açar (masaüstü varsayılanı dokunulmaz).
+        for o in settings.objects.iter_mut() {
+            match o.id.as_str() {
+                "mama" => o.x = 0.76,
+                "su" => o.x = 0.92,
+                _ => {}
+            }
+        }
         if !objects {
             for o in settings.objects.iter_mut() {
                 o.enabled = false;

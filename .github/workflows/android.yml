@@ -66,13 +66,24 @@ jobs:
           path: kod/android/app/build/outputs/apk/release/*.apk
           retention-days: 30
 
-      - name: Surum olarak yayimla (yalniz android-v* etiketinde)
-        if: startsWith(github.ref, 'refs/tags/android-v')
+      - name: Surum olarak yayimla (main'e girince yeni surum numarasi varsa, ya da android-v* etiketinde)
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/android-v')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp kod/android/app/build/outputs/apk/release/*.apk "KediDuvarKagidi-${GITHUB_REF_NAME}.apk"
-          gh release create "$GITHUB_REF_NAME" "KediDuvarKagidi-${GITHUB_REF_NAME}.apk" \
-            --title "Kedi Duvar Kagidi (Android) ${GITHUB_REF_NAME#android-v}" \
-            --notes "Android canli duvar kagidi: Hanim ve Refik. Telefonda ilk deneme surumu. APK'yi indirip yukleyin (bilinmeyen kaynaklara izin gerekir)." \
-            --prerelease
+          VER=$(grep -oP 'versionName = "\K[^"]+' kod/android/app/build.gradle.kts)
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then ETIKET="$GITHUB_REF_NAME"; else ETIKET="android-v${VER}"; fi
+          DOSYA="KediDuvarKagidi-${ETIKET}.apk"
+          cp kod/android/app/build/outputs/apk/release/*.apk "$DOSYA"
+          if gh release view "$ETIKET" >/dev/null 2>&1; then
+            if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+              gh release upload "$ETIKET" "$DOSYA" --clobber
+            else
+              echo "$ETIKET zaten yayinda, atlandi."
+            fi
+          else
+            gh release create "$ETIKET" "$DOSYA" --target "$GITHUB_SHA" \
+              --title "Kedi Duvar Kagidi (Android) ${ETIKET#android-v}" \
+              --notes "Android canli duvar kagidi: Hanim ve Refik. APK'yi indirip yukleyin (bilinmeyen kaynaklara izin gerekir)." \
+              --prerelease
+          fi
