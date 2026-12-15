@@ -423,6 +423,26 @@
       "frame_ms": 200,
       "loop": true,
       "facing": "left"
+    },
+    "scratch_right": {
+      "sheet": "sheets/scratch_right.png",
+      "frame_w": 96,
+      "frame_h": 128,
+      "frame_count": 6,
+      "ground_y": 126,
+      "frame_ms": 140,
+      "loop": true,
+      "facing": "right"
+    },
+    "scratch_left": {
+      "sheet": "sheets/scratch_left.png",
+      "frame_w": 96,
+      "frame_h": 128,
+      "frame_count": 6,
+      "ground_y": 126,
+      "frame_ms": 140,
+      "loop": true,
+      "facing": "left"
     }
   }
 }
