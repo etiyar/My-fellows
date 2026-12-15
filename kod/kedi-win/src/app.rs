@@ -4,15 +4,18 @@ use crate::tray::{Tray, TrayCmd};
 use crate::{autostart, watch, window};
 use kedi_core::ball::{self, Ball};
 use kedi_core::behavior::{Cat, CursorInfo};
-use kedi_core::layout::{overlay_height, HoverTimer};
+use kedi_core::layout::HoverTimer;
+use kedi_core::modlar::{Context, Effective};
+use kedi_core::panel::CatInfo;
 use kedi_core::pack::Pack;
 use kedi_core::pet::{seed_for, start_fraction, PetInfo};
 use kedi_core::rng::Rng;
-use kedi_core::scene::{hit_test, render};
+use kedi_core::scene::{hit_test, render_key_opts, render_opts};
+use kedi_core::uygula;
 use kedi_core::settings::{Frequency, Settings};
 use kedi_core::temperament::Params;
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -62,6 +65,16 @@ fn characters_dir() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("karakterler"))
 }
 
+/// Dışa aktarılan `.karakter` dosyalarının klasörü. `karakterler` ile karışmaz: orası açılışta içe aktarılır.
+fn export_dir() -> PathBuf {
+    characters_dir().with_file_name("disa_aktarilan")
+}
+
+/// Kaldırılan karakterlerin klasörü.
+fn removed_dir() -> PathBuf {
+    characters_dir().with_file_name("kaldirilan")
+}
+
 /// Exe'ye gömülü Hanım ve Refik'i exe yanındaki `kediler` klasörüne açar (ilk açılış ya da sürüm güncellemesi).
 /// Ayarlar ve kullanıcının eklediği karakterler korunur, ayrıntı `kedi_core::gomulu` içinde.
 fn seed_embedded() {
@@ -106,10 +119,8 @@ struct Layout {
     game_w: f32,
 }
 
-fn compute_layout(scale: u32, max_canvas_h: u32) -> Layout {
-    let (l, t, r, b) = window::work_area();
-    let _ = t;
-    let h = overlay_height(max_canvas_h, scale);
+fn compute_layout(scale: u32, h: i32) -> Layout {
+    let (l, _t, r, b) = window::work_area();
     let w = r - l;
     Layout {
         x: l,
@@ -119,6 +130,93 @@ fn compute_layout(scale: u32, max_canvas_h: u32) -> Layout {
         scale,
         game_w: w as f32 / scale as f32,
     }
+}
+
+/// Çalışma alanı yüksekliği (ekran pikseli).
+fn work_height() -> i32 {
+    let (_l, t, _r, b) = window::work_area();
+    b - t
+}
+
+/// Karakterin kurulumu: paket, önizleme karesi ve (varsa) tepsi simgesi için oturuş karesi.
+struct Built {
+    cat: Cat,
+    thumb: Option<kedi_core::pet::Thumb>,
+    tray: Option<(Vec<u8>, u32, u32)>,
+}
+
+fn build_cat(root: &Path, pet: &PetInfo, settings: &Settings, i: usize) -> Built {
+    let name = pet.key.as_str();
+    let (seed, frac) = (seed_for(i), start_fraction(i));
+    let cs = settings.cat(name);
+    let (pack, warns) = Pack::load(&root.join(name).join("paketler").join("temel"));
+    for w in warns {
+        log(&format!("[{name}] {w}"));
+    }
+    let thumb = pack.get("sit_breath").and_then(|c| {
+        let n = (c.frame_w * c.frame_h * 4) as usize;
+        kedi_core::pet::thumbnail(
+            &c.rgba[..n],
+            c.frame_w,
+            c.frame_h,
+            kedi_core::panel::Panel::THUMB_W,
+            kedi_core::panel::Panel::THUMB_H,
+        )
+    });
+    let tray = pack.get("sit_breath").map(|c| {
+        let n = (c.frame_w * c.frame_h * 4) as usize;
+        (c.rgba[..n].to_vec(), c.frame_w, c.frame_h)
+    });
+    let seed = seed
+        ^ (std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0));
+    let mut cat = Cat::new(
+        name,
+        Arc::new(pack),
+        Params::from_temperament(&cs.effective_temperament()),
+        Rng::new(seed),
+        0.0 + frac * 1000.0,
+    );
+    cat.apply_settings(&cs);
+    Built { cat, thumb, tray }
+}
+
+fn cat_infos(cats: &[Cat], names: &[String]) -> Vec<CatInfo> {
+    cats.iter()
+        .enumerate()
+        .map(|(i, c)| CatInfo {
+            key: c.name.clone(),
+            name: names.get(i).cloned().unwrap_or_else(|| c.name.clone()),
+            can_fly: c.has_flight_clips(),
+            can_flap: c.can_flap(),
+            can_fire: c.can_fire(),
+        })
+        .collect()
+}
+
+/// Ayar panelinin karakter listesini, kaldırılanları ve simgeleri güncel durumla eşler.
+fn push_panel(
+    hwnd: windows_sys::Win32::Foundation::HWND,
+    cats: &[Cat],
+    names: &[String],
+    icons: &[kedi_core::pet::IconStyle],
+    thumbs: &[Option<kedi_core::pet::Thumb>],
+) {
+    let infos = cat_infos(cats, names);
+    let removed = kedi_core::karakter::list_removed(&removed_dir());
+    settings_win::with_panel(hwnd, |p| {
+        p.set_cats(&infos);
+        p.set_icons(icons);
+        p.set_thumbs(thumbs);
+        p.set_removed(removed);
+    });
+}
+
+fn context(own: windows_sys::Win32::Foundation::HWND) -> Context {
+    let (minute, weekday) = watch::local_clock();
+    Context { minute, weekday, app: watch::foreground_exe(own) }
 }
 
 pub fn run() {
@@ -157,57 +255,25 @@ pub fn run() {
     settings.ensure_pets(&pets);
     let mut cats: Vec<Cat> = Vec::new();
     let mut tray_icon_src: Option<(Vec<u8>, u32, u32)> = None;
-    // Ayar penceresindeki kart önizlemeleri: her hayvanın oturuş karesi.
+    // Ayar penceresindeki kart önizlemeleri ve simgeleri: cats ile aynı sırada.
     let mut cat_thumbs: Vec<Option<kedi_core::pet::Thumb>> = Vec::new();
-    let mut max_h = 64u32;
+    let mut cat_icons: Vec<kedi_core::pet::IconStyle> = Vec::new();
+    let mut cat_names: Vec<String> = Vec::new();
     for (i, pet) in pets.iter().enumerate() {
-        let name = pet.key.as_str();
-        let (seed, frac) = (seed_for(i), start_fraction(i));
-        let cs = settings.cat(name);
-        let (pack, warns) = Pack::load(&root.join(name).join("paketler").join("temel"));
-        for w in warns {
-            log(&format!("[{name}] {w}"));
-        }
-        for c in pack.clips.values() {
-            max_h = max_h.max(c.frame_h);
-        }
-        cat_thumbs.push(pack.get("sit_breath").and_then(|c| {
-            let n = (c.frame_w * c.frame_h * 4) as usize;
-            kedi_core::pet::thumbnail(
-                &c.rgba[..n],
-                c.frame_w,
-                c.frame_h,
-                kedi_core::panel::Panel::THUMB_W,
-                kedi_core::panel::Panel::THUMB_H,
-            )
-        }));
+        let b = build_cat(&root, pet, &settings, i);
         if tray_icon_src.is_none() {
-            if let Some(c) = pack.get("sit_breath") {
-                let n = (c.frame_w * c.frame_h * 4) as usize;
-                tray_icon_src = Some((c.rgba[..n].to_vec(), c.frame_w, c.frame_h));
-            }
+            tray_icon_src = b.tray;
         }
-        let pack = Arc::new(pack);
-        let seed = seed
-            ^ (std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_secs())
-                .unwrap_or(0));
-        let mut cat = Cat::new(
-            name,
-            pack,
-            Params::from_temperament(&cs.effective_temperament()),
-            Rng::new(seed),
-            0.0 + frac * 1000.0,
-        );
-        cat.apply_settings(&cs);
-        cat.set_mouse_play(settings.mouse_play);
-        cat.set_ball_play(settings.ball_play);
-        cats.push(cat);
+        cat_thumbs.push(b.thumb);
+        cat_icons.push(pet.icon.clone());
+        cat_names.push(pet.name.clone());
+        cats.push(b.cat);
     }
 
-    let mut scale = settings.scale;
-    let mut lay = compute_layout(scale, max_h);
+    let scale = settings.scale;
+    let mut eff: Effective = settings.effective(&Context { minute: watch::local_clock().0, weekday: watch::local_clock().1, app: None });
+    uygula::apply(&mut cats, &settings, &eff, work_height());
+    let mut lay = compute_layout(scale, uygula::overlay_h(&cats, &settings, &eff, work_height()));
     for (i, c) in cats.iter_mut().enumerate() {
         c.x = lay.game_w * start_fraction(i);
     }
@@ -226,17 +292,21 @@ pub fn run() {
     let mut ball_hittable = false;
 
     let (icon_rgba, iw, ih) = tray_icon_src.unwrap_or((vec![255; 16 * 16 * 4], 16, 16));
-    let cat_names: Vec<String> = pets.iter().map(|p| p.name.clone()).collect();
-    let cat_keys: Vec<String> = pets.iter().map(|p| p.key.clone()).collect();
-    let cat_icons: Vec<_> = pets.iter().map(|p| p.icon.clone()).collect();
-    let settings_hwnd = settings_win::create(&settings, &cat_keys, &cat_names, &cat_icons, &cat_thumbs, autostart::is_enabled());
-    let tray = match Tray::new(icon_rgba, iw, ih, &cat_names) {
+    let settings_hwnd = settings_win::create(&settings, &cat_infos(&cats, &cat_names), &cat_icons, &cat_thumbs, autostart::is_enabled());
+    settings_win::with_panel(settings_hwnd, |p| {
+        p.set_removed(kedi_core::karakter::list_removed(&removed_dir()));
+        p.set_active_mode(&eff.mode);
+    });
+    let tray_modes: Vec<String> = settings.modes.iter().map(|m| m.name.clone()).collect();
+    let tray = match Tray::new(icon_rgba, iw, ih, &cat_names, &tray_modes) {
         Ok(t) => Some(t),
         Err(e) => {
             log(&format!("tepsi simgesi oluşturulamadı: {e}"));
             None
         }
     };
+    let mut eff_dirty = true;
+    let mut last_ctx = Instant::now();
 
     let mut paused = false;
     let mut test_mode = false;
@@ -275,9 +345,20 @@ pub fn run() {
                     TrayCmd::ToggleHide => {
                         hidden = !hidden;
                         t.set_hidden_label(hidden);
-                        window::set_visible(hwnd, !hidden && !suspended_hidden);
+                        window::set_visible(hwnd, !hidden && !suspended_hidden && !eff.hidden);
                     }
-                    TrayCmd::OpenSettings => settings_win::open(settings_hwnd),
+                    TrayCmd::Mode(sel) => {
+                        settings.mode = sel.and_then(|i| tray_modes.get(i).cloned()).filter(|n| settings.modes.iter().any(|m| &m.name == n));
+                        save_settings(&settings, &settings_path);
+                        let snap = settings.clone();
+                        settings_win::with_panel(settings_hwnd, |p| p.sync(&snap, autostart::is_enabled()));
+                        eff_dirty = true;
+                    }
+                    TrayCmd::OpenSettings => {
+                        let apps = watch::running_apps();
+                        settings_win::with_panel(settings_hwnd, |p| p.set_running_apps(apps));
+                        settings_win::open(settings_hwnd);
+                    }
                     TrayCmd::ToggleTest => {
                         test_mode = t.test_checked();
                         for c in cats.iter_mut() {
@@ -311,11 +392,41 @@ pub fn run() {
         }
         while let Some(ev) = settings_win::poll() {
             match ev {
-                SettingsEvent::Scale(s) => {
-                    scale = s;
-                    settings.scale = s;
-                    save_settings(&settings, &settings_path);
-                    window::LAYOUT_DIRTY.store(true, Ordering::Relaxed);
+                SettingsEvent::Size(i, v) => {
+                    if let Some(c) = cats.get(i) {
+                        settings.cat_mut(&c.name.clone()).size = Some(v);
+                        save_settings(&settings, &settings_path);
+                        eff_dirty = true;
+                    }
+                }
+                SettingsEvent::Area(i, a) => {
+                    if let Some(c) = cats.get(i) {
+                        settings.cat_mut(&c.name.clone()).area = a;
+                        save_settings(&settings, &settings_path);
+                        eff_dirty = true;
+                    }
+                }
+                SettingsEvent::Opacity(_)
+                | SettingsEvent::GroundOffset(_)
+                | SettingsEvent::ModeSelect(_)
+                | SettingsEvent::ModeSet(_)
+                | SettingsEvent::ModeAdd(_)
+                | SettingsEvent::ModeRemove(_)
+                | SettingsEvent::RuleSet(..)
+                | SettingsEvent::RuleAdd(_)
+                | SettingsEvent::RuleRemove(_) => {
+                    // Panel olayı kendi kopyasına zaten uyguladı; toplu alanları oradan alırız.
+                    let mut snap: Option<Settings> = None;
+                    settings_win::with_panel(settings_hwnd, |p| snap = Some(p.settings().clone()));
+                    if let Some(sn) = snap {
+                        settings.modes = sn.modes;
+                        settings.rules = sn.rules;
+                        settings.mode = sn.mode;
+                        settings.opacity = sn.opacity;
+                        settings.ground_offset = sn.ground_offset;
+                        save_settings(&settings, &settings_path);
+                        eff_dirty = true;
+                    }
                 }
                 SettingsEvent::Profile(i, p) => {
                     if let Some(c) = cats.get_mut(i) {
@@ -351,26 +462,23 @@ pub fn run() {
                             c.x = lay.game_w * start_fraction(i);
                         }
                         save_settings(&settings, &settings_path);
+                        eff_dirty = true;
                     }
                 }
                 SettingsEvent::MousePlay(f) => {
                     settings.mouse_play = f;
-                    for c in cats.iter_mut() {
-                        c.set_mouse_play(f);
-                    }
+                    eff_dirty = true;
                     save_settings(&settings, &settings_path);
                 }
                 SettingsEvent::BallPlay(f) => {
                     settings.ball_play = f;
-                    for c in cats.iter_mut() {
-                        c.set_ball_play(f);
-                    }
+                    eff_dirty = true;
                     save_settings(&settings, &settings_path);
                 }
                 SettingsEvent::Autostart(on) => autostart::set_enabled(on),
                 SettingsEvent::Export(i) => {
                     if let Some(c) = cats.get(i) {
-                        let dir = characters_dir();
+                        let dir = export_dir();
                         let _ = std::fs::create_dir_all(&dir);
                         let out = dir.join(format!("{}.karakter", c.name));
                         match kedi_core::karakter::export(&root, &c.name, &out) {
@@ -383,18 +491,58 @@ pub fn run() {
                     }
                 }
                 SettingsEvent::Remove(i) => {
-                    if let Some(c) = cats.get_mut(i) {
-                        let key = c.name.clone();
-                        // Hemen ekrandan kalksın; klasör silinmez, `kaldirilan` altına taşınır.
-                        settings.cat_mut(&key).enabled = false;
-                        c.apply_settings(&settings.cat(&key));
-                        save_settings(&settings, &settings_path);
-                        let aside = characters_dir().with_file_name("kaldirilan");
+                    if i < cats.len() {
+                        let key = cats[i].name.clone();
+                        let aside = removed_dir();
+                        // Klasör silinmez, `kaldirilan` altına taşınır. Dışa aktarılmış `.karakter`
+                        // dosyası da taşınır, yoksa açılışta yeniden kurulurdu.
                         match kedi_core::karakter::remove(&root, &key, &aside) {
-                            Ok(to) => log(&format!("karakter kaldırıldı: {} (geri almak için {} klasörünü kediler içine taşı)", key, to.display())),
+                            Ok(to) => log(&format!("karakter kaldırıldı: {key} (arayüzden geri alınabilir: {})", to.display())),
                             Err(e) => log(&format!("karakter kaldırılamadı ({key}): {e}")),
                         }
+                        if let Some(p) = kedi_core::karakter::move_export_aside(&characters_dir(), &key, &aside) {
+                            log(&format!("kurulum dosyası kenara alındı: {}", p.display()));
+                        }
+                        settings.cats.remove(&key);
+                        cats.remove(i);
+                        cat_names.remove(i);
+                        cat_icons.remove(i);
+                        cat_thumbs.remove(i);
+                        if i < test_last.len() {
+                            test_last.remove(i);
+                        }
+                        save_settings(&settings, &settings_path);
+                        push_panel(settings_hwnd, &cats, &cat_names, &cat_icons, &cat_thumbs);
+                        eff_dirty = true;
+                        last_key = None;
                     }
+                }
+                SettingsEvent::Restore(name) => {
+                    match kedi_core::karakter::restore(&removed_dir(), &name, &root) {
+                        Ok(key) => {
+                            let pets_now = PetInfo::discover(&root);
+                            if let Some(pet) = pets_now.iter().find(|p| p.key == key) {
+                                settings.ensure_pets(std::slice::from_ref(pet));
+                                settings.cat_mut(&key).enabled = true;
+                                let idx = cats.len();
+                                let mut b = build_cat(&root, pet, &settings, idx);
+                                b.cat.x = lay.game_w * start_fraction(idx);
+                                cat_thumbs.push(b.thumb);
+                                cat_icons.push(pet.icon.clone());
+                                cat_names.push(pet.name.clone());
+                                cats.push(b.cat);
+                                test_last.push(String::new());
+                                save_settings(&settings, &settings_path);
+                                log(&format!("karakter geri alındı: {key}"));
+                            } else {
+                                log(&format!("geri alınan karakter okunamadı: {key}"));
+                            }
+                        }
+                        Err(e) => log(&format!("karakter geri alınamadı ({name}): {e}")),
+                    }
+                    push_panel(settings_hwnd, &cats, &cat_names, &cat_icons, &cat_thumbs);
+                    eff_dirty = true;
+                    last_key = None;
                 }
                 SettingsEvent::AddCharacter => {
                     // `.karakter` dosyaları exe yanındaki `karakterler` klasörüne atılır; uygulama
@@ -405,8 +553,31 @@ pub fn run() {
                 }
             }
         }
+        // Etkin mod: ayar değişince hemen, aksi halde saniyede bir (saat ve öndeki uygulama).
+        if eff_dirty || last_ctx.elapsed() >= Duration::from_secs(1) {
+            last_ctx = Instant::now();
+            let e = settings.effective(&context(hwnd));
+            if eff_dirty || e != eff {
+                eff = e;
+                eff_dirty = false;
+                uygula::apply(&mut cats, &settings, &eff, work_height());
+                let nh = uygula::overlay_h(&cats, &settings, &eff, work_height());
+                if nh != lay.h {
+                    window::LAYOUT_DIRTY.store(true, Ordering::Relaxed);
+                }
+                window::set_visible(hwnd, !hidden && !suspended_hidden && !eff.hidden);
+                last_key = None;
+                let name = eff.mode.clone();
+                settings_win::with_panel(settings_hwnd, |p| p.set_active_mode(&name));
+                if let Some(t) = &tray {
+                    let sel = settings.mode.as_ref().and_then(|n| tray_modes.iter().position(|m| m == n));
+                    t.set_mode_checked(sel);
+                }
+            }
+        }
         if window::LAYOUT_DIRTY.swap(false, Ordering::Relaxed) {
-            lay = compute_layout(scale, max_h);
+            uygula::apply(&mut cats, &settings, &eff, work_height());
+            lay = compute_layout(scale, uygula::overlay_h(&cats, &settings, &eff, work_height()));
             window::place(hwnd, lay.x, lay.y, lay.w, lay.h);
             last_key = None;
         }
@@ -418,11 +589,11 @@ pub fn run() {
             if now_susp != suspended {
                 suspended = now_susp;
                 suspended_hidden = now_susp;
-                window::set_visible(hwnd, !hidden && !suspended_hidden);
+                window::set_visible(hwnd, !hidden && !suspended_hidden && !eff.hidden);
                 last = Instant::now();
             }
         }
-        if suspended || hidden || paused {
+        if suspended || hidden || paused || eff.hidden {
             if hittable {
                 hittable = false;
                 window::set_hittable(hwnd, false);
@@ -448,9 +619,11 @@ pub fn run() {
         }
         let moved = cursor_moving;
         let sc = scale.max(1) as f32;
+        // Zemin çizgisi: eksi ofset yukarı çıkarır.
+        let pad = BOTTOM_PAD - settings.ground_offset;
         let info = CursorInfo {
             x: (mx - lay.x) as f32 / sc,
-            above: ((lay.h - BOTTOM_PAD) - (my - lay.y)) as f32 / sc,
+            above: ((lay.h - pad) - (my - lay.y)) as f32 / sc,
             moved,
         };
         for c in cats.iter_mut() {
@@ -458,8 +631,8 @@ pub fn run() {
         }
 
         // Oyun topu: imleçle tutulur, bırakılınca düşer ve seker; en yakın kedi ona koşar.
-        let ground_y = lay.y + lay.h - BOTTOM_PAD;
-        let ball_on = settings.ball_play != Frequency::Off;
+        let ground_y = lay.y + lay.h - pad;
+        let ball_on = eff.ball_play != Frequency::Off;
         if ball_on && ball.is_none() {
             ball = Some(Ball::new(lay.game_w * 0.5));
         } else if !ball_on {
@@ -531,7 +704,7 @@ pub fn run() {
             }
         }
         let refs: Vec<&Cat> = cats.iter().collect();
-        let ground = lay.h - BOTTOM_PAD;
+        let ground = lay.h - pad;
         // imleç yoklaması: kedinin üstündeyse pencere fareyi alır, değilse alttakine geçer
         let (cx, cy) = window::cursor_pos();
         let hit = hit_test(&refs, scale, ground, cx - lay.x, cy - lay.y);
@@ -540,7 +713,7 @@ pub fn run() {
             window::set_hittable(hwnd, hittable);
         }
         // Top penceresi: konumu güncelle, üzerindeyken fareyi alsın.
-        let show_ball = ball.is_some() && !hidden && !suspended_hidden;
+        let show_ball = ball.is_some() && !hidden && !suspended_hidden && !eff.hidden;
         if show_ball != ball_shown {
             ball_shown = show_ball;
             window::set_visible(ball_hwnd, show_ball);
@@ -570,9 +743,9 @@ pub fn run() {
             }
         }
         let pet = hover.update(dt, hit.is_some(), PET_HOLD_MS);
-        let key = kedi_core::scene::render_key(&refs, lay.w as u32, lay.h as u32, scale, ground);
+        let key = render_key_opts(&refs, lay.w as u32, lay.h as u32, scale, ground, eff.opacity);
         if last_key != Some(key) {
-            let buf = render(&refs, lay.w as u32, lay.h as u32, scale, ground);
+            let buf = render_opts(&refs, lay.w as u32, lay.h as u32, scale, ground, eff.opacity);
             window::present(hwnd, &buf, lay.w, lay.h);
             last_key = Some(key);
         }

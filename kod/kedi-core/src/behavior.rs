@@ -434,6 +434,23 @@ impl Cat {
         self.active
     }
 
+    fn has_any_side(&self, base: &str) -> bool {
+        ["left", "right"].iter().any(|s| self.pack.has(&format!("{base}_{s}")))
+    }
+
+    /// Havalanma, uçuş ve iniş klipleri var mı (alandan bağımsız).
+    pub fn has_flight_clips(&self) -> bool {
+        self.has_any_side("takeoff") && self.has_any_side("fly") && self.has_any_side("land")
+    }
+
+    pub fn can_flap(&self) -> bool {
+        self.has_any_side("flap")
+    }
+
+    pub fn can_fire(&self) -> bool {
+        self.has_any_side("breath")
+    }
+
     pub fn max_alt_px(&self) -> f32 {
         self.max_alt
     }

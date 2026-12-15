@@ -47,6 +47,6 @@ pub fn overlay_h(cats: &[Cat], settings: &Settings, eff: &Effective, work_h_px: 
         let top = (c.canvas_h() as f32 + c.max_alt_px()) * draw;
         need = need.max(top);
     }
-    let h = need.ceil() as i32 + 8 + settings.ground_offset.max(0);
+    let h = need.ceil() as i32 + 8 + (-settings.ground_offset).max(0);
     h.min(work_h_px.max(64))
 }

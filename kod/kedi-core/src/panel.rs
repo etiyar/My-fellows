@@ -390,6 +390,11 @@ impl Panel {
         }
     }
 
+    /// Panelin ayar kopyası (olaylar anında uygulanmış). Kabuk mod, kural, opaklık gibi toplu alanları buradan alır.
+    pub fn settings(&self) -> &Settings {
+        &self.settings
+    }
+
     pub fn tab(&self) -> Tab {
         self.tab
     }

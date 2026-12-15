@@ -174,6 +174,17 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             push_all(evs);
             0
         }
+        WM_MOUSEWHEEL => {
+            // Tekerlek: bir çentik 24 sanal piksel kaydırır.
+            let delta = ((wp >> 16) & 0xFFFF) as u16 as i16 as i32;
+            if let Ok(mut g) = CTX.lock() {
+                if let Some(ctx) = g.as_mut() {
+                    ctx.panel.scroll(-delta / 120 * 24);
+                    refresh_if_dirty(hwnd, ctx);
+                }
+            }
+            0
+        }
         WM_CLOSE => {
             ShowWindow(hwnd, SW_HIDE);
             0
@@ -182,11 +193,21 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
     }
 }
 
-/// Pencereyi gizli olarak oluşturur. `cat_keys`: klasör adları, `cat_names`: gösterilen adlar, `cat_icons`: simge renkleri.
+/// Panele dışarıdan dokunur (karakter listesi, kaldırılanlar, çalışan uygulamalar, etkin mod).
+/// Değişiklik varsa pencere yeniden çizilir.
+pub fn with_panel<F: FnOnce(&mut Panel)>(hwnd: HWND, f: F) {
+    if let Ok(mut g) = CTX.lock() {
+        if let Some(ctx) = g.as_mut() {
+            f(&mut ctx.panel);
+            unsafe { refresh_if_dirty(hwnd, ctx) };
+        }
+    }
+}
+
+/// Pencereyi gizli olarak oluşturur. `cats`: karakter bilgileri (anahtar, ad, yetenekler), `cat_icons`: simge renkleri.
 pub fn create(
     settings: &Settings,
-    cat_keys: &[String],
-    cat_names: &[String],
+    cats: &[kedi_core::panel::CatInfo],
     cat_icons: &[kedi_core::pet::IconStyle],
     cat_thumbs: &[Option<kedi_core::pet::Thumb>],
     autostart_on: bool,
@@ -203,7 +224,7 @@ pub fn create(
         wc.hIcon = LoadIconW(hinst, 1 as *const u16);
         RegisterClassW(&wc);
 
-        let mut panel = Panel::new(settings, cat_keys, cat_names, autostart_on);
+        let mut panel = Panel::new(settings, cats, autostart_on);
         panel.set_icons(cat_icons);
         panel.set_thumbs(cat_thumbs);
         let (vw, vh) = panel.size();
