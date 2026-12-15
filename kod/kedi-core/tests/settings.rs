@@ -26,6 +26,7 @@ fn save_then_load_roundtrips() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("kedi_ayarlar.json");
     let mut s = Settings::default();
+    s.ensure_objects(); // yükleme de varsayılan objeleri ekler
     s.scale = 4;
     s.cat_mut("refik").set_profile(Profile::Tembel);
     s.cat_mut("hanim").actions.set("sleep", false);

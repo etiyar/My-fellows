@@ -1,5 +1,6 @@
 use crate::anim::Player;
 use crate::ball::BallInfo;
+use crate::objeler::{ObjEvent, ObjInfo, Role};
 use crate::pack::{Clip, Facing, Pack};
 use crate::rng::Rng;
 use crate::settings::{Actions, CatSettings, Frequency};
@@ -105,6 +106,14 @@ enum Step {
         /// true ise koşma klibi (`run_*`), değilse yürüme klibi.
         run: bool,
     },
+    /// Hedefe yürü ve tam orada dur (obje eylemleri): varınca adım döngüsü yerinde biter, kayma olmaz.
+    WalkTo {
+        target: f32,
+    },
+    /// Kabı boşalttığını bildir (tek seferlik olay, süre harcamaz).
+    Consume {
+        id: String,
+    },
     /// Uyku döngüsü klibini `ms` boyunca oynat.
     Sleep {
         clip: String,
@@ -154,6 +163,23 @@ const BALL_ROUNDS: (u32, u32) = (2, 4);
 /// Top yerde bu kadar süre durgunsa kedi ilgilenebilir (ms).
 const BALL_IDLE_MS: i64 = 3000;
 const SWAT_DWELL_MS: i64 = 1000;
+/// Kap ve direk eylemleri: kap merkezi kedinin ağzının önünde olsun (kedi merkezinden uzaklık, oyun pikseli).
+const EAT_REACH: f32 = 38.0;
+/// Tırmalama klibinde (`scratch_*`, 96x128 kare, ayak merkezi 48) kare 0..5'te en sağdaki opak piksel
+/// merkezden hanim'de 32 ile 33, refik'te 34 ile 36 piksel uzakta (pati ucu). Direk yüzü patinin ucunda
+/// olsun diye en küçük ölçümden iki piksel eksik alındı.
+const SCRATCH_REACH: f32 = 30.0;
+/// Obje hedefi yürüme aralığının dışına bu kadardan fazla taşıyorsa eylem seçilmez.
+const OBJ_RANGE_SLACK: f32 = 40.0;
+/// Kelebeğe tepki verilen en büyük yatay uzaklık.
+const BUTTERFLY_DX: f32 = 450.0;
+/// Yatağa uyku modunda ya da normal uykuda gitme olasılığı.
+const BED_CHANCE: f32 = 0.7;
+/// Kutuda oturma süresi (ms).
+const BOX_SIT_MS: (u32, u32) = (8000, 20000);
+/// Kap ve direk eylemlerinde klibin tekrar sayısı.
+const EAT_REPS: (u32, u32) = (3, 5);
+const SCRATCH_REPS: (u32, u32) = (2, 4);
 /// Kaçış: imleç bu kadar yakında ve hareket halindeyse karakter uzaklaşır (oyun pikseli).
 const FLEE_DX: f32 = 150.0;
 const FLEE_ABOVE: f32 = 220.0;
@@ -247,6 +273,12 @@ pub struct Cat {
     flee_cd_ms: i64,
     /// Uyku modu: karakter yatar ve uyanmaz (uyku klibi yoksa oturup kıpırdamaz).
     force_sleep: bool,
+    /// Kabuğun bildirdiği masaüstü objeleri (her karede yenilenir).
+    objects: Vec<ObjInfo>,
+    /// Üretilen, kabuğun henüz almadığı obje olayları.
+    obj_events: Vec<ObjEvent>,
+    /// Yürüyüş hedefe varınca adım döngüsü ilerlemeden biter (obje eylemleri).
+    walk_exact: bool,
 }
 
 /// İki kedinin tuval merkezleri arasındaki en küçük yürüme mesafesi (oyun pikseli).
@@ -328,6 +360,9 @@ impl Cat {
             flee: false,
             flee_cd_ms: 0,
             force_sleep: false,
+            objects: Vec::new(),
+            obj_events: Vec::new(),
+            walk_exact: false,
         };
         c.set_clip("sit_breath");
         c
@@ -550,6 +585,19 @@ impl Cat {
         self.kick_out.take()
     }
 
+    /// Her karede masaüstü objelerinin durumunu bildirir. Liste değişmediyse hiçbir şey kopyalanmaz.
+    pub fn feed_objects(&mut self, objs: &[ObjInfo]) {
+        if self.objects.as_slice() != objs {
+            self.objects.clear();
+            self.objects.extend_from_slice(objs);
+        }
+    }
+
+    /// Kedinin objelerle yaptığı işlerin olayları (ör. kabı boşalttı). Çağrılınca liste boşalır.
+    pub fn take_object_events(&mut self) -> Vec<ObjEvent> {
+        std::mem::take(&mut self.obj_events)
+    }
+
     /// Her karede imleç durumunu bildirir (`None`: imleç bilinmiyor).
     pub fn feed_cursor(&mut self, info: Option<CursorInfo>) {
         if let Some(i) = info {
@@ -740,7 +788,14 @@ impl Cat {
             "sleep" => "sleep",
             "fly" => "fly",
             "fire" => "fire",
-            "flap" => "flap",
+"flap" => "flap",
+            "eat" => "eat",
+            "drink" => "drink",
+            "scratch" => "scratch",
+            "bed" => "bed",
+            "box" => "box",
+            "sun" => "sun",
+            "butterfly" => "butterfly",
             "wake" | "pet" => {
                 self.pet();
                 return;
@@ -915,7 +970,8 @@ impl Cat {
                 if let Some(t) = tail_left_ms {
                     // Hedefe varıldı; adım döngüsü bitene kadar aynı yönde yürü.
                     let dir = if self.facing == Facing::Left { -1.0 } else { 1.0 };
-                    let next = (self.x + step * dir).clamp(lo, hi);
+                    // Obje eylemlerinde kedi hedefte kalır: adım klibi oynar ama ilerlemez.
+                    let next = if self.walk_exact { self.x } else { (self.x + step * dir).clamp(lo, hi) };
                     self.x = next;
                     self.last_moved_ms = self.now_ms;
                     if t - dt <= 0 {
@@ -1011,7 +1067,7 @@ impl Cat {
             }
             State::Sleeping { left_ms } => {
                 let mut left = left_ms - dt;
-                if left <= 0 && self.force_sleep {
+                if left <= 0 && self.force_sleep && self.asleep {
                     left = 30_000; // uyku modunda uyanma
                 }
                 if left <= 0 {
@@ -1191,6 +1247,7 @@ impl Cat {
     /// Sıradaki adımı başlatır; sıra bitmişse eylemi tamamlar.
     fn next_step(&mut self, lo: f32, hi: f32) {
         self.drift_px_s = 0.0;
+        self.walk_exact = false;
         if !self.queue.iter().any(|s| matches!(s, Step::BallSwat | Step::BallNext { .. })) {
             self.kick_armed = false;
         }
@@ -1246,6 +1303,19 @@ impl Cat {
                             hold: false,
                         });
                     }
+                }
+                Some(Step::Consume { id }) => {
+                    self.obj_events.push(ObjEvent::Consumed(id));
+                }
+                Some(Step::WalkTo { target }) => {
+                    let clip = format!("walk_{}", side(self.facing));
+                    if !self.pack.has(&clip) {
+                        continue;
+                    }
+                    self.state = State::Walk { target, tail_left_ms: None };
+                    self.set_clip(&clip);
+                    self.walk_exact = true;
+                    return;
                 }
                 Some(Step::Sleep { clip, ms }) => {
                     if !self.pack.has(&clip) {
@@ -1398,6 +1468,130 @@ impl Cat {
         }
     }
 
+    /// Objeye bakış yönü (neredeyse üstündeyse mevcut yön).
+    fn obj_face(&self, ox: f32) -> Facing {
+        if (ox - self.x).abs() < 6.0 {
+            if self.facing == Facing::Left { Facing::Left } else { Facing::Right }
+        } else if ox > self.x {
+            Facing::Right
+        } else {
+            Facing::Left
+        }
+    }
+
+    /// `ox`'e yürümek gerekiyorsa o yönde yürüme klibi var mı.
+    fn can_walk_to(&self, from_to: f32, f: Facing) -> bool {
+        from_to.abs() < 1.0 || self.pack.has(&format!("walk_{}", side(f)))
+    }
+
+    /// Zeminde (ve `fill0` ise dolu) en yakın `role` objesi.
+    fn nearest_obj(&self, role: Role, fill0: bool) -> Option<&ObjInfo> {
+        self.objects
+            .iter()
+            .filter(|o| o.role == role && o.on_ground() && (!fill0 || o.fill == 0))
+            .min_by(|a, b| (a.x - self.x).abs().total_cmp(&(b.x - self.x).abs()))
+    }
+
+    /// Kap ve direk için duruş noktası: obje yüzü `reach` kadar önde. Kedi menzilin içindeyse yerinde kalır
+    /// (geri geri yürümez). Aralığa kıstırılır; obje aralığın çok dışındaysa `None`.
+    fn reach_target(&self, o: &ObjInfo, reach: f32, lo: f32, hi: f32) -> Option<(f32, Facing)> {
+        let dir = if o.x >= self.x { 1.0f32 } else { -1.0 };
+        let ideal = o.x - dir * reach;
+        let ideal = if (ideal - self.x) * dir < -2.0 { self.x } else { ideal };
+        let t = ideal.clamp(lo, hi);
+        if (t - ideal).abs() > OBJ_RANGE_SLACK {
+            return None;
+        }
+        let t = if (t - self.x) * dir < -2.0 { self.x } else { t };
+        let f = if dir > 0.0 { Facing::Right } else { Facing::Left };
+        if !self.can_walk_to(t - self.x, f) {
+            return None;
+        }
+        Some((t, f))
+    }
+
+    /// Yatak ya da güneş lekesine gidip yatılabilir mi (yürüyüş aralığında, klipler tamam).
+    fn lie_target(&self, role: Role, lo: f32, hi: f32) -> Option<&ObjInfo> {
+        let o = self.nearest_obj(role, false)?;
+        if o.x < lo || o.x > hi {
+            return None;
+        }
+        let f = self.obj_face(o.x);
+        let s = side(f);
+        let ok = !self.sleep_styles(s).is_empty()
+            && self.pack.has(&format!("lie_{s}"))
+            && self.can_walk_to(o.x - self.x, f);
+        ok.then_some(o)
+    }
+
+    /// Kelebek ve ona ne yapılabileceği: (kelebek x, izleyebilir, avlanabilir).
+    fn butterfly_info(&self) -> Option<(f32, bool, bool)> {
+        let b = self
+            .objects
+            .iter()
+            .filter(|o| o.role == Role::Butterfly && (o.x - self.x).abs() < BUTTERFLY_DX)
+            .min_by(|a, b| (a.x - self.x).abs().total_cmp(&(b.x - self.x).abs()))?;
+        let f = self.obj_face(b.x);
+        let s = side(f);
+        let watch = self.pack.has(&format!("turn_{s}"));
+        let hunt = (b.x - self.x).abs() >= HUNT_MIN_DX
+            && self.pack.has(&format!("stalk_{s}"))
+            && self.pack.has(&format!("pounce_{s}"))
+            && self.pack.has(&format!("stand_{s}"));
+        (watch || hunt).then_some((b.x, watch, hunt))
+    }
+
+    /// Objeyle ilgili eylem seçenekleri ve ağırlıkları (obje yoksa boş).
+    fn object_options(&self, lo: f32, hi: f32) -> Vec<(&'static str, f32)> {
+        let mut out: Vec<(&'static str, f32)> = Vec::new();
+        if self.objects.is_empty() {
+            return out;
+        }
+        let forced = self.forced;
+        // Zorlanan eylemin ağırlığı sıfır olamaz (seçilebilsin).
+        let wt = |name: &'static str, w: f32| if forced == Some(name) { w.max(1.0) } else { w };
+        let w_walk = self.params.w_walk;
+        let w_sleep = self.params.w_sleep;
+        for (name, role, mult, clip) in [("eat", Role::Food, 0.5, "eat"), ("drink", Role::Water, 0.4, "drink"), ("scratch", Role::Scratch, 0.35, "scratch")] {
+            let Some(o) = self.nearest_obj(role, role != Role::Scratch) else { continue };
+            let reach = if role == Role::Scratch { SCRATCH_REACH } else { EAT_REACH };
+            let Some((_, f)) = self.reach_target(o, reach, lo, hi) else { continue };
+            if self.pack.has(&format!("{clip}_{}", side(f))) {
+                out.push((name, wt(name, w_walk * mult)));
+            }
+        }
+        if let Some(o) = self.nearest_obj(Role::Box, false) {
+            let f = self.obj_face(o.x);
+            if o.x >= lo && o.x <= hi && self.pack.has("sit_breath") && self.can_walk_to(o.x - self.x, f) {
+                out.push(("box", wt("box", w_walk * 0.3)));
+            }
+        }
+        for (name, role, mult) in [("bed", Role::Bed, 1.5), ("sun", Role::Sun, 0.8)] {
+            if self.lie_target(role, lo, hi).is_some() && (w_sleep > 0.0 || forced == Some(name)) {
+                out.push((name, wt(name, w_sleep * mult)));
+            }
+        }
+        if self.butterfly_info().is_some() {
+            out.push(("butterfly", wt("butterfly", w_walk * 0.8)));
+        }
+        out
+    }
+
+    /// Bakış yönünü değiştirir; yan oturuştaysa önce dönüş klibini tersten oynatacak adımı ekler.
+    fn turn_to(&mut self, f: Facing, steps: &mut Vec<Step>) {
+        if f == self.facing {
+            return;
+        }
+        if self.pose == Pose::Side {
+            let old = self.clip_for("turn", side(self.facing));
+            if self.pack.has(&old) {
+                steps.push(Step::Play { clip: old, reverse: true, hold: false });
+                self.pose = Pose::Front;
+            }
+        }
+        self.facing = f;
+    }
+
     /// `side_only`: yan oturuştan devam, yalnızca bakılan yöne eylem seç.
     fn choose_action(&mut self, lo: f32, hi: f32, side_only: bool) {
         let mut steps: Vec<Step> = Vec::new();
@@ -1489,6 +1683,7 @@ impl Cat {
         {
             options.push(("ball", 1.0));
         }
+        options.extend(self.object_options(lo, hi));
         if let Some(f) = self.forced.take() {
             if options.iter().any(|o| o.0 == f) {
                 options.retain(|o| o.0 == f);
@@ -1518,7 +1713,29 @@ impl Cat {
             }
             pick -= *w;
         }
+        // Uyku (uyku modu dahil): uygun bir yatak varsa çoğunlukla orada uyu.
+        if chosen == "sleep"
+            && self.actions.is_enabled("bed")
+            && !self.objects.is_empty()
+            && self.lie_target(Role::Bed, lo, hi).is_some()
+            && self.rng.next_f32() < BED_CHANCE
+        {
+            chosen = "bed";
+        }
         self.last_action = chosen;
+        // Kelebek: izleme ya da pusuya çevrilir (mevcut fare oyunu kodu çalışır), hedef kelebeğin x'i.
+        if chosen == "butterfly" {
+            let Some((bx, watch, hunt)) = self.butterfly_info() else {
+                self.return_to_front(lo, hi);
+                return;
+            };
+            self.mouse_target = bx;
+            chosen = if hunt && (!watch || self.rng.next_f32() >= 0.65) { "hunt" } else { "watch" };
+            if chosen == "watch" {
+                let f = self.obj_face(bx);
+                self.turn_to(f, &mut steps);
+            }
+        }
         let mut walk_target = None;
         let mut ball_run = false;
         let is_chase = chosen == "chase";
@@ -1630,6 +1847,31 @@ impl Cat {
             self.facing = new_facing;
             walk_target = Some(target);
         }
+        // Obje eylemleri: hedef ve yön. Obje kümesi karar anında yeniden bakılır.
+        let mut obj_id: Option<String> = None;
+        if matches!(chosen, "eat" | "drink" | "scratch" | "bed" | "sun" | "box") {
+            let (role, fill0) = match chosen {
+                "eat" => (Role::Food, true),
+                "drink" => (Role::Water, true),
+                "scratch" => (Role::Scratch, false),
+                "bed" => (Role::Bed, false),
+                "sun" => (Role::Sun, false),
+                _ => (Role::Box, false),
+            };
+            let found = self.nearest_obj(role, fill0).cloned();
+            let plan = found.as_ref().and_then(|o| match chosen {
+                "eat" | "drink" => self.reach_target(o, EAT_REACH, lo, hi),
+                "scratch" => self.reach_target(o, SCRATCH_REACH, lo, hi),
+                _ => Some((o.x.clamp(lo, hi), self.obj_face(o.x))),
+            });
+            let (Some(o), Some((t, f))) = (found, plan) else {
+                self.return_to_front(lo, hi);
+                return;
+            };
+            self.turn_to(f, &mut steps);
+            walk_target = Some(t);
+            obj_id = Some(o.id);
+        }
         let s = side(self.facing);
         // Önden oturuştan yan oturuşa dön.
         if self.pose == Pose::Front {
@@ -1665,6 +1907,57 @@ impl Cat {
                 steps.push(Step::BallSwat);
                 let rounds = self.rng.range_u32(BALL_ROUNDS.0, BALL_ROUNDS.1);
                 steps.push(Step::BallNext { left: rounds - 1 });
+            }
+            "eat" | "drink" | "scratch" => {
+                let stand = self.clip_for("stand", s);
+                steps.push(play(stand.clone(), false, false));
+                steps.push(Step::WalkTo { target: walk_target.unwrap_or(self.x) });
+                let (a, b) = if chosen == "scratch" { SCRATCH_REPS } else { EAT_REPS };
+                for _ in 0..self.rng.range_u32(a, b) {
+                    steps.push(play(self.clip_for(chosen, s), false, false));
+                }
+                if chosen != "scratch" {
+                    if let Some(id) = obj_id {
+                        steps.push(Step::Consume { id });
+                    }
+                }
+                steps.push(play(stand, true, false));
+            }
+            "bed" | "sun" => {
+                let styles = self.sleep_styles(s);
+                if styles.is_empty() {
+                    self.return_to_front(lo, hi);
+                    return;
+                }
+                let stand = self.clip_for("stand", s);
+                let lie = self.clip_for("lie", s);
+                let style = styles[self.rng.range_u32(0, styles.len() as u32 - 1) as usize];
+                let (down, up) = Self::sleep_clips(style, s);
+                let (a, b) = self.params.sleep_ms;
+                let ms = self.rng.range_u32(a, b.max(a)) as i64;
+                steps.push(play(stand.clone(), false, false));
+                steps.push(Step::WalkTo { target: walk_target.unwrap_or(self.x) });
+                steps.push(play(stand, true, false));
+                steps.push(play(lie.clone(), false, false));
+                steps.push(play(down.clone(), false, false));
+                steps.push(Step::Sleep { clip: up, ms });
+                steps.push(play(down, true, false));
+                steps.push(play(lie, true, false));
+                self.asleep = true;
+            }
+            "box" => {
+                let stand = self.clip_for("stand", s);
+                steps.push(play(stand.clone(), false, false));
+                steps.push(Step::WalkTo { target: walk_target.unwrap_or(self.x) });
+                steps.push(play(stand, true, false));
+                // Kutuda önden oturur (uyku bayrağı yok: yalnız nefes döngüsü oynar).
+                let turn = self.clip_for("turn", s);
+                if self.pose == Pose::Side && self.pack.has(&turn) {
+                    steps.push(play(turn, true, false));
+                    self.pose = Pose::Front;
+                }
+                let ms = self.rng.range_u32(BOX_SIT_MS.0, BOX_SIT_MS.1) as i64;
+                steps.push(Step::Sleep { clip: "sit_breath".to_string(), ms });
             }
             "hunt" => {
                 let stand = self.clip_for("stand", s);

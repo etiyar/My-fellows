@@ -10,7 +10,10 @@ use kedi_core::panel::CatInfo;
 use kedi_core::pack::Pack;
 use kedi_core::pet::{seed_for, start_fraction, PetInfo};
 use kedi_core::rng::Rng;
-use kedi_core::scene::{hit_test, render_key_opts, render_opts};
+use kedi_core::balon::{self, Balon};
+use kedi_core::guncelleme::{Denetleyici, Durum, Surum};
+use kedi_core::objeler::{self, ObjEvent, World};
+use kedi_core::scene::{hit_test, obj_rect, render_key_scene, render_scene};
 use kedi_core::uygula;
 use kedi_core::settings::{Frequency, Settings};
 use kedi_core::temperament::Params;
@@ -132,10 +135,56 @@ fn compute_layout(scale: u32, h: i32) -> Layout {
     }
 }
 
+/// Çalışma alanı genişliği, oyun pikseli.
+fn work_game_w(scale: u32) -> f32 {
+    let (l, _t, r, _b) = window::work_area();
+    (r - l) as f32 / scale.max(1) as f32
+}
+
 /// Çalışma alanı yüksekliği (ekran pikseli).
 fn work_height() -> i32 {
     let (_l, t, _r, b) = window::work_area();
     b - t
+}
+
+/// Kedilerin yürüme aralığı (oyun pikseli); objeler bu aralığa yerleşir.
+fn walk_range(game_w: f32) -> (f32, f32) {
+    (56.0, (game_w - 56.0).max(57.0))
+}
+
+/// Üst pencere yüksekliği: kediler ve görünür objeler (16 pikselin katına yuvarlanır, sık boyut değişmesin).
+fn ov_h(cats: &[Cat], settings: &Settings, eff: &Effective, world: &World, scale: u32) -> i32 {
+    let base = uygula::overlay_h(cats, settings, eff, work_height());
+    let top = world.top_px(scale);
+    let need = if top > 0 { (top + 8 + (-settings.ground_offset).max(0) + 15) / 16 * 16 } else { 0 };
+    base.max(need).min(work_height().max(64))
+}
+
+/// Topun ekran resmi: yumak sprite'ı; bulunamazsa eski çizgi topu büyütür. (BGRA, genişlik, yükseklik)
+fn ball_picture(scale: u32, pct: u16) -> (Vec<u8>, i32, i32) {
+    if let Some(b) = objeler::ball_image(scale, pct) {
+        return (b.bgra, b.w, b.h);
+    }
+    let (px, n) = ball::sprite();
+    let s = scale.max(1) as usize;
+    let mut big = vec![0u8; n * s * n * s * 4];
+    for y in 0..n * s {
+        for x in 0..n * s {
+            let src = ((y / s) * n + x / s) * 4;
+            let dst = (y * n * s + x) * 4;
+            big[dst..dst + 4].copy_from_slice(&px[src..src + 4]);
+        }
+    }
+    (big, (n * s) as i32, (n * s) as i32)
+}
+
+/// Ekrandaki "yeni sürüm" balonu.
+struct BalloonState {
+    img: Balon,
+    x: i32,
+    y: i32,
+    until: Instant,
+    release: String,
 }
 
 /// Karakterin kurulumu: paket, önizleme karesi ve (varsa) tepsi simgesi için oturuş karesi.
@@ -273,7 +322,13 @@ pub fn run() {
     let scale = settings.scale;
     let mut eff: Effective = settings.effective(&Context { minute: watch::local_clock().0, weekday: watch::local_clock().1, app: None });
     uygula::apply(&mut cats, &settings, &eff, work_height());
-    let mut lay = compute_layout(scale, uygula::overlay_h(&cats, &settings, &eff, work_height()));
+    let mut world = World::new();
+    {
+        let (mn, mx) = walk_range(work_game_w(scale));
+        world.sync(&settings, eff.objects, mn, mx);
+    }
+    let mut world_dirty = false;
+    let mut lay = compute_layout(scale, ov_h(&cats, &settings, &eff, &world, scale));
     for (i, c) in cats.iter_mut().enumerate() {
         c.x = lay.game_w * start_fraction(i);
     }
@@ -286,10 +341,26 @@ pub fn run() {
     // Oyun topu: kendi küçük penceresi var, ekranın her yüksekliğinde olabilir.
     let ball_hwnd = window::create_overlay(1, 1, 0, 0);
     let mut ball: Option<Ball> = None;
-    let mut ball_img: (u32, Vec<u8>) = (0, Vec::new());
+    let mut ball_img: (u32, u16, Vec<u8>, i32, i32) = (0, 0, Vec::new(), 0, 0);
     let mut ball_was_down = false;
     let mut ball_shown = false;
     let mut ball_hittable = false;
+
+    // Sürüm denetimi: açılıştan ~20 sn sonra bir kez (ayar açıksa). Yalnız sürüm numarası sorulur.
+    let version = env!("CARGO_PKG_VERSION").to_string();
+    let upd = Denetleyici::new();
+    let app_start = Instant::now();
+    let mut upd_pending = settings.update_check;
+    let mut upd_manual = false;
+    let mut upd_prev = Durum::Bekliyor;
+    let mut upd_release: Option<Surum> = None;
+    let balloon_hwnd = window::create_overlay(1, 1, 0, 0);
+    window::set_visible(balloon_hwnd, false);
+    let mut balloon: Option<BalloonState> = None;
+    let mut balloon_was_down = false;
+    // Obje düzenleme: sürüklenen obje (kimlik, imleçle fark x, imleçle fark yükseklik).
+    let mut drag: Option<(String, f32, f32)> = None;
+    let mut edit_was_down = false;
 
     let (icon_rgba, iw, ih) = tray_icon_src.unwrap_or((vec![255; 16 * 16 * 4], 16, 16));
     let settings_hwnd = settings_win::create(&settings, &cat_infos(&cats, &cat_names), &cat_icons, &cat_thumbs, autostart::is_enabled());
@@ -372,6 +443,19 @@ pub fn run() {
                             log_test("--- test modu açıldı ---");
                         } else {
                             log_test("--- test modu kapandı ---");
+                        }
+                    }
+                    TrayCmd::ToggleEditObjects => {
+                        world.edit = t.edit_objects_checked();
+                        drag = None;
+                        last_key = None;
+                    }
+                    TrayCmd::Update => {
+                        if let Some(r) = &upd_release {
+                            window::open_url(&r.adres);
+                        } else {
+                            upd_manual = true;
+                            upd.baslat(version.clone(), format!("KediMasaustu/{version}"));
                         }
                     }
                     TrayCmd::Trigger(i, action) => {
@@ -475,6 +559,37 @@ pub fn run() {
                     eff_dirty = true;
                     save_settings(&settings, &settings_path);
                 }
+                SettingsEvent::ObjectEnabled(..)
+                | SettingsEvent::ObjectSize(..)
+                | SettingsEvent::ObjectOpacity(..)
+                | SettingsEvent::ObjectReset(_)
+                | SettingsEvent::BallSize(_) => {
+                    let mut snap: Option<Settings> = None;
+                    settings_win::with_panel(settings_hwnd, |p| snap = Some(p.settings().clone()));
+                    if let Some(sn) = snap {
+                        settings.objects = sn.objects;
+                        settings.ball_size_pct = sn.ball_size_pct;
+                        save_settings(&settings, &settings_path);
+                        world_dirty = true;
+                        last_key = None;
+                    }
+                }
+                SettingsEvent::EditObjects => {
+                    world.edit = !world.edit;
+                    drag = None;
+                    last_key = None;
+                    if let Some(t) = &tray {
+                        t.set_edit_objects_checked(world.edit);
+                    }
+                }
+                SettingsEvent::UpdateCheck(on) => {
+                    settings.update_check = on;
+                    save_settings(&settings, &settings_path);
+                }
+                SettingsEvent::UpdateNow => {
+                    upd_manual = true;
+                    upd.baslat(version.clone(), format!("KediMasaustu/{version}"));
+                }
                 SettingsEvent::Autostart(on) => autostart::set_enabled(on),
                 SettingsEvent::Export(i) => {
                     if let Some(c) = cats.get(i) {
@@ -561,10 +676,7 @@ pub fn run() {
                 eff = e;
                 eff_dirty = false;
                 uygula::apply(&mut cats, &settings, &eff, work_height());
-                let nh = uygula::overlay_h(&cats, &settings, &eff, work_height());
-                if nh != lay.h {
-                    window::LAYOUT_DIRTY.store(true, Ordering::Relaxed);
-                }
+                world_dirty = true;
                 window::set_visible(hwnd, !hidden && !suspended_hidden && !eff.hidden);
                 last_key = None;
                 let name = eff.mode.clone();
@@ -575,11 +687,84 @@ pub fn run() {
                 }
             }
         }
+        if world_dirty {
+            world_dirty = false;
+            let (mn, mx) = walk_range(lay.game_w);
+            world.sync(&settings, eff.objects, mn, mx);
+            if ov_h(&cats, &settings, &eff, &world, scale) != lay.h {
+                window::LAYOUT_DIRTY.store(true, Ordering::Relaxed);
+            }
+            last_key = None;
+        }
         if window::LAYOUT_DIRTY.swap(false, Ordering::Relaxed) {
             uygula::apply(&mut cats, &settings, &eff, work_height());
-            lay = compute_layout(scale, uygula::overlay_h(&cats, &settings, &eff, work_height()));
+            lay = compute_layout(scale, ov_h(&cats, &settings, &eff, &world, scale));
             window::place(hwnd, lay.x, lay.y, lay.w, lay.h);
+            world_dirty = true; // genişlik değişmiş olabilir, objeler yeniden yerleşsin
             last_key = None;
+        }
+
+        // Sürüm denetimi: ~20 sn sonra bir kez, ya da elle istenince.
+        if upd_pending && app_start.elapsed() >= Duration::from_secs(20) {
+            upd_pending = false;
+            upd.baslat(version.clone(), format!("KediMasaustu/{version}"));
+        }
+        let ud = upd.durum();
+        if ud != upd_prev {
+            match &ud {
+                Durum::Denetleniyor => {
+                    settings_win::with_panel(settings_hwnd, |p| p.set_update_status("Denetleniyor..."));
+                }
+                Durum::Guncel => {
+                    let msg = format!("Güncelsin (v{version}).");
+                    settings_win::with_panel(settings_hwnd, |p| p.set_update_status(&msg));
+                }
+                Durum::Hata(e) => {
+                    log(&format!("sürüm denetimi: {e}"));
+                    let msg = format!("Denetlenemedi: {e}");
+                    settings_win::with_panel(settings_hwnd, |p| p.set_update_status(&msg));
+                }
+                Durum::YeniSurum(sv) => {
+                    upd_release = Some(sv.clone());
+                    let msg = format!("Yeni sürüm var: {}", sv.etiket);
+                    settings_win::with_panel(settings_hwnd, |p| p.set_update_status(&msg));
+                    if let Some(t) = &tray {
+                        t.set_update_label(&format!("Yeni sürüm var: {} (indir)", sv.etiket));
+                    }
+                    // Her sürüm için bir kez bildir; elle denetlenince her zaman göster.
+                    if upd_manual || settings.update_notified.as_deref() != Some(sv.etiket.as_str()) {
+                        let l1 = format!("Yeni sürüm var: {}", sv.etiket);
+                        let img = balon::ciz(&[l1.as_str(), "İndirmek için tıkla"], 3);
+                        let (_l, wt, wr, _b) = window::work_area();
+                        let x = (wr - img.w - 16).max(0);
+                        let y = (lay.y - img.h - 8).max(wt);
+                        window::present_at(balloon_hwnd, &img.bgra, img.w, img.h, x, y);
+                        window::set_hittable(balloon_hwnd, true);
+                        window::set_visible(balloon_hwnd, true);
+                        window::keep_on_top(balloon_hwnd);
+                        balloon = Some(BalloonState {
+                            img,
+                            x,
+                            y,
+                            until: Instant::now() + Duration::from_secs(15),
+                            release: sv.adres.clone(),
+                        });
+                        settings.update_notified = Some(sv.etiket.clone());
+                        save_settings(&settings, &settings_path);
+                    }
+                }
+                Durum::Bekliyor => {}
+            }
+            if ud != Durum::Denetleniyor {
+                upd_manual = false;
+            }
+            upd_prev = ud;
+        }
+        if let Some(b) = &balloon {
+            if Instant::now() >= b.until {
+                window::set_visible(balloon_hwnd, false);
+                balloon = None;
+            }
         }
 
         // Tam ekran ve kilit: yarım saniyede bir bakılır, askıdayken çizim durur.
@@ -638,25 +823,41 @@ pub fn run() {
         } else if !ball_on {
             ball = None;
         }
+        if ball_img.0 != scale || ball_img.1 != settings.ball_size_pct {
+            let (px, w, h) = ball_picture(scale, settings.ball_size_pct);
+            ball_img = (scale, settings.ball_size_pct, px, w, h);
+        }
+        let (bw, bh) = (ball_img.3, ball_img.4);
         let down = window::left_button_down();
+        // Balonu tıklama: kapat düğmesi gizler, başka yer indirme sayfasını açar.
+        if let Some(b) = &balloon {
+            if down && !balloon_was_down {
+                let (px, py) = (mx - b.x, my - b.y);
+                if px >= 0 && py >= 0 && px < b.img.w && py < b.img.h {
+                    let (kx, ky, kw, kh) = b.img.kapat;
+                    if !(px >= kx && px < kx + kw && py >= ky && py < ky + kh) {
+                        window::open_url(&b.release);
+                    }
+                    window::set_visible(balloon_hwnd, false);
+                    balloon = None;
+                }
+            }
+        }
+        balloon_was_down = down;
         let mut ball_over = false;
         if let Some(b) = ball.as_mut() {
-            let bs = ball::sprite().1 as i32;
-            let left = lay.x + (b.x() * sc) as i32 - bs * scale as i32 / 2;
+            let left = lay.x + (b.x() * sc) as i32 - bw / 2;
             let bottom = ground_y - (b.h() * sc) as i32;
-            let top = bottom - bs * scale as i32;
+            let top = bottom - bh;
             let slop = 4;
-            ball_over = mx >= left - slop
-                && mx <= left + bs * scale as i32 + slop
-                && my >= top - slop
-                && my <= bottom + slop;
-            if down && !ball_was_down && ball_over && !b.is_held() {
+            ball_over = mx >= left - slop && mx <= left + bw + slop && my >= top - slop && my <= bottom + slop;
+            if down && !ball_was_down && ball_over && !b.is_held() && !world.edit {
                 b.hold(b.x(), b.h(), dt);
             }
             if b.is_held() {
                 if down {
                     let gx = ((mx - lay.x) as f32 / sc).clamp(20.0, lay.game_w - 20.0);
-                    let gh = ((ground_y - my) as f32 / sc - ball::RADIUS).max(0.0);
+                    let gh = ((ground_y - my) as f32 / sc - bh as f32 / sc / 2.0).max(0.0);
                     b.hold(gx, gh, dt);
                 } else {
                     b.release();
@@ -680,7 +881,22 @@ pub fn run() {
             }
         }
         ball_was_down = down;
+
+        // Objeler: kap dolumu, kelebek uçuşu; kediler yalnız düzenleme dışında görür.
+        let (wmin, wmax) = walk_range(lay.game_w);
+        world.update(dt, wmin, wmax);
+        let infos = if world.edit { Vec::new() } else { world.infos() };
+        for c in cats.iter_mut() {
+            c.feed_objects(&infos);
+        }
         kedi_core::behavior::update_all(&mut cats, dt, 56.0, (lay.game_w - 56.0).max(57.0));
+        for c in cats.iter_mut() {
+            for ev in c.take_object_events() {
+                match ev {
+                    ObjEvent::Consumed(id) => world.consume(&id),
+                }
+            }
+        }
         if let Some(b) = ball.as_mut() {
             for c in cats.iter_mut() {
                 if let Some(v) = c.take_kick() {
@@ -707,9 +923,54 @@ pub fn run() {
         let ground = lay.h - pad;
         // imleç yoklaması: kedinin üstündeyse pencere fareyi alır, değilse alttakine geçer
         let (cx, cy) = window::cursor_pos();
-        let hit = hit_test(&refs, scale, ground, cx - lay.x, cy - lay.y);
-        if hit.is_some() != hittable {
-            hittable = hit.is_some();
+        let hit = if world.edit { None } else { hit_test(&refs, scale, ground, cx - lay.x, cy - lay.y) };
+        // Düzenleme kipi: imleç bir objenin üstünde mi, sürükleme.
+        let mut obj_hit: Option<usize> = None;
+        if world.edit && world.visible {
+            let (rx, ry) = (cx - lay.x, cy - lay.y);
+            for (i, o) in world.objs.iter().enumerate().rev() {
+                let (x, y, w, h) = obj_rect(o, scale, ground);
+                if rx >= x && rx < x + w && ry >= y && ry < y + h {
+                    obj_hit = Some(i);
+                    break;
+                }
+            }
+        }
+        if world.edit && drag.is_none() && down && !edit_was_down {
+            if let Some(i) = obj_hit {
+                let o = &world.objs[i];
+                let gx = (cx - lay.x) as f32 / sc;
+                let gl = (ground_y - cy) as f32 / sc;
+                drag = Some((o.id.clone(), o.x - gx, o.lift - gl));
+            }
+        }
+        if let Some((id, dx, dl)) = drag.clone() {
+            if down && world.edit {
+                let gx = (cx - lay.x) as f32 / sc;
+                let gl = (ground_y - cy) as f32 / sc;
+                let h_game = world.get(&id).map(|o| o.size_game().1).unwrap_or(0.0);
+                let top_lim = ((lay.h - pad) as f32 / sc - h_game - 2.0).clamp(0.0, 600.0);
+                world.move_to(&id, (gx + dx).clamp(wmin, wmax), (gl + dl).clamp(0.0, top_lim));
+                last_key = None;
+            } else {
+                // Bırakıldı: konumu ayara yaz (x aralığın oranı, lift oyun pikseli).
+                if let Some(o) = world.get(&id) {
+                    let (ox, ol) = (o.x, o.lift);
+                    if let Some(os) = settings.object_mut(&id) {
+                        os.x = ((ox - wmin) / (wmax - wmin).max(1.0)).clamp(0.0, 1.0);
+                        os.lift = ol.clamp(0.0, 600.0);
+                    }
+                    save_settings(&settings, &settings_path);
+                    let snap = settings.clone();
+                    settings_win::with_panel(settings_hwnd, |p| p.sync(&snap, autostart::is_enabled()));
+                }
+                drag = None;
+            }
+        }
+        edit_was_down = down;
+        let want_hit = hit.is_some() || obj_hit.is_some() || drag.is_some();
+        if want_hit != hittable {
+            hittable = want_hit;
             window::set_hittable(hwnd, hittable);
         }
         // Top penceresi: konumu güncelle, üzerindeyken fareyi alsın.
@@ -719,33 +980,19 @@ pub fn run() {
             window::set_visible(ball_hwnd, show_ball);
         }
         if let Some(b) = ball.as_ref() {
-            if ball_img.0 != scale {
-                let (px, n) = ball::sprite();
-                let s = scale as usize;
-                let mut big = vec![0u8; n * s * n * s * 4];
-                for y in 0..n * s {
-                    for x in 0..n * s {
-                        let src = ((y / s) * n + x / s) * 4;
-                        let dst = (y * n * s + x) * 4;
-                        big[dst..dst + 4].copy_from_slice(&px[src..src + 4]);
-                    }
-                }
-                ball_img = (scale, big);
-            }
-            let side = (ball::sprite().1 as i32) * scale as i32;
-            let bx = lay.x + (b.x() * sc) as i32 - side / 2;
-            let by = ground_y - (b.h() * sc) as i32 - side;
-            window::present_at(ball_hwnd, &ball_img.1, side, side, bx, by);
-            let want = ball_over || b.is_held();
+            let bx = lay.x + (b.x() * sc) as i32 - bw / 2;
+            let by = ground_y - (b.h() * sc) as i32 - bh;
+            window::present_at(ball_hwnd, &ball_img.2, bw, bh, bx, by);
+            let want = (ball_over && !world.edit) || b.is_held();
             if want != ball_hittable {
                 ball_hittable = want;
                 window::set_hittable(ball_hwnd, want);
             }
         }
         let pet = hover.update(dt, hit.is_some(), PET_HOLD_MS);
-        let key = render_key_opts(&refs, lay.w as u32, lay.h as u32, scale, ground, eff.opacity);
+        let key = render_key_scene(&refs, Some(&world), lay.w as u32, lay.h as u32, scale, ground, eff.opacity);
         if last_key != Some(key) {
-            let buf = render_opts(&refs, lay.w as u32, lay.h as u32, scale, ground, eff.opacity);
+            let buf = render_scene(&refs, Some(&world), lay.w as u32, lay.h as u32, scale, ground, eff.opacity);
             window::present(hwnd, &buf, lay.w, lay.h);
             last_key = Some(key);
         }
@@ -759,6 +1006,9 @@ pub fn run() {
             window::keep_on_top(hwnd);
             if ball_shown {
                 window::keep_on_top(ball_hwnd);
+            }
+            if balloon.is_some() {
+                window::keep_on_top(balloon_hwnd);
             }
         }
         let spent = now.elapsed().as_millis() as u64;

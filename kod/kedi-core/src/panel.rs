@@ -4,11 +4,12 @@
 //! ve dönen olayları uygulayıp kaydeder.
 //!
 //! Yerleşim: üstte hep görünen "Şu an: <mod>" satırı ile hızlı mod düğmeleri, altında sekmeler
-//! (Karakterler, Davranış, Görünüm, Modlar, Genel), sekmenin içeriği sığmazsa dikey kayar.
+//! (Karakterler, Davranış, Görünüm, Objeler, Modlar, Genel), sekmenin içeriği sığmazsa dikey kayar.
 //! Panel `Settings` değerini kendisi değiştirmez: olay üretir, kabuk uygular ve `sync` çağırır.
 //! (Panel yalnızca kendi kopyasını hemen günceller ki arayüz tık anında yanıt versin.)
 use crate::font::{draw_text, text_width};
 use crate::modlar::{Mode, Rule, When, ALL_DAYS, NORMAL};
+use crate::objeler::{self, ObjectSettings};
 use crate::settings::{snap_size, FlightArea, Frequency, Profile, Settings, SIZE_STEPS};
 use crate::temperament::Temperament;
 
@@ -34,6 +35,10 @@ const FREQ_LIST: [(&str, Frequency); 4] = [
 
 const DAY_LABELS: [&str; 7] = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
 const SIZE_PCT: [u8; 5] = [100, 90, 80, 67, 50];
+/// Obje ve top boyutu adımları (yüzde).
+const OBJ_SIZE_STEPS: [u16; 6] = [50, 75, 100, 150, 200, 300];
+/// Ayarlayıcı (stepper) düğmelerinin başladığı sütun (kart içi).
+const STEP_X: i32 = 72;
 
 /// Panele verilen karakter bilgisi (kabuk `PetInfo`dan doldurur).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -85,6 +90,23 @@ pub enum PanelEvent {
     RuleRemove(usize),
     /// Kaldırılmış karakterin klasör adı: geri al.
     Restore(String),
+    /// (obje kimliği, açık mı)
+    ObjectEnabled(String, bool),
+    /// (obje kimliği, boyut yüzdesi 30 ile 300)
+    ObjectSize(String, u16),
+    /// (obje kimliği, saydamlık yüzdesi 20 ile 100)
+    ObjectOpacity(String, u8),
+    /// Objeyi varsayılan konuma döndür (obje kimliği). Panel kendi kopyasında x ve lift'i sıfırlar;
+    /// kabuk dünyayı ayrıca senkronlar.
+    ObjectReset(String),
+    /// Oyun topunun boyutu, yüzde (50 ile 300).
+    BallSize(u16),
+    /// "Objeleri düzenle" düğmesi: kabuk sürükleyerek yerleştirme kipini açar.
+    EditObjects,
+    /// "Güncellemeleri denetle (açılışta bir kez)" anahtarı.
+    UpdateCheck(bool),
+    /// "Şimdi denetle" düğmesi.
+    UpdateNow,
 }
 
 /// Sekmeler.
@@ -93,18 +115,20 @@ pub enum Tab {
     Karakterler,
     Davranis,
     Gorunum,
+    Objeler,
     Modlar,
     Genel,
 }
 
 impl Tab {
-    pub const ALL: [Tab; 5] = [Tab::Karakterler, Tab::Davranis, Tab::Gorunum, Tab::Modlar, Tab::Genel];
+    pub const ALL: [Tab; 6] = [Tab::Karakterler, Tab::Davranis, Tab::Gorunum, Tab::Objeler, Tab::Modlar, Tab::Genel];
 
     pub fn label(self) -> &'static str {
         match self {
             Tab::Karakterler => "Karakterler",
             Tab::Davranis => "Davranış",
             Tab::Gorunum => "Görünüm",
+            Tab::Objeler => "Objeler",
             Tab::Modlar => "Modlar",
             Tab::Genel => "Genel",
         }
@@ -161,6 +185,8 @@ enum Kind {
     ModeSize(u8),
     ModeMouse(Option<Frequency>),
     ModeBall(Option<Frequency>),
+    /// Modun "Objeler görünsün" anahtarı.
+    ModeObjects,
     ModeDelete,
     ModeNew,
     RuleSwitch(usize),
@@ -188,6 +214,15 @@ enum Kind {
     Opacity(u8),
     GroundStep(i32),
     Autostart,
+    ObjEnabled(String),
+    /// (obje kimliği, yön: -1 küçült, 1 büyüt)
+    ObjSizeStep(String, i8),
+    ObjOpacityStep(String, i8),
+    ObjReset(String),
+    BallStep(i8),
+    EditObjects,
+    UpdateCheck,
+    UpdateNow,
 }
 
 #[derive(Clone, Debug)]
@@ -259,6 +294,8 @@ pub struct Panel {
     edit_mode: String,
     sel_rule: Option<usize>,
     app_list_open: bool,
+    /// Güncelleme denetimi durum metni (Genel sekmesi).
+    update_status: String,
     dirty: bool,
     buf: Vec<u8>,
 }
@@ -290,10 +327,12 @@ impl Panel {
             edit_mode: NORMAL.to_string(),
             sel_rule: None,
             app_list_open: false,
+            update_status: String::new(),
             dirty: true,
             buf: vec![0; (W * H * 4) as usize],
         };
         Mode::ensure_defaults(&mut p.settings.modes);
+        p.settings.ensure_objects();
         if let Some(m) = &p.settings.mode {
             p.active_mode = m.clone();
         }
@@ -359,6 +398,15 @@ impl Panel {
         self.relayout();
     }
 
+    /// Güncelleme denetiminin durum metni (ör. "Güncel (0.3.0)", "Yeni sürüm var: v0.3.1",
+    /// "Denetlenemedi"). Genel sekmesinde "Şimdi denetle" düğmesinin altında görünür.
+    pub fn set_update_status(&mut self, s: &str) {
+        if self.update_status != s {
+            self.update_status = s.to_string();
+            self.relayout();
+        }
+    }
+
     /// Şu an geçerli modun adı (üstteki "Şu an: ..." satırı).
     pub fn set_active_mode(&mut self, name: &str) {
         if self.active_mode != name {
@@ -371,6 +419,7 @@ impl Panel {
     pub fn sync(&mut self, settings: &Settings, autostart: bool) {
         self.settings = settings.clone();
         Mode::ensure_defaults(&mut self.settings.modes);
+        self.settings.ensure_objects();
         self.autostart = autostart;
         if !self.settings.modes.iter().any(|m| m.name == self.edit_mode) {
             self.edit_mode = NORMAL.to_string();
@@ -516,10 +565,14 @@ impl Panel {
         let bottom = self.chips(PAD, 18, W - PAD, &items);
         let tabs_y = bottom + 5;
         let mut x = PAD;
+        // Altı sekme: rahat dolgu sığmazsa daha dar dolgu ve boşlukla çubuğa sığdırılır.
+        let labels_w: i32 = Tab::ALL.iter().map(|t| text_width(t.label())).sum();
+        let n = Tab::ALL.len() as i32;
+        let (tpad, gap) = if labels_w + n * 12 + (n - 1) * 3 <= W - 2 * PAD { (12, 3) } else { (8, 2) };
         for t in Tab::ALL {
-            let w = text_width(t.label()) + 12;
+            let w = text_width(t.label()) + tpad;
             self.add(x, tabs_y, w, TAB_H, Kind::Tab(t), t.label());
-            x += w + 3;
+            x += w + gap;
         }
         self.vy0 = tabs_y + TAB_H + 5;
 
@@ -529,6 +582,7 @@ impl Panel {
             Tab::Karakterler => self.layout_characters(),
             Tab::Davranis => self.layout_behaviour(),
             Tab::Gorunum => self.layout_look(),
+            Tab::Objeler => self.layout_objects(),
             Tab::Modlar => self.layout_modes(),
             Tab::Genel => self.layout_general(),
         };
@@ -663,7 +717,67 @@ impl Panel {
         self.text(ix, 8, "Sistem", ACCENT_DARK);
         let w = 13 + text_width("Windows ile başlat");
         self.add(ix, 24, w, 11, Kind::Autostart, "Windows ile başlat");
-        self.card_end(c, 36)
+        let y = self.card_end(c, 36);
+
+        let c = self.card_start(y, CardKind::Plain);
+        self.text(ix, y + 8, "Güncelleme", ACCENT_DARK);
+        let l = "Güncellemeleri denetle (açılışta bir kez)";
+        self.add(ix, y + 24, 13 + text_width(l), 11, Kind::UpdateCheck, l);
+        let mut ry = y + 42;
+        self.add(ix, ry, Self::chip_w("Şimdi denetle"), CHIP_H, Kind::UpdateNow, "Şimdi denetle");
+        ry += CHIP_H + 6;
+        let st = if self.update_status.is_empty() { "Henüz denetlenmedi.".to_string() } else { truncate(&self.update_status, 50) };
+        self.text(ix, ry, &st, INK_SOFT);
+        ry += 8;
+        self.card_end(c, ry)
+    }
+
+    /// Soldaki etiketle `-` değer `+` ayarlayıcısı (kart içi `STEP_X` sütunundan başlar).
+    fn stepper(&mut self, ix: i32, y: i32, label: &str, minus: Kind, plus: Kind, value: &str) {
+        self.text(ix, y + 4, label, INK_SOFT);
+        let bx = ix + STEP_X;
+        self.add(bx, y, 17, CHIP_H, minus, "-");
+        self.text(bx + 17 + 8 + (24 - text_width(value)).max(0) / 2, y + 4, value, INK);
+        self.add(bx + 17 + 8 + 28, y, 17, CHIP_H, plus, "+");
+    }
+
+    fn layout_objects(&mut self) -> i32 {
+        let ix = PAD + 8;
+        let c = self.card_start(0, CardKind::Plain);
+        self.text(ix, 8, "Objeleri tepsiden Objeleri düzenle ile", INK_SOFT);
+        self.text(ix, 18, "sürükleyip taşıyabilirsin.", INK_SOFT);
+        let l = "Objeleri düzenle";
+        self.add(ix, 32, Self::chip_w(l), CHIP_H, Kind::EditObjects, l);
+        let ry = 32 + CHIP_H + 6;
+        let v = format!("{}%", self.settings.ball_size_pct);
+        self.stepper(ix, ry, "Top boyutu", Kind::BallStep(-1), Kind::BallStep(1), &v);
+        let mut y = self.card_end(c, ry + CHIP_H);
+
+        for d in objeler::placeable() {
+            let o = self.obj_settings(&d.id);
+            let c = self.card_start(y, CardKind::Plain);
+            self.add(ix, y + 8, 13 + text_width(&d.label), 11, Kind::ObjEnabled(d.id.clone()), &d.label);
+            let rl = "Konumu sıfırla";
+            let rw = Self::chip_w(rl);
+            self.add(RIGHT - 8 - rw, y + 6, rw, CHIP_H, Kind::ObjReset(d.id.clone()), rl);
+            let mut ry = y + 26;
+            self.stepper(ix, ry, "Boyut", Kind::ObjSizeStep(d.id.clone(), -1), Kind::ObjSizeStep(d.id.clone(), 1), &format!("{}%", o.size_pct));
+            ry += CHIP_H + 3;
+            self.stepper(ix, ry, "Saydamlık", Kind::ObjOpacityStep(d.id.clone(), -1), Kind::ObjOpacityStep(d.id.clone(), 1), &format!("{}%", o.opacity));
+            y = self.card_end(c, ry + CHIP_H);
+        }
+        y
+    }
+
+    /// Objenin geçerli ayarı; kayıt yoksa türün varsayılanı.
+    fn obj_settings(&self, id: &str) -> ObjectSettings {
+        self.settings
+            .objects
+            .iter()
+            .find(|o| o.id == id)
+            .cloned()
+            .or_else(|| objeler::def(id).map(ObjectSettings::for_def))
+            .unwrap_or_default()
     }
 
     fn layout_modes(&mut self) -> i32 {
@@ -691,6 +805,9 @@ impl Panel {
         self.add(ix, ry, 13 + text_width("Gizli"), 11, Kind::ModeFlag(0), "Gizli");
         self.add(x1 + 8, ry, 13 + text_width("Uyku"), 11, Kind::ModeFlag(1), "Uyku");
         self.add(x2 + 8, ry, 13 + text_width("Kaçış"), 11, Kind::ModeFlag(2), "Kaçış");
+        ry += 17;
+        let ol = "Objeler görünsün";
+        self.add(ix, ry, 13 + text_width(ol), 11, Kind::ModeObjects, ol);
         ry += 17;
         let mut items = vec![(Kind::ModeOpacity(None), "Genel".to_string())];
         items.extend((2..=10).map(|i| (Kind::ModeOpacity(Some(i * 10)), format!("{}%", i * 10))));
@@ -806,6 +923,7 @@ impl Panel {
                     _ => m.flee,
                 }
             }
+            Kind::ModeObjects => self.settings.mode_named(&self.edit_mode).objects != Some(false),
             Kind::ModeOpacity(o) => self.settings.mode_named(&self.edit_mode).opacity == *o,
             Kind::ModeSize(p) => self.settings.mode_named(&self.edit_mode).size_pct == *p,
             Kind::ModeMouse(f) => self.settings.mode_named(&self.edit_mode).mouse_play == *f,
@@ -825,6 +943,8 @@ impl Panel {
             Kind::Ball(f) => self.settings.ball_play == *f,
             Kind::Opacity(o) => self.settings.opacity == *o,
             Kind::Autostart => self.autostart,
+            Kind::ObjEnabled(id) => self.obj_settings(id).enabled,
+            Kind::UpdateCheck => self.settings.update_check,
             Kind::AddAppRule => self.app_list_open,
             _ => false,
         }
@@ -986,7 +1106,31 @@ impl Panel {
                 }
             }
             PanelEvent::Restore(n) => self.removed.retain(|x| x != n),
-            PanelEvent::Export(_) | PanelEvent::AddCharacter => {}
+            PanelEvent::ObjectEnabled(id, on) => {
+                if let Some(o) = self.settings.object_mut(id) {
+                    o.enabled = *on;
+                }
+            }
+            PanelEvent::ObjectSize(id, p) => {
+                if let Some(o) = self.settings.object_mut(id) {
+                    o.size_pct = (*p).clamp(30, 300);
+                }
+            }
+            PanelEvent::ObjectOpacity(id, p) => {
+                if let Some(o) = self.settings.object_mut(id) {
+                    o.opacity = (*p).clamp(20, 100);
+                }
+            }
+            PanelEvent::ObjectReset(id) => {
+                if let (Some(d), Some(o)) = (objeler::def(id), self.settings.object_mut(id)) {
+                    let def = ObjectSettings::for_def(d);
+                    o.x = def.x;
+                    o.lift = def.lift;
+                }
+            }
+            PanelEvent::BallSize(p) => self.settings.ball_size_pct = (*p).clamp(50, 300),
+            PanelEvent::UpdateCheck(on) => self.settings.update_check = *on,
+            PanelEvent::Export(_) | PanelEvent::AddCharacter | PanelEvent::EditObjects | PanelEvent::UpdateNow => {}
         }
     }
 
@@ -1152,6 +1296,11 @@ impl Panel {
                 m.ball_play = f;
                 out.push(PanelEvent::ModeSet(m));
             }
+            Kind::ModeObjects => {
+                let mut m = self.settings.mode_named(&self.edit_mode);
+                m.objects = Some(m.objects == Some(false));
+                out.push(PanelEvent::ModeSet(m));
+            }
             Kind::ModeDelete => {
                 if self.edit_mode == NORMAL {
                     return;
@@ -1266,6 +1415,43 @@ impl Panel {
                 }
             }
             Kind::Autostart => out.push(PanelEvent::Autostart(!self.autostart)),
+            Kind::ObjEnabled(id) => {
+                let on = !self.obj_settings(&id).enabled;
+                out.push(PanelEvent::ObjectEnabled(id, on));
+            }
+            Kind::ObjSizeStep(id, dir) => {
+                let cur = self.obj_settings(&id).size_pct;
+                let next = if dir > 0 {
+                    OBJ_SIZE_STEPS.iter().copied().find(|s| *s > cur)
+                } else {
+                    OBJ_SIZE_STEPS.iter().copied().rev().find(|s| *s < cur)
+                };
+                if let Some(n) = next {
+                    out.push(PanelEvent::ObjectSize(id, n));
+                }
+            }
+            Kind::ObjOpacityStep(id, dir) => {
+                let cur = self.obj_settings(&id).opacity;
+                let n = (cur as i32 + dir as i32 * 10).clamp(20, 100) as u8;
+                if n != cur {
+                    out.push(PanelEvent::ObjectOpacity(id, n));
+                }
+            }
+            Kind::ObjReset(id) => out.push(PanelEvent::ObjectReset(id)),
+            Kind::BallStep(dir) => {
+                let cur = self.settings.ball_size_pct;
+                let next = if dir > 0 {
+                    OBJ_SIZE_STEPS.iter().copied().find(|s| *s > cur)
+                } else {
+                    OBJ_SIZE_STEPS.iter().copied().rev().find(|s| *s < cur)
+                };
+                if let Some(n) = next {
+                    out.push(PanelEvent::BallSize(n));
+                }
+            }
+            Kind::EditObjects => out.push(PanelEvent::EditObjects),
+            Kind::UpdateCheck => out.push(PanelEvent::UpdateCheck(!self.settings.update_check)),
+            Kind::UpdateNow => out.push(PanelEvent::UpdateNow),
         }
     }
 
@@ -1436,7 +1622,14 @@ impl Panel {
         let on = self.is_on(&w.kind);
         match &w.kind {
             Kind::Tab(_) => self.draw_tab(clip, w, on, hover),
-            Kind::Action(..) | Kind::Autostart | Kind::Enabled(_) | Kind::ModeFlag(_) | Kind::RuleSwitch(_) => {
+            Kind::Action(..)
+            | Kind::Autostart
+            | Kind::Enabled(_)
+            | Kind::ModeFlag(_)
+            | Kind::ModeObjects
+            | Kind::ObjEnabled(_)
+            | Kind::UpdateCheck
+            | Kind::RuleSwitch(_) => {
                 self.draw_check(clip, w, on, hover)
             }
             Kind::Slider(c, k) => {

@@ -28,6 +28,8 @@ pub struct Mode {
     pub size_pct: u8,
     pub mouse_play: Option<Frequency>,
     pub ball_play: Option<Frequency>,
+    /// Masaüstü objeleri görünsün mü. Boşsa görünür; İş odağı ve Sessiz hazır modlarında kapalı.
+    pub objects: Option<bool>,
 }
 
 impl Default for Mode {
@@ -41,6 +43,7 @@ impl Default for Mode {
             size_pct: 100,
             mouse_play: None,
             ball_play: None,
+            objects: None,
         }
     }
 }
@@ -56,6 +59,7 @@ impl Mode {
             flee: true,
             mouse_play: Some(Frequency::Off),
             ball_play: Some(Frequency::Off),
+            objects: Some(false),
             ..Mode::named(FOCUS)
         }
     }
@@ -66,7 +70,7 @@ impl Mode {
             Mode::named(NORMAL),
             Mode::focus(),
             Mode { sleep: true, mouse_play: Some(Frequency::Off), ball_play: Some(Frequency::Off), ..Mode::named(SLEEP) },
-            Mode { hidden: true, ..Mode::named(QUIET) },
+            Mode { hidden: true, objects: Some(false), ..Mode::named(QUIET) },
         ]
     }
 
@@ -97,6 +101,10 @@ impl Mode {
             modes.insert(0, Mode::named(NORMAL));
         }
         for m in modes.iter_mut() {
+            // 0.3.0'dan önceki kayıtlarda obje alanı yoktu: hazır sessiz modlarda objeler gizli başlar.
+            if m.objects.is_none() && (m.name == FOCUS || m.name == QUIET) {
+                m.objects = Some(false);
+            }
             m.size_pct = m.size_pct.clamp(30, 100);
             m.opacity = m.opacity.map(|o| o.clamp(20, 100));
         }
@@ -174,6 +182,8 @@ pub struct Effective {
     pub size_pct: u8,
     pub mouse_play: Frequency,
     pub ball_play: Frequency,
+    /// Masaüstü objeleri görünür mü.
+    pub objects: bool,
 }
 
 impl Effective {
@@ -225,6 +235,7 @@ impl Settings {
             size_pct: m.size_pct.clamp(30, 100),
             mouse_play: m.mouse_play.unwrap_or(self.mouse_play),
             ball_play: m.ball_play.unwrap_or(self.ball_play),
+            objects: m.objects.unwrap_or(true),
         }
     }
 }

@@ -166,3 +166,11 @@ Her hayvanın ayar panelinde "Masaüstünde" şalteri var (`CatSettings.enabled`
 - Yeni tür `ejderha` (kanatlı, dört ayaklı): sinsi yürüyüş, kanat çırpma, ateş üfleme, havalanma, uçuş, iniş. Motor `flap`, `breath`, `takeoff`, `fly`, `land` kliplerini henüz oynatmaz; paketlenir ve dışa aktarılır. `paketle.py` bu klipleri yalnız `tur: ejderha` karakterlerde bekler.
 - Bilinen açık sorun: Gemini her sayfada karakteri farklı boyda çizer (örnekte oturma 80 px, kanat/ateş 86-105 px). Motorda klip geçişinde boyut sıçraması görünür. Çözüm (ölçek çapası ya da kesim sonrası kalibrasyon) henüz seçilmedi.
 - Karakter başına bağımsız boyut tasarlandı (`CatSettings.scale`, kart başına boyut düğmeleri) ama uygulanmadı: bu sürümde yok, ayrı bir güncelleme olacak.
+
+## 15 Aralık 2026: objeler, kap ve direk eylemleri, sürüm denetimi (v0.3.0)
+
+- Objeler `kedi-core/data/objeler` altında gömülü sprite sayfaları (`obje_kes.py` ile kesilir, `obje_paketle.py` ile paketlenir). Roller: yatak, kutu, mama, su, direk, güneş lekesi, kelebek, yumak (top). Yerleştirilebilir olanlar `Settings.objects`'te: açık/kapalı, x (kedilerin yürüme aralığının oranı), yükseklik, boyut, saydamlık. Varsayılan açık: yatak, mama, su.
+- Katmanlar: arka kısım, kediler, ön kısım (`front_y`: kutunun ön duvarı ve yatağın kenarı kediyi örter), kelebek. Düzenleme kipinde objeler kesikli çerçeveyle çizilir ve sürüklenir (tepsi ya da Objeler sekmesinden açılır, kelebek durur).
+- Kediler: ye, iç (kap boşalır, 6 dk sonra dolar), tırmala, yatakta ya da güneşte uyu, kutuya gir, kelebeği izle ya da avla. `Actions.objects` kapalıysa kendiliğinden seçilmez. İş odağı ve Sessiz modlarında objeler gizlenir (`Mode.objects`).
+- Sürüm denetimi: açılıştan ~20 sn sonra arka planda GitHub'ın son yayın sayfasına bir istek (yalnız sürüm numarası sorulur, kimlik bilgisi gönderilmez). Yeni sürüm varsa kendi çizdiğimiz balon ve tepsi öğesi çıkar, tıklanınca yayın sayfası açılır. Her sürüm için bir kez bildirilir (`update_notified`). Otomatik kurulum yok. Ayar: Genel sekmesi.
+- Top artık yumak sprite'ı; boyutu `ball_size_pct` (kedi boyutundan bağımsız).

@@ -31,6 +31,15 @@ fn main() {
     s.rules.push(Rule { when: When::Time { from: 23 * 60, to: 7 * 60, days: ALL_DAYS }, mode: "Uyku".into(), enabled: true });
     s.rules.push(Rule { when: When::App { exe: "chrome.exe".into() }, mode: "Sessiz".into(), enabled: false });
     s.rules.push(Rule { when: When::Time { from: 9 * 60, to: 17 * 60 + 30, days: 0b0001_1111 }, mode: "İş odağı".into(), enabled: true });
+    s.ensure_objects();
+    for (id, size, op) in [("kutu", 150u16, 100u8), ("gunes", 100, 60)] {
+        if let Some(o) = s.object_mut(id) {
+            o.enabled = true;
+            o.size_pct = size;
+            o.opacity = op;
+        }
+    }
+    s.ball_size_pct = 150;
     let cats = vec![
         CatInfo { key: "hanim".into(), name: "Hanım".into(), ..Default::default() },
         CatInfo { key: "ejderya".into(), name: "Ejderya".into(), can_fly: true, can_flap: true, can_fire: true },
@@ -58,6 +67,7 @@ fn main() {
         (Tab::Karakterler, "karakterler"),
         (Tab::Davranis, "davranis"),
         (Tab::Gorunum, "gorunum"),
+        (Tab::Objeler, "objeler"),
         (Tab::Modlar, "modlar"),
         (Tab::Genel, "genel"),
     ] {

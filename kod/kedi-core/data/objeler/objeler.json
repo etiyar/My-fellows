@@ -1,0 +1,100 @@
+{
+  "objects": [
+    {
+      "id": "yatak",
+      "label": "Yatak",
+      "role": "bed",
+      "sheet": "yatak.png",
+      "frame_w": 96,
+      "frame_h": 43,
+      "frame_count": 1,
+      "frame_ms": 1000,
+      "scale": 0.75,
+      "front_y": 20
+    },
+    {
+      "id": "kutu",
+      "label": "Karton kutu",
+      "role": "box",
+      "sheet": "kutu.png",
+      "frame_w": 116,
+      "frame_h": 61,
+      "frame_count": 1,
+      "frame_ms": 1000,
+      "scale": 0.65,
+      "front_y": 14
+    },
+    {
+      "id": "mama",
+      "label": "Mama kabi",
+      "role": "food",
+      "sheet": "mama.png",
+      "frame_w": 42,
+      "frame_h": 29,
+      "frame_count": 2,
+      "frame_ms": 1000,
+      "scale": 0.6,
+      "front_y": null
+    },
+    {
+      "id": "su",
+      "label": "Su kabi",
+      "role": "water",
+      "sheet": "su.png",
+      "frame_w": 42,
+      "frame_h": 29,
+      "frame_count": 2,
+      "frame_ms": 1000,
+      "scale": 0.6,
+      "front_y": null
+    },
+    {
+      "id": "direk",
+      "label": "Tırmalama direği",
+      "role": "scratch",
+      "sheet": "direk.png",
+      "frame_w": 40,
+      "frame_h": 63,
+      "frame_count": 1,
+      "frame_ms": 1000,
+      "scale": 1.5,
+      "front_y": null
+    },
+    {
+      "id": "gunes",
+      "label": "Güneş lekesi",
+      "role": "sun",
+      "sheet": "gunes.png",
+      "frame_w": 85,
+      "frame_h": 19,
+      "frame_count": 1,
+      "frame_ms": 1000,
+      "scale": 1.0,
+      "front_y": null
+    },
+    {
+      "id": "kelebek",
+      "label": "Kelebek",
+      "role": "butterfly",
+      "sheet": "kelebek.png",
+      "frame_w": 27,
+      "frame_h": 21,
+      "frame_count": 4,
+      "frame_ms": 140,
+      "scale": 0.8,
+      "front_y": null
+    },
+    {
+      "id": "yumak",
+      "label": "Yumak (top)",
+      "role": "ball",
+      "sheet": "yumak.png",
+      "frame_w": 37,
+      "frame_h": 36,
+      "frame_count": 1,
+      "frame_ms": 1000,
+      "scale": 0.36,
+      "front_y": null
+    }
+  ]
+}

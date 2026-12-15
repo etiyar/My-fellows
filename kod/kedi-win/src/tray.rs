@@ -13,6 +13,10 @@ pub enum TrayCmd {
     Mode(Option<usize>),
     /// (kedi sırası, eylem): eylemi hemen başlat.
     Trigger(usize, &'static str),
+    /// Obje düzenleme kipini aç/kapat (tepsideki onay kutusu).
+    ToggleEditObjects,
+    /// Güncelleme öğesi: yeni sürüm bulunduysa indirme sayfasını açar, yoksa denetler.
+    Update,
     Quit,
 }
 
@@ -22,6 +26,8 @@ pub struct Tray {
     hide: MenuItem,
     settings: MenuItem,
     test: CheckMenuItem,
+    edit_objects: CheckMenuItem,
+    update: MenuItem,
     /// Otomatik + her mod: (öğe, mod sırası).
     modes: Vec<(CheckMenuItem, Option<usize>)>,
     triggers: Vec<(MenuItem, usize, &'static str)>,
@@ -55,6 +61,13 @@ impl Tray {
                 ("Uç", "fly"),
                 ("Ateş püskürt", "fire"),
                 ("Kanat çırp", "flap"),
+                ("Ye", "eat"),
+                ("İç", "drink"),
+                ("Tırmala", "scratch"),
+                ("Yatakta uyu", "bed"),
+                ("Kutuya gir", "box"),
+                ("Güneşlen", "sun"),
+                ("Kelebeği izle", "butterfly"),
             ] {
                 let item = MenuItem::new(label, true, None);
                 sub.append(&item).map_err(|e| e.to_string())?;
@@ -75,6 +88,8 @@ impl Tray {
             modes.push((it, Some(i)));
         }
 
+        let edit_objects = CheckMenuItem::new("Objeleri düzenle", true, false, None);
+        let update = MenuItem::new("Güncellemeleri denetle", true, None);
         let quit = MenuItem::new("Çıkış", true, None);
         let menu = Menu::new();
         menu.append_items(&[
@@ -83,7 +98,9 @@ impl Tray {
             &mode_menu,
             &pause,
             &hide,
+            &edit_objects,
             &PredefinedMenuItem::separator(),
+            &update,
             &test,
             &test_menu,
             &PredefinedMenuItem::separator(),
@@ -102,6 +119,8 @@ impl Tray {
             hide,
             settings,
             test,
+            edit_objects,
+            update,
             modes,
             triggers,
             quit,
@@ -115,6 +134,20 @@ impl Tray {
 
     pub fn set_hidden_label(&self, hidden: bool) {
         self.hide.set_text(if hidden { "Göster" } else { "Gizle" });
+    }
+
+    /// Güncelleme öğesinin yazısı ("Yeni sürüm var: v0.3.1 (indir)" ya da "Güncellemeleri denetle").
+    pub fn set_update_label(&self, text: &str) {
+        self.update.set_text(text);
+    }
+
+    /// Obje düzenleme onay kutusunu işaretler (panelden açılınca tepsi de eşlensin).
+    pub fn set_edit_objects_checked(&self, on: bool) {
+        self.edit_objects.set_checked(on);
+    }
+
+    pub fn edit_objects_checked(&self) -> bool {
+        self.edit_objects.is_checked()
     }
 
     /// Seçili modu işaretler (`None`: Otomatik).
@@ -139,6 +172,10 @@ impl Tray {
             Some(TrayCmd::Mode(*idx))
         } else if let Some((_, i, a)) = self.triggers.iter().find(|(m, _, _)| id == *m.id()) {
             Some(TrayCmd::Trigger(*i, *a))
+        } else if id == *self.edit_objects.id() {
+            Some(TrayCmd::ToggleEditObjects)
+        } else if id == *self.update.id() {
+            Some(TrayCmd::Update)
         } else if id == *self.quit.id() {
             Some(TrayCmd::Quit)
         } else {

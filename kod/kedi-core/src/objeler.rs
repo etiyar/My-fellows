@@ -1,0 +1,468 @@
+//! Masaüstü objeleri: yatak, kutu, mama ve su kabı, tırmalama direği, güneş lekesi, kelebek.
+//! Çizimler exe içine gömülüdür (`data/objeler`). Burada yalnız veri ve durum vardır; çizim `scene`,
+//! kedi davranışı `behavior`, ayar `settings` içindedir. Koordinatlar oyun pikselidir
+//! (kedilerle aynı); `lift` zeminden yüksekliktir (yukarı artı).
+use crate::rng::Rng;
+use crate::settings::Settings;
+use serde::Deserialize;
+use std::sync::OnceLock;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Role {
+    /// Kedi üstüne yatıp uyur.
+    Bed,
+    /// Kedi içine girip oturur; ön duvar kedinin üstüne çizilir.
+    Box,
+    Food,
+    Water,
+    /// Kedi arka ayaklarında doğrulup tırmalar.
+    Scratch,
+    /// Zeminde ışık lekesi: kedi üstüne yatar.
+    Sun,
+    /// Havada dolaşır; kediler izler, bazen atlar.
+    Butterfly,
+    /// Oyun topunun görünüşü (yerleştirilemez; top ayrı çalışır).
+    Ball,
+}
+
+#[derive(Deserialize)]
+struct RawDef {
+    id: String,
+    label: String,
+    role: Role,
+    frame_w: u32,
+    frame_h: u32,
+    frame_count: u32,
+    frame_ms: u32,
+    scale: f32,
+    front_y: Option<u32>,
+}
+
+#[derive(Deserialize)]
+struct RawList {
+    objects: Vec<RawDef>,
+}
+
+/// Bir obje türü: sprite sayfası ve sabit özellikler.
+#[derive(Debug)]
+pub struct ObjDef {
+    pub id: String,
+    pub label: String,
+    pub role: Role,
+    pub frame_w: u32,
+    pub frame_h: u32,
+    pub frame_count: u32,
+    pub frame_ms: u32,
+    /// Mantıksal pikselin karakter pikseline oranı (1,0: kedilerle aynı pikselde).
+    pub scale: f32,
+    /// Bu kare satırından aşağısı karakterin ÜSTÜNE çizilir (kutunun ön duvarı, yatağın ön kenarı).
+    pub front_y: Option<u32>,
+    rgba: Vec<u8>,
+}
+
+impl ObjDef {
+    pub fn pixel(&self, frame: u32, x: u32, y: u32) -> [u8; 4] {
+        let stride = self.frame_w * self.frame_count;
+        let i = ((y * stride + frame * self.frame_w + x) * 4) as usize;
+        [self.rgba[i], self.rgba[i + 1], self.rgba[i + 2], self.rgba[i + 3]]
+    }
+    /// Yerleştirilebilir mi (top hariç).
+    pub fn placeable(&self) -> bool {
+        self.role != Role::Ball
+    }
+}
+
+macro_rules! sheet {
+    ($n:literal) => {
+        ($n, &include_bytes!(concat!("../data/objeler/", $n, ".png"))[..])
+    };
+}
+
+static CATALOG: OnceLock<Vec<ObjDef>> = OnceLock::new();
+
+/// Tüm obje türleri (gömülü). Bozuk gömülü veri derleme sınamalarında yakalanır.
+pub fn catalog() -> &'static [ObjDef] {
+    CATALOG.get_or_init(|| {
+        let sheets: [(&str, &[u8]); 8] = [
+            sheet!("yatak"),
+            sheet!("kutu"),
+            sheet!("mama"),
+            sheet!("su"),
+            sheet!("direk"),
+            sheet!("gunes"),
+            sheet!("kelebek"),
+            sheet!("yumak"),
+        ];
+        let raw: RawList = serde_json::from_str(include_str!("../data/objeler/objeler.json")).expect("objeler.json");
+        let mut out = Vec::new();
+        for r in raw.objects {
+            let Some((_, bytes)) = sheets.iter().find(|(n, _)| *n == r.id) else { continue };
+            let Ok(img) = image::load_from_memory(bytes) else { continue };
+            let img = img.to_rgba8();
+            if img.width() != r.frame_w * r.frame_count || img.height() != r.frame_h {
+                continue;
+            }
+            out.push(ObjDef {
+                id: r.id,
+                label: r.label,
+                role: r.role,
+                frame_w: r.frame_w,
+                frame_h: r.frame_h,
+                frame_count: r.frame_count,
+                frame_ms: r.frame_ms.max(1),
+                scale: r.scale,
+                front_y: r.front_y,
+                rgba: img.into_raw(),
+            });
+        }
+        out
+    })
+}
+
+pub fn def(id: &str) -> Option<&'static ObjDef> {
+    catalog().iter().find(|d| d.id == id)
+}
+
+/// Yerleştirilebilir türler, katalog sırasıyla.
+pub fn placeable() -> impl Iterator<Item = &'static ObjDef> {
+    catalog().iter().filter(|d| d.placeable())
+}
+
+/// Bir objenin ayarı (kalıcı). `x`: yürüme aralığının oranı (0 sol, 1 sağ), çözünürlükten bağımsız.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, Deserialize)]
+#[serde(default)]
+pub struct ObjectSettings {
+    pub id: String,
+    pub enabled: bool,
+    pub x: f32,
+    /// Zeminden yükseklik (oyun pikseli). Yerdeki objeler 0.
+    pub lift: f32,
+    /// Boyut, yüzde (30 ile 300).
+    pub size_pct: u16,
+    /// Saydamlık, yüzde (20 ile 100).
+    pub opacity: u8,
+}
+
+impl Default for ObjectSettings {
+    fn default() -> Self {
+        ObjectSettings { id: String::new(), enabled: false, x: 0.5, lift: 0.0, size_pct: 100, opacity: 100 }
+    }
+}
+
+impl ObjectSettings {
+    /// Türün varsayılanı: yatak, mama ve su kabı açık, ötekiler kapalı; yerleri dağınık.
+    pub fn for_def(d: &ObjDef) -> ObjectSettings {
+        let (enabled, x, lift, opacity) = match d.role {
+            Role::Bed => (true, 0.12, 0.0, 100),
+            Role::Food => (true, 0.88, 0.0, 100),
+            Role::Water => (true, 0.94, 0.0, 100),
+            Role::Box => (false, 0.30, 0.0, 100),
+            Role::Scratch => (false, 0.72, 0.0, 100),
+            Role::Sun => (false, 0.50, 0.0, 60),
+            Role::Butterfly => (false, 0.5, 60.0, 100),
+            Role::Ball => (false, 0.5, 0.0, 100),
+        };
+        ObjectSettings { id: d.id.clone(), enabled, x, lift, size_pct: 100, opacity }
+    }
+}
+
+impl Settings {
+    /// Katalogdaki her yerleştirilebilir tür için ayar yoksa varsayılanıyla ekler; bilinmeyenleri atar.
+    pub fn ensure_objects(&mut self) {
+        self.objects.retain(|o| def(&o.id).is_some_and(|d| d.placeable()));
+        let mut seen = std::collections::HashSet::new();
+        self.objects.retain(|o| seen.insert(o.id.clone()));
+        for d in placeable() {
+            if !self.objects.iter().any(|o| o.id == d.id) {
+                self.objects.push(ObjectSettings::for_def(d));
+            }
+        }
+        for o in self.objects.iter_mut() {
+            o.x = o.x.clamp(0.0, 1.0);
+            o.lift = o.lift.clamp(0.0, 600.0);
+            o.size_pct = o.size_pct.clamp(30, 300);
+            o.opacity = o.opacity.clamp(20, 100);
+        }
+        self.ball_size_pct = self.ball_size_pct.clamp(50, 300);
+    }
+
+    pub fn object_mut(&mut self, id: &str) -> Option<&mut ObjectSettings> {
+        self.objects.iter_mut().find(|o| o.id == id)
+    }
+}
+
+/// Kedilerin gördüğü obje bilgisi.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ObjInfo {
+    pub id: String,
+    pub role: Role,
+    pub x: f32,
+    /// Çizilen genişliğin yarısı (oyun pikseli).
+    pub half_w: f32,
+    /// Çizilen yükseklik (oyun pikseli).
+    pub h: f32,
+    pub lift: f32,
+    /// Kaplarda 0 dolu, 1 boş.
+    pub fill: u8,
+}
+
+impl ObjInfo {
+    /// Zeminde mi (kediler yalnız zemindeki objelerle etkileşir; kelebek hariç).
+    pub fn on_ground(&self) -> bool {
+        self.lift < 4.0
+    }
+}
+
+/// Kedinin objeyle yaptığı bir işin sonucu; kabuk dünyaya iletir.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ObjEvent {
+    /// Kedi kabı boşalttı (obje kimliği).
+    Consumed(String),
+}
+
+/// Boşalan kabın yeniden dolma süresi.
+pub const REFILL_MS: i64 = 6 * 60 * 1000;
+
+#[derive(Clone, Debug)]
+pub struct Obj {
+    pub id: String,
+    def: &'static ObjDef,
+    pub x: f32,
+    pub lift: f32,
+    pub size_pct: u16,
+    pub opacity: u8,
+    /// 0 dolu, 1 boş (kaplar).
+    pub fill: u8,
+    refill_ms: i64,
+    anim_ms: i64,
+    // Kelebek yolu.
+    bx: f32,
+    by: f32,
+    tx: f32,
+    ty: f32,
+    retarget_ms: i64,
+    rng: Rng,
+}
+
+impl Obj {
+    pub fn def(&self) -> &'static ObjDef {
+        self.def
+    }
+    /// Ekrandaki çizim ölçeği, dünya ölçeğinin katı (kesirli).
+    pub fn draw_scale(&self, world_scale: u32) -> f32 {
+        world_scale.max(1) as f32 * self.def.scale * self.size_pct as f32 / 100.0
+    }
+    /// Gösterilecek kare.
+    pub fn frame(&self) -> u32 {
+        match self.def.role {
+            Role::Food | Role::Water => (self.fill as u32).min(self.def.frame_count - 1),
+            Role::Butterfly => ((self.anim_ms / self.def.frame_ms as i64) as u32) % self.def.frame_count,
+            _ => 0,
+        }
+    }
+    /// Oyun pikseli cinsinden çizilen genişlik ve yükseklik.
+    pub fn size_game(&self) -> (f32, f32) {
+        let k = self.def.scale * self.size_pct as f32 / 100.0;
+        (self.def.frame_w as f32 * k, self.def.frame_h as f32 * k)
+    }
+    pub fn info(&self) -> ObjInfo {
+        let (w, h) = self.size_game();
+        ObjInfo { id: self.id.clone(), role: self.def.role, x: self.x, half_w: w / 2.0, h, lift: self.lift, fill: self.fill }
+    }
+}
+
+/// Çalışma anındaki objeler. Ayarlardan `sync` ile kurulur; kap doluluğu ve kelebek yolu korunur.
+#[derive(Clone, Debug, Default)]
+pub struct World {
+    pub objs: Vec<Obj>,
+    /// Mod objeleri gizliyorsa false.
+    pub visible: bool,
+    /// Düzenleme modu: objeler çerçeveli çizilir ve sürüklenebilir (kabuk yönetir).
+    pub edit: bool,
+}
+
+impl World {
+    pub fn new() -> World {
+        World { objs: Vec::new(), visible: true, edit: false }
+    }
+
+    /// Ayarlardaki açık objeleri kurar. `min_x`, `max_x`: kedilerin yürüme aralığı (oyun pikseli).
+    pub fn sync(&mut self, s: &Settings, visible: bool, min_x: f32, max_x: f32) {
+        self.visible = visible;
+        let mut next = Vec::new();
+        for os in s.objects.iter().filter(|o| o.enabled) {
+            let Some(d) = def(&os.id) else { continue };
+            let x = min_x + os.x.clamp(0.0, 1.0) * (max_x - min_x).max(0.0);
+            if let Some(mut old) = self.objs.iter().find(|o| o.id == os.id).cloned() {
+                if d.role != Role::Butterfly {
+                    old.x = x;
+                }
+                old.lift = os.lift;
+                old.size_pct = os.size_pct;
+                old.opacity = os.opacity;
+                next.push(old);
+            } else {
+                let seed = os.id.bytes().fold(7u64, |a, b| a.wrapping_mul(31).wrapping_add(b as u64));
+                next.push(Obj {
+                    id: os.id.clone(),
+                    def: d,
+                    x,
+                    lift: os.lift,
+                    size_pct: os.size_pct,
+                    opacity: os.opacity,
+                    fill: 0,
+                    refill_ms: 0,
+                    anim_ms: 0,
+                    bx: x,
+                    by: os.lift,
+                    tx: x,
+                    ty: os.lift,
+                    retarget_ms: 0,
+                    rng: Rng::new(seed),
+                });
+            }
+        }
+        self.objs = next;
+    }
+
+    /// Zamanı ilerletir: kap dolumu, kelebek uçuşu.
+    pub fn update(&mut self, dt_ms: u32, min_x: f32, max_x: f32) {
+        let dt = dt_ms as i64;
+        let sec = dt_ms as f32 / 1000.0;
+        let edit = self.edit;
+        for o in self.objs.iter_mut() {
+            o.anim_ms += dt;
+            if o.fill == 1 {
+                o.refill_ms -= dt;
+                if o.refill_ms <= 0 {
+                    o.fill = 0;
+                }
+            }
+            if o.def.role == Role::Butterfly && !edit {
+                o.retarget_ms -= dt;
+                if o.retarget_ms <= 0 {
+                    o.retarget_ms = o.rng.range_u32(2500, 6500) as i64;
+                    let span = (max_x - min_x).max(1.0);
+                    o.tx = min_x + 20.0 + o.rng.next_f32() * (span - 40.0).max(1.0);
+                    o.ty = 30.0 + o.rng.next_f32() * 70.0;
+                }
+                let k = (sec * 0.8).min(1.0);
+                o.bx += (o.tx - o.bx) * k * 0.5;
+                o.by += (o.ty - o.by) * k * 0.5;
+                o.x = o.bx;
+                o.lift = o.by + (o.anim_ms as f32 / 380.0).sin() * 3.0;
+            }
+        }
+    }
+
+    /// Kediye bildirilecek objeler (gizliyse boş).
+    pub fn infos(&self) -> Vec<ObjInfo> {
+        if !self.visible {
+            return Vec::new();
+        }
+        self.objs.iter().map(|o| o.info()).collect()
+    }
+
+    /// Kedi kabı boşalttı: yeniden dolma sayacı başlar.
+    pub fn consume(&mut self, id: &str) {
+        if let Some(o) = self.objs.iter_mut().find(|o| o.id == id) {
+            if matches!(o.def.role, Role::Food | Role::Water) {
+                o.fill = 1;
+                o.refill_ms = REFILL_MS;
+            }
+        }
+    }
+
+    /// Kabı hemen doldurur (düzenleme modunda tıklayınca).
+    pub fn refill(&mut self, id: &str) {
+        if let Some(o) = self.objs.iter_mut().find(|o| o.id == id) {
+            o.fill = 0;
+        }
+    }
+
+    /// Objeyi taşır (düzenleme modu). Zemine yakınsa zemine oturtur; döndürülen değer yeni yükseklik.
+    pub fn move_to(&mut self, id: &str, x: f32, lift: f32) -> Option<f32> {
+        let o = self.objs.iter_mut().find(|o| o.id == id)?;
+        o.x = x;
+        o.lift = if lift < 8.0 { 0.0 } else { lift };
+        if o.def.role == Role::Butterfly {
+            o.bx = o.x;
+            o.by = o.lift;
+            o.tx = o.x;
+            o.ty = o.lift;
+        }
+        Some(o.lift)
+    }
+
+    pub fn get(&self, id: &str) -> Option<&Obj> {
+        self.objs.iter().find(|o| o.id == id)
+    }
+
+    /// Objelerin zeminden en yüksek noktası (ekran pikseli, `scale` dünya ölçeği); pencere yüksekliği için.
+    pub fn top_px(&self, scale: u32) -> i32 {
+        if !self.visible {
+            return 0;
+        }
+        let ws = scale.max(1) as f32;
+        self.objs
+            .iter()
+            .map(|o| {
+                // Kelebek 100'e kadar uçar (+ sallanma): pencere her kare boyut değiştirmesin.
+                let lift = if o.def.role == Role::Butterfly { o.lift.max(110.0) } else { o.lift };
+                (lift * ws + o.def.frame_h as f32 * o.draw_scale(scale)).ceil() as i32
+            })
+            .max()
+            .unwrap_or(0)
+    }
+
+    /// Sahnenin değişip değişmediğini anlamak için özet.
+    pub fn key(&self) -> u64 {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        self.visible.hash(&mut h);
+        self.edit.hash(&mut h);
+        if self.visible {
+            for o in &self.objs {
+                o.id.hash(&mut h);
+                (o.x.round() as i32, o.lift.round() as i32, o.size_pct, o.opacity, o.frame()).hash(&mut h);
+            }
+        }
+        h.finish()
+    }
+}
+
+/// Yuvarlanabilir topun görünüşü (yumak) ve ölçeği.
+pub fn ball_def() -> Option<&'static ObjDef> {
+    catalog().iter().find(|d| d.role == Role::Ball)
+}
+
+/// Yumak topunun ekran resmi.
+pub struct BallImage {
+    /// BGRA, önceden çarpılmış alfa.
+    pub bgra: Vec<u8>,
+    pub w: i32,
+    pub h: i32,
+}
+
+/// Topun resmi: yumak sprite'ı, `scale` dünya ölçeği ve `size_pct` (50 ile 300) ile en yakın komşu büyütülmüş.
+pub fn ball_image(scale: u32, size_pct: u16) -> Option<BallImage> {
+    let d = ball_def()?;
+    let k = scale.max(1) as f32 * d.scale * size_pct.clamp(50, 300) as f32 / 100.0;
+    let w = ((d.frame_w as f32 * k).round() as i32).max(1);
+    let h = ((d.frame_h as f32 * k).round() as i32).max(1);
+    let mut bgra = vec![0u8; (w * h * 4) as usize];
+    for y in 0..h {
+        let sy = (((y as f32 + 0.5) / k) as u32).min(d.frame_h - 1);
+        for x in 0..w {
+            let sx = (((x as f32 + 0.5) / k) as u32).min(d.frame_w - 1);
+            let [r, g, b, a] = d.pixel(0, sx, sy);
+            let o = ((y * w + x) * 4) as usize;
+            bgra[o] = (b as u32 * a as u32 / 255) as u8;
+            bgra[o + 1] = (g as u32 * a as u32 / 255) as u8;
+            bgra[o + 2] = (r as u32 * a as u32 / 255) as u8;
+            bgra[o + 3] = a;
+        }
+    }
+    Some(BallImage { bgra, w, h })
+}
