@@ -72,7 +72,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp kod/android/app/build/outputs/apk/release/*.apk "KediDuvarKagidi-${GITHUB_REF_NAME}.apk"
-          gh release create "$GITHUB_REF_NAME" "KediDuvarKagidi-${GITHUB_REF_NAME}.apk" \
-            --title "Kedi Duvar Kagidi (Android) ${GITHUB_REF_NAME#android-v}" \
-            --notes "Android canli duvar kagidi: Hanim ve Refik. Telefonda ilk deneme surumu. APK'yi indirip yukleyin (bilinmeyen kaynaklara izin gerekir)." \
-            --prerelease
+          DOSYA="KediDuvarKagidi-${GITHUB_REF_NAME}.apk"
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            # Surum sayfasi elle (telefondan) acildiysa APK'yi ona ekle.
+            gh release upload "$GITHUB_REF_NAME" "$DOSYA" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "$DOSYA" \
+              --title "Kedi Duvar Kagidi (Android) ${GITHUB_REF_NAME#android-v}" \
+              --notes "Android canli duvar kagidi: Hanim ve Refik. Telefonda ilk deneme surumu. APK'yi indirip yukleyin (bilinmeyen kaynaklara izin gerekir)." \
+              --prerelease
+          fi
