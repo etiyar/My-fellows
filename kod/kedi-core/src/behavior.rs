@@ -54,6 +54,7 @@ enum State {
         goal: f32,
         base_alt: f32,
         bob_ms: i64,
+        land: bool,
     },
     /// İniş: klip oynarken yükseklik `from_alt`'tan sıfıra iner.
     Fall {
@@ -117,6 +118,8 @@ enum Step {
     Cruise {
         target: f32,
         alt: f32,
+        /// Son ayak: hedefe yaklaşırken yükseklik yavaşça sıfıra iner (iniş kliplerine hazırlık).
+        land: bool,
     },
     /// İniş klibini oynat, yüksekliği sıfıra indir.
     Land,
@@ -159,7 +162,9 @@ const FLEE_CD_MS: i64 = 3000;
 /// Uçuş: en düşük uçuş yüksekliği (sprite pikseli) ve yatay hız çarpanı.
 const MIN_FLIGHT_ALT: f32 = 24.0;
 const FLY_SPEED_MUL: f32 = 2.4;
-const ALT_RISE_PX_S: f32 = 60.0;
+const ALT_RISE_PX_S: f32 = 70.0;
+/// İnişte yükseklik, hedefe kalan yolun bu oranını geçemez (sprite pikseli / sprite pikseli).
+const DESCENT_SLOPE: f32 = 0.5;
 const BOB_PX: f32 = 2.5;
 const BOB_PERIOD_MS: f32 = 1600.0;
 
@@ -1027,22 +1032,28 @@ impl Cat {
                     self.state = State::Rise { left_ms: left, total_ms, to_alt };
                 }
             }
-            State::Fly { target, goal, base_alt, bob_ms } => {
+            State::Fly { target, goal, base_alt, bob_ms, land } => {
                 let speed = self.params.walk_px_s.max(30.0) * FLY_SPEED_MUL * self.size_ratio;
                 let step = speed * dt as f32 / 1000.0;
                 let dist = target - self.x;
                 let arrived = dist.abs() <= step;
                 self.x = if arrived { target.clamp(lo, hi) } else { (self.x + step * dist.signum()).clamp(lo, hi) };
                 self.last_moved_ms = self.now_ms;
-                let climb = ALT_RISE_PX_S * dt as f32 / 1000.0;
-                let base = if (goal - base_alt).abs() <= climb { goal } else { base_alt + climb * (goal - base_alt).signum() };
+                // İnişe yaklaşırken alçalma yükselmeden hızlıdır.
+                let rate = if land { ALT_RISE_PX_S * 2.5 } else { ALT_RISE_PX_S };
+                let climb = rate * dt as f32 / 1000.0;
+                // Son ayakta: kalan yola göre tavan, böylece iniş klibi yere yakın başlar.
+                let ceiling = if land { (target - self.x).abs() / self.size_ratio.max(0.1) * DESCENT_SLOPE } else { f32::MAX };
+                let goal_now = goal.min(ceiling);
+                let base = if (goal_now - base_alt).abs() <= climb { goal_now } else { base_alt + climb * (goal_now - base_alt).signum() };
                 let bob = bob_ms + dt;
                 let wobble = BOB_PX * (bob as f32 * std::f32::consts::TAU / BOB_PERIOD_MS).sin();
-                self.alt = (base + wobble).clamp(1.0, self.max_alt.max(1.0));
+                let floor = if land && ceiling < 8.0 { 0.0 } else { 1.0 };
+                self.alt = (base + wobble * (ceiling / 8.0).clamp(0.0, 1.0)).clamp(floor, self.max_alt.max(1.0));
                 if arrived {
                     self.next_step(lo, hi);
                 } else {
-                    self.state = State::Fly { target, goal, base_alt: base, bob_ms: bob };
+                    self.state = State::Fly { target, goal, base_alt: base, bob_ms: bob, land };
                 }
             }
             State::Fall { left_ms, total_ms, from_alt } => {
@@ -1108,8 +1119,8 @@ impl Cat {
         self.drift_px_s = 0.0;
         if fly {
             let alt = (self.max_alt * (0.5 + 0.5 * self.rng.next_f32())).max(MIN_FLIGHT_ALT);
-            self.queue.push_back(Step::Takeoff { to_alt: alt });
-            self.queue.push_back(Step::Cruise { target: t, alt });
+            self.queue.push_back(Step::Takeoff { to_alt: 0.0 });
+            self.queue.push_back(Step::Cruise { target: t, alt, land: true });
             self.queue.push_back(Step::Land);
         } else {
             self.queue.push_back(Step::Walk { target: t, run });
@@ -1316,13 +1327,13 @@ impl Cat {
                     self.set_clip(&clip);
                     return;
                 }
-                Some(Step::Cruise { target, alt }) => {
+                Some(Step::Cruise { target, alt, land }) => {
                     self.facing = if target >= self.x { Facing::Right } else { Facing::Left };
                     let clip = self.clip_for("fly", side(self.facing));
                     if !self.pack.has(&clip) {
                         continue;
                     }
-                    self.state = State::Fly { target, goal: alt, base_alt: self.alt, bob_ms: 0 };
+                    self.state = State::Fly { target, goal: alt, base_alt: self.alt, bob_ms: 0, land };
                     self.set_clip(&clip);
                     return;
                 }
@@ -1719,9 +1730,11 @@ impl Cat {
                 let new_facing = if first.0 >= self.x { Facing::Right } else { Facing::Left };
                 self.facing = new_facing;
                 // Havalanma yüksekliği ilk ayağın yüksekliği; iniş son ayağın konumunda.
-                steps.push(Step::Takeoff { to_alt: first.1 });
-                for (t, a) in pts {
-                    steps.push(Step::Cruise { target: t, alt: a });
+                // Havalanma klibi sanatı zaten ~10 piksel kaldırır; ek yükselme uçuş sırasında olur.
+                steps.push(Step::Takeoff { to_alt: 0.0 });
+                let n = pts.len();
+                for (k, (t, a)) in pts.into_iter().enumerate() {
+                    steps.push(Step::Cruise { target: t, alt: a, land: k + 1 == n });
                 }
                 steps.push(Step::Land);
             }
