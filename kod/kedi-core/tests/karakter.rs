@@ -175,3 +175,39 @@ fn remove_moves_the_folder_aside_and_never_overwrites() {
     assert!(kedi_core::karakter::remove(&k, "pamuk", &r).is_err());
     assert!(kedi_core::karakter::remove(&k, "..", &r).is_err());
 }
+
+#[test]
+fn removed_character_export_is_moved_aside_and_restore_works() {
+    let d = tempfile::tempdir().unwrap();
+    let (k, r, ex) = (d.path().join("kediler"), d.path().join("kaldirilan"), d.path().join("karakterler"));
+    let pk = k.join("pamuk/paketler/temel");
+    std::fs::create_dir_all(&pk).unwrap();
+    std::fs::write(pk.join("runtime.json"), "{}").unwrap();
+    std::fs::create_dir_all(&ex).unwrap();
+    std::fs::write(ex.join("pamuk.karakter"), b"x").unwrap();
+    kedi_core::karakter::remove(&k, "pamuk", &r).unwrap();
+    let moved = kedi_core::karakter::move_export_aside(&ex, "pamuk", &r).unwrap();
+    assert!(moved.exists() && !ex.join("pamuk.karakter").exists());
+    assert!(kedi_core::karakter::move_export_aside(&ex, "pamuk", &r).is_none());
+    // Açılışta yeniden kurulmaz.
+    assert!(import_dir(&ex, &k).is_empty());
+    assert_eq!(kedi_core::karakter::list_removed(&r), vec!["pamuk".to_string()]);
+    assert_eq!(kedi_core::karakter::restore(&r, "pamuk", &k).unwrap(), "pamuk");
+    assert!(k.join("pamuk/paketler/temel/runtime.json").exists());
+    assert!(kedi_core::karakter::list_removed(&r).is_empty());
+}
+
+#[test]
+fn restore_refuses_bad_names_and_installed_keys() {
+    let d = tempfile::tempdir().unwrap();
+    let (k, r) = (d.path().join("kediler"), d.path().join("kaldirilan"));
+    for base in [&k, &r] {
+        let pk = base.join("pamuk/paketler/temel");
+        std::fs::create_dir_all(&pk).unwrap();
+        std::fs::write(pk.join("runtime.json"), "{}").unwrap();
+    }
+    assert!(kedi_core::karakter::restore(&r, "pamuk", &k).is_err());
+    assert!(kedi_core::karakter::restore(&r, "..", &k).is_err());
+    assert!(kedi_core::karakter::restore(&r, "yok", &k).is_err());
+    assert!(r.join("pamuk").exists(), "başarısız geri alma klasörü bozmaz");
+}
