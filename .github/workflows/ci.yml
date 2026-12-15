@@ -17,7 +17,7 @@ jobs:
           workspaces: kod
       - name: Rust testleri
         working-directory: kod
-        run: cargo test -p kedi-core
+        run: cargo test -p kedi-core -p kedi-win
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

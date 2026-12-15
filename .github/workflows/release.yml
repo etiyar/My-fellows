@@ -1,36 +1,135 @@
 name: Release
 
+# Etiket (v0.1.0 gibi) itildiginde Windows zip'i derlenir, temiz klasorde denenir ve Release olarak yayinlanir.
+# Pull request ve elle calistirmada ayni derleme ve deneme yapilir, ama hicbir sey yayinlanmaz.
 on:
   push:
-    tags:
-      - "v*"
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+    paths: ["kod/**", "kediler/**", ".github/workflows/release.yml", ".github/surum-notu.md"]
+  workflow_dispatch:
 
 jobs:
-  release:
+  derle:
     runs-on: windows-latest
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: kod
-      - name: Derle
+
+      - name: Etiket Cargo surumuyle ayni mi
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $cargo = (Select-String -Path kod/kedi-win/Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          $etiket = $env:GITHUB_REF_NAME.TrimStart('v')
+          if ($cargo -ne $etiket) {
+            throw "Etiket v$etiket ama kod/kedi-win/Cargo.toml surumu $cargo. Once Cargo.toml surumunu guncelle."
+          }
+
+      - name: Derle (statik CRT, karakterler exe icinde)
         working-directory: kod
-        run: cargo build --release -p kedi-win
+        run: cargo build --release --locked -p kedi-win
+
       - name: Paketle
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Path KediMasaustu | Out-Null
-          Copy-Item kod/target/release/kedi-win.exe KediMasaustu/KediMasaustu.exe
-          Copy-Item kediler KediMasaustu/kediler -Recurse
-          Copy-Item README.md KediMasaustu/
-          Copy-Item LICENSE KediMasaustu/
-          Compress-Archive -Path KediMasaustu -DestinationPath "KediMasaustu-${{ github.ref_name }}-windows.zip"
-      - name: Surum olustur
+          if ($env:GITHUB_REF -like 'refs/tags/*') { $surum = $env:GITHUB_REF_NAME } else { $surum = "onizleme-" + $env:GITHUB_SHA.Substring(0, 7) }
+          $klasor = "KediMasaustu"
+          New-Item -ItemType Directory -Path $klasor | Out-Null
+          Copy-Item kod/target/release/kedi-win.exe "$klasor/KediMasaustu.exe"
+          Copy-Item README.md, README.tr.md, LICENSE, LICENSE-ART.md, NOTICE.md $klasor
+          $zip = "KediMasaustu-$surum-windows-x64.zip"
+          Compress-Archive -Path $klasor -DestinationPath $zip
+          (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower() + "  " + $zip | Out-File SHA256SUMS.txt -Encoding ascii
+          "ZIP=$zip" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Get-Content SHA256SUMS.txt
+
+      - name: Paket icerigini denetle (fotograf yok, VC++ gerekmez)
         shell: pwsh
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "${{ github.ref_name }}" "KediMasaustu-${{ github.ref_name }}-windows.zip" --title "Kedi Masaustu ${{ github.ref_name }}" --generate-notes
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $z = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path $env:ZIP))
+          $adlar = $z.Entries | ForEach-Object { $_.FullName }
+          $z.Dispose()
+          "Zip icerigi:"; $adlar
+          $izinli = 'KediMasaustu/KediMasaustu.exe','KediMasaustu/README.md','KediMasaustu/README.tr.md','KediMasaustu/LICENSE','KediMasaustu/LICENSE-ART.md','KediMasaustu/NOTICE.md'
+          $fazla = $adlar | Where-Object { $_.TrimEnd('/') -notin $izinli -and $_ -ne 'KediMasaustu/' }
+          if ($fazla) { throw "Zip'te beklenmeyen dosya var: $fazla" }
+          $foto = $adlar | Where-Object { $_ -match '\.(jpe?g|png|gif|heic|webp|bmp)$' }
+          if ($foto) { throw "Zip'te gorsel dosya var: $foto" }
+          # Statik CRT: exe, Visual C++ calisma zamani DLL'lerini ice aktarmamali.
+          $bayt = [System.IO.File]::ReadAllBytes("kod/target/release/kedi-win.exe")
+          $metin = [System.Text.Encoding]::Latin1.GetString($bayt)
+          foreach ($dll in 'VCRUNTIME140', 'MSVCP140', 'api-ms-win-crt') {
+            if ($metin.IndexOf($dll, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) { throw "Exe $dll iceriyor: CRT statik baglanmamis." }
+          }
+          "Tamam: exe boyutu {0:N1} MB, VC++ DLL bagimliligi yok." -f ($bayt.Length / 1MB)
+
+      - name: Temiz klasorde ac ve calistir
+        shell: pwsh
+        run: |
+          $t = Join-Path $env:RUNNER_TEMP "temiz"
+          if (Test-Path $t) { Remove-Item $t -Recurse -Force }
+          Expand-Archive -Path $env:ZIP -DestinationPath $t
+          $dizin = Join-Path $t "KediMasaustu"
+          $once = Get-ChildItem $dizin -Name
+          "Acilista: $($once -join ', ')"
+          $p = Start-Process -FilePath (Join-Path $dizin "KediMasaustu.exe") -WorkingDirectory $dizin -PassThru
+          Start-Sleep -Seconds 10
+          try {
+            Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+            $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Left, $b.Top, 0, 0, $bmp.Size)
+            $bmp.Save("ekran.png")
+          } catch { "Ekran goruntusu alinamadi: $_" }
+          $log = Join-Path $dizin "kedi.log"
+          if (Test-Path $log) { "--- kedi.log ---"; Get-Content $log }
+          $sonra = Get-ChildItem $dizin -Name
+          "Calistirmadan sonra: $($sonra -join ', ')"
+          $hata = @()
+          if ($p.HasExited) { $hata += "Uygulama kapandi (cikis kodu $($p.ExitCode))." }
+          foreach ($k in 'hanim', 'refik') {
+            if (-not (Test-Path (Join-Path $dizin "kediler/$k/paketler/temel/runtime.json"))) { $hata += "kediler/$k acilmadi." }
+          }
+          if (-not (Test-Path (Join-Path $dizin "kediler/.gomulu_surum"))) { $hata += "Surum damgasi yok." }
+          if ((Test-Path $log) -and ((Get-Content $log -Raw) -match 'PANIC|bulunamad')) { $hata += "kedi.log hata iceriyor." }
+          if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
+          if ($hata) { throw ($hata -join ' ') }
+          "Tamam: temiz klasorde acildi, Hanim ve Refik kuruldu, uygulama 10 sn boyunca calisti."
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paket
+          path: |
+            ${{ env.ZIP }}
+            SHA256SUMS.txt
+            ekran.png
+          if-no-files-found: ignore
+
+  yayinla:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: derle
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: paket
+          path: paket
+      - name: Release olustur
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" paket/KediMasaustu-*.zip paket/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "My Fellows $GITHUB_REF_NAME" \
+            --notes-file .github/surum-notu.md \
+            --generate-notes

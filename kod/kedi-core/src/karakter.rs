@@ -39,6 +39,11 @@ pub fn key_from_name(stem: &str) -> Option<String> {
     ok.then_some(k)
 }
 
+/// Paket içindeki göreli dosya adı kabul edilir mi (`gomulu` modülü de kullanır).
+pub(crate) fn allowed_in_pack(name: &str) -> bool {
+    allowed(name)
+}
+
 fn allowed(name: &str) -> bool {
     if name.contains('\\') || name.starts_with('/') || name.split('/').any(|p| p.is_empty() || p == "." || p == "..") {
         return false;
