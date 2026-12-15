@@ -51,8 +51,15 @@ fn mod_boyut_oranini_ve_bayraklari_uygular() {
     apply(&mut cats, &s, &eff, 1000);
     assert!((cats[0].size_ratio() - 40.0 / 10.0 / 3.0).abs() < 1e-4);
     assert!((cats[1].size_ratio() - 1.0).abs() < 1e-4, "kendi boyutu yoksa genel ölçek");
-    // İş odağı modu: küçülür ve kaçar.
+    // İş odağı yalnız kaçar, boyut aynı kalır. Küçülme ayrı bir mod seçeneğidir.
     s.mode = Some("İş odağı".into());
+    let eff = s.effective(&ctx());
+    apply(&mut cats, &s, &eff, 1000);
+    assert!((cats[0].size_ratio() - 40.0 / 10.0 / 3.0).abs() < 1e-4);
+    let mut small = Mode::named("Küçük");
+    small.size_pct = 50;
+    s.modes.push(small);
+    s.mode = Some("Küçük".into());
     let eff = s.effective(&ctx());
     apply(&mut cats, &s, &eff, 1000);
     assert!(cats[0].size_ratio() < 40.0 / 10.0 / 3.0);
