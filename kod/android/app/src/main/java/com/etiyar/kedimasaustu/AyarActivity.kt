@@ -147,7 +147,11 @@ class AyarActivity : Activity() {
         ayarlaLp.topMargin = dp(24)
         kok.addView(ayarla, ayarlaLp)
 
-        setContentView(ScrollView(this).apply { addView(kok) })
+        // Android 15 ve üstünde kenardan kenara çizim zorunlu: sistem çubukları içeriği örtmesin.
+        setContentView(ScrollView(this).apply {
+            fitsSystemWindows = true
+            addView(kok)
+        })
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
