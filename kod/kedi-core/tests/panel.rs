@@ -1,298 +1,433 @@
-use kedi_core::panel::{Panel, PanelEvent};
-use kedi_core::settings::{Frequency, Profile, Settings};
+use kedi_core::font::glyph;
+use kedi_core::modlar::{Mode, Rule, When, ALL_DAYS};
+use kedi_core::panel::{CatInfo, Panel, PanelEvent, Tab};
+use kedi_core::settings::{FlightArea, Frequency, Profile, Settings};
 
-fn keys() -> Vec<String> {
-    vec!["hanim".to_string(), "refik".to_string()]
-}
-fn names() -> Vec<String> {
-    vec!["Hanım".to_string(), "Refik".to_string()]
+fn cats() -> Vec<CatInfo> {
+    vec![
+        CatInfo { key: "hanim".into(), name: "Hanım".into(), ..Default::default() },
+        CatInfo { key: "ejderya".into(), name: "Ejderya".into(), can_fly: true, can_flap: true, can_fire: true },
+    ]
 }
 fn panel() -> Panel {
-    Panel::new(&Settings::default(), &keys(), &names(), false)
+    Panel::new(&Settings::default(), &cats(), false)
 }
 
-/// Her etkileşimli parçanın merkezini bulmak için tarama: etiket konumları bilinmediğinden
-/// panelin kendi hit-test'ini küçük adımlarla tarar ve tıklanabilir bölgeleri sayar.
-fn click(p: &mut Panel, x: i32, y: i32) -> Vec<PanelEvent> {
+/// Kimliği `id` olan parçanın merkezini bulur (gerekirse kaydırarak).
+fn find(p: &mut Panel, id: &str) -> Option<(i32, i32)> {
+    p.scroll(-100_000);
+    for _ in 0..40 {
+        if let Some(c) = p.controls().into_iter().find(|c| c.id == id) {
+            return Some((c.x + c.w / 2, c.y + c.h / 2));
+        }
+        let before = p.scroll_pos().0;
+        p.scroll(40);
+        if p.scroll_pos().0 == before {
+            break;
+        }
+    }
+    None
+}
+
+fn click_at(p: &mut Panel, x: i32, y: i32) -> Vec<PanelEvent> {
     p.mouse_move(x, y);
     let mut ev = p.mouse_down(x, y);
     ev.extend(p.mouse_up(x, y));
     ev
 }
 
-fn find_events(p: &mut Panel, want: impl Fn(&PanelEvent) -> bool) -> Option<(i32, i32)> {
-    let (w, h) = p.size();
-    for y in (0..h).step_by(2) {
-        for x in (0..w).step_by(2) {
-            let mut q = Panel::new(&Settings::default(), &keys(), &names(), false);
-            let ev = click(&mut q, x, y);
-            if ev.iter().any(&want) {
-                let _ = p;
-                return Some((x, y));
-            }
-        }
-    }
-    None
+fn click(p: &mut Panel, id: &str) -> Vec<PanelEvent> {
+    let (x, y) = find(p, id).unwrap_or_else(|| panic!("{id} yok"));
+    click_at(p, x, y)
 }
 
 #[test]
-fn panel_has_a_sensible_size_and_renders_all_pixels() {
+fn panel_has_fixed_size_and_renders_all_pixels() {
     let mut p = panel();
     let (w, h) = p.size();
-    assert!((380..=520).contains(&w), "{w}");
-    assert!((200..=330).contains(&h), "{h}");
+    assert_eq!((w, h), (340, 344));
     let buf = p.render().to_vec();
     assert_eq!(buf.len(), (w * h * 4) as usize);
-    assert!(buf.chunks(4).all(|px| px[3] == 255), "saydam piksel var");
+    assert!(buf.chunks(4).all(|px| px[3] == 255));
+    // Tek karakterle de aynı boyut.
+    assert_eq!(Panel::new(&Settings::default(), &cats()[..1], false).size(), (w, h));
 }
 
 #[test]
-fn clicking_every_kind_of_control_gives_the_right_event() {
+fn tabs_switch_content_and_reset_scroll() {
     let mut p = panel();
-    assert!(find_events(&mut p, |e| matches!(e, PanelEvent::Scale(3))).is_some());
-    assert!(find_events(&mut p, |e| matches!(e, PanelEvent::Scale(4))).is_some());
-    assert!(find_events(&mut p, |e| matches!(e, PanelEvent::MousePlay(Frequency::Often))).is_some());
-    assert!(find_events(&mut p, |e| matches!(e, PanelEvent::MousePlay(Frequency::Off))).is_some());
-    assert!(find_events(&mut p, |e| matches!(e, PanelEvent::Profile(0, Profile::Tembel))).is_some());
-    assert!(find_events(&mut p, |e| matches!(e, PanelEvent::Profile(1, Profile::Hareketli))).is_some());
-    assert!(find_events(&mut p, |e| matches!(e, PanelEvent::Action(0, "run", _))).is_some());
-    assert!(find_events(&mut p, |e| matches!(e, PanelEvent::Action(1, "sleep", _))).is_some());
-    assert!(find_events(&mut p, |e| matches!(e, PanelEvent::Autostart(true))).is_some());
-    assert!(find_events(&mut p, |e| matches!(e, PanelEvent::Trait(1, 5, _))).is_some());
+    assert_eq!(p.tab(), Tab::Karakterler);
+    assert!(find(&mut p, "Size(0, 15)").is_some());
+    assert!(find(&mut p, "Autostart").is_none());
+    click(&mut p, "Tab(Genel)");
+    assert_eq!(p.tab(), Tab::Genel);
+    assert!(find(&mut p, "Autostart").is_some());
+    assert!(find(&mut p, "Size(0, 15)").is_none());
+    click(&mut p, "Tab(Davranis)");
+    p.scroll(30);
+    assert!(p.scroll_pos().0 > 0);
+    click(&mut p, "Tab(Gorunum)");
+    assert_eq!(p.scroll_pos().0, 0);
+    assert!(find(&mut p, "Opacity(50)").is_some());
 }
 
 #[test]
-fn checkbox_toggles_each_click_and_reports_the_new_state() {
+fn scroll_is_clamped_and_changes_the_picture() {
     let mut p = panel();
-    let (x, y) = find_events(&mut p, |e| matches!(e, PanelEvent::Action(0, "stretch", _))).unwrap();
-    // Varsayılan ayarda tüm eylemler açık: ilk tık kapatır, ikincisi açar.
-    let a = click(&mut p, x, y);
-    assert_eq!(a, vec![PanelEvent::Action(0, "stretch", false)]);
-    let b = click(&mut p, x, y);
-    assert_eq!(b, vec![PanelEvent::Action(0, "stretch", true)]);
+    p.set_tab(Tab::Davranis);
+    let (_, max) = p.scroll_pos();
+    assert!(max > 0);
+    let top = p.render().to_vec();
+    p.scroll(-50);
+    assert_eq!(p.scroll_pos().0, 0);
+    p.scroll(1_000_000);
+    assert_eq!(p.scroll_pos().0, max);
+    assert_ne!(top, p.render().to_vec());
+    // Kaydırma çubuğunu sürüklemek de kaydırır.
+    p.scroll(-1_000_000);
+    p.mouse_down(336, 150);
+    p.mouse_move(336, 330);
+    p.mouse_up(336, 330);
+    assert!(p.scroll_pos().0 > 0);
 }
 
 #[test]
-fn slider_drag_follows_the_mouse_and_makes_the_profile_custom() {
+fn size_chip_emits_size_event_and_highlights() {
     let mut p = panel();
-    let (x, y) = find_events(&mut p, |e| matches!(e, PanelEvent::Trait(0, 0, _))).unwrap();
-    // Sürgünün satırında sola ve sağa sürükle.
+    assert_eq!(click(&mut p, "Size(1, 15)"), vec![PanelEvent::Size(1, 15)]);
+    assert_eq!(click(&mut p, "Size(0, 60)"), vec![PanelEvent::Size(0, 60)]);
+}
+
+#[test]
+fn area_chips_only_for_flyers() {
+    let mut p = panel();
+    assert!(find(&mut p, "Area(1, Half)").is_some());
+    assert!(find(&mut p, "Area(0, Half)").is_none());
+    assert_eq!(click(&mut p, "Area(1, Full)"), vec![PanelEvent::Area(1, FlightArea::Full)]);
+}
+
+#[test]
+fn behaviour_tab_shows_extra_actions_only_when_available() {
+    let mut p = panel();
+    p.set_tab(Tab::Davranis);
+    assert!(find(&mut p, "Action(0, \"walk\")").is_some());
+    assert!(find(&mut p, "Action(0, \"fly\")").is_none());
+    assert!(find(&mut p, "Action(1, \"fire\")").is_some());
+    assert!(find(&mut p, "Action(1, \"flap\")").is_some());
+    assert_eq!(click(&mut p, "Action(0, \"run\")"), vec![PanelEvent::Action(0, "run", false)]);
+    assert_eq!(click(&mut p, "Action(0, \"run\")"), vec![PanelEvent::Action(0, "run", true)]);
+    assert_eq!(click(&mut p, "Profile(0, Tembel)"), vec![PanelEvent::Profile(0, Profile::Tembel)]);
+    assert_eq!(click(&mut p, "Mouse(Often)"), vec![PanelEvent::MousePlay(Frequency::Often)]);
+    assert_eq!(click(&mut p, "Ball(Off)"), vec![PanelEvent::BallPlay(Frequency::Off)]);
+}
+
+#[test]
+fn slider_drag_follows_the_mouse() {
+    let mut p = panel();
+    p.set_tab(Tab::Davranis);
+    let (x, y) = find(&mut p, "Slider(0, 0)").unwrap();
     let mut vals = vec![];
-    for e in p.mouse_down(x, y) {
-        if let PanelEvent::Trait(0, 0, v) = e {
-            vals.push(v);
-        }
-    }
-    for dx in [20, 40, 60] {
-        for e in p.mouse_move(x + dx, y) {
+    let grab = |evs: Vec<PanelEvent>, vals: &mut Vec<u8>| {
+        for e in evs {
             if let PanelEvent::Trait(0, 0, v) = e {
                 vals.push(v);
             }
         }
+    };
+    grab(p.mouse_down(x - 40, y), &mut vals);
+    for dx in [-20, 0, 40, 900] {
+        grab(p.mouse_move(x + dx, y), &mut vals);
     }
-    p.mouse_up(x + 60, y);
-    assert!(vals.len() >= 2, "{vals:?}");
+    p.mouse_up(x, y);
     assert!(vals.windows(2).all(|w| w[0] <= w[1]), "{vals:?}");
-    assert!(vals.last().unwrap() > vals.first().unwrap());
-    // Sürgüyü çok sağa çekince 100, çok sola çekince 0 olur (pencere dışına taşsa da).
-    let mut seen = vec![];
-    for e in p.mouse_down(x + 30, y) {
-        if let PanelEvent::Trait(_, _, v) = e {
-            seen.push(v);
-        }
-    }
-    for mx in [900, -50] {
-        for e in p.mouse_move(mx, y) {
-            if let PanelEvent::Trait(_, _, v) = e {
-                seen.push(v);
-            }
-        }
-    }
-    p.mouse_up(-50, y);
-    assert!(seen.contains(&100), "{seen:?}");
-    assert_eq!(*seen.last().unwrap(), 0, "{seen:?}");
+    assert_eq!(*vals.last().unwrap(), 100);
 }
 
 #[test]
-fn releasing_the_mouse_elsewhere_cancels_the_click() {
+fn look_tab_opacity_and_ground_offset() {
     let mut p = panel();
-    let (x, y) = find_events(&mut p, |e| matches!(e, PanelEvent::Scale(4))).unwrap();
-    p.mouse_move(x, y);
-    assert!(p.mouse_down(x, y).is_empty(), "tık fare bırakılınca olmalı");
-    assert!(p.mouse_up(1, 1).is_empty());
-}
-
-#[test]
-fn leaving_the_window_clears_hover_and_pressed() {
-    let mut p = panel();
-    let (x, y) = find_events(&mut p, |e| matches!(e, PanelEvent::Scale(4))).unwrap();
-    p.mouse_move(x, y);
-    p.mouse_down(x, y);
-    p.mouse_leave();
-    assert!(p.mouse_up(x, y).is_empty());
-}
-
-#[test]
-fn sync_follows_the_settings_and_marks_the_panel_dirty() {
-    let mut p = panel();
-    p.take_dirty();
+    p.set_tab(Tab::Gorunum);
+    assert_eq!(click(&mut p, "Opacity(60)"), vec![PanelEvent::Opacity(60)]);
+    assert_eq!(click(&mut p, "GroundStep(5)"), vec![PanelEvent::GroundOffset(5)]);
+    assert_eq!(click(&mut p, "GroundStep(-5)"), vec![PanelEvent::GroundOffset(0)]);
     let mut s = Settings::default();
-    s.cat_mut("hanim").set_trait(2, 90);
-    s.cat_mut("refik").actions.set("run", false);
-    p.sync(&s, true);
-    assert!(p.take_dirty());
-    assert!(!p.take_dirty());
-    // Özel profil: hazır profil düğmelerinden hiçbiri seçili değil, çizim hata vermeden yenilenir.
+    s.ground_offset = 60;
+    p.sync(&s, false);
+    assert!(click(&mut p, "GroundStep(5)").is_empty(), "sınırda olay yok");
+}
+
+#[test]
+fn general_tab_has_autostart() {
+    let mut p = panel();
+    p.set_tab(Tab::Genel);
+    assert_eq!(click(&mut p, "Autostart"), vec![PanelEvent::Autostart(true)]);
+    assert_eq!(click(&mut p, "Autostart"), vec![PanelEvent::Autostart(false)]);
+}
+
+#[test]
+fn remove_needs_two_clicks_and_card_disappears_at_once() {
+    let mut p = panel();
+    assert!(click(&mut p, "Remove(0)").is_empty());
+    // Başka yere tıklamak onayı iptal eder.
+    click(&mut p, "Size(0, 20)");
+    assert!(click(&mut p, "Remove(0)").is_empty());
+    assert_eq!(click(&mut p, "Remove(0)"), vec![PanelEvent::Remove(0)]);
+    // Kart hemen kayboldu; eski sıra artık Ejderya'ya ait ve onay istiyor.
+    assert!(find(&mut p, "Remove(1)").is_none());
+    assert!(click(&mut p, "Remove(0)").is_empty());
+    assert!(p.labels().iter().any(|l| l == "Emin misin?"));
+}
+
+#[test]
+fn set_cats_rebuilds_without_stale_cards() {
+    let mut p = panel();
+    p.set_icons(&[Default::default(), Default::default()]);
+    p.set_cats(&cats()[1..]);
+    assert!(find(&mut p, "Remove(0)").is_some());
+    assert!(find(&mut p, "Remove(1)").is_none());
+    assert!(!p.labels().iter().any(|l| l == "Hanım"));
+    assert!(p.labels().iter().any(|l| l == "Ejderya"));
+    // Ejderya şimdi 0 numara: uçuş alanı düğmesi 0 için.
+    assert!(find(&mut p, "Area(0, Half)").is_some());
+    p.set_cats(&[]);
     let _ = p.render();
 }
 
 #[test]
-fn panel_with_one_cat_is_narrower() {
-    let one = Panel::new(&Settings::default(), &keys()[..1], &names()[..1], false);
-    let two = panel();
-    assert!(one.size().0 < two.size().0);
+fn removed_list_restore_and_add_character() {
+    let mut p = panel();
+    p.set_removed(vec!["Refik".into()]);
+    assert!(p.labels().iter().any(|l| l == "Refik"));
+    assert_eq!(click(&mut p, "Restore(\"Refik\")"), vec![PanelEvent::Restore("Refik".into())]);
+    assert!(!p.labels().iter().any(|l| l == "Refik"));
+    assert_eq!(click(&mut p, "AddCharacter"), vec![PanelEvent::AddCharacter]);
+    assert_eq!(click(&mut p, "Export(1)"), vec![PanelEvent::Export(1)]);
+}
+
+#[test]
+fn header_shows_active_mode_and_quick_chips_work_on_every_tab() {
+    let mut p = panel();
+    p.set_active_mode("İş odağı");
+    assert!(p.labels().iter().any(|l| l == "Şu an: İş odağı"));
+    for t in Tab::ALL {
+        p.set_tab(t);
+        assert_eq!(click(&mut p, "QuickMode(Some(\"Uyku\"))"), vec![PanelEvent::ModeSelect(Some("Uyku".into()))]);
+        assert_eq!(click(&mut p, "QuickMode(None)"), vec![PanelEvent::ModeSelect(None)]);
+    }
+}
+
+#[test]
+fn modes_tab_edits_adds_and_deletes_modes() {
+    let mut p = panel();
+    p.set_tab(Tab::Modlar);
+    assert_eq!(click(&mut p, "ModeChoose(Some(\"Sessiz\"))"), vec![PanelEvent::ModeSelect(Some("Sessiz".into()))]);
+    // Seçilen mod düzenlenen mod olur.
+    let ev = click(&mut p, "ModeFlag(1)");
+    match &ev[..] {
+        [PanelEvent::ModeSet(m)] => {
+            assert_eq!(m.name, "Sessiz");
+            assert!(m.sleep && m.hidden);
+        }
+        e => panic!("{e:?}"),
+    }
+    let ev = click(&mut p, "ModeOpacity(Some(50))");
+    assert!(matches!(&ev[..], [PanelEvent::ModeSet(m)] if m.opacity == Some(50)));
+    let ev = click(&mut p, "ModeSize(67)");
+    assert!(matches!(&ev[..], [PanelEvent::ModeSet(m)] if m.size_pct == 67));
+    let ev = click(&mut p, "ModeMouse(Some(Off))");
+    assert!(matches!(&ev[..], [PanelEvent::ModeSet(m)] if m.mouse_play == Some(Frequency::Off)));
+    // Sil iki tık ister.
+    assert!(click(&mut p, "ModeDelete").is_empty());
+    assert_eq!(click(&mut p, "ModeDelete"), vec![PanelEvent::ModeRemove("Sessiz".into())]);
+    // Normal silinemez.
+    click(&mut p, "ModeEdit(\"Normal\")");
+    assert!(find(&mut p, "ModeDelete").is_none());
+    assert_eq!(click(&mut p, "ModeNew"), vec![PanelEvent::ModeAdd("Mod 3".into())]);
+    // Yeni mod düzenlenen mod; silinebilir.
+    assert!(find(&mut p, "ModeDelete").is_some());
+}
+
+#[test]
+fn rules_add_edit_cycle_and_remove() {
+    let mut s = Settings::default();
+    s.rules.push(Rule { when: When::Time { from: 23 * 60, to: 7 * 60, days: ALL_DAYS }, mode: "Uyku".into(), enabled: true });
+    s.rules.push(Rule { when: When::App { exe: "chrome.exe".into() }, mode: "Sessiz".into(), enabled: true });
+    let mut p = Panel::new(&s, &cats(), false);
+    p.set_tab(Tab::Modlar);
+    let labels = p.labels();
+    assert!(labels.iter().any(|l| l == "23:00-07:00 her gün -> Uyku"), "{labels:?}");
+    assert!(labels.iter().any(|l| l == "chrome.exe -> Sessiz"));
+    // Şalter ve mod döngüsü (Uyku sonrası Sessiz).
+    match &click(&mut p, "RuleSwitch(0)")[..] {
+        [PanelEvent::RuleSet(0, r)] => assert!(!r.enabled),
+        e => panic!("{e:?}"),
+    }
+    match &click(&mut p, "RuleMode(0)")[..] {
+        [PanelEvent::RuleSet(0, r)] => assert_eq!(r.mode, "Sessiz"),
+        e => panic!("{e:?}"),
+    }
+    // Saat kuralını seçince düzenleyici açılır.
+    click(&mut p, "RuleSelect(0)");
+    match &click(&mut p, "RuleTime(0, 0, 1)")[..] {
+        [PanelEvent::RuleSet(0, Rule { when: When::Time { from, .. }, .. })] => assert_eq!(*from, 0),
+        e => panic!("{e:?}"),
+    }
+    match &click(&mut p, "RuleTime(0, 3, 1)")[..] {
+        [PanelEvent::RuleSet(0, Rule { when: When::Time { to, .. }, .. })] => assert_eq!(*to, 7 * 60 + 15),
+        e => panic!("{e:?}"),
+    }
+    match &click(&mut p, "RuleDay(0, 5)")[..] {
+        [PanelEvent::RuleSet(0, Rule { when: When::Time { days, .. }, .. })] => assert_eq!(*days, ALL_DAYS & !(1 << 5)),
+        e => panic!("{e:?}"),
+    }
+    assert_eq!(click(&mut p, "RuleDelete(1)"), vec![PanelEvent::RuleRemove(1)]);
+    assert!(find(&mut p, "RuleSelect(1)").is_none(), "silinen kural satırı kalmadı");
+    // Yeni saat kuralı varsayılanları.
+    match &click(&mut p, "AddTimeRule")[..] {
+        [PanelEvent::RuleAdd(Rule { when: When::Time { from, to, days }, mode, enabled: true })] => {
+            assert_eq!((*from, *to, *days), (23 * 60, 7 * 60, ALL_DAYS));
+            assert_eq!(mode, "Uyku");
+        }
+        e => panic!("{e:?}"),
+    }
+}
+
+#[test]
+fn app_rule_uses_the_running_apps_pick_list() {
+    let mut p = panel();
+    p.set_tab(Tab::Modlar);
+    p.set_running_apps(vec!["Code.exe".into(), "chrome.exe".into(), "code.exe".into()]);
+    assert!(find(&mut p, "AppPick(\"chrome.exe\")").is_none(), "liste kapalı");
+    assert!(click(&mut p, "AddAppRule").is_empty());
+    assert!(find(&mut p, "AppPick(\"Code.exe\")").is_some());
+    assert!(find(&mut p, "AppPick(\"code.exe\")").is_none(), "tekrar elendi");
+    match &click(&mut p, "AppPick(\"chrome.exe\")")[..] {
+        [PanelEvent::RuleAdd(Rule { when: When::App { exe }, enabled: true, .. })] => assert_eq!(exe, "chrome.exe"),
+        e => panic!("{e:?}"),
+    }
+    // Liste kapandı ve yeni kural satırı panelde görünür.
+    assert!(find(&mut p, "AppPick(\"Code.exe\")").is_none());
+    assert!(p.labels().iter().any(|l| l.starts_with("chrome.exe ->")));
+}
+
+#[test]
+fn sync_follows_the_settings_incl_modes_and_rules() {
+    let mut p = panel();
+    p.take_dirty();
+    let mut s = Settings::default();
+    s.modes.push(Mode::named("Oyun"));
+    s.mode = Some("Oyun".into());
+    s.rules.push(Rule::default());
+    s.cat_mut("hanim").set_trait(2, 90);
+    p.sync(&s, true);
+    assert!(p.take_dirty());
+    assert!(!p.take_dirty());
+    assert!(find(&mut p, "QuickMode(Some(\"Oyun\"))").is_some());
+    let _ = p.render();
 }
 
 #[test]
 fn hover_and_press_change_the_picture() {
     let mut p = panel();
-    let (x, y) = find_events(&mut p, |e| matches!(e, PanelEvent::Scale(4))).unwrap();
+    let (x, y) = find(&mut p, "Size(0, 40)").unwrap();
     let base = p.render().to_vec();
     p.mouse_move(x, y);
     let hovered = p.render().to_vec();
     assert_ne!(base, hovered);
     p.mouse_down(x, y);
-    let pressed = p.render().to_vec();
-    assert_ne!(hovered, pressed);
+    assert_ne!(hovered, p.render().to_vec());
+    p.mouse_leave();
+    assert!(p.mouse_up(x, y).is_empty());
 }
 
-/// Görmek için: KEDI_PANEL_PNG=/yol/panel.png cargo test -p kedi-core --test panel
 #[test]
-fn panel_preview_png() {
-    let Ok(path) = std::env::var("KEDI_PANEL_PNG") else {
-        return;
-    };
+fn releasing_the_mouse_elsewhere_cancels_the_click() {
+    let mut p = panel();
+    let (x, y) = find(&mut p, "Size(0, 40)").unwrap();
+    p.mouse_move(x, y);
+    assert!(p.mouse_down(x, y).is_empty());
+    assert!(p.mouse_up(1, 1).is_empty());
+}
+
+#[test]
+fn clicks_on_scrolled_away_content_hit_nothing() {
+    let mut p = panel();
+    p.set_tab(Tab::Davranis);
+    // Üst bölümün altında kalan (kaydırılıp gizlenen) parçalar tıklanamaz.
+    let (x, y) = find(&mut p, "Mouse(Off)").unwrap();
+    p.scroll(10_000);
+    assert!(click_at(&mut p, x, y).iter().all(|e| !matches!(e, PanelEvent::MousePlay(_))));
+}
+
+#[test]
+fn every_label_in_every_tab_uses_known_glyphs() {
     let mut s = Settings::default();
-    s.cat_mut("refik").set_trait(5, 80);
-    s.cat_mut("hanim").actions.set("roll", false);
-    let mut p = Panel::new(&s, &keys(), &names(), true);
-    let (w, h) = p.size();
-    p.mouse_move(w / 2, 14);
-    let buf = p.render().to_vec();
-    let sc = 3usize;
-    let (w, h) = (w as usize, h as usize);
-    let mut rgb = vec![0u8; w * sc * h * sc * 3];
-    for y in 0..h * sc {
-        for x in 0..w * sc {
-            let s = ((y / sc) * w + x / sc) * 4;
-            let d = (y * w * sc + x) * 3;
-            rgb[d] = buf[s + 2];
-            rgb[d + 1] = buf[s + 1];
-            rgb[d + 2] = buf[s];
+    s.rules.push(Rule { when: When::Time { from: 540, to: 1050, days: 0b0001_1111 }, mode: "İş odağı".into(), enabled: true });
+    s.rules.push(Rule { when: When::Time { from: 0, to: 60, days: 0b0000_0101 }, mode: "Uyku".into(), enabled: true });
+    s.rules.push(Rule { when: When::App { exe: "chrome.exe".into() }, mode: "Sessiz".into(), enabled: true });
+    let mut p = Panel::new(&s, &cats(), true);
+    p.set_removed(vec!["Refik".into()]);
+    p.set_running_apps(vec!["chrome.exe".into()]);
+    let q = glyph('?');
+    for round in 0..2 {
+        for t in Tab::ALL {
+            p.set_tab(t);
+            if t == Tab::Modlar {
+                if round == 0 {
+                    click(&mut p, "RuleSelect(0)");
+                    click(&mut p, "AddAppRule");
+                } else {
+                    click(&mut p, "ModeEdit(\"Uyku\")");
+                    click(&mut p, "ModeDelete");
+                }
+            }
+            if t == Tab::Karakterler {
+                click(&mut p, "Remove(0)");
+            }
+            for l in p.labels() {
+                for ch in l.chars() {
+                    if ch == ' ' || ch == '?' {
+                        continue;
+                    }
+                    assert_ne!(glyph(ch), q, "{ch:?} yok, yazı: {l:?}, sekme {t:?}");
+                }
+            }
+            let _ = p.render();
         }
     }
-    image::save_buffer(path, &rgb, (w * sc) as u32, (h * sc) as u32, image::ColorType::Rgb8).unwrap();
 }
 
 #[test]
-fn panel_icons_follow_each_pets_own_colours() {
+fn thumbnails_follow_the_card_and_fade_when_off() {
+    use kedi_core::pet::Thumb;
+    let t = Thumb { w: 10, h: 10, rgba: [255u8, 0, 0, 255].repeat(100) };
+    let reds = |b: &[u8]| b.chunks(4).filter(|p| p[2] == 255 && p[1] == 0 && p[0] == 0).count();
+    let mut on = panel();
+    on.set_thumbs(&[Some(t.clone()), None]);
+    assert_eq!(reds(on.render()), 100);
+    let mut s = Settings::default();
+    s.cat_mut("hanim").enabled = false;
+    let mut off = Panel::new(&s, &cats(), false);
+    off.set_thumbs(&[Some(t.clone()), None]);
+    assert_eq!(reds(off.render()), 0);
+    // set_cats ile sıra değişince küçük resim kendi karakterini izler.
+    let mut p = panel();
+    p.set_thumbs(&[Some(t), None]);
+    p.set_cats(&cats()[1..]);
+    assert_eq!(reds(p.render()), 0, "Hanım gitti, küçük resmi de gitti");
+}
+
+#[test]
+fn icons_follow_each_pets_own_colours() {
     use kedi_core::pet::IconStyle;
     let mut p = panel();
     p.set_icons(&[
         IconStyle { body: (10, 200, 30), mark: (250, 0, 0), marks: vec![(2, 2)] },
         IconStyle { body: (30, 10, 200), mark: (0, 0, 0), marks: vec![] },
     ]);
-    let (w, _h) = p.size();
     let buf = p.render().to_vec();
     let has = |b: u8, g: u8, r: u8| buf.chunks(4).any(|px| px[0] == b && px[1] == g && px[2] == r);
-    assert!(has(30, 200, 10), "ilk simgenin yüz rengi (BGRA) yok");
-    assert!(has(200, 10, 30), "ikinci simgenin yüz rengi yok");
-    assert!(has(0, 0, 250), "ilk simgenin leke rengi yok");
-    assert!(w > 0);
-}
-
-#[test]
-fn panel_without_icons_uses_neutral_default() {
-    let mut p = panel();
-    let buf = p.render().to_vec();
-    // Varsayılan yüz rengi (200,196,190) BGRA = 190,196,200
-    assert!(buf.chunks(4).any(|px| px[0] == 190 && px[1] == 196 && px[2] == 200));
-}
-
-#[test]
-fn panel_can_switch_a_pet_off_and_on_and_reflects_saved_state() {
-    let mut s = Settings::default();
-    s.cat_mut("refik").enabled = false;
-    let mut p = Panel::new(&s, &keys(), &names(), false);
-    // Panel kaydedilmis durumu gosterir: hanim acik, refik kapali. Ilk "Masaustunde" tiklamasi hanim'i kapatir.
-    let (w, h) = p.size();
-    let mut found = Vec::new();
-    for y in (0..h).step_by(2) {
-        for x in (0..w).step_by(2) {
-            let mut q = Panel::new(&s, &keys(), &names(), false);
-            for e in click(&mut q, x, y) {
-                if let PanelEvent::Enabled(i, on) = e {
-                    found.push((i, on));
-                }
-            }
-        }
-    }
-    assert!(found.contains(&(0, false)), "hanim acikti, tiklayinca kapanir: {found:?}");
-    assert!(found.contains(&(1, true)), "refik kapaliydi, tiklayinca acilir: {found:?}");
-    // sync ile disaridan degisen ayar panele yansir
-    s.cat_mut("refik").enabled = true;
-    p.sync(&s, false);
-    assert!(p.take_dirty());
-}
-
-
-#[test]
-fn panel_draws_a_pet_thumbnail_in_the_card_and_fades_it_when_the_pet_is_off() {
-    use kedi_core::pet::Thumb;
-    let t = Thumb { w: 10, h: 10, rgba: [255u8, 0, 0, 255].repeat(100) };
-    let mut on = Panel::new(&Settings::default(), &keys(), &names(), false);
-    let plain = on.render().to_vec();
-    on.set_thumbs(&[Some(t.clone()), None]);
-    let with = on.render().to_vec();
-    assert_ne!(plain, with, "onizleme cizilir");
-    let reds = |b: &[u8]| b.chunks(4).filter(|p| p[2] == 255 && p[1] == 0 && p[0] == 0).count();
-    assert_eq!(reds(&with), 100, "tam renkli");
-    let mut s = Settings::default();
-    s.cat_mut("hanim").enabled = false;
-    let mut off = Panel::new(&s, &keys(), &names(), false);
-    off.set_thumbs(&[Some(t), None]);
-    assert_eq!(reds(off.render()), 0, "kapali hayvanin onizlemesi soluk");
-}
-
-#[test]
-fn add_character_button_emits_an_event_and_fits_in_the_panel() {
-    let mut p = panel();
-    let (w, h) = p.size();
-    let hit = find_events(&mut p, |e| matches!(e, PanelEvent::AddCharacter)).expect("Karakter ekle düğmesi yok");
-    assert!(hit.0 < w && hit.1 < h);
-}
-
-#[test]
-fn remove_needs_two_clicks_and_export_is_one() {
-    let (w, h) = panel().size();
-    let hit_ex = find_events(&mut panel(), |e| matches!(e, PanelEvent::Export(0))).expect("Dışa aktar yok");
-    assert!(hit_ex.0 < w && hit_ex.1 < h);
-    // Kaldır: ilk tık olay vermez, ikinci tık verir. Başka yere tıklamak onayı iptal eder.
-    let mut p = panel();
-    let mut found = None;
-    'a: for y in (0..h).step_by(2) {
-        for x in (0..w).step_by(2) {
-            let mut q = panel();
-            click(&mut q, x, y);
-            if click(&mut q, x, y).iter().any(|e| matches!(e, PanelEvent::Remove(0))) {
-                found = Some((x, y));
-                break 'a;
-            }
-        }
-    }
-    let (x, y) = found.expect("Kaldır iki tıkta çalışmıyor");
-    assert!(click(&mut p, x, y).iter().all(|e| !matches!(e, PanelEvent::Remove(_))));
-    let sc = find_events(&mut panel(), |e| matches!(e, PanelEvent::Scale(_))).unwrap();
-    click(&mut p, sc.0, sc.1);
-    assert!(click(&mut p, x, y).iter().all(|e| !matches!(e, PanelEvent::Remove(_))));
+    assert!(has(30, 200, 10));
+    assert!(has(200, 10, 30));
+    assert!(has(0, 0, 250));
 }

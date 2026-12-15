@@ -1,0 +1,74 @@
+//! Ayar panelinin her sekmesini PNG olarak yazar: cargo run -p kedi-core --example panel_png -- CIKTI_KLASORU
+use kedi_core::modlar::{Rule, When, ALL_DAYS};
+use kedi_core::panel::{CatInfo, Panel, Tab};
+use kedi_core::settings::Settings;
+
+fn save(p: &mut Panel, path: &std::path::Path) {
+    let (w, h) = p.size();
+    let buf = p.render().to_vec();
+    let sc = 2usize;
+    let (w, h) = (w as usize, h as usize);
+    let mut rgb = vec![0u8; w * sc * h * sc * 3];
+    for y in 0..h * sc {
+        for x in 0..w * sc {
+            let s = ((y / sc) * w + x / sc) * 4;
+            let d = (y * w * sc + x) * 3;
+            rgb[d] = buf[s + 2];
+            rgb[d + 1] = buf[s + 1];
+            rgb[d + 2] = buf[s];
+        }
+    }
+    image::save_buffer(path, &rgb, (w * sc) as u32, (h * sc) as u32, image::ColorType::Rgb8).unwrap();
+}
+
+fn main() {
+    let dir = std::env::args().nth(1).unwrap_or_else(|| ".".to_string());
+    let dir = std::path::PathBuf::from(dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut s = Settings::default();
+    s.cat_mut("ejderya").size = Some(15);
+    s.cat_mut("hanim").size = Some(30);
+    s.rules.push(Rule { when: When::Time { from: 23 * 60, to: 7 * 60, days: ALL_DAYS }, mode: "Uyku".into(), enabled: true });
+    s.rules.push(Rule { when: When::App { exe: "chrome.exe".into() }, mode: "Sessiz".into(), enabled: false });
+    s.rules.push(Rule { when: When::Time { from: 9 * 60, to: 17 * 60 + 30, days: 0b0001_1111 }, mode: "İş odağı".into(), enabled: true });
+    let cats = vec![
+        CatInfo { key: "hanim".into(), name: "Hanım".into(), ..Default::default() },
+        CatInfo { key: "ejderya".into(), name: "Ejderya".into(), can_fly: true, can_flap: true, can_fire: true },
+    ];
+    let mut p = Panel::new(&s, &cats, true);
+    p.set_active_mode("İş odağı");
+    p.set_removed(vec!["Refik".into()]);
+    p.set_running_apps(vec!["chrome.exe".into(), "Code.exe".into(), "WindowsTerminal.exe".into()]);
+    let click = |p: &mut Panel, id: &str| {
+        let c = p.controls().into_iter().find(|c| c.id == id).expect(id);
+        let (x, y) = (c.x + c.w / 2, c.y + c.h / 2);
+        p.mouse_move(x, y);
+        p.mouse_down(x, y);
+        p.mouse_up(x, y);
+    };
+    p.set_tab(Tab::Modlar);
+    p.scroll(10_000);
+    click(&mut p, "RuleSelect(0)");
+    p.scroll(10_000);
+    click(&mut p, "AddAppRule");
+    p.scroll(10_000);
+    save(&mut p, &dir.join("modlar_kural.png"));
+    p.scroll(-10_000);
+    for (t, name) in [
+        (Tab::Karakterler, "karakterler"),
+        (Tab::Davranis, "davranis"),
+        (Tab::Gorunum, "gorunum"),
+        (Tab::Modlar, "modlar"),
+        (Tab::Genel, "genel"),
+    ] {
+        p.set_tab(t);
+        save(&mut p, &dir.join(format!("{name}.png")));
+        // Uzun sekmeler için kaydırılmış görüntü de.
+        let (_, max) = p.scroll_pos();
+        if max > 0 {
+            p.scroll(10_000);
+            save(&mut p, &dir.join(format!("{name}_alt.png")));
+            p.scroll(-10_000);
+        }
+    }
+}
