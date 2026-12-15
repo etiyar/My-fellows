@@ -225,3 +225,70 @@ pub fn remove(kediler_root: &Path, key: &str, removed_root: &Path) -> Result<Pat
     fs::rename(&from, &to).map_err(|e| e.to_string())?;
     Ok(to)
 }
+
+/// Karakterin `.karakter` dosyası `dir` içinde duruyorsa onu da kenara taşır; yoksa açılışta
+/// `import_dir` karakteri yeniden kurardı. Taşınan yolu döndürür (dosya yoksa `None`).
+pub fn move_export_aside(dir: &Path, key: &str, removed_root: &Path) -> Option<PathBuf> {
+    if key_from_name(key).as_deref() != Some(key) {
+        return None;
+    }
+    let from = dir.join(format!("{key}.karakter"));
+    if !from.is_file() {
+        return None;
+    }
+    fs::create_dir_all(removed_root).ok()?;
+    let mut to = removed_root.join(format!("{key}.karakter"));
+    let mut n = 2;
+    while to.exists() {
+        to = removed_root.join(format!("{key}-{n}.karakter"));
+        n += 1;
+    }
+    fs::rename(&from, &to).ok()?;
+    Some(to)
+}
+
+/// Kaldırılmış karakterlerin klasör adları (sıralı). Yalnız geçerli karakter klasörleri sayılır.
+pub fn list_removed(removed_root: &Path) -> Vec<String> {
+    let mut v: Vec<String> = fs::read_dir(removed_root)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| e.path().join("paketler/temel/runtime.json").exists())
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
+    v.sort();
+    v
+}
+
+/// Kaldırılmış karakteri `kediler` altına geri koyar. `name` kaldırılanlar klasöründeki ad
+/// ("pamuk" ya da çakışma son eki taşıyan "pamuk-2"). Asıl anahtar boşsa o kullanılır, aksi halde hata.
+/// Başarıda yeni anahtarı döndürür.
+pub fn restore(removed_root: &Path, name: &str, kediler_root: &Path) -> Result<String, String> {
+    if name.contains(['/', '\\']) || name == ".." || name == "." || name.is_empty() {
+        return Err("geçersiz ad".into());
+    }
+    let from = removed_root.join(name);
+    if !from.join("paketler/temel/runtime.json").exists() {
+        return Err("böyle bir kaldırılmış karakter yok".into());
+    }
+    // "pamuk-2" -> "pamuk" (çakışma eki), değilse adın kendisi.
+    let base = match name.rsplit_once('-') {
+        Some((b, n)) if n.chars().all(|c| c.is_ascii_digit()) && key_from_name(b).as_deref() == Some(b) => b,
+        _ => name,
+    };
+    let key = if key_from_name(name).as_deref() == Some(name) && !kediler_root.join(name).exists() {
+        name.to_string()
+    } else {
+        base.to_string()
+    };
+    if key_from_name(&key).as_deref() != Some(key.as_str()) {
+        return Err("geçersiz karakter anahtarı".into());
+    }
+    let to = kediler_root.join(&key);
+    if to.exists() {
+        return Err(format!("{key} zaten kurulu"));
+    }
+    fs::create_dir_all(kediler_root).map_err(|e| e.to_string())?;
+    fs::rename(&from, &to).map_err(|e| e.to_string())?;
+    Ok(key)
+}

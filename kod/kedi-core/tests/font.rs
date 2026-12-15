@@ -13,7 +13,7 @@ fn every_turkish_letter_has_a_glyph() {
 #[test]
 fn all_ui_labels_use_known_glyphs() {
     let q = glyph('?');
-    for ch in "Boyut Fare oyunları Kapalı Seyrek Normal Sık Karakter Sakin nazlı Enerjik deli Dengeli Tembel Hareketli Yürüyüş Koşma Gerinme Esneme Yuvarlanma Uyku Uykululuk Oyunculuk Yapışkanlık Sosyallik Çılgınlık Windows ile başlat Hanım Refik 2x3x4x 0123456789 Ayarlar".chars() {
+    for ch in "Boyut Alan Yerde Alçak Yarım ekran Tüm ekran Opaklık Zemin Kural Gizli Kaçış Pzt Sal Çar Per Cum Cmt Paz Başlangıç Bitiş > < Boyut Fare oyunları Kapalı Seyrek Normal Sık Karakter Sakin nazlı Enerjik deli Dengeli Tembel Hareketli Yürüyüş Koşma Gerinme Esneme Yuvarlanma Uyku Uykululuk Oyunculuk Yapışkanlık Sosyallik Çılgınlık Windows ile başlat Hanım Refik 2x3x4x 0123456789 Ayarlar".chars() {
         if ch == ' ' || ch == '?' {
             continue;
         }

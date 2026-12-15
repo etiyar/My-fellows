@@ -1,0 +1,132 @@
+use kedi_core::modlar::*;
+use kedi_core::settings::*;
+
+fn ctx(minute: u16, weekday: u8, app: Option<&str>) -> Context {
+    Context { minute, weekday, app: app.map(|s| s.to_string()) }
+}
+
+#[test]
+fn varsayilan_dort_hazir_mod_var() {
+    let s = Settings::default();
+    let adlar: Vec<_> = s.modes.iter().map(|m| m.name.as_str()).collect();
+    assert_eq!(adlar, vec![NORMAL, FOCUS, SLEEP, QUIET]);
+    let e = s.effective(&ctx(600, 1, None));
+    assert_eq!(e.mode, NORMAL);
+    assert!(!e.hidden && !e.sleep && !e.flee);
+    assert_eq!(e.opacity, 100);
+}
+
+#[test]
+fn elle_secilen_mod_kurallardan_once_gelir() {
+    let mut s = Settings::default();
+    s.rules.push(Rule { when: When::App { exe: "game.exe".into() }, mode: QUIET.into(), enabled: true });
+    s.mode = Some(FOCUS.into());
+    assert_eq!(s.effective(&ctx(600, 1, Some("game.exe"))).mode, FOCUS);
+    s.mode = None;
+    assert_eq!(s.effective(&ctx(600, 1, Some("GAME.EXE"))).mode, QUIET);
+}
+
+#[test]
+fn is_odagi_modu_kacar_kucuk_ve_saydam_olur() {
+    let mut s = Settings::default();
+    s.mode = Some(FOCUS.into());
+    let e = s.effective(&ctx(0, 0, None));
+    assert!(e.flee);
+    assert_eq!(e.opacity, 80);
+    assert_eq!(e.mouse_play, Frequency::Off);
+    // 3x karakter 2x'e, 4x karakter 3x'e (yuvarlama), 1x yerinde kalır.
+    assert_eq!(e.size_for(Some(30), 3), 20);
+    assert_eq!(e.size_for(Some(40), 3), 30);
+    assert_eq!(e.size_for(Some(10), 3), 10);
+    assert_eq!(e.size_for(None, 3), 20);
+}
+
+#[test]
+fn saat_kurali_gece_yarisini_asar() {
+    // 23:00 ile 07:00 arası, her gün.
+    let w = When::Time { from: 23 * 60, to: 7 * 60, days: ALL_DAYS };
+    assert!(w.matches(&ctx(23 * 60, 2, None)));
+    assert!(w.matches(&ctx(30, 3, None)));
+    assert!(w.matches(&ctx(6 * 60 + 59, 3, None)));
+    assert!(!w.matches(&ctx(7 * 60, 3, None)));
+    assert!(!w.matches(&ctx(12 * 60, 3, None)));
+}
+
+#[test]
+fn gun_secimi_gece_yarisini_asan_aralikta_dogru_calisir() {
+    // Yalnız Cuma (bit 4) gecesi: Cuma 23:00 ile Cumartesi 07:00.
+    let w = When::Time { from: 23 * 60, to: 7 * 60, days: 1 << 4 };
+    assert!(w.matches(&ctx(23 * 60 + 30, 4, None))); // Cuma akşamı
+    assert!(w.matches(&ctx(3 * 60, 5, None))); // Cumartesi sabaha karşı
+    assert!(!w.matches(&ctx(3 * 60, 4, None))); // Cuma sabaha karşı: Perşembe gecesi, seçili değil
+    assert!(!w.matches(&ctx(23 * 60 + 30, 5, None))); // Cumartesi akşamı
+}
+
+#[test]
+fn bos_arali_hicbir_zaman_eslesmez() {
+    let w = When::Time { from: 600, to: 600, days: ALL_DAYS };
+    assert!(!w.matches(&ctx(600, 0, None)));
+}
+
+#[test]
+fn kapali_ya_da_mod_adi_gecersiz_kural_atlanir() {
+    let mut s = Settings::default();
+    s.rules.push(Rule { when: When::App { exe: "a.exe".into() }, mode: QUIET.into(), enabled: false });
+    s.rules.push(Rule { when: When::App { exe: "a.exe".into() }, mode: "Yok".into(), enabled: true });
+    s.rules.push(Rule { when: When::App { exe: "a.exe".into() }, mode: SLEEP.into(), enabled: true });
+    assert_eq!(s.effective(&ctx(0, 0, Some("a.exe"))).mode, SLEEP);
+}
+
+#[test]
+fn ilk_eslesen_kural_kazanir() {
+    let mut s = Settings::default();
+    s.rules.push(Rule { when: When::App { exe: "a.exe".into() }, mode: FOCUS.into(), enabled: true });
+    s.rules.push(Rule { when: When::Time { from: 0, to: 1439, days: ALL_DAYS }, mode: SLEEP.into(), enabled: true });
+    assert_eq!(s.effective(&ctx(100, 0, Some("a.exe"))).mode, FOCUS);
+    assert_eq!(s.effective(&ctx(100, 0, Some("b.exe"))).mode, SLEEP);
+}
+
+#[test]
+fn v1_ayarlari_goc_eder_ve_gorunum_ayni_kalir() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("a.json");
+    std::fs::write(&path, r#"{"version":1,"scale":2,"cats":{"hanim":{},"refik":{"enabled":false}}}"#).unwrap();
+    let (s, warn) = Settings::load(&path);
+    assert!(warn.is_none());
+    assert_eq!(s.version, VERSION);
+    assert_eq!(s.cats["hanim"].size, Some(20));
+    assert_eq!(s.cats["refik"].size, Some(20));
+    assert!(!s.cats["refik"].enabled);
+    assert_eq!(s.opacity, 100);
+    assert_eq!(s.modes.len(), 4);
+}
+
+#[test]
+fn boyut_en_yakin_gecerli_adima_yuvarlanir_ve_bozuk_degerler_duzelir() {
+    assert_eq!(snap_size(22), 20);
+    assert_eq!(snap_size(26), 30);
+    assert_eq!(snap_size(12), 10);
+    assert_eq!(snap_size(200), 60);
+    let mut s = Settings::default();
+    s.opacity = 5;
+    s.ground_offset = 900;
+    s.mode = Some("Olmayan".into());
+    s.modes.clear();
+    s.cats.insert("x".into(), CatSettings { size: Some(37), ..CatSettings::default() });
+    s.sanitize();
+    assert_eq!(s.opacity, 20);
+    assert_eq!(s.ground_offset, 60);
+    assert!(s.mode.is_none());
+    assert_eq!(s.modes.len(), 4);
+    assert_eq!(s.cats["x"].size, Some(40));
+}
+
+#[test]
+fn yeni_hayvan_onerilen_boyutla_gelir() {
+    use kedi_core::pet::PetInfo;
+    let mut s = Settings::default();
+    let mut p = PetInfo::load(std::path::Path::new("/nonexistent"), "ejderya");
+    p.default_size = Some(40);
+    s.ensure_pets(&[p]);
+    assert_eq!(s.cats["ejderya"].size, Some(40));
+}

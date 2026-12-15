@@ -42,6 +42,25 @@ enum State {
     Sleeping {
         left_ms: i64,
     },
+    /// Havalanma: klip oynarken yükseklik sıfırdan `to_alt`'a çıkar.
+    Rise {
+        left_ms: i64,
+        total_ms: i64,
+        to_alt: f32,
+    },
+    /// Uçuş: hedefe yatayda ilerler, yüksekliği `goal`'e yaklaşır ve hafifçe dalgalanır.
+    Fly {
+        target: f32,
+        goal: f32,
+        base_alt: f32,
+        bob_ms: i64,
+    },
+    /// İniş: klip oynarken yükseklik `from_alt`'tan sıfıra iner.
+    Fall {
+        left_ms: i64,
+        total_ms: i64,
+        from_alt: f32,
+    },
 }
 
 /// Oturuşun iki hali: önden (bekleme) ve yandan (eylemlere hazır).
@@ -90,6 +109,17 @@ enum Step {
         clip: String,
         ms: i64,
     },
+    /// Havalanma klibini oynat, yüksekliği `to_alt`'a çıkar.
+    Takeoff {
+        to_alt: f32,
+    },
+    /// Uçarak `target`'a git, yüksekliği `alt`'a getir.
+    Cruise {
+        target: f32,
+        alt: f32,
+    },
+    /// İniş klibini oynat, yüksekliği sıfıra indir.
+    Land,
 }
 
 // Fare oyunu bölgeleri (oyun pikseli) ve imlecin bölgede kalması gereken süre.
@@ -121,6 +151,17 @@ const BALL_ROUNDS: (u32, u32) = (2, 4);
 /// Top yerde bu kadar süre durgunsa kedi ilgilenebilir (ms).
 const BALL_IDLE_MS: i64 = 3000;
 const SWAT_DWELL_MS: i64 = 1000;
+/// Kaçış: imleç bu kadar yakında ve hareket halindeyse karakter uzaklaşır (oyun pikseli).
+const FLEE_DX: f32 = 150.0;
+const FLEE_ABOVE: f32 = 220.0;
+const FLEE_DIST: (f32, f32) = (180.0, 320.0);
+const FLEE_CD_MS: i64 = 3000;
+/// Uçuş: en düşük uçuş yüksekliği (sprite pikseli) ve yatay hız çarpanı.
+const MIN_FLIGHT_ALT: f32 = 24.0;
+const FLY_SPEED_MUL: f32 = 2.4;
+const ALT_RISE_PX_S: f32 = 60.0;
+const BOB_PX: f32 = 2.5;
+const BOB_PERIOD_MS: f32 = 1600.0;
 
 /// İmlecin kediye göre durumu (oyun pikseli). Platform kabuğu her karede bildirir.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -191,6 +232,16 @@ pub struct Cat {
     ball_roll_done: bool,
     kick_armed: bool,
     kick_out: Option<f32>,
+    /// Çizim ölçeğinin dünya ölçeğine oranı (hız ve boyut tutarlılığı için).
+    size_ratio: f32,
+    /// Zeminden yükseklik, bu karakterin sprite pikseli.
+    alt: f32,
+    /// Hareket alanının izin verdiği en büyük yükseklik (sprite pikseli); 0: uçmaz.
+    max_alt: f32,
+    flee: bool,
+    flee_cd_ms: i64,
+    /// Uyku modu: karakter yatar ve uyanmaz (uyku klibi yoksa oturup kıpırdamaz).
+    force_sleep: bool,
 }
 
 /// İki kedinin tuval merkezleri arasındaki en küçük yürüme mesafesi (oyun pikseli).
@@ -200,6 +251,12 @@ pub const RUN_GAP: f32 = 96.0;
 
 /// Gerinme ve esnemede doruk karesinde beklenen süre aralığı (ms).
 const PEAK_HOLD_MS: (u32, u32) = (900, 1600);
+
+/// 0 ile 1 arasında yumuşak geçiş (başta ve sonda yavaş).
+fn smooth(p: f32) -> f32 {
+    let p = p.clamp(0.0, 1.0);
+    p * p * (3.0 - 2.0 * p)
+}
 
 fn side(f: Facing) -> &'static str {
     match f {
@@ -260,6 +317,12 @@ impl Cat {
             ball_roll_done: true,
             kick_armed: false,
             kick_out: None,
+            size_ratio: 1.0,
+            alt: 0.0,
+            max_alt: 0.0,
+            flee: false,
+            flee_cd_ms: 0,
+            force_sleep: false,
         };
         c.set_clip("sit_breath");
         c
@@ -298,6 +361,10 @@ impl Cat {
     }
 
     pub fn pet(&mut self) {
+        // Havadaki ya da uyku modundaki karakter okşanmaz.
+        if self.is_airborne() || self.force_sleep {
+            return;
+        }
         if matches!(self.state, State::Pet { .. }) {
             if let State::Pet { left_ms } = &mut self.state {
                 *left_ms = 2500;
@@ -355,6 +422,7 @@ impl Cat {
             self.pending_pet = false;
             self.mouse_req = None;
             self.forced = None;
+            self.alt = 0.0;
             let idle = self.rng.range_u32(self.params.idle_ms.0, self.params.idle_ms.1) as i64;
             self.state = State::Sit { idle_left_ms: idle, blink_in_ms: 3000, blinking: false };
             self.clip.clear();
@@ -364,6 +432,93 @@ impl Cat {
 
     pub fn is_active(&self) -> bool {
         self.active
+    }
+
+    fn has_any_side(&self, base: &str) -> bool {
+        ["left", "right"].iter().any(|s| self.pack.has(&format!("{base}_{s}")))
+    }
+
+    /// Havalanma, uçuş ve iniş klipleri var mı (alandan bağımsız).
+    pub fn has_flight_clips(&self) -> bool {
+        self.has_any_side("takeoff") && self.has_any_side("fly") && self.has_any_side("land")
+    }
+
+    pub fn can_flap(&self) -> bool {
+        self.has_any_side("flap")
+    }
+
+    pub fn can_fire(&self) -> bool {
+        self.has_any_side("breath")
+    }
+
+    pub fn max_alt_px(&self) -> f32 {
+        self.max_alt
+    }
+
+    /// En büyük klibin kare yüksekliği (sprite pikseli).
+    pub fn canvas_h(&self) -> u32 {
+        self.pack.clips.values().map(|c| c.frame_h).max().unwrap_or(0)
+    }
+
+    /// Oturuş klibinin kare yüksekliği (yoksa en büyük klip).
+    pub fn sit_h(&self) -> u32 {
+        self.pack.get("sit_breath").map(|c| c.frame_h).unwrap_or_else(|| self.canvas_h())
+    }
+
+    /// Çizim ölçeğinin dünya ölçeğine oranı (1: aynı). Yürüme hızı buna göre ayarlanır.
+    pub fn set_size_ratio(&mut self, r: f32) {
+        self.size_ratio = r.clamp(0.2, 4.0);
+    }
+
+    pub fn size_ratio(&self) -> f32 {
+        self.size_ratio
+    }
+
+    /// Hareket alanının en büyük yüksekliği (sprite pikseli). 0 ya da çok küçükse karakter uçmaz.
+    pub fn set_max_alt(&mut self, a: f32) {
+        self.max_alt = if a >= MIN_FLIGHT_ALT { a } else { 0.0 };
+    }
+
+    /// Zeminden yükseklik (sprite pikseli); yerdeyse 0.
+    pub fn alt(&self) -> f32 {
+        self.alt
+    }
+
+    pub fn is_airborne(&self) -> bool {
+        self.alt > 0.5
+    }
+
+    /// Fare yaklaşınca kaçsın mı (iş odağı modu).
+    pub fn set_flee(&mut self, on: bool) {
+        self.flee = on;
+    }
+
+    /// Uyku modu: yatıp uyur ve uyanmaz; kapanınca doğal uyanış.
+    pub fn set_force_sleep(&mut self, on: bool) {
+        if self.force_sleep && !on {
+            if let State::Sleeping { left_ms } = &mut self.state {
+                *left_ms = 0;
+            }
+        }
+        self.force_sleep = on;
+    }
+
+    /// Klibi olduğu için uçabilir mi (havalanma, uçuş ve iniş klipleri ile yeterli alan).
+    pub fn can_fly(&self) -> bool {
+        self.max_alt >= MIN_FLIGHT_ALT
+            && ["takeoff", "fly", "land"].iter().all(|b| {
+                self.pack.has(&format!("{b}_right")) || self.pack.has(&format!("{b}_left"))
+            })
+    }
+
+    fn can_fly_side(&self, s: &str) -> bool {
+        self.max_alt >= MIN_FLIGHT_ALT
+            && ["takeoff", "fly", "land"].iter().all(|b| self.pack.has(&format!("{b}_{s}")))
+    }
+
+    /// Yatıp uyuyabilir mi (herhangi bir yönde yatma ve uyku klibi var).
+    fn can_sleep(&self) -> bool {
+        ["left", "right"].iter().any(|s| !self.sleep_styles(s).is_empty() && self.pack.has(&format!("lie_{s}")))
     }
 
     /// Fare oyunlarının sıklığı (kapalı, seyrek, normal, sık).
@@ -578,6 +733,9 @@ impl Cat {
             "yawn" => "yawn",
             "roll" => "roll",
             "sleep" => "sleep",
+            "fly" => "fly",
+            "fire" => "fire",
+            "flap" => "flap",
             "wake" | "pet" => {
                 self.pet();
                 return;
@@ -669,6 +827,31 @@ impl Cat {
         };
         self.x = self.x.clamp(lo, hi);
 
+        // Kaçış (iş odağı modu): imleç yakında ve hareket halindeyse uzaklaş. Havadaki, uyuyan ya da
+        // zaten kaçan karaktere dokunulmaz.
+        self.flee_cd_ms = (self.flee_cd_ms - dt).max(0);
+        if self.flee
+            && self.flee_cd_ms == 0
+            && !self.asleep
+            && !self.force_sleep
+            && !self.is_airborne()
+            && matches!(
+                self.state,
+                State::Sit { .. } | State::Walk { .. } | State::SideIdle { .. } | State::OneShot { .. } | State::Pet { .. }
+            )
+        {
+            if let Some(c) = self.cursor {
+                let dx = c.x - self.x;
+                if self.cursor_active_ms > 0
+                    && dx.abs() < FLEE_DX
+                    && (-WATCH_BELOW..=FLEE_ABOVE).contains(&c.above)
+                {
+                    self.start_flee(dx, lo, hi);
+                    return;
+                }
+            }
+        }
+
         match self.state.clone() {
             State::Sit {
                 idle_left_ms,
@@ -678,6 +861,14 @@ impl Cat {
                 let mut idle = idle_left_ms - dt;
                 let mut blink_in = blink_in_ms - dt;
                 let mut blinking = blinking;
+                if self.force_sleep {
+                    if self.can_sleep() {
+                        idle = 0;
+                        self.forced = Some("sleep");
+                    } else {
+                        idle = idle.max(1000); // uyuyamayan karakter sakin oturur
+                    }
+                }
                 if blinking && self.player.finished() {
                     blinking = false;
                     blink_in = self.rng.range_u32(3000, 8000) as i64;
@@ -686,7 +877,7 @@ impl Cat {
                     blinking = true;
                     self.set_clip("sit_blink");
                 }
-                if idle > 0 && !blinking && (self.mouse_trigger(dt) || self.ball_trigger(dt)) {
+                if idle > 0 && !blinking && !self.force_sleep && (self.mouse_trigger(dt) || self.ball_trigger(dt)) {
                     idle = 0;
                 }
                 if idle <= 0 && !blinking {
@@ -715,7 +906,7 @@ impl Cat {
                         .and_then(|c| c.ground_speed)
                         .unwrap_or(self.params.walk_px_s)
                 };
-                let step = speed * dt as f32 / 1000.0;
+                let step = speed * self.size_ratio * dt as f32 / 1000.0;
                 if let Some(t) = tail_left_ms {
                     // Hedefe varıldı; adım döngüsü bitene kadar aynı yönde yürü.
                     let dir = if self.facing == Facing::Left { -1.0 } else { 1.0 };
@@ -797,7 +988,14 @@ impl Cat {
             }
             State::SideIdle { left_ms } => {
                 let mut left = left_ms - dt;
-                if left > 0 && (self.mouse_trigger(dt) || self.ball_trigger(dt)) {
+                if self.force_sleep {
+                    if self.can_sleep() {
+                        left = 0;
+                        self.forced = Some("sleep");
+                    } else {
+                        left = left.max(1000);
+                    }
+                } else if left > 0 && (self.mouse_trigger(dt) || self.ball_trigger(dt)) {
                     left = 0;
                 }
                 if left <= 0 {
@@ -807,11 +1005,56 @@ impl Cat {
                 }
             }
             State::Sleeping { left_ms } => {
-                let left = left_ms - dt;
+                let mut left = left_ms - dt;
+                if left <= 0 && self.force_sleep {
+                    left = 30_000; // uyku modunda uyanma
+                }
                 if left <= 0 {
                     self.next_step(lo, hi);
                 } else {
                     self.state = State::Sleeping { left_ms: left };
+                }
+            }
+            State::Rise { left_ms, total_ms, to_alt } => {
+                let left = left_ms - dt;
+                let p = 1.0 - (left.max(0) as f32 / total_ms.max(1) as f32);
+                self.alt = to_alt * smooth(p);
+                self.last_moved_ms = self.now_ms;
+                if left <= 0 {
+                    self.alt = to_alt;
+                    self.next_step(lo, hi);
+                } else {
+                    self.state = State::Rise { left_ms: left, total_ms, to_alt };
+                }
+            }
+            State::Fly { target, goal, base_alt, bob_ms } => {
+                let speed = self.params.walk_px_s.max(30.0) * FLY_SPEED_MUL * self.size_ratio;
+                let step = speed * dt as f32 / 1000.0;
+                let dist = target - self.x;
+                let arrived = dist.abs() <= step;
+                self.x = if arrived { target.clamp(lo, hi) } else { (self.x + step * dist.signum()).clamp(lo, hi) };
+                self.last_moved_ms = self.now_ms;
+                let climb = ALT_RISE_PX_S * dt as f32 / 1000.0;
+                let base = if (goal - base_alt).abs() <= climb { goal } else { base_alt + climb * (goal - base_alt).signum() };
+                let bob = bob_ms + dt;
+                let wobble = BOB_PX * (bob as f32 * std::f32::consts::TAU / BOB_PERIOD_MS).sin();
+                self.alt = (base + wobble).clamp(1.0, self.max_alt.max(1.0));
+                if arrived {
+                    self.next_step(lo, hi);
+                } else {
+                    self.state = State::Fly { target, goal, base_alt: base, bob_ms: bob };
+                }
+            }
+            State::Fall { left_ms, total_ms, from_alt } => {
+                let left = left_ms - dt;
+                let p = 1.0 - (left.max(0) as f32 / total_ms.max(1) as f32);
+                self.alt = from_alt * (1.0 - smooth(p));
+                self.last_moved_ms = self.now_ms;
+                if left <= 0 {
+                    self.alt = 0.0;
+                    self.next_step(lo, hi);
+                } else {
+                    self.state = State::Fall { left_ms: left, total_ms, from_alt };
                 }
             }
             State::Pet { left_ms } => {
@@ -828,7 +1071,54 @@ impl Cat {
         }
     }
 
+    /// Fareden uzaklaş: koşar, uçabiliyorsa çoğunlukla uçar.
+    fn start_flee(&mut self, dx: f32, lo: f32, hi: f32) {
+        self.flee_cd_ms = FLEE_CD_MS;
+        let mut dir = if dx > 0.0 {
+            -1.0
+        } else if dx < 0.0 {
+            1.0
+        } else if self.rng.next_f32() < 0.5 {
+            -1.0
+        } else {
+            1.0
+        };
+        let dist = FLEE_DIST.0 + self.rng.next_f32() * (FLEE_DIST.1 - FLEE_DIST.0);
+        let mut t = (self.x + dir * dist).clamp(lo, hi);
+        if (t - self.x).abs() < 50.0 {
+            dir = -dir; // duvara sıkıştı: imlecin öbür yanına koş
+            t = (self.x + dir * dist).clamp(lo, hi);
+        }
+        if (t - self.x).abs() < 20.0 {
+            return;
+        }
+        self.facing = if dir > 0.0 { Facing::Right } else { Facing::Left };
+        let s = side(self.facing);
+        let fly = self.actions.fly && self.can_fly_side(s) && self.rng.next_f32() < 0.6;
+        let run = self.pack.has(&format!("run_{s}"));
+        if !fly && !run && !self.pack.has(&format!("walk_{s}")) {
+            return;
+        }
+        self.queue.clear();
+        self.pose = Pose::Front;
+        self.pending_pet = false;
+        self.mouse_req = None;
+        self.forced = None;
+        self.kick_armed = false;
+        self.drift_px_s = 0.0;
+        if fly {
+            let alt = (self.max_alt * (0.5 + 0.5 * self.rng.next_f32())).max(MIN_FLIGHT_ALT);
+            self.queue.push_back(Step::Takeoff { to_alt: alt });
+            self.queue.push_back(Step::Cruise { target: t, alt });
+            self.queue.push_back(Step::Land);
+        } else {
+            self.queue.push_back(Step::Walk { target: t, run });
+        }
+        self.next_step(lo, hi);
+    }
+
     fn go_sit(&mut self) {
+        self.alt = 0.0;
         self.pose = Pose::Front;
         let idle = self.roll_idle();
         let blink = self.rng.range_u32(3000, 8000) as i64;
@@ -1018,6 +1308,35 @@ impl Cat {
                     self.set_clip_dir(&clip, false);
                     return;
                 }
+                Some(Step::Takeoff { to_alt }) => {
+                    let clip = self.clip_for("takeoff", side(self.facing));
+                    let Some(c) = self.pack.get(&clip) else { continue };
+                    let dur = (c.frame_count * c.frame_ms) as i64;
+                    self.state = State::Rise { left_ms: dur, total_ms: dur, to_alt };
+                    self.set_clip(&clip);
+                    return;
+                }
+                Some(Step::Cruise { target, alt }) => {
+                    self.facing = if target >= self.x { Facing::Right } else { Facing::Left };
+                    let clip = self.clip_for("fly", side(self.facing));
+                    if !self.pack.has(&clip) {
+                        continue;
+                    }
+                    self.state = State::Fly { target, goal: alt, base_alt: self.alt, bob_ms: 0 };
+                    self.set_clip(&clip);
+                    return;
+                }
+                Some(Step::Land) => {
+                    let clip = self.clip_for("land", side(self.facing));
+                    let Some(c) = self.pack.get(&clip) else {
+                        self.alt = 0.0;
+                        continue;
+                    };
+                    let dur = (c.frame_count * c.frame_ms) as i64;
+                    self.state = State::Fall { left_ms: dur, total_ms: dur, from_alt: self.alt };
+                    self.set_clip(&clip);
+                    return;
+                }
                 Some(Step::Walk { target, run }) => {
                     let clip = format!("{}_{}", if run { "run" } else { "walk" }, side(self.facing));
                     if !self.pack.has(&clip) {
@@ -1038,6 +1357,7 @@ impl Cat {
     /// Eylem bitti: yan oturuştaysa ya kısa bekler ya da önden oturuşa döner.
     fn finish_action(&mut self, lo: f32, hi: f32) {
         self.asleep = false;
+        self.alt = 0.0;
         if self.pending_pet {
             if self.pose == Pose::Side && self.pack.has(&self.clip_for("turn", side(self.facing))) {
                 self.return_to_front(lo, hi);
@@ -1119,9 +1439,19 @@ impl Cat {
         }
         let sleep_ok = !self.sleep_styles(s).is_empty()
             && self.pack.has(&format!("lie_{s}"))
-            && self.params.w_sleep > 0.0;
+            && (self.params.w_sleep > 0.0 || self.forced == Some("sleep"));
         if sleep_ok {
             options.push(("sleep", self.params.w_sleep));
+        }
+        // Uçuş, ateş ve kanat çırpma: yalnız bu klipleri olan karakterler (ağırlıkları yürüyüşe oranlı).
+        if self.can_fly_side(s) && hi - lo > 120.0 {
+            options.push(("fly", self.params.w_walk * 0.7));
+        }
+        if self.pack.has(&format!("breath_{s}")) {
+            options.push(("fire", self.params.w_walk * 0.35));
+        }
+        if self.pack.has(&format!("flap_{s}")) {
+            options.push(("flap", self.params.w_walk * 0.5));
         }
         // Pati vurma rastgele seçilmez; yalnız istekle (test menüsü, ileride imleç ilgisi).
         if self.forced == Some("swat") && self.pack.has(&format!("swat_{s}")) {
@@ -1350,6 +1680,59 @@ impl Cat {
                 steps.push(play(lie.clone(), false, false));
                 steps.push(play(self.clip_for("roll", s), false, false));
                 steps.push(play(lie, true, false));
+            }
+            "fly" => {
+                // Bir ya da iki uçuş ayağı, sonra iniş. İniş noktası diğer karakterlerden uzak seçilir.
+                let legs = if self.rng.next_f32() < 0.5 { 2 } else { 1 };
+                let mut pts: Vec<(f32, f32)> = Vec::new();
+                let mut cur = self.x;
+                let mut dir = if side_only {
+                    if self.facing == Facing::Left { -1.0 } else { 1.0 }
+                } else if self.rng.next_f32() < 0.5 {
+                    -1.0
+                } else {
+                    1.0
+                };
+                for i in 0..legs {
+                    let mut t = cur;
+                    for _ in 0..8 {
+                        let dist = 160.0 + self.rng.next_f32() * 300.0;
+                        let cand = (cur + dir * dist).clamp(lo, hi);
+                        if (cand - cur).abs() >= 60.0 && (i + 1 < legs || self.clear_of(cand, MIN_GAP)) {
+                            t = cand;
+                            break;
+                        }
+                        dir = -dir;
+                    }
+                    if (t - cur).abs() < 60.0 {
+                        break;
+                    }
+                    let alt = (self.max_alt * (0.45 + 0.55 * self.rng.next_f32())).max(MIN_FLIGHT_ALT);
+                    pts.push((t, alt));
+                    cur = t;
+                    dir = -dir;
+                }
+                let Some(first) = pts.first().copied() else {
+                    self.return_to_front(lo, hi);
+                    return;
+                };
+                let new_facing = if first.0 >= self.x { Facing::Right } else { Facing::Left };
+                self.facing = new_facing;
+                // Havalanma yüksekliği ilk ayağın yüksekliği; iniş son ayağın konumunda.
+                steps.push(Step::Takeoff { to_alt: first.1 });
+                for (t, a) in pts {
+                    steps.push(Step::Cruise { target: t, alt: a });
+                }
+                steps.push(Step::Land);
+            }
+            "fire" => {
+                steps.push(play(self.clip_for("breath", s), false, false));
+            }
+            "flap" => {
+                let n = self.rng.range_u32(2, 4);
+                for _ in 0..n {
+                    steps.push(play(self.clip_for("flap", s), false, false));
+                }
             }
             "sleep" => {
                 let lie = self.clip_for("lie", s);
