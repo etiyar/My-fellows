@@ -231,3 +231,16 @@ pub fn open_folder(path: &std::path::Path) {
         ShellExecuteW(0, verb.as_ptr(), target.as_ptr(), null(), null(), SW_SHOWNORMAL as i32);
     }
 }
+
+/// Bir web adresini varsayılan tarayıcıda açar. Yalnız https adresleri açılır.
+pub fn open_url(url: &str) {
+    use windows_sys::Win32::UI::Shell::ShellExecuteW;
+    if !url.starts_with("https://") {
+        return;
+    }
+    let verb = wide("open");
+    let target = wide(url);
+    unsafe {
+        ShellExecuteW(0, verb.as_ptr(), target.as_ptr(), null(), null(), SW_SHOWNORMAL as i32);
+    }
+}

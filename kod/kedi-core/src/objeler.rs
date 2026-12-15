@@ -330,6 +330,7 @@ impl World {
     pub fn update(&mut self, dt_ms: u32, min_x: f32, max_x: f32) {
         let dt = dt_ms as i64;
         let sec = dt_ms as f32 / 1000.0;
+        let edit = self.edit;
         for o in self.objs.iter_mut() {
             o.anim_ms += dt;
             if o.fill == 1 {
@@ -338,7 +339,7 @@ impl World {
                     o.fill = 0;
                 }
             }
-            if o.def.role == Role::Butterfly {
+            if o.def.role == Role::Butterfly && !edit {
                 o.retarget_ms -= dt;
                 if o.retarget_ms <= 0 {
                     o.retarget_ms = o.rng.range_u32(2500, 6500) as i64;
@@ -398,6 +399,23 @@ impl World {
         self.objs.iter().find(|o| o.id == id)
     }
 
+    /// Objelerin zeminden en yüksek noktası (ekran pikseli, `scale` dünya ölçeği); pencere yüksekliği için.
+    pub fn top_px(&self, scale: u32) -> i32 {
+        if !self.visible {
+            return 0;
+        }
+        let ws = scale.max(1) as f32;
+        self.objs
+            .iter()
+            .map(|o| {
+                // Kelebek 100'e kadar uçar (+ sallanma): pencere her kare boyut değiştirmesin.
+                let lift = if o.def.role == Role::Butterfly { o.lift.max(110.0) } else { o.lift };
+                (lift * ws + o.def.frame_h as f32 * o.draw_scale(scale)).ceil() as i32
+            })
+            .max()
+            .unwrap_or(0)
+    }
+
     /// Sahnenin değişip değişmediğini anlamak için özet.
     pub fn key(&self) -> u64 {
         use std::hash::{Hash, Hasher};
@@ -417,4 +435,34 @@ impl World {
 /// Yuvarlanabilir topun görünüşü (yumak) ve ölçeği.
 pub fn ball_def() -> Option<&'static ObjDef> {
     catalog().iter().find(|d| d.role == Role::Ball)
+}
+
+/// Yumak topunun ekran resmi.
+pub struct BallImage {
+    /// BGRA, önceden çarpılmış alfa.
+    pub bgra: Vec<u8>,
+    pub w: i32,
+    pub h: i32,
+}
+
+/// Topun resmi: yumak sprite'ı, `scale` dünya ölçeği ve `size_pct` (50 ile 300) ile en yakın komşu büyütülmüş.
+pub fn ball_image(scale: u32, size_pct: u16) -> Option<BallImage> {
+    let d = ball_def()?;
+    let k = scale.max(1) as f32 * d.scale * size_pct.clamp(50, 300) as f32 / 100.0;
+    let w = ((d.frame_w as f32 * k).round() as i32).max(1);
+    let h = ((d.frame_h as f32 * k).round() as i32).max(1);
+    let mut bgra = vec![0u8; (w * h * 4) as usize];
+    for y in 0..h {
+        let sy = (((y as f32 + 0.5) / k) as u32).min(d.frame_h - 1);
+        for x in 0..w {
+            let sx = (((x as f32 + 0.5) / k) as u32).min(d.frame_w - 1);
+            let [r, g, b, a] = d.pixel(0, sx, sy);
+            let o = ((y * w + x) * 4) as usize;
+            bgra[o] = (b as u32 * a as u32 / 255) as u8;
+            bgra[o + 1] = (g as u32 * a as u32 / 255) as u8;
+            bgra[o + 2] = (r as u32 * a as u32 / 255) as u8;
+            bgra[o + 3] = a;
+        }
+    }
+    Some(BallImage { bgra, w, h })
 }

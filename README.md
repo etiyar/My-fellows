@@ -58,7 +58,9 @@ These are the animation clips the engine plays. Each one started as a generated 
 - Any number of pets. Each has its own look, temperament and settings page, and can be switched off or on from the panel. Drop in a new pet folder and it appears.
 - Idle behaviour: walking, sitting, blinking, stretching, yawning, rolling, falling asleep in several poses.
 - Mouse play, all optional: petting, swatting at the cursor, stalking and pouncing.
-- A toy ball you can pick up with the cursor and drop. The nearest cat runs over and bats it.
+- A toy ball (a ball of yarn) you can pick up with the cursor and drop. The nearest cat runs over and bats it. Its size is adjustable.
+- Placeable objects (bed, box, food and water bowls, scratching post, sun patch, butterfly). Cats eat, drink, scratch, nap in the bed or box, sunbathe and watch the butterfly. Move them in edit mode.
+- Once at startup the app asks GitHub for the latest release version and shows a small notice if there is a newer one. Nothing is downloaded or installed, and it can be switched off in Settings.
 - Settings panel and a tray menu. Every behaviour can be switched off or turned down, so it never gets annoying.
 - Test mode that shortens the timers and writes a log, for developers.
 

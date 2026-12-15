@@ -78,6 +78,8 @@ pub struct Actions {
     pub fly: bool,
     pub flap: bool,
     pub fire: bool,
+    /// Masaüstü objeleriyle etkileşim: mama, su, tırmalama, yatak, kutu, güneş lekesi, kelebek.
+    pub objects: bool,
 }
 
 impl Default for Actions {
@@ -92,6 +94,7 @@ impl Default for Actions {
             fly: true,
             flap: true,
             fire: true,
+            objects: true,
         }
     }
 }
@@ -108,6 +111,7 @@ impl Actions {
             "fly" => self.fly,
             "flap" => self.flap,
             "fire" => self.fire,
+            "eat" | "drink" | "scratch" | "bed" | "box" | "sun" | "butterfly" => self.objects,
             _ => true,
         }
     }
@@ -123,6 +127,7 @@ impl Actions {
             "fly" => self.fly = on,
             "flap" => self.flap = on,
             "fire" => self.fire = on,
+            "eat" | "drink" | "scratch" | "bed" | "box" | "sun" | "butterfly" => self.objects = on,
             _ => {}
         }
     }

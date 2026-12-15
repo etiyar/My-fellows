@@ -431,3 +431,141 @@ fn icons_follow_each_pets_own_colours() {
     assert!(has(200, 10, 30));
     assert!(has(0, 0, 250));
 }
+
+// ---- Objeler, mod objeler bayrağı, güncelleme ----
+
+fn first_obj() -> String {
+    kedi_core::objeler::placeable().next().expect("obje yok").id.clone()
+}
+
+#[test]
+fn objects_tab_switches_and_lists_every_placeable_object() {
+    let mut p = panel();
+    p.set_tab(Tab::Objeler);
+    assert_eq!(p.tab(), Tab::Objeler);
+    assert!(find(&mut p, "EditObjects").is_some());
+    assert!(find(&mut p, "BallStep(1)").is_some());
+    for d in kedi_core::objeler::placeable() {
+        assert!(find(&mut p, &format!("ObjEnabled({:?})", d.id)).is_some(), "{} yok", d.id);
+        assert!(find(&mut p, &format!("ObjReset({:?})", d.id)).is_some());
+    }
+    // Sekme çubuğu: tüm sekmeler panel genişliğine sığar.
+    for c in p.controls().into_iter().filter(|c| c.id.starts_with("Tab(")) {
+        assert!(c.x + c.w <= p.size().0, "{} taşıyor", c.label);
+    }
+    // Sekmeye tıklayarak da geçilir.
+    let mut q = panel();
+    click(&mut q, "Tab(Objeler)");
+    assert_eq!(q.tab(), Tab::Objeler);
+}
+
+#[test]
+fn object_events_update_panel_settings() {
+    let mut p = panel();
+    p.set_tab(Tab::Objeler);
+    let id = first_obj();
+    let was = p.settings().objects.iter().find(|o| o.id == id).unwrap().enabled;
+    assert_eq!(click(&mut p, &format!("ObjEnabled({id:?})")), vec![PanelEvent::ObjectEnabled(id.clone(), !was)]);
+    assert_eq!(p.settings().objects.iter().find(|o| o.id == id).unwrap().enabled, !was);
+
+    // Boyut: 100 -> 150 -> 200, geri 150.
+    assert_eq!(click(&mut p, &format!("ObjSizeStep({id:?}, 1)")), vec![PanelEvent::ObjectSize(id.clone(), 150)]);
+    assert_eq!(click(&mut p, &format!("ObjSizeStep({id:?}, 1)")), vec![PanelEvent::ObjectSize(id.clone(), 200)]);
+    assert_eq!(p.settings().objects.iter().find(|o| o.id == id).unwrap().size_pct, 200);
+    assert_eq!(click(&mut p, &format!("ObjSizeStep({id:?}, -1)")), vec![PanelEvent::ObjectSize(id.clone(), 150)]);
+
+    // Saydamlık: 10'ar adım, 20..100.
+    let cur = p.settings().objects.iter().find(|o| o.id == id).unwrap().opacity;
+    assert_eq!(cur, 100);
+    assert!(click(&mut p, &format!("ObjOpacityStep({id:?}, 1)")).is_empty());
+    assert_eq!(click(&mut p, &format!("ObjOpacityStep({id:?}, -1)")), vec![PanelEvent::ObjectOpacity(id.clone(), 90)]);
+    assert_eq!(p.settings().objects.iter().find(|o| o.id == id).unwrap().opacity, 90);
+    for _ in 0..10 {
+        click(&mut p, &format!("ObjOpacityStep({id:?}, -1)"));
+    }
+    assert_eq!(p.settings().objects.iter().find(|o| o.id == id).unwrap().opacity, 20);
+
+    // Top boyutu: 100 -> 150, 100'e dönüş.
+    assert_eq!(click(&mut p, "BallStep(1)"), vec![PanelEvent::BallSize(150)]);
+    assert_eq!(p.settings().ball_size_pct, 150);
+    click(&mut p, "BallStep(-1)");
+    assert_eq!(click(&mut p, "BallStep(-1)"), vec![PanelEvent::BallSize(75)]);
+    assert_eq!(p.settings().ball_size_pct, 75);
+
+    // Objeleri düzenle yalnız olay üretir.
+    assert_eq!(click(&mut p, "EditObjects"), vec![PanelEvent::EditObjects]);
+}
+
+#[test]
+fn object_reset_returns_to_default_position() {
+    let mut s = Settings::default();
+    s.ensure_objects();
+    let id = first_obj();
+    let def = kedi_core::objeler::ObjectSettings::for_def(kedi_core::objeler::def(&id).unwrap());
+    {
+        let o = s.object_mut(&id).unwrap();
+        o.x = 0.77;
+        o.lift = 33.0;
+        o.size_pct = 200;
+    }
+    let mut p = Panel::new(&s, &cats(), false);
+    p.set_tab(Tab::Objeler);
+    assert_eq!(click(&mut p, &format!("ObjReset({id:?})")), vec![PanelEvent::ObjectReset(id.clone())]);
+    let o = p.settings().objects.iter().find(|o| o.id == id).unwrap();
+    assert_eq!((o.x, o.lift), (def.x, def.lift));
+    // Boyut ve açık/kapalı değişmez.
+    assert_eq!(o.size_pct, 200);
+}
+
+#[test]
+fn mode_objects_flag_toggles() {
+    let mut p = panel();
+    p.set_tab(Tab::Modlar);
+    let name = p.settings().modes[0].name.clone();
+    click(&mut p, &format!("ModeEdit({name:?})"));
+    let before = p.settings().mode_named(&name).objects;
+    assert_ne!(before, Some(false), "ilk mod objeleri göstermeli");
+    let ev = click(&mut p, "ModeObjects");
+    match ev.as_slice() {
+        [PanelEvent::ModeSet(m)] => {
+            assert_eq!(m.name, name);
+            assert_eq!(m.objects, Some(false));
+        }
+        e => panic!("beklenmeyen olay: {e:?}"),
+    }
+    assert_eq!(p.settings().mode_named(&name).objects, Some(false));
+    let ev = click(&mut p, "ModeObjects");
+    assert!(matches!(ev.as_slice(), [PanelEvent::ModeSet(m)] if m.objects == Some(true)));
+    assert_eq!(p.settings().mode_named(&name).objects, Some(true));
+}
+
+#[test]
+fn update_check_toggle_now_and_status() {
+    let mut p = panel();
+    p.set_tab(Tab::Genel);
+    assert!(p.settings().update_check);
+    assert_eq!(click(&mut p, "UpdateCheck"), vec![PanelEvent::UpdateCheck(false)]);
+    assert!(!p.settings().update_check);
+    assert_eq!(click(&mut p, "UpdateCheck"), vec![PanelEvent::UpdateCheck(true)]);
+    assert_eq!(click(&mut p, "UpdateNow"), vec![PanelEvent::UpdateNow]);
+    assert!(p.labels().iter().any(|l| l.contains("denetlenmedi")));
+    p.set_update_status("Yeni sürüm var: v0.3.1");
+    assert!(p.labels().iter().any(|l| l == "Yeni sürüm var: v0.3.1"));
+    p.set_update_status("Denetlenemedi");
+    assert!(p.labels().iter().any(|l| l == "Denetlenemedi"));
+    assert!(!p.labels().iter().any(|l| l.contains("v0.3.1")));
+}
+
+#[test]
+fn new_labels_use_only_glyphs_in_font() {
+    for t in [Tab::Objeler, Tab::Modlar, Tab::Genel] {
+        let mut p = panel();
+        p.set_tab(t);
+        p.set_update_status("Güncel (0.3.0)");
+        for l in p.labels() {
+            for ch in l.chars() {
+                assert!(ch == ' ' || ch == '?' || glyph(ch) != glyph('?'), "{ch:?} fontta yok: {l}");
+            }
+        }
+    }
+}
