@@ -6,8 +6,8 @@ use kedi_core::temperament::{Params, Temperament};
 fn defaults_keep_current_characters() {
     let mut s = Settings::default();
     let pets = [
-        PetInfo { key: "hanim".into(), name: "Hanım".into(), profile: Profile::SakinNazli, icon: IconStyle::default() },
-        PetInfo { key: "refik".into(), name: "Refik".into(), profile: Profile::EnerjikDeli, icon: IconStyle::default() },
+        PetInfo { key: "hanim".into(), name: "Hanım".into(), profile: Profile::SakinNazli, icon: IconStyle::default(), default_size: None },
+        PetInfo { key: "refik".into(), name: "Refik".into(), profile: Profile::EnerjikDeli, icon: IconStyle::default(), default_size: None },
     ];
     s.ensure_pets(&pets);
     assert_eq!(s.scale, 3);

@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 /// Ayar dosyası sürümü (ileride göç gerekirse).
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 
 /// Hazır karakter profilleri. `Ozel`: kedinin kendi `temperament` değerleri kullanılır.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -74,6 +74,10 @@ pub struct Actions {
     pub yawn: bool,
     pub roll: bool,
     pub sleep: bool,
+    /// Uçuş (havalanma, uçma, iniş), kanat çırpma ve ateş: yalnız bu klipleri olan karakterler.
+    pub fly: bool,
+    pub flap: bool,
+    pub fire: bool,
 }
 
 impl Default for Actions {
@@ -85,6 +89,9 @@ impl Default for Actions {
             yawn: true,
             roll: true,
             sleep: true,
+            fly: true,
+            flap: true,
+            fire: true,
         }
     }
 }
@@ -98,6 +105,9 @@ impl Actions {
             "yawn" => self.yawn,
             "roll" => self.roll,
             "sleep" => self.sleep,
+            "fly" => self.fly,
+            "flap" => self.flap,
+            "fire" => self.fire,
             _ => true,
         }
     }
@@ -110,9 +120,52 @@ impl Actions {
             "yawn" => self.yawn = on,
             "roll" => self.roll = on,
             "sleep" => self.sleep = on,
+            "fly" => self.fly = on,
+            "flap" => self.flap = on,
+            "fire" => self.fire = on,
             _ => {}
         }
     }
+}
+
+/// Uçabilen karakterin hareket alanı (yükseklik sınırı).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FlightArea {
+    /// Hiç uçmaz.
+    Ground,
+    /// Zeminden en çok iki boy.
+    #[default]
+    Low,
+    /// Çalışma alanının yarı yüksekliği.
+    Half,
+    /// Çalışma alanının tamamı.
+    Full,
+}
+
+impl FlightArea {
+    pub const ALL: [FlightArea; 4] = [FlightArea::Ground, FlightArea::Low, FlightArea::Half, FlightArea::Full];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            FlightArea::Ground => "Yerde",
+            FlightArea::Low => "Alçak",
+            FlightArea::Half => "Yarım ekran",
+            FlightArea::Full => "Tüm ekran",
+        }
+    }
+}
+
+/// Seçilebilir karakter boyutları (onda bir birim: 15 = 1,5x). Tam sayı katlar piksel sanatını net tutar.
+pub const SIZE_STEPS: [u8; 7] = [10, 15, 20, 30, 40, 50, 60];
+
+/// `tenths` değerine en yakın geçerli boyut.
+pub fn snap_size(tenths: u32) -> u8 {
+    SIZE_STEPS
+        .iter()
+        .copied()
+        .min_by_key(|s| (*s as i32 - tenths as i32).abs())
+        .unwrap_or(30)
 }
 
 /// Bir kedinin ayarları.
@@ -127,6 +180,10 @@ pub struct CatSettings {
     pub enabled: bool,
     /// Ileride: giyilen aksesuarlar.
     pub accessories: Vec<String>,
+    /// Çizim boyutu, onda bir birim (30 = 3x, 15 = 1,5x). Yoksa genel ölçek kullanılır.
+    pub size: Option<u8>,
+    /// Uçabilen karakterlerin hareket alanı.
+    pub area: FlightArea,
 }
 
 impl Default for CatSettings {
@@ -144,6 +201,8 @@ impl CatSettings {
             actions: Actions::default(),
             enabled: true,
             accessories: Vec::new(),
+            size: None,
+            area: FlightArea::default(),
         }
     }
 
@@ -186,6 +245,16 @@ pub struct Settings {
     pub cats: BTreeMap<String, CatSettings>,
     /// Ileride: bakım ve aksesuar envanteri.
     pub inventory: Vec<String>,
+    /// Genel opaklık, yüzde (20 ile 100).
+    pub opacity: u8,
+    /// Zemin çizgisinin kayması, ekran pikseli (eksi: yukarı).
+    pub ground_offset: i32,
+    /// Adlandırılmış ayar paketleri. Boşsa hazır modlar kullanılır.
+    pub modes: Vec<crate::modlar::Mode>,
+    /// Saate ya da öndeki uygulamaya göre mod seçen kurallar (ilk eşleşen kazanır).
+    pub rules: Vec<crate::modlar::Rule>,
+    /// Elle seçilen mod (tepsiden ya da panelden). Yoksa kurallar ve "Normal" geçerli.
+    pub mode: Option<String>,
 }
 
 impl Default for Settings {
@@ -197,6 +266,11 @@ impl Default for Settings {
             ball_play: Frequency::Off,
             cats: BTreeMap::new(),
             inventory: Vec::new(),
+            opacity: 100,
+            ground_offset: 0,
+            modes: crate::modlar::Mode::defaults(),
+            rules: Vec::new(),
+            mode: None,
         }
     }
 }
@@ -220,16 +294,41 @@ impl Settings {
     /// Ayar dosyasında olmayan hayvanları kendi başlangıç profilleriyle ekler; var olanlara dokunmaz.
     pub fn ensure_pets(&mut self, pets: &[crate::pet::PetInfo]) {
         for p in pets {
-            self.cats
+            let c = self
+                .cats
                 .entry(p.key.clone())
                 .or_insert_with(|| CatSettings::for_profile(p.profile));
+            if c.size.is_none() {
+                c.size = Some(p.default_size.unwrap_or((self.scale * 10) as u8));
+            }
         }
     }
 
-    /// Geçersiz değerleri düzeltir.
+    /// Geçersiz değerleri düzeltir ve eski sürümden göç ettirir.
     pub fn sanitize(&mut self) {
         if !(2..=4).contains(&self.scale) {
             self.scale = 3;
+        }
+        if self.version < 2 {
+            // Sürüm 1: tek genel ölçek vardı. Her karaktere o ölçek kendi boyutu olarak verilir,
+            // böylece görünüm değişmez.
+            let tenths = (self.scale * 10) as u8;
+            for c in self.cats.values_mut() {
+                c.size.get_or_insert(tenths);
+            }
+        }
+        for c in self.cats.values_mut() {
+            if let Some(sz) = c.size {
+                c.size = Some(snap_size(sz as u32));
+            }
+        }
+        self.opacity = self.opacity.clamp(20, 100);
+        self.ground_offset = self.ground_offset.clamp(-60, 60);
+        crate::modlar::Mode::ensure_defaults(&mut self.modes);
+        if let Some(m) = &self.mode {
+            if !self.modes.iter().any(|x| &x.name == m) {
+                self.mode = None;
+            }
         }
         self.version = VERSION;
     }

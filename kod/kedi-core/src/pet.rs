@@ -44,6 +44,8 @@ pub struct PetInfo {
     /// Başlangıç karakter profili (kullanıcı sonradan değiştirebilir).
     pub profile: Profile,
     pub icon: IconStyle,
+    /// `kedi.json` içindeki önerilen boyut (onda bir birim, ör. 40 = 4x). Yoksa genel ölçek.
+    pub default_size: Option<u8>,
 }
 
 #[derive(Deserialize, Default)]
@@ -58,6 +60,7 @@ struct RawPet {
     name: Option<String>,
     profile: Option<String>,
     icon: Option<RawIcon>,
+    size: Option<u32>,
 }
 
 fn rgb(v: &Option<Vec<i64>>) -> Option<Rgb> {
@@ -95,6 +98,7 @@ impl PetInfo {
             .name
             .filter(|n| !n.trim().is_empty())
             .unwrap_or_else(|| default_name(key));
+        let raw_size = raw.size;
         let mut icon = IconStyle::default();
         if let Some(i) = raw.icon {
             if let Some(c) = rgb(&i.body) {
@@ -120,6 +124,7 @@ impl PetInfo {
             name,
             profile,
             icon,
+            default_size: raw_size.map(crate::settings::snap_size),
         }
     }
 
