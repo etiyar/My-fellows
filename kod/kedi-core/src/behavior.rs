@@ -434,6 +434,20 @@ impl Cat {
         self.active
     }
 
+    pub fn max_alt_px(&self) -> f32 {
+        self.max_alt
+    }
+
+    /// En büyük klibin kare yüksekliği (sprite pikseli).
+    pub fn canvas_h(&self) -> u32 {
+        self.pack.clips.values().map(|c| c.frame_h).max().unwrap_or(0)
+    }
+
+    /// Oturuş klibinin kare yüksekliği (yoksa en büyük klip).
+    pub fn sit_h(&self) -> u32 {
+        self.pack.get("sit_breath").map(|c| c.frame_h).unwrap_or_else(|| self.canvas_h())
+    }
+
     /// Çizim ölçeğinin dünya ölçeğine oranı (1: aynı). Yürüme hızı buna göre ayarlanır.
     pub fn set_size_ratio(&mut self, r: f32) {
         self.size_ratio = r.clamp(0.2, 4.0);
