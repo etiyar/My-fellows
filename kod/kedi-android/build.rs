@@ -1,0 +1,58 @@
+use std::fs;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+
+/// Exe'ye gömülen karakterler. Yalnız bunlar paketlenir: depoda ya da yerelde başka karakter
+/// (ör. yalnız kendi bilgisayarında duran bir karakter) olsa bile exe'ye girmez.
+const GOMULU: &[&str] = &["hanim", "refik"];
+
+fn temel_dosyalar(dir: &Path, rel: &str, out: &mut Vec<(String, PathBuf)>) {
+    // Yalnız kedi.json, runtime.json ve sheets/*.png. Fotoğraf, taslak, not gibi hiçbir şey girmez.
+    for ad in ["kedi.json", "paketler/temel/runtime.json"] {
+        let p = dir.join(ad);
+        if p.is_file() {
+            out.push((format!("{rel}/{ad}"), p));
+        }
+    }
+    let sheets = dir.join("paketler/temel/sheets");
+    let mut pngler: Vec<_> = fs::read_dir(&sheets)
+        .unwrap_or_else(|e| panic!("{} okunamadı: {e}", sheets.display()))
+        .filter_map(|e| e.ok())
+        .map(|e| e.path())
+        .filter(|p| p.extension().and_then(|x| x.to_str()) == Some("png"))
+        .collect();
+    pngler.sort();
+    for p in pngler {
+        let ad = p.file_name().unwrap().to_string_lossy().to_string();
+        out.push((format!("{rel}/paketler/temel/sheets/{ad}"), p));
+    }
+}
+
+fn gomulu_zip_uret() {
+    let kediler = Path::new("../../kediler");
+    println!("cargo:rerun-if-changed=../../kediler");
+    let mut dosyalar = Vec::new();
+    for k in GOMULU {
+        let dir = kediler.join(k);
+        if !dir.join("paketler/temel/runtime.json").is_file() {
+            panic!("gömülecek karakter bulunamadı: {} (depodaki kediler/{k} klasörü eksik)", dir.display());
+        }
+        temel_dosyalar(&dir, k, &mut dosyalar);
+    }
+    let out = PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("varsayilan_karakterler.zip");
+    let f = fs::File::create(&out).unwrap();
+    let mut z = zip::ZipWriter::new(f);
+    // Sabit zaman damgası: aynı girdiden aynı zip çıkar.
+    let opt = zip::write::SimpleFileOptions::default()
+        .compression_method(zip::CompressionMethod::Deflated)
+        .last_modified_time(zip::DateTime::default());
+    for (ad, yol) in &dosyalar {
+        z.start_file(ad.as_str(), opt).unwrap();
+        z.write_all(&fs::read(yol).unwrap()).unwrap();
+    }
+    z.finish().unwrap();
+}
+
+fn main() {
+    gomulu_zip_uret();
+}

@@ -1,0 +1,41 @@
+package com.etiyar.kedimasaustu
+
+import java.nio.ByteBuffer
+
+/**
+ * Rust motoruna (libkedi_android.so) JNI koprusu.
+ * Imzalar Rust tarafiyla bire bir eslesir, degistirme.
+ */
+object Native {
+    init {
+        System.loadLibrary("kedi_android")
+    }
+
+    /** 0 = hata. Ayrinti icin [lastError]. */
+    external fun create(
+        filesDir: String,
+        screenW: Int,
+        screenH: Int,
+        scale: Int,
+        bottomMarginPx: Int,
+        objects: Boolean,
+    ): Long
+
+    /** Serit yuksekligi (px). Serit genisligi = screenW. */
+    external fun stripHeight(h: Long): Int
+
+    external fun step(h: Long, dtMs: Int)
+
+    /**
+     * Direct ByteBuffer, boyut screenW * stripHeight * 4, RGBA onceden carpilmis alfa.
+     * Sahne degismediyse false doner (yeniden cizme).
+     */
+    external fun render(h: Long, out: ByteBuffer): Boolean
+
+    /** Ekran pikseli, sol ust orijin. */
+    external fun touch(h: Long, x: Float, y: Float)
+
+    external fun lastError(): String
+
+    external fun destroy(h: Long)
+}

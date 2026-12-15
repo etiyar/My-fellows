@@ -174,3 +174,12 @@ Her hayvanın ayar panelinde "Masaüstünde" şalteri var (`CatSettings.enabled`
 - Kediler: ye, iç (kap boşalır, 6 dk sonra dolar), tırmala, yatakta ya da güneşte uyu, kutuya gir, kelebeği izle ya da avla. `Actions.objects` kapalıysa kendiliğinden seçilmez. İş odağı ve Sessiz modlarında objeler gizlenir (`Mode.objects`).
 - Sürüm denetimi: açılıştan ~20 sn sonra arka planda GitHub'ın son yayın sayfasına bir istek (yalnız sürüm numarası sorulur, kimlik bilgisi gönderilmez). Yeni sürüm varsa kendi çizdiğimiz balon ve tepsi öğesi çıkar, tıklanınca yayın sayfası açılır. Her sürüm için bir kez bildirilir (`update_notified`). Otomatik kurulum yok. Ayar: Genel sekmesi.
 - Top artık yumak sprite'ı; boyutu `ball_size_pct` (kedi boyutundan bağımsız).
+
+## 16 Aralık 2026: telefon canlı duvar kağıdı (Android, v0.1)
+
+- Hedef: Xiaomi 17 Ultra (arm64), crDroid. Biçim canlı duvar kağıdı (WallpaperService); ekran üstü overlay sonraya. Kapsam: Hanım ve Refik, yatak/mama/su objeleri, yumak yok.
+- `kod/kedi-android`: Rust cdylib. `Engine` (testli, başsız) kediler ve objeleri yalnız ekranın altındaki bir şeritte simüle edip çizer (tam ekran değil, pil ve bellek için). JNI köprüsü `jni.rs`: create, stripHeight, step, render (direct ByteBuffer, RGBA, değişmediyse false), touch, lastError, destroy. Karakterler APK içine gömülür, ilk açılışta uygulama klasörüne açılır (`kedi_core::gomulu::seed`).
+- `kod/android`: Gradle + Kotlin. Servis 12 kare/sn çizer, ekran görünmüyorken durur, yalnız şerit bölgesini yeniler (`lockCanvas(dirty)`). Dokunma `onTouchEvent` ve `android.wallpaper.tap` ile gelir (launcher boş alana dokununca iletirse). Kediye dokunmak okşar, boşluğa dokunmak kedileri oraya bakar ve oynar yapar. Ayar ekranı: arka plan rengi ve görseli, boyut, alt boşluk, objeler.
+- Derleme yalnız CI'da (`.github/workflows/android.yml`: cargo-ndk, Gradle 8.10.2, AGP 8.7.3, Kotlin 2.0.21). APK artifact olarak iner. İmza: depodaki hobi anahtarı (`kedi-imza.jks`), güvenlik değil, güncelleme üstüne yüklensin diye.
+- Sürüm denetimi (`ureq`) Android'de derlenmez (`cfg(not(target_os = "android"))`), ring derlemesi riski olmasın diye.
+- Bilinmeyen: launcher'ın dokunma iletmesi, crDroid'de pil davranışı, gerçek cihazda görünüm. Hiçbiri cihazda denenmedi.

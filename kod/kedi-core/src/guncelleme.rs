@@ -82,7 +82,14 @@ pub fn daha_yeni(mevcut: &str, etiket: &str) -> bool {
     b > a
 }
 
+/// Android'de sürüm denetimi yoktur.
+#[cfg(target_os = "android")]
+pub fn indir_json(_kullanici_ajani: &str, _zaman_asimi_sn: u64) -> Result<String, String> {
+    Err("Bu platformda sürüm denetimi yok".to_string())
+}
+
 /// Son sürüm JSON'unu indirir (en çok 256 KiB okur).
+#[cfg(not(target_os = "android"))]
 pub fn indir_json(kullanici_ajani: &str, zaman_asimi_sn: u64) -> Result<String, String> {
     let ajan = ureq::AgentBuilder::new()
         .timeout(Duration::from_secs(zaman_asimi_sn.max(1)))
