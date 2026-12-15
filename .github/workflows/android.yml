@@ -48,14 +48,15 @@ jobs:
         working-directory: kod
         run: |
           ANDROID_NDK_HOME=$ANDROID_NDK_LATEST_HOME cargo ndk -t arm64-v8a --platform 26 \
-            -o ../android/app/src/main/jniLibs build --release -p kedi-android
+            -o android/app/src/main/jniLibs build --release -p kedi-android
 
       - name: APK derle
         working-directory: kod/android
         run: gradle --no-daemon assembleRelease
 
-      - name: APK boyutu
+      - name: APK boyutu ve yerel kutuphane denetimi
         run: |
+          unzip -l kod/android/app/build/outputs/apk/release/*.apk | grep -q 'lib/arm64-v8a/libkedi_android.so' || { echo "APK'da libkedi_android.so yok"; exit 1; }
           ls -l kod/android/app/build/outputs/apk/release/*.apk
           du -h kod/android/app/build/outputs/apk/release/*.apk
 
