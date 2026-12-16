@@ -121,6 +121,22 @@ pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_touch(_env: JNIEnv, _
 }
 
 #[no_mangle]
+pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_setEnvironment(
+    _env: JNIEnv,
+    _this: JObject,
+    h: jlong,
+    hour: jint,
+    battery: jint,
+    charging: jboolean,
+) {
+    if let Some(e) = motor(h) {
+        if let Err(p) = catch_unwind(AssertUnwindSafe(|| e.set_environment(hour, battery, charging != 0))) {
+            hata_yaz(panik_metni(p));
+        }
+    }
+}
+
+#[no_mangle]
 pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_lastError(env: JNIEnv, _this: JObject) -> jstring {
     let s = SON_HATA.lock().unwrap_or_else(|e| e.into_inner()).clone();
     match env.new_string(s) {

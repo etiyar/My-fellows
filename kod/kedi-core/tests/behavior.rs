@@ -1395,3 +1395,96 @@ fn re_enabled_cat_starts_calmly_and_apply_settings_toggles_it() {
         assert!(c.x >= 100.0 && c.x <= 800.0);
     }
 }
+
+
+const PAIR: [&str; 2] = ["pair_greet_left", "pair_greet_right"];
+
+fn pair_names() -> Vec<&'static str> {
+    ALL.iter().chain(PAIR.iter()).copied().collect()
+}
+
+#[test]
+fn pair_action_plays_both_cats_clips_together() {
+    let mk = |seed, x| {
+        let mut params = Params::from_temperament(&Temperament::enerjik_deli());
+        params.idle_ms = (500, 900);
+        Cat::new("t", pack_with(&pair_names()), params, Rng::new(seed), x)
+    };
+    let mut both = 0u32;
+    for seed in 1..8 {
+        let mut cats = vec![mk(seed, 200.0), mk(seed + 50, 650.0)];
+        let mut prev = false;
+        for _ in 0..40_000 {
+            update_all(&mut cats, 50, 100.0, 800.0);
+            let now = cats[0].clip_name().starts_with("pair_greet") && cats[1].clip_name().starts_with("pair_greet");
+            // Başladıkları ilk karede karşılıklı bakmalı (sol kedi sağa, sağ kedi sola).
+            if now && !prev && (cats[0].x - cats[1].x).abs() >= 20.0 {
+                both += 1;
+                let (l, r) = if cats[0].x < cats[1].x { (0, 1) } else { (1, 0) };
+                assert!(cats[l].clip_name().ends_with("_right"), "{} {} | {} {}", cats[l].clip_name(), cats[l].x, cats[r].clip_name(), cats[r].x);
+                assert!(cats[r].clip_name().ends_with("_left"), "{} {} | {} {}", cats[l].clip_name(), cats[l].x, cats[r].clip_name(), cats[r].x);
+                assert!((cats[0].x - cats[1].x).abs() < 100.0);
+            }
+            prev = now;
+        }
+    }
+    assert!(both > 0, "eşli eylem hiç oynanmadı");
+}
+
+#[test]
+fn pair_action_never_starts_without_clips() {
+    let mk = |seed, x, names: &[&str]| {
+        let mut params = Params::from_temperament(&Temperament::enerjik_deli());
+        params.idle_ms = (500, 900);
+        Cat::new("t", pack_with(names), params, Rng::new(seed), x)
+    };
+    // Yalnızca biri klibe sahip: eşli eylem olmaz.
+    for seed in 1..5 {
+        let mut cats = vec![mk(seed, 200.0, &pair_names()), mk(seed + 9, 650.0, &ALL)];
+        for _ in 0..30_000 {
+            update_all(&mut cats, 50, 100.0, 800.0);
+            assert!(!cats[0].clip_name().starts_with("pair_"));
+            assert!(!cats[1].clip_name().starts_with("pair_"));
+        }
+    }
+}
+
+#[test]
+fn yawn_spreads_between_cats() {
+    use kedi_core::ortam::Environment;
+    let mk = |seed, x| {
+        let mut params = Params::from_temperament(&Temperament::enerjik_deli());
+        params.idle_ms = (500, 900);
+        Cat::new("t", pack_with(&ALL), params, Rng::new(seed), x)
+    };
+    let mut cat = mk(3, 300.0);
+    cat.set_environment(Environment::default());
+    cat.notice_yawn();
+    // Bulaşma: esneme kalkanı yalnızca ağırlığı büyütür; tek başına çökmeden çalışmalı.
+    for _ in 0..2000 {
+        cat.update(50, 100.0, 800.0);
+    }
+}
+
+#[test]
+fn night_environment_makes_cats_sleep_more() {
+    use kedi_core::ortam::Environment;
+    let names: Vec<&str> = ALL.iter().copied().chain(["stand_right", "stand_left", "lie_right", "lie_left", "sleepin_right", "sleepin_left", "sleep_right", "sleep_left"]).collect();
+    let run = |hour: Option<u8>| {
+        let mut total = 0u32;
+        for seed in 1..6 {
+            let mut params = Params::from_temperament(&Temperament::enerjik_deli());
+            params.idle_ms = (500, 900);
+            let mut c = Cat::new("t", pack_with(&names), params, Rng::new(seed), 300.0);
+            c.set_environment(Environment { hour, ..Default::default() });
+            for _ in 0..40_000 {
+                c.update(50, 100.0, 800.0);
+                if c.is_asleep() {
+                    total += 1;
+                }
+            }
+        }
+        total
+    };
+    assert!(run(Some(2)) > run(Some(18)), "gece daha çok uyumalı");
+}

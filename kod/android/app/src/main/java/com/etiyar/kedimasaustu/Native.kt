@@ -38,6 +38,9 @@ object Native {
     /** Ekran pikseli, sol ust orijin. */
     external fun touch(h: Long, x: Float, y: Float)
 
+    /** Yerel saat (0..23) ve pil yuzdesi; bilinmiyorsa -1. Kediler davranisini buna gore kaydirir. */
+    external fun setEnvironment(h: Long, hour: Int, battery: Int, charging: Boolean)
+
     external fun lastError(): String
 
     external fun destroy(h: Long)

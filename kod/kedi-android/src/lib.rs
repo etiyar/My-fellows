@@ -241,6 +241,18 @@ impl Engine {
         self.touch_ms = DOKUNMA_MS;
     }
 
+    /// Kabuk saat ve pil bilgisini bildirir. Negatif değer: bilinmiyor.
+    pub fn set_environment(&mut self, hour: i32, battery_pct: i32, charging: bool) {
+        let env = kedi_core::ortam::Environment {
+            hour: u8::try_from(hour).ok().filter(|h| *h < 24),
+            battery_pct: u8::try_from(battery_pct).ok().filter(|p| *p <= 100),
+            charging,
+        };
+        for c in self.cats.iter_mut() {
+            c.set_environment(env);
+        }
+    }
+
     /// Hata ayıklama: kedilerin o anki klipleri.
     pub fn durum(&self) -> String {
         self.cats.iter().map(|c| format!("{}:{}@{:.0}", c.name, c.clip_name(), c.x)).collect::<Vec<_>>().join(" ")
