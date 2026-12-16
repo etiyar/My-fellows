@@ -202,3 +202,8 @@ Her hayvanın ayar panelinde "Masaüstünde" şalteri var (`CatSettings.enabled`
 - Ortam girdisi (`ortam.rs`): saat dilimine göre ağırlık çarpanları (gece uyku, akşam oyun, öğle güneş, şafak esneme ve mama), pil %20 ve altında şarjda değilken yorgun davranış, şarj takılınca 20 sn mama ve su iştahı. Kabuk 30 sn'de bir bildirir; Android saat ve pili izinsiz yapışkan yayından okur. Windows kabuğu v0.4.0'da aynı girdiyi verebilir.
 - Bulaşıcı esneme: komşu esneyince 9 sn esneme ağırlığı 3,5 kat.
 - Telefon ve masaüstü aynı çekirdeği paylaşır; masaüstü bu davranışları v0.4.0'da alır.
+
+## Android 0.2.1: burun burna selam
+
+- İlk eşli klip: `pair_greet_right` ve `pair_greet_left` (8 kare, 96x96, oturuş yan görünüm). Her iki kedinin paketinde de var. Gemini'den iki sayfa geldi (Hanım solda / Refik solda), kedi başına bölündü. İki sayfadaki kedi boyutları ve aralıkları farklı çıktığı için her klip, kedilerin oyun pikseli cinsinden gerçek aralığı (yaklaşık 55) motorun sabit eşli aralığına (50) oturacak biçimde kanvas içinde yatay kaydırıldı.
+- `paketle.py` her kedi paketini sıfırdan kurar ve yemek, su, tırmalama kliplerini siler (kaynakları `uretim/onayli` içinde yok). Bu yüzden selam klipleri paketlere elle (yalnız ekleme) yazıldı. `paketle.py` yine de bilgi için `pair_greet_*` kayıtlarını içerir. Aracı çalıştırmadan önce yemek, su, tırmalama sayfalarını `uretim/onayli` içine almak gerekir.
