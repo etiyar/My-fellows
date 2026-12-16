@@ -195,3 +195,10 @@ Her hayvanın ayar panelinde "Masaüstünde" şalteri var (`CatSettings.enabled`
 - Çekirdekte `render_scene_with(.., shadow_pct)`: kedi ve objelerin (yatak, kutu, direk, mama, su) altına yumuşak elips gölge. `render_scene` eskisi gibi gölgesiz kalır, masaüstü bu sürümde değişmedi.
 - Telefonda varsayılan gölge yüzde 35, ayar ekranında anahtar var. Kutu ve direk telefonda yüzde 80 boyutla başlar.
 - Masaüstüne gölge, ayar paneline seçenek eklendiğinde (v0.4.0 planı) girer.
+
+## Android 0.2.0: eşli eylem, saat ve pil, bulaşıcı esneme
+
+- Eşli eylem altyapısı çekirdekte (`PAIR_ACTIONS`: `pair_greet`, `pair_groom`, `pair_play`). Klip adı `<ad>_left` ve `<ad>_right`. İki kedinin paketinde de klip varsa seçilir; klip yoksa hiç çıkmaz. Başlatan kedi komşunun yanına yürür, kendi klibini oynar, `update_all` aynı anda komşuya karşılık klibini oynatır (karşılıklı bakış). Sanat (Gemini klipleri) gelince kod değişmeden çalışır.
+- Ortam girdisi (`ortam.rs`): saat dilimine göre ağırlık çarpanları (gece uyku, akşam oyun, öğle güneş, şafak esneme ve mama), pil %20 ve altında şarjda değilken yorgun davranış, şarj takılınca 20 sn mama ve su iştahı. Kabuk 30 sn'de bir bildirir; Android saat ve pili izinsiz yapışkan yayından okur. Windows kabuğu v0.4.0'da aynı girdiyi verebilir.
+- Bulaşıcı esneme: komşu esneyince 9 sn esneme ağırlığı 3,5 kat.
+- Telefon ve masaüstü aynı çekirdeği paylaşır; masaüstü bu davranışları v0.4.0'da alır.

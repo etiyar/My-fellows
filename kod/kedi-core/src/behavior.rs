@@ -3,6 +3,7 @@ use crate::ball::BallInfo;
 use crate::objeler::{ObjEvent, ObjInfo, Role};
 use crate::pack::{Clip, Facing, Pack};
 use crate::rng::Rng;
+use crate::ortam::Environment;
 use crate::settings::{Actions, CatSettings, Frequency};
 use crate::temperament::Params;
 use std::collections::VecDeque;
@@ -119,6 +120,10 @@ enum Step {
         clip: String,
         ms: i64,
     },
+    /// Eşli eylem: yanındaki komşu uygunsa kendi klibini oynat ve partnerin klibini başlat.
+    Pair {
+        base: &'static str,
+    },
     /// Havalanma klibini oynat, yüksekliği `to_alt`'a çıkar.
     Takeoff {
         to_alt: f32,
@@ -180,6 +185,10 @@ const BUDDY_GAP: f32 = 50.0;
 const BUDDY_RANGE: f32 = 420.0;
 /// Uyuyan komşunun yanında yatarken mesafe (yatan klipler daha geniş).
 const BUDDY_SLEEP_GAP: f32 = 80.0;
+/// Eşli eylemlerde iki kedi arasındaki mesafe (oyun pikseli). Ortak çizimler bu aralığa göre kesilir.
+pub const PAIR_GAP: f32 = 46.0;
+/// Eşli eylemler: (ad, ağırlık çarpanı). Klip adı `<ad>_left` ve `<ad>_right`; ikisi de olmalı.
+pub const PAIR_ACTIONS: [(&str, f32); 3] = [("pair_greet", 1.0), ("pair_groom", 0.8), ("pair_play", 0.7)];
 const BUDDY_SIT_MS: (u32, u32) = (5000, 11000);
 /// Kutuda oturma süresi (ms).
 const BOX_SIT_MS: (u32, u32) = (8000, 20000);
@@ -235,6 +244,15 @@ pub struct Cat {
     neighbors: Vec<f32>,
     /// Diğer kedilerin (x, uyuyor mu) bilgisi: ziyaret ve yanında yatma için.
     buddies: Vec<(f32, bool)>,
+    /// Komşuların eşli eylem yetenekleri (`PAIR_ACTIONS` sırasıyla bit maskesi), `buddies` ile aynı sırada.
+    buddy_masks: Vec<u8>,
+    /// Ortam girdisi (saat, pil) ve şarj takılınca kısa süreli mama iştahı.
+    env: Environment,
+    treat_ms: i64,
+    /// Komşu esnedi: bir süre esneme ağırlığı yüksek (bulaşıcı esneme).
+    yawn_echo_ms: i64,
+    /// Eşli eylemde kendi klibi başladı: partnerin klibini başlatması için `update_all`'a işaret.
+    pair_out: Option<&'static str>,
     last_action: &'static str,
     /// Uyku eylemi sürüyor (yatma, uyku, kalkma).
     asleep: bool,
@@ -336,6 +354,11 @@ impl Cat {
             queue: VecDeque::new(),
             neighbors: Vec::new(),
             buddies: Vec::new(),
+            buddy_masks: Vec::new(),
+            env: Environment::default(),
+            treat_ms: 0,
+            yawn_echo_ms: 0,
+            pair_out: None,
             last_action: "",
             asleep: false,
             pending_pet: false,
@@ -834,6 +857,56 @@ impl Cat {
         self.buddies.extend_from_slice(v);
     }
 
+    /// Komşuların eşli eylem maskeleri (`set_buddies` ile aynı sırada).
+    pub fn set_buddy_masks(&mut self, v: &[u8]) {
+        self.buddy_masks.clear();
+        self.buddy_masks.extend_from_slice(v);
+    }
+
+    /// Bu kedinin paketinde klibi eksiksiz olan eşli eylemler (bit i = `PAIR_ACTIONS[i]`).
+    pub fn pair_mask(&self) -> u8 {
+        let mut m = 0u8;
+        for (i, (base, _)) in PAIR_ACTIONS.iter().enumerate() {
+            if self.pack.has(&format!("{base}_left")) && self.pack.has(&format!("{base}_right")) {
+                m |= 1 << i;
+            }
+        }
+        m
+    }
+
+    /// Kabuk saat ve pil durumunu bildirir. Şarj takılınca kısa süre mama iştahı artar.
+    pub fn set_environment(&mut self, env: Environment) {
+        if env.charging && !self.env.charging && self.env.battery_pct.is_some() {
+            self.treat_ms = 20_000;
+        }
+        self.env = env;
+    }
+
+    /// Komşu esniyor: bir süre esneme eğilimi artar.
+    pub fn notice_yawn(&mut self) {
+        self.yawn_echo_ms = 9_000;
+    }
+
+    /// Eşli eylemde partner olarak katıl: kuyruğu bırak, yönü `f` yap, klibi hemen oynat.
+    /// Uyuyan ya da havadaki kedi katılmaz; klip yoksa `false`.
+    pub fn start_pair(&mut self, base: &str, f: Facing) -> bool {
+        if self.asleep || self.alt > 0.0 {
+            return false;
+        }
+        let clip = format!("{base}_{}", side(f));
+        let Some(c) = self.pack.get(&clip) else {
+            return false;
+        };
+        let dur = (c.frame_count * c.frame_ms) as i64;
+        self.queue.clear();
+        self.facing = f;
+        self.pose = Pose::Side;
+        self.drift_px_s = 0.0;
+        self.state = State::OneShot { left_ms: dur, hold_left_ms: 0, peak: None };
+        self.set_clip_dir(&clip, false);
+        true
+    }
+
     /// Yanına gidilecek komşu: yatan (`sleeping`) ya da uyanık en yakın kedi; duruş noktası ve bakış yönü.
     fn buddy_target(&self, sleeping: bool, lo: f32, hi: f32) -> Option<(f32, Facing)> {
         let gap = if sleeping { BUDDY_SLEEP_GAP } else { BUDDY_GAP };
@@ -868,6 +941,25 @@ impl Cat {
         };
         if near(false, BUDDY_GAP + 24.0) && self.buddy_target(false, lo, hi).is_some() {
             out.push(("visit", self.params.w_walk * 0.45));
+        }
+        // Eşli eylem: yakında uyanık, aynı klibi olan komşu varken.
+        if let Some(bi) = self
+            .buddies
+            .iter()
+            .enumerate()
+            .filter(|(_, b)| !b.1 && (b.0 - self.x).abs() >= BUDDY_GAP + 24.0 && (b.0 - self.x).abs() <= BUDDY_RANGE)
+            .min_by(|a, b| (a.1 .0 - self.x).abs().total_cmp(&(b.1 .0 - self.x).abs()))
+            .map(|(i, _)| i)
+        {
+            let theirs = self.buddy_masks.get(bi).copied().unwrap_or(0);
+            let mine = self.pair_mask();
+            if mine & theirs != 0 && self.buddy_target(false, lo, hi).is_some() {
+                for (i, (base, mult)) in PAIR_ACTIONS.iter().enumerate() {
+                    if (mine & theirs) & (1 << i) != 0 {
+                        out.push((*base, self.params.w_walk * 0.3 * mult));
+                    }
+                }
+            }
         }
         let s = side(self.facing);
         let can_lie = !self.sleep_styles(s).is_empty() && self.pack.has(&format!("lie_{s}"));
@@ -922,6 +1014,8 @@ impl Cat {
         self.now_ms += dt_ms as u64;
         self.cursor_active_ms = (self.cursor_active_ms - dt_ms as i64).max(0);
         self.mouse_cd_ms = (self.mouse_cd_ms - dt_ms as i64).max(0);
+        self.treat_ms = (self.treat_ms - dt_ms as i64).max(0);
+        self.yawn_echo_ms = (self.yawn_echo_ms - dt_ms as i64).max(0);
         self.track_cursor(dt_ms as i64);
         self.ball_cd_ms = (self.ball_cd_ms - dt).max(0);
         self.ball_rest_ms = if self.ball.is_some_and(|b| b.resting) { self.ball_rest_ms + dt } else { 0 };
@@ -1333,6 +1427,38 @@ impl Cat {
                         peak,
                     };
                     self.set_clip_dir(&clip, reverse);
+                    return;
+                }
+                Some(Step::Pair { base }) => {
+                    // Yanımda uyanık, aynı klibi olan komşu yoksa adımı atla.
+                    let ok = self.buddies.iter().enumerate().any(|(i, b)| {
+                        let bit = PAIR_ACTIONS.iter().position(|p| p.0 == base).unwrap_or(0);
+                        !b.1
+                            && (20.0..=PAIR_GAP + 40.0).contains(&(b.0 - self.x).abs())
+                            && self.buddy_masks.get(i).copied().unwrap_or(0) & (1 << bit) != 0
+                    });
+                    let f = self.facing;
+                    // Komşu bakış yönümün tarafındaysa o tarafa bak.
+                    let toward = self
+                        .buddies
+                        .iter()
+                        .filter(|b| !b.1)
+                        .min_by(|a, b| (a.0 - self.x).abs().total_cmp(&(b.0 - self.x).abs()))
+                        .map(|b| if b.0 >= self.x { Facing::Right } else { Facing::Left })
+                        .unwrap_or(f);
+                    let clip = format!("{base}_{}", side(toward));
+                    let Some(c) = self.pack.get(&clip) else {
+                        continue;
+                    };
+                    if !ok {
+                        continue;
+                    }
+                    let dur = (c.frame_count * c.frame_ms) as i64;
+                    self.facing = toward;
+                    self.pose = Pose::Side;
+                    self.state = State::OneShot { left_ms: dur, hold_left_ms: 0, peak: None };
+                    self.set_clip_dir(&clip, false);
+                    self.pair_out = Some(base);
                     return;
                 }
                 Some(Step::Watch { ms }) => {
@@ -1747,6 +1873,16 @@ impl Cat {
         }
         options.extend(self.object_options(lo, hi));
         options.extend(self.social_options(lo, hi));
+        // Saat, pil, bulaşıcı esneme ve şarj ikramı ağırlıkları kaydırır (zorlanan eylem etkilenmez).
+        for o in options.iter_mut() {
+            o.1 *= self.env.factor(o.0);
+            if o.0 == "yawn" && self.yawn_echo_ms > 0 {
+                o.1 *= 3.5;
+            }
+            if matches!(o.0, "eat" | "drink") && self.treat_ms > 0 {
+                o.1 *= 3.0;
+            }
+        }
         if let Some(f) = self.forced.take() {
             if options.iter().any(|o| o.0 == f) {
                 options.retain(|o| o.0 == f);
@@ -1911,7 +2047,7 @@ impl Cat {
             walk_target = Some(target);
         }
         // Arkadaşça eylemler: komşunun yanına yürü (yatana yatmak için de).
-        if matches!(chosen, "visit" | "snuggle") {
+        if matches!(chosen, "visit" | "snuggle" | "pair_greet" | "pair_groom" | "pair_play") {
             let Some((t, f)) = self.buddy_target(chosen == "snuggle", lo, hi) else {
                 self.return_to_front(lo, hi);
                 return;
@@ -2016,6 +2152,14 @@ impl Cat {
                 steps.push(play(down, true, false));
                 steps.push(play(lie, true, false));
                 self.asleep = true;
+            }
+            "pair_greet" | "pair_groom" | "pair_play" => {
+                let base = PAIR_ACTIONS.iter().find(|p| p.0 == chosen).map(|p| p.0).unwrap_or("pair_greet");
+                let stand = self.clip_for("stand", s);
+                steps.push(play(stand.clone(), false, false));
+                steps.push(Step::WalkTo { target: walk_target.unwrap_or(self.x) });
+                steps.push(play(stand, true, false));
+                steps.push(Step::Pair { base });
             }
             "visit" => {
                 let stand = self.clip_for("stand", s);
@@ -2166,8 +2310,27 @@ pub fn update_all(cats: &mut [Cat], dt_ms: u32, min_x: f32, max_x: f32) {
             .filter(|j| *j != i && cats[*j].active)
             .map(|j| (cats[j].x, cats[j].asleep && (cats[j].clip.starts_with("lie") || cats[j].clip.starts_with("sleep"))))
             .collect();
+        let masks: Vec<u8> = (0..cats.len()).filter(|j| *j != i && cats[*j].active).map(|j| cats[j].pair_mask()).collect();
+        let yawning = (0..cats.len()).any(|j| j != i && cats[j].active && cats[j].clip.starts_with("yawn"));
         cats[i].set_neighbors(&others);
         cats[i].set_buddies(&buddies);
+        cats[i].set_buddy_masks(&masks);
+        if yawning {
+            cats[i].notice_yawn();
+        }
         cats[i].update(dt_ms, min_x, max_x);
+        // Eşli eylem başladı: en yakın uygun komşu aynı anda karşılık klibini oynar.
+        if let Some(base) = cats[i].pair_out.take() {
+            let bit = PAIR_ACTIONS.iter().position(|p| p.0 == base).unwrap_or(0);
+            let xi = cats[i].x;
+            let partner = (0..cats.len())
+                .filter(|j| *j != i && cats[*j].active && (20.0..=PAIR_GAP + 40.0).contains(&(cats[*j].x - xi).abs()))
+                .filter(|j| cats[*j].pair_mask() & (1 << bit) != 0)
+                .min_by(|a, b| (cats[*a].x - xi).abs().total_cmp(&(cats[*b].x - xi).abs()));
+            if let Some(j) = partner {
+                let f = if xi >= cats[j].x { Facing::Right } else { Facing::Left };
+                cats[j].start_pair(base, f);
+            }
+        }
     }
 }

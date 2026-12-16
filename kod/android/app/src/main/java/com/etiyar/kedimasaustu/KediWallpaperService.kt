@@ -1,7 +1,11 @@
 package com.etiyar.kedimasaustu
 
 import android.app.WallpaperManager
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.SharedPreferences
+import android.os.BatteryManager
+import java.util.Calendar
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -193,6 +197,7 @@ class KediWallpaperService : WallpaperService() {
                         buffer = ByteBuffer.allocateDirect(screenW * sh * 4)
                             .order(ByteOrder.nativeOrder())
                         handle = h
+                        envLeftMs = 0
                     }
                 }
             } catch (e: Throwable) {
@@ -259,8 +264,34 @@ class KediWallpaperService : WallpaperService() {
             return scaled
         }
 
+        private var envLeftMs = 0
+
+        /** Her 30 saniyede bir saat ve pil durumunu motora bildirir (izin gerekmez, yapisik yayin). */
+        private fun pushEnvironment(h: Long, dtMs: Int) {
+            envLeftMs -= dtMs
+            if (envLeftMs > 0) return
+            envLeftMs = ENV_EVERY_MS
+            try {
+                val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+                val i: Intent? = this@KediWallpaperService.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                var pct = -1
+                var charging = false
+                if (i != null) {
+                    val level = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+                    val scale = i.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+                    if (level >= 0 && scale > 0) pct = level * 100 / scale
+                    val st = i.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+                    charging = st == BatteryManager.BATTERY_STATUS_CHARGING || st == BatteryManager.BATTERY_STATUS_FULL
+                }
+                Native.setEnvironment(h, hour, pct, charging)
+            } catch (e: Throwable) {
+                Log.e(TAG, "Ortam bildirilemedi", e)
+            }
+        }
+
         private fun frame(dtMs: Int) {
             val h = handle
+            if (h != 0L) pushEnvironment(h, dtMs)
             var changed = false
             if (h != 0L) {
                 try {
@@ -316,5 +347,6 @@ class KediWallpaperService : WallpaperService() {
     companion object {
         private const val TAG = "KediDuvar"
         private const val FRAME_MS = 83L
+        private const val ENV_EVERY_MS = 30_000
     }
 }
