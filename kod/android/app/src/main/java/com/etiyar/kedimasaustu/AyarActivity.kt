@@ -136,6 +136,36 @@ class AyarActivity : Activity() {
         golgeLp.topMargin = dp(16)
         kok.addView(golge, golgeLp)
 
+        // Davranış özellikleri
+        val ozBaslik = TextView(this).apply {
+            text = "Kedi davranışları"
+            textSize = 18f
+        }
+        val ozBaslikLp = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        ozBaslikLp.topMargin = dp(16)
+        kok.addView(ozBaslik, ozBaslikLp)
+        data class Oz(val ad: String, val oku: () -> Boolean, val yaz: (Boolean) -> Unit)
+        for (oz in listOf(
+            Oz("Birbirleriyle selamlaşma, yalama, oyun", { prefs.featPair }, { prefs.featPair = it }),
+            Oz("Kendi kendine bakım (yalanma, kuyruk, kulak)", { prefs.featCare }, { prefs.featCare = it }),
+            Oz("Saate ve piline göre davranış", { prefs.featClock }, { prefs.featClock = it }),
+            Oz("Şarja takınca elektrik şoku", { prefs.featShock }, { prefs.featShock = it }),
+            Oz("Gece hafif kararma", { prefs.featDim }, { prefs.featDim = it }),
+        )) {
+            val anahtar = Switch(this).apply {
+                text = oz.ad
+                isChecked = oz.oku()
+                setOnCheckedChangeListener { _, c -> oz.yaz(c) }
+            }
+            val lp = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            lp.topMargin = dp(8)
+            kok.addView(anahtar, lp)
+        }
+
         // Objeler: her biri ayrı anahtar
         val objBaslik = TextView(this).apply {
             text = "Objeler"

@@ -40,6 +40,26 @@ class Prefs(context: Context) {
         get() = sp.getInt(K_GOLGE, 35)
         set(v) = sp.edit().putInt(K_GOLGE, v).apply()
 
+    var featPair: Boolean
+        get() = sp.getBoolean(K_ESLI, true)
+        set(v) = sp.edit().putBoolean(K_ESLI, v).apply()
+
+    var featCare: Boolean
+        get() = sp.getBoolean(K_BAKIM, true)
+        set(v) = sp.edit().putBoolean(K_BAKIM, v).apply()
+
+    var featClock: Boolean
+        get() = sp.getBoolean(K_SAAT, true)
+        set(v) = sp.edit().putBoolean(K_SAAT, v).apply()
+
+    var featShock: Boolean
+        get() = sp.getBoolean(K_SOK, true)
+        set(v) = sp.edit().putBoolean(K_SOK, v).apply()
+
+    var featDim: Boolean
+        get() = sp.getBoolean(K_KARARMA, true)
+        set(v) = sp.edit().putBoolean(K_KARARMA, v).apply()
+
     fun objectOn(id: String): Boolean = objectIds.split(",").contains(id)
 
     fun setObject(id: String, on: Boolean) {
@@ -57,6 +77,11 @@ class Prefs(context: Context) {
         const val K_OBJELER = "objects"
         const val K_OBJE_LISTE = "objectIds"
         const val K_GOLGE = "shadowPct"
+        const val K_ESLI = "featPair"
+        const val K_BAKIM = "featCare"
+        const val K_SAAT = "featClock"
+        const val K_SOK = "featShock"
+        const val K_KARARMA = "featDim"
         const val VARSAYILAN_OBJELER = "yatak,mama,su"
         const val VARSAYILAN_RENK = 0xFFF3E9D8.toInt()
     }

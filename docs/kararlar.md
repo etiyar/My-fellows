@@ -207,3 +207,13 @@ Her hayvanın ayar panelinde "Masaüstünde" şalteri var (`CatSettings.enabled`
 
 - İlk eşli klip: `pair_greet_right` ve `pair_greet_left` (8 kare, 96x96, oturuş yan görünüm). Her iki kedinin paketinde de var. Gemini'den iki sayfa geldi (Hanım solda / Refik solda), kedi başına bölündü. İki sayfadaki kedi boyutları ve aralıkları farklı çıktığı için her klip, kedilerin oyun pikseli cinsinden gerçek aralığı (yaklaşık 55) motorun sabit eşli aralığına (50) oturacak biçimde kanvas içinde yatay kaydırıldı.
 - `paketle.py` her kedi paketini sıfırdan kurar ve yemek, su, tırmalama kliplerini siler (kaynakları `uretim/onayli` içinde yok). Bu yüzden selam klipleri paketlere elle (yalnız ekleme) yazıldı. `paketle.py` yine de bilgi için `pair_greet_*` kayıtlarını içerir. Aracı çalıştırmadan önce yemek, su, tırmalama sayfalarını `uretim/onayli` içine almak gerekir.
+
+## Android 0.3.0: bakım hareketleri, eşli yalama ve oyun, şarj şoku, ayarlar
+
+- Yeni klipler (iki kedide de var): `lick_*` (tüy yalama), `tail_*` (kuyruk), `ear_*` (kulak), `pair_groom_*` (birbirini yalama), `pair_play_*` (oyun kavgası). Hepsi 96x96, yan oturuştan başlar. Kaynak sayfalar `uretim/onayli`, istemler `uretim/promptlar/yalama_ve_selam`. Hanım yalanma sağ sayfasının 8. karesinde pati uzanmıştı, 1. kare kopyalandı.
+- Çekirdek: `lick`, `tail`, `ear` tek kedi eylemleri; eşli eylem listesinde `pair_groom` ve `pair_play`. Klibi olmayan karakter bu eylemleri hiç seçmez.
+- Özellik anahtarları (`Cat::set_features`, JNI `setFeatures`): eşli eylemler, bakım hareketleri, saat ve pil etkisi, şarj şoku, gece kararması. Hepsi telefonda ayarlar ekranında açılıp kapanır, varsayılan açık.
+- Şarj şoku: şarja yeni takılınca (açılışta zaten takılıysa değil) 1,4 saniye kıvılcım, ardından 6 saniye koşuşturma (`Cat::start_zoomies`: koşma ve yürüme ağırlığı yüksek, bekleme kısa). Arka arkaya şoku önlemek için 60 saniye bekleme.
+- Gece kararması: 23 ile 05 arası renkler yüzde 78, akşam ve sabaha karşı yüzde 90.
+- Hata düzeltmesi: gömülü paketler yalnız damga değişince yenilenir ve damga `kedi-android` paket sürümüydü (0.3.0, hiç değişmedi). Eski kurulumlu telefonlar yeni klipleri hiç almazdı. Damga artık `lib.rs` içindeki `SURUM` sabiti (`android-0.3.0`). Paketler her değiştiğinde artırılmalı.
+- Masaüstü bu davranışları v0.4.0'da alır.

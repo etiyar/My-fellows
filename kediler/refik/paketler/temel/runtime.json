@@ -463,6 +463,106 @@
       "frame_ms": 220,
       "loop": false,
       "facing": "left"
+    },
+    "lick_right": {
+      "sheet": "sheets/lick_right.png",
+      "frame_w": 96,
+      "frame_h": 96,
+      "frame_count": 8,
+      "ground_y": 94,
+      "frame_ms": 170,
+      "loop": false,
+      "facing": "right"
+    },
+    "lick_left": {
+      "sheet": "sheets/lick_left.png",
+      "frame_w": 96,
+      "frame_h": 96,
+      "frame_count": 8,
+      "ground_y": 94,
+      "frame_ms": 170,
+      "loop": false,
+      "facing": "left"
+    },
+    "tail_right": {
+      "sheet": "sheets/tail_right.png",
+      "frame_w": 96,
+      "frame_h": 96,
+      "frame_count": 8,
+      "ground_y": 94,
+      "frame_ms": 150,
+      "loop": false,
+      "facing": "right"
+    },
+    "tail_left": {
+      "sheet": "sheets/tail_left.png",
+      "frame_w": 96,
+      "frame_h": 96,
+      "frame_count": 8,
+      "ground_y": 94,
+      "frame_ms": 150,
+      "loop": false,
+      "facing": "left"
+    },
+    "ear_right": {
+      "sheet": "sheets/ear_right.png",
+      "frame_w": 96,
+      "frame_h": 96,
+      "frame_count": 6,
+      "ground_y": 94,
+      "frame_ms": 160,
+      "loop": false,
+      "facing": "right"
+    },
+    "ear_left": {
+      "sheet": "sheets/ear_left.png",
+      "frame_w": 96,
+      "frame_h": 96,
+      "frame_count": 6,
+      "ground_y": 94,
+      "frame_ms": 160,
+      "loop": false,
+      "facing": "left"
+    },
+    "pair_groom_right": {
+      "sheet": "sheets/pair_groom_right.png",
+      "frame_w": 96,
+      "frame_h": 96,
+      "frame_count": 8,
+      "ground_y": 94,
+      "frame_ms": 260,
+      "loop": false,
+      "facing": "right"
+    },
+    "pair_groom_left": {
+      "sheet": "sheets/pair_groom_left.png",
+      "frame_w": 96,
+      "frame_h": 96,
+      "frame_count": 8,
+      "ground_y": 94,
+      "frame_ms": 260,
+      "loop": false,
+      "facing": "left"
+    },
+    "pair_play_right": {
+      "sheet": "sheets/pair_play_right.png",
+      "frame_w": 96,
+      "frame_h": 96,
+      "frame_count": 8,
+      "ground_y": 94,
+      "frame_ms": 210,
+      "loop": false,
+      "facing": "right"
+    },
+    "pair_play_left": {
+      "sheet": "sheets/pair_play_left.png",
+      "frame_w": 96,
+      "frame_h": 96,
+      "frame_count": 8,
+      "ground_y": 94,
+      "frame_ms": 210,
+      "loop": false,
+      "facing": "left"
     }
   }
 }

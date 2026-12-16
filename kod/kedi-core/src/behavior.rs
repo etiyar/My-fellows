@@ -251,6 +251,12 @@ pub struct Cat {
     treat_ms: i64,
     /// Komşu esnedi: bir süre esneme ağırlığı yüksek (bulaşıcı esneme).
     yawn_echo_ms: i64,
+    /// Özellik anahtarları (kabuk ayarlar ekranından): eşli eylemler, bakım hareketleri, saat ve pil etkisi.
+    feat_pair: bool,
+    feat_care: bool,
+    feat_clock: bool,
+    /// Şarj şoku sonrası koşuşturma: kalan süre.
+    zoomies_ms: i64,
     /// Eşli eylemde kendi klibi başladı: partnerin klibini başlatması için `update_all`'a işaret.
     pair_out: Option<&'static str>,
     last_action: &'static str,
@@ -358,6 +364,10 @@ impl Cat {
             env: Environment::default(),
             treat_ms: 0,
             yawn_echo_ms: 0,
+            feat_pair: true,
+            feat_care: true,
+            feat_clock: true,
+            zoomies_ms: 0,
             pair_out: None,
             last_action: "",
             asleep: false,
@@ -817,6 +827,9 @@ impl Cat {
             "stretch" => "stretch",
             "yawn" => "yawn",
             "roll" => "roll",
+            "lick" => "lick",
+            "tail" => "tail",
+            "ear" => "ear",
             "sleep" => "sleep",
             "fly" => "fly",
             "fire" => "fire",
@@ -880,6 +893,31 @@ impl Cat {
             self.treat_ms = 20_000;
         }
         self.env = env;
+    }
+
+    /// Özellik anahtarları: eşli eylemler (selam, yalama, oyun, yan yana oturma), bakım (yalanma, kuyruk, kulak),
+    /// saat ve pil etkisi. Kapalı özellik hiç seçilmez.
+    pub fn set_features(&mut self, pair: bool, care: bool, clock: bool) {
+        self.feat_pair = pair;
+        self.feat_care = care;
+        self.feat_clock = clock;
+    }
+
+    /// Elektrik çarpması gibi ani uyanış: uyuyan kedi uyanır, bekleyen kedi hemen yeni eyleme geçer.
+    pub fn shock_wake(&mut self) {
+        match &mut self.state {
+            State::Sit { idle_left_ms, blinking, .. } if !*blinking => *idle_left_ms = 0,
+            State::SideIdle { left_ms } => *left_ms = 0,
+            State::Pet { left_ms } => *left_ms = 0,
+            State::Sleeping { left_ms } => *left_ms = 0,
+            _ => {}
+        }
+    }
+
+    /// Koşuşturma modu: `ms` süre boyunca koşma ve yürüme eğilimi çok yüksek, bekleme kısa.
+    pub fn start_zoomies(&mut self, ms: i64) {
+        self.zoomies_ms = ms;
+        self.shock_wake();
     }
 
     /// Komşu esniyor: bir süre esneme eğilimi artar.
@@ -1003,6 +1041,9 @@ impl Cat {
 
     /// Hareketsiz kalma süresi: iki zarın ortalaması, uçlara az düşer.
     fn roll_idle(&mut self) -> i64 {
+        if self.zoomies_ms > 0 {
+            return self.rng.range_u32(150, 500) as i64;
+        }
         let (a, b) = self.params.idle_ms;
         let r1 = self.rng.range_u32(a, b);
         let r2 = self.rng.range_u32(a, b);
@@ -1015,6 +1056,7 @@ impl Cat {
         self.cursor_active_ms = (self.cursor_active_ms - dt_ms as i64).max(0);
         self.mouse_cd_ms = (self.mouse_cd_ms - dt_ms as i64).max(0);
         self.treat_ms = (self.treat_ms - dt_ms as i64).max(0);
+        self.zoomies_ms = (self.zoomies_ms - dt_ms as i64).max(0);
         self.yawn_echo_ms = (self.yawn_echo_ms - dt_ms as i64).max(0);
         self.track_cursor(dt_ms as i64);
         self.ball_cd_ms = (self.ball_cd_ms - dt).max(0);
@@ -1873,9 +1915,29 @@ impl Cat {
         }
         options.extend(self.object_options(lo, hi));
         options.extend(self.social_options(lo, hi));
+        // Bakım hareketleri: yalanma, kuyruk sallama, kulak oynatma (yalnız klibi olan karakterler).
+        if self.feat_care {
+            for (base, w) in [("lick", 0.9f32), ("tail", 0.6), ("ear", 0.6)] {
+                if self.pack.has(&format!("{base}_{s}")) {
+                    options.push((base, self.params.w_yawn.max(self.params.w_stretch) * w));
+                }
+            }
+        }
+        if !self.feat_pair {
+            options.retain(|o| !matches!(o.0, "visit" | "snuggle") && !o.0.starts_with("pair_"));
+        }
         // Saat, pil, bulaşıcı esneme ve şarj ikramı ağırlıkları kaydırır (zorlanan eylem etkilenmez).
         for o in options.iter_mut() {
-            o.1 *= self.env.factor(o.0);
+            if self.feat_clock {
+                o.1 *= self.env.factor(o.0);
+            }
+            if self.zoomies_ms > 0 {
+                o.1 *= match o.0 {
+                    "run" => 12.0,
+                    "walk" => 3.0,
+                    _ => 0.15,
+                };
+            }
             if o.0 == "yawn" && self.yawn_echo_ms > 0 {
                 o.1 *= 3.5;
             }
@@ -2202,6 +2264,9 @@ impl Cat {
             "watch" => {
                 let ms = self.rng.range_u32(2500, 6000) as i64;
                 steps.push(Step::Watch { ms });
+            }
+            "lick" | "tail" | "ear" => {
+                steps.push(play(self.clip_for(chosen, s), false, false));
             }
             "stretch" => {
                 let stand = self.clip_for("stand", s);

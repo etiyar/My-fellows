@@ -197,6 +197,9 @@ class KediWallpaperService : WallpaperService() {
                         buffer = ByteBuffer.allocateDirect(screenW * sh * 4)
                             .order(ByteOrder.nativeOrder())
                         handle = h
+                        Native.setFeatures(
+                            h, prefs.featPair, prefs.featCare, prefs.featClock, prefs.featShock, prefs.featDim
+                        )
                         envLeftMs = 0
                     }
                 }

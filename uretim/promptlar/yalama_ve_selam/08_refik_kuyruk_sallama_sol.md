@@ -1,0 +1,7 @@
+Ekle (bu sırayla): 1. `refik_pati_vurma_referans.png`
+
+Mesaj olarak yalnızca şunu yaz: `Follow the attached prompt file exactly and generate the image.`
+
+```
+Generate an image (wide landscape). The attached image shows the approved pixel-art cat Refik (grey brown mackerel tabby, white chest and paws, ringed dark tail): left = sitting, side view facing right; right = sitting, front view. Create a sprite sheet of Refik WAGGING HER/HIS TAIL, sitting, side view facing left: exactly 8 frames in one single row, evenly spaced, each frame the same size and the same scale as the attached sitting sprite. Do NOT mirror the right-facing sprite, draw the pose facing left properly. Keep the cat's colours and markings EXACTLY as in the attached image. Motion: the tail is the only part that moves. It lies curled up beside the body as in the attached sprite; it lifts slightly, then swishes sideways in a slow wag (a small arc, left then right, twice), the tip flicking last, then settles back. The tail must keep the same colour, ring stripes and thickness in every frame, never white, never cut off. Head, body and legs do not move at all, eyes open. The body, legs and rear stay in place and identical in every frame, same sitting pose, same ground line at the bottom, same canvas height. Frame 1 and frame 8 are the same plain sitting pose so the loop can restart. Pixel art: hard square pixels, 1 pixel dark outline, no anti-aliasing, no blur. Background flat pure magenta #FF00FF, no text, no numbers.
+```

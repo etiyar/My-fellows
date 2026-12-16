@@ -17,6 +17,9 @@ KEDILER = KOK / "kediler"
 VARSAYILAN_TUVAL = {
     "default": [96, 96],
     "pair": [96, 96],
+    "lick": [96, 96],
+    "tail": [96, 96],
+    "ear": [96, 96],
     "swat": [96, 128],  # arka ayak ustunde boy uzar
     "stalk": [112, 96],
     "pounce": [112, 96],
@@ -83,6 +86,17 @@ KLIPLER = {
     # Eslesli eylemler: iki kedi ayni anda birbirine donuk oynatir (motorda pair_<ad>_<yon>), 8 kare, tek sefer.
     "pair_greet_right": ("selam_sag_sheet", 220, False, "right"),
     "pair_greet_left": ("selam_sol_sheet", 220, False, "left"),
+    # Kendi kendine bakim ve eslesli eylemler (motor: lick, tail, ear, pair_groom, pair_play). Tek sefer, 96x96.
+    "lick_right": ("yalanma_sag_sheet", 170, False, "right"),
+    "lick_left": ("yalanma_sol_sheet", 170, False, "left"),
+    "tail_right": ("kuyruk_sag_sheet", 150, False, "right"),
+    "tail_left": ("kuyruk_sol_sheet", 150, False, "left"),
+    "ear_right": ("kulak_sag_sheet", 160, False, "right"),
+    "ear_left": ("kulak_sol_sheet", 160, False, "left"),
+    "pair_groom_right": ("birbirini_yalama_sag_sheet", 260, False, "right"),
+    "pair_groom_left": ("birbirini_yalama_sol_sheet", 260, False, "left"),
+    "pair_play_right": ("oyun_kavgasi_sag_sheet", 210, False, "right"),
+    "pair_play_left": ("oyun_kavgasi_sol_sheet", 210, False, "left"),
     # Gecis (kopru) klipleri: 4 kare, tek sefer. Ters oynatma motorda yapilir.
     "turn_right": ("don_sag_sheet", 150, False, "right"),
     "turn_left": ("don_sol_sheet", 150, False, "left"),
@@ -175,7 +189,7 @@ def paketle(kedi, rapor):
             if klip.startswith(EJDERHA_ONEKLERI):
                 if meta.get("tur") == "ejderha":
                     rapor.append(f"{kedi}/{klip}: henuz uretilmedi ({ek})")
-            elif klip.startswith(("run_", "swat_", "stalk_", "pounce_", "ballhit_", "pair_")):
+            elif klip.startswith(("run_", "swat_", "stalk_", "pounce_", "ballhit_", "pair_", "lick_", "tail_", "ear_")):
                 rapor.append(f"{kedi}/{klip}: henuz uretilmedi ({ek})")
             elif not klip.startswith(("sleepin_", "sleep_")) or "_flop_" not in klip and "_head_" not in klip:
                 rapor.append(f"{kedi}/{klip}: EKSIK ({ek})")

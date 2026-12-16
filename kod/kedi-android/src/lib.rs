@@ -17,7 +17,8 @@ use std::sync::Arc;
 pub mod jni;
 
 static VARSAYILAN: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/varsayilan_karakterler.zip"));
-const SURUM: &str = env!("CARGO_PKG_VERSION");
+/// Gömülü paketlerin damgası. Telefonda eski kurulum paketleri yalnız bu değer değişince yenilenir: paketler (klipler) her değiştiğinde artır.
+const SURUM: &str = "android-0.3.0";
 
 /// Zemin çizgisi şeridin altından bu kadar ekran pikseli yukarıda.
 const ALT_PAY: i32 = 4;
@@ -25,6 +26,10 @@ const ALT_PAY: i32 = 4;
 const DOKUNMA_MS: i32 = 2500;
 /// Kedilerin yürüme aralığı kenarlardan bu kadar oyun pikseli içeride.
 const KENAR: f32 = 56.0;
+/// Şarj şoku: kıvılcım süresi, koşuşturma süresi, iki şok arası en az bekleme.
+const SOK_MS: i32 = 1400;
+const SOK_KOSU_MS: i64 = 6000;
+const SOK_BEKLEME_MS: i32 = 60_000;
 
 pub struct Engine {
     cats: Vec<Cat>,
@@ -44,6 +49,13 @@ pub struct Engine {
     touch_x: f32,
     touch_above: f32,
     last_key: Option<u64>,
+    feat_shock: bool,
+    feat_dim: bool,
+    /// Şarj şoku efektinin kalan süresi (ms) ve tekrar bekleme süresi.
+    shock_ms: i32,
+    shock_cd_ms: i32,
+    was_charging: Option<bool>,
+    hour: Option<u8>,
     /// Gizliyken ya da çizilemezken zamanı ilerletmemek kabuğun işi; motor yalnız `step` ile ilerler.
     pub frames: u64,
 }
@@ -152,6 +164,12 @@ impl Engine {
             touch_x: 0.0,
             touch_above: 0.0,
             last_key: None,
+            feat_shock: true,
+            feat_dim: true,
+            shock_ms: 0,
+            shock_cd_ms: 0,
+            was_charging: None,
+            hour: None,
             frames: 0,
         })
     }
@@ -168,6 +186,8 @@ impl Engine {
     /// Simülasyonu `dt_ms` kadar ilerletir.
     pub fn step(&mut self, dt_ms: u32) {
         let dt = dt_ms.min(250);
+        self.shock_ms = (self.shock_ms - dt as i32).max(0);
+        self.shock_cd_ms = (self.shock_cd_ms - dt as i32).max(0);
         let (mn, mx) = Self::range(self.game_w);
         if self.touch_ms > 0 {
             self.touch_ms -= dt as i32;
@@ -212,15 +232,20 @@ impl Engine {
         }
         let refs: Vec<&Cat> = self.cats.iter().collect();
         let key = render_key_scene(&refs, Some(&self.world), self.w as u32, self.h as u32, self.scale, self.ground(), self.eff.opacity);
-        if self.last_key == Some(key) {
+        let dim = self.dim_pct();
+        let key = key ^ (dim as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        if self.shock_ms == 0 && self.last_key == Some(key) {
             return false;
         }
         let bgra = render_scene_with(&refs, Some(&self.world), self.w as u32, self.h as u32, self.scale, self.ground(), self.eff.opacity, self.shadow_pct);
         for (o, p) in out[..need].chunks_exact_mut(4).zip(bgra.chunks_exact(4)) {
-            o[0] = p[2];
-            o[1] = p[1];
-            o[2] = p[0];
+            o[0] = (p[2] as u32 * dim / 100) as u8;
+            o[1] = (p[1] as u32 * dim / 100) as u8;
+            o[2] = (p[0] as u32 * dim / 100) as u8;
             o[3] = p[3];
+        }
+        if self.shock_ms > 0 {
+            self.draw_sparks(&mut out[..need]);
         }
         self.last_key = Some(key);
         true
@@ -248,8 +273,72 @@ impl Engine {
             battery_pct: u8::try_from(battery_pct).ok().filter(|p| *p <= 100),
             charging,
         };
+        self.hour = env.hour;
         for c in self.cats.iter_mut() {
             c.set_environment(env);
+        }
+        // Şarja yeni takıldı: şok, sonra koşuşturma. Açılışta zaten takılıysa tetiklenmez.
+        let plugged = self.was_charging == Some(false) && charging;
+        self.was_charging = Some(charging);
+        if plugged && self.feat_shock && self.shock_cd_ms == 0 {
+            self.shock_ms = SOK_MS;
+            self.shock_cd_ms = SOK_BEKLEME_MS;
+            for c in self.cats.iter_mut() {
+                c.start_zoomies(SOK_KOSU_MS);
+            }
+            self.last_key = None;
+        }
+    }
+
+    /// Özellik anahtarları: eşli eylemler, bakım hareketleri, saat ve pil etkisi, şarj şoku, gece kararması.
+    pub fn set_features(&mut self, pair: bool, care: bool, clock: bool, shock: bool, dim: bool) {
+        for c in self.cats.iter_mut() {
+            c.set_features(pair, care, clock);
+        }
+        self.feat_shock = shock;
+        self.feat_dim = dim;
+        self.last_key = None;
+    }
+
+    /// Gece kararması çarpanı (yüzde): gündüz 100, gece 78.
+    fn dim_pct(&self) -> u32 {
+        if !self.feat_dim {
+            return 100;
+        }
+        match self.hour {
+            Some(23) | Some(0..=4) => 78,
+            Some(20..=22) | Some(5..=6) => 90,
+            _ => 100,
+        }
+    }
+
+    /// Şok sırasında kedilerin çevresine mavi beyaz kıvılcım çizer (önceden çarpılmış RGBA).
+    fn draw_sparks(&self, out: &mut [u8]) {
+        let (w, h) = (self.w, self.h);
+        let sc = self.scale as i32;
+        let t = self.frames;
+        let flash = self.shock_ms > SOK_MS - 350;
+        for (i, c) in self.cats.iter().enumerate() {
+            let cx = (c.x * sc as f32) as i32;
+            let base = self.ground();
+            for k in 0..14u64 {
+                let hsh = (t / 2).wrapping_mul(0x9E37_79B9).wrapping_add(k * 7919 + i as u64 * 104_729);
+                let hsh = hsh ^ (hsh >> 13);
+                let dx = (hsh % 41) as i32 - 20;
+                let dy = ((hsh / 41) % 40) as i32;
+                let px = cx + dx * sc;
+                let py = base - (8 + dy) * sc;
+                let col: [u8; 3] = if (hsh >> 7) & 1 == 0 { [255, 255, 255] } else { [120, 200, 255] };
+                let size = if flash { 3 } else { 2 } * sc;
+                for y in py..py + size {
+                    for x in px..px + size {
+                        if x >= 0 && y >= 0 && x < w && y < h {
+                            let o = ((y * w + x) * 4) as usize;
+                            out[o..o + 4].copy_from_slice(&[col[0], col[1], col[2], 255]);
+                        }
+                    }
+                }
+            }
         }
     }
 
