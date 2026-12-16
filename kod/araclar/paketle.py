@@ -17,6 +17,7 @@ KEDILER = KOK / "kediler"
 VARSAYILAN_TUVAL = {
     "default": [96, 96],
     "pair": [96, 96],
+    "shock": [112, 112],
     "lick": [96, 96],
     "tail": [96, 96],
     "ear": [96, 96],
@@ -87,6 +88,8 @@ KLIPLER = {
     "pair_greet_right": ("selam_sag_sheet", 220, False, "right"),
     "pair_greet_left": ("selam_sol_sheet", 220, False, "left"),
     # Kendi kendine bakim ve eslesli eylemler (motor: lick, tail, ear, pair_groom, pair_play). Tek sefer, 96x96.
+    "shock_right": ("sok_sag_sheet", 80, False, "right"),
+    "shock_left": ("sok_sol_sheet", 80, False, "left"),
     "lick_right": ("yalanma_sag_sheet", 170, False, "right"),
     "lick_left": ("yalanma_sol_sheet", 170, False, "left"),
     "tail_right": ("kuyruk_sag_sheet", 150, False, "right"),
@@ -189,7 +192,7 @@ def paketle(kedi, rapor):
             if klip.startswith(EJDERHA_ONEKLERI):
                 if meta.get("tur") == "ejderha":
                     rapor.append(f"{kedi}/{klip}: henuz uretilmedi ({ek})")
-            elif klip.startswith(("run_", "swat_", "stalk_", "pounce_", "ballhit_", "pair_", "lick_", "tail_", "ear_")):
+            elif klip.startswith(("run_", "swat_", "stalk_", "pounce_", "ballhit_", "pair_", "lick_", "tail_", "ear_", "shock_")):
                 rapor.append(f"{kedi}/{klip}: henuz uretilmedi ({ek})")
             elif not klip.startswith(("sleepin_", "sleep_")) or "_flop_" not in klip and "_head_" not in klip:
                 rapor.append(f"{kedi}/{klip}: EKSIK ({ek})")

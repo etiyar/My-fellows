@@ -57,7 +57,7 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putBoolean(K_SOK, v).apply()
 
     var featDim: Boolean
-        get() = sp.getBoolean(K_KARARMA, true)
+        get() = sp.getBoolean(K_KARARMA, false)
         set(v) = sp.edit().putBoolean(K_KARARMA, v).apply()
 
     fun objectOn(id: String): Boolean = objectIds.split(",").contains(id)

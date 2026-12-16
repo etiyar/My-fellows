@@ -167,7 +167,7 @@ impl Engine {
             touch_above: 0.0,
             last_key: None,
             feat_shock: true,
-            feat_dim: true,
+            feat_dim: false,
             shock_ms: 0,
             shock_cd_ms: 0,
             was_charging: None,
@@ -286,7 +286,7 @@ impl Engine {
             self.shock_ms = SOK_MS;
             self.shock_cd_ms = SOK_BEKLEME_MS;
             for c in self.cats.iter_mut() {
-                c.start_zoomies(SOK_KOSU_MS);
+                c.start_shock(SOK_KOSU_MS);
             }
             self.last_key = None;
         }
@@ -320,9 +320,55 @@ impl Engine {
         let sc = self.scale as i32;
         let t = self.frames;
         let flash = self.shock_ms > SOK_MS - SOK_PARLAMA_MS;
+        // Parlama: ilk aşamada her iki karede bir sahne beyaza doğru açılır.
+        if flash && (t / 2) % 2 == 0 {
+            for p in out.chunks_exact_mut(4) {
+                let a = p[3] as u32;
+                if a > 0 {
+                    for c in p.iter_mut().take(3) {
+                        let v = *c as u32;
+                        *c = (v + (a - v.min(a)) * 45 / 100) as u8;
+                    }
+                }
+            }
+        }
+        let put = |out: &mut [u8], x: i32, y: i32, size: i32, col: [u8; 3]| {
+            for yy in y..y + size {
+                for xx in x..x + size {
+                    if xx >= 0 && yy >= 0 && xx < w && yy < h {
+                        let o = ((yy * w + xx) * 4) as usize;
+                        out[o..o + 4].copy_from_slice(&[col[0], col[1], col[2], 255]);
+                    }
+                }
+            }
+        };
         for (i, c) in self.cats.iter().enumerate() {
             let cx = (c.x * sc as f32) as i32;
             let base = self.ground();
+            // Çatallı yıldırım çizgileri: kedinin üstünden gövdesine doğru rastgele yürüyüş.
+            for l in 0..2u64 {
+                let hs = (t / 3).wrapping_mul(0x85EB_CA6B).wrapping_add(l * 31 + i as u64 * 977);
+                let mut x = cx + ((hs % 31) as i32 - 15) * sc;
+                let mut y = base - 96 * sc;
+                for seg in 0..7u64 {
+                    let r = (hs >> (seg * 4)) & 15;
+                    put(out, x, y, sc.max(2), [255, 255, 255]);
+                    put(out, x + sc, y, sc.max(2), [120, 200, 255]);
+                    x += (r as i32 % 7 - 3) * sc * 2;
+                    y += 9 * sc;
+                }
+            }
+            // ⚡ simgesi: kedinin üstünde sarı şimşek.
+            if self.shock_ms < SOK_MS - SOK_PARLAMA_MS {
+                const BOLT: [&str; 7] = ["...XXX.", "..XXX..", ".XXX...", "XXXXXX.", "..XXX..", ".XX....", "X......"];
+                for (by, row) in BOLT.iter().enumerate() {
+                    for (bx, ch) in row.bytes().enumerate() {
+                        if ch == b'X' {
+                            put(out, cx - 4 * sc * 2 + bx as i32 * sc * 2, base - 118 * sc + by as i32 * sc * 2, sc * 2, [255, 214, 51]);
+                        }
+                    }
+                }
+            }
             for k in 0..14u64 {
                 let hsh = (t / 2).wrapping_mul(0x9E37_79B9).wrapping_add(k * 7919 + i as u64 * 104_729);
                 let hsh = hsh ^ (hsh >> 13);

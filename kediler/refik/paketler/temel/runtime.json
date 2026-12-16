@@ -563,6 +563,26 @@
       "frame_ms": 210,
       "loop": false,
       "facing": "left"
+    },
+    "shock_right": {
+      "sheet": "sheets/shock_right.png",
+      "frame_w": 112,
+      "frame_h": 112,
+      "frame_count": 8,
+      "ground_y": 110,
+      "frame_ms": 80,
+      "loop": false,
+      "facing": "right"
+    },
+    "shock_left": {
+      "sheet": "sheets/shock_left.png",
+      "frame_w": 112,
+      "frame_h": 112,
+      "frame_count": 8,
+      "ground_y": 110,
+      "frame_ms": 80,
+      "loop": false,
+      "facing": "left"
     }
   }
 }

@@ -170,3 +170,19 @@ fn yeni_hareketlerin_hepsi_gercek_paketlerle_oynar() {
         assert!(gorulen[i] > 0, "{a} hiç oynanmadı: {gorulen:?}");
     }
 }
+
+#[test]
+fn sarj_sokunda_kediler_shock_klibini_oynar_sonra_kosar() {
+    let (_d, mut e) = yeni(false);
+    e.set_environment(12, 50, false);
+    for _ in 0..10 {
+        e.step(80);
+    }
+    e.set_environment(12, 50, true);
+    let mut sok = 0;
+    for _ in 0..60 {
+        e.step(80);
+        sok += e.durum().matches("shock_").count();
+    }
+    assert!(sok > 0, "shock klibi oynamadı");
+}

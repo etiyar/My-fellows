@@ -830,6 +830,7 @@ impl Cat {
             "lick" => "lick",
             "tail" => "tail",
             "ear" => "ear",
+            "shock" => "shock",
             "sleep" => "sleep",
             "fly" => "fly",
             "fire" => "fire",
@@ -912,6 +913,12 @@ impl Cat {
             State::Sleeping { left_ms } => *left_ms = 0,
             _ => {}
         }
+    }
+
+    /// Elektrik şoku: `shock_<yön>` klibi varsa hemen oynar (yoksa yalnız koşuşturma kalır), sonra koşuşturma başlar.
+    pub fn start_shock(&mut self, zoomies_ms: i64) {
+        self.forced = Some("shock");
+        self.start_zoomies(zoomies_ms);
     }
 
     /// Koşuşturma modu: `ms` süre boyunca koşma ve yürüme eğilimi çok yüksek, bekleme kısa.
@@ -1915,6 +1922,9 @@ impl Cat {
         }
         options.extend(self.object_options(lo, hi));
         options.extend(self.social_options(lo, hi));
+        if self.forced == Some("shock") && self.pack.has(&format!("shock_{s}")) {
+            options.push(("shock", 1.0));
+        }
         // Bakım hareketleri: yalanma, kuyruk sallama, kulak oynatma (yalnız klibi olan karakterler).
         if self.feat_care {
             for (base, w) in [("lick", 0.9f32), ("tail", 0.6), ("ear", 0.6)] {
@@ -2265,7 +2275,7 @@ impl Cat {
                 let ms = self.rng.range_u32(2500, 6000) as i64;
                 steps.push(Step::Watch { ms });
             }
-            "lick" | "tail" | "ear" => {
+            "lick" | "tail" | "ear" | "shock" => {
                 steps.push(play(self.clip_for(chosen, s), false, false));
             }
             "stretch" => {
