@@ -183,3 +183,10 @@ Her hayvanın ayar panelinde "Masaüstünde" şalteri var (`CatSettings.enabled`
 - Derleme yalnız CI'da (`.github/workflows/android.yml`: cargo-ndk, Gradle 8.10.2, AGP 8.7.3, Kotlin 2.0.21). APK artifact olarak iner. İmza: depodaki hobi anahtarı (`kedi-imza.jks`), güvenlik değil, güncelleme üstüne yüklensin diye.
 - Sürüm denetimi (`ureq`) Android'de derlenmez (`cfg(not(target_os = "android"))`), ring derlemesi riski olmasın diye.
 - Bilinmeyen: launcher'ın dokunma iletmesi, crDroid'de pil davranışı, gerçek cihazda görünüm. Hiçbiri cihazda denenmedi.
+
+## 16 Aralık 2026: kediler arası etkileşim ve telefon obje anahtarları (Android 0.1.3)
+- Yeni eylemler çekirdekte, iki platforma da gider: `visit` (uyanık komşunun yanına gidip yan yana oturma) ve `snuggle` (uyuyan komşunun yanına yatma). Yeni çizim gerekmedi, mevcut kliplerle çalışır.
+- Dolu yatağa ikinci kedi yatmaz (üst üste binmesin), yanına yatar.
+- Yatağın ön kenarı yalnız yatan kediyi örter; yatan kedi yatağın içinde görünsün diye yükseltilir.
+- Telefonda objeler tek tek açılır (yatak, mama, su, kutu, direk, güneş lekesi, kelebek). Hepsi açıkken şerit kalabalık olur, yerleşim buna göre ayarlandı.
+- Sürüm yayını: `main`'e yeni Android sürüm numarası girince iş akışı APK'yı kendisi yayınlar.

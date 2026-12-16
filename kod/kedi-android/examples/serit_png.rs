@@ -8,7 +8,7 @@ fn main() {
     let scale: u32 = a.get(3).and_then(|s| s.parse().ok()).unwrap_or(3);
     let dir = std::env::temp_dir().join("kedi_serit_deneme");
     let _ = std::fs::remove_dir_all(&dir);
-    let mut e = Engine::new(&dir, 1080, 2400, scale, 120, true).unwrap();
+    let mut e = Engine::new(&dir, 1080, 2400, scale, 120, "yatak,mama,su").unwrap();
     let (w, h) = e.strip_size();
     let mut buf = vec![0u8; (w * h * 4) as usize];
     for _ in 0..secs * 12 {

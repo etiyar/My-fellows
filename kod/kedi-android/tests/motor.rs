@@ -2,7 +2,7 @@ use kedi_android::Engine;
 
 fn yeni(objects: bool) -> (tempfile::TempDir, Engine) {
     let d = tempfile::tempdir().unwrap();
-    let e = Engine::new(d.path(), 1080, 2400, 3, 120, objects).unwrap();
+    let e = Engine::new(d.path(), 1080, 2400, 3, 120, if objects { "yatak,mama,su" } else { "" }).unwrap();
     (d, e)
 }
 
@@ -72,14 +72,14 @@ fn dokunma_panik_cikarmaz() {
 #[test]
 fn gecersiz_ekran_hata_doner() {
     let d = tempfile::tempdir().unwrap();
-    assert!(Engine::new(d.path(), 10, 10, 3, 0, true).is_err());
+    assert!(Engine::new(d.path(), 10, 10, 3, 0, "yatak").is_err());
 }
 
 #[test]
 fn farkli_olceklerde_calisir() {
     for s in 2..=6 {
         let d = tempfile::tempdir().unwrap();
-        let mut e = Engine::new(d.path(), 1440, 3200, s, 100, true).unwrap();
+        let mut e = Engine::new(d.path(), 1440, 3200, s, 100, "yatak,kutu,mama,su,direk,gunes,kelebek").unwrap();
         for _ in 0..20 {
             e.step(80);
         }

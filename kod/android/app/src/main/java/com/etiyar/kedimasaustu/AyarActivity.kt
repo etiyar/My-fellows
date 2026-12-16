@@ -124,17 +124,36 @@ class AyarActivity : Activity() {
         kok.addView(boslukBar)
         boslukEtiket.text = "Dock'un üstünden: ${boslukBar.progress} dp"
 
-        // Objeler
-        val objeler = Switch(this).apply {
-            text = "Objeler (yatak, mama, su)"
-            isChecked = prefs.objects
-            setOnCheckedChangeListener { _, c -> prefs.objects = c }
+        // Objeler: her biri ayrı anahtar
+        val objBaslik = TextView(this).apply {
+            text = "Objeler"
+            textSize = 18f
         }
-        val objLp = LinearLayout.LayoutParams(
+        val baslikLp = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         )
-        objLp.topMargin = dp(16)
-        kok.addView(objeler, objLp)
+        baslikLp.topMargin = dp(16)
+        kok.addView(objBaslik, baslikLp)
+        for ((id, ad) in listOf(
+            "yatak" to "Yatak",
+            "mama" to "Mama kabı",
+            "su" to "Su kabı",
+            "kutu" to "Karton kutu",
+            "direk" to "Tırmalama direği",
+            "gunes" to "Güneş lekesi",
+            "kelebek" to "Kelebek",
+        )) {
+            val anahtar = Switch(this).apply {
+                text = ad
+                isChecked = prefs.objectOn(id)
+                setOnCheckedChangeListener { _, c -> prefs.setObject(id, c) }
+            }
+            val lp = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            lp.topMargin = dp(8)
+            kok.addView(anahtar, lp)
+        }
 
         // Duvar kağıdı olarak ayarla
         val ayarla = Button(this).apply {

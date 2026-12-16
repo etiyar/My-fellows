@@ -29,9 +29,19 @@ class Prefs(context: Context) {
         get() = sp.getInt(K_ALT_BOSLUK, 72)
         set(v) = sp.edit().putInt(K_ALT_BOSLUK, v).apply()
 
-    var objects: Boolean
-        get() = sp.getBoolean(K_OBJELER, true)
-        set(v) = sp.edit().putBoolean(K_OBJELER, v).apply()
+    /** Acik objelerin kimlikleri (virgullu). Eski surumde tek anahtar vardi: kapaliysa liste bos sayilir. */
+    var objectIds: String
+        get() = sp.getString(K_OBJE_LISTE, null)
+            ?: if (sp.getBoolean(K_OBJELER, true)) VARSAYILAN_OBJELER else ""
+        set(v) = sp.edit().putString(K_OBJE_LISTE, v).apply()
+
+    fun objectOn(id: String): Boolean = objectIds.split(",").contains(id)
+
+    fun setObject(id: String, on: Boolean) {
+        val s = objectIds.split(",").filter { it.isNotBlank() }.toMutableSet()
+        if (on) s.add(id) else s.remove(id)
+        objectIds = s.joinToString(",")
+    }
 
     companion object {
         const val DOSYA = "kedi_ayar"
@@ -40,6 +50,8 @@ class Prefs(context: Context) {
         const val K_OLCEK = "scaleOverride"
         const val K_ALT_BOSLUK = "bottomMarginDp"
         const val K_OBJELER = "objects"
+        const val K_OBJE_LISTE = "objectIds"
+        const val VARSAYILAN_OBJELER = "yatak,mama,su"
         const val VARSAYILAN_RENK = 0xFFF3E9D8.toInt()
     }
 }

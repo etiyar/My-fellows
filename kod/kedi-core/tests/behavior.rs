@@ -256,7 +256,31 @@ fn awake_cats_pass_each_other_but_rarely_stop_close() {
         }
     }
     assert!(crossings > 0, "kediler hiç birbirinin yanından geçmedi");
-    assert!(longest < 100, "iki kedi {} sn boyunca üst üste durdu", longest as f32 * 0.05);
+    // Bilerek yanına oturma (en çok ~12 sn) serbest; bundan uzun yığılma hatadır.
+    assert!(longest < 320, "iki kedi {} sn boyunca üst üste durdu", longest as f32 * 0.05);
+}
+
+#[test]
+fn awake_cats_sometimes_sit_side_by_side() {
+    let mk = |seed, x| {
+        let mut params = Params::from_temperament(&Temperament::enerjik_deli());
+        params.idle_ms = (500, 900);
+        Cat::new("t", pack_with(&ALL), params, Rng::new(seed), x)
+    };
+    let mut together = 0u32;
+    for seed in 1..6 {
+        let mut cats = vec![mk(seed, 200.0), mk(seed + 50, 650.0)];
+        for _ in 0..40_000 {
+            update_all(&mut cats, 50, 100.0, 800.0);
+            if (cats[0].x - cats[1].x).abs() < 62.0
+                && cats[0].clip_name() == "sit_breath"
+                && cats[1].clip_name() == "sit_breath"
+            {
+                together += 1;
+            }
+        }
+    }
+    assert!(together > 0, "kediler hiç yan yana oturmadı");
 }
 
 #[test]
