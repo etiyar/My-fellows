@@ -221,6 +221,52 @@ pub fn render_scene(
     ground_px: i32,
     opacity: u8,
 ) -> Vec<u8> {
+    render_scene_with(cats, world, width, height, scale, ground_px, opacity, 0)
+}
+
+/// Yumuşak zemin gölgesi: ağırlık merkezi `(cx, cy)`, yarıçaplar `(rx, ry)`, en koyu alfa `alpha` (0..=255).
+/// Kenara doğru yumuşakça sönen elips; çıktı BGRA, önceden çarpılmış alfa (diğer çizimlerle aynı).
+fn soft_shadow(out: &mut [u8], width: u32, height: u32, (cx, cy): (f32, f32), (rx, ry): (f32, f32), alpha: f32) {
+    if rx < 1.0 || ry < 1.0 || alpha <= 0.0 {
+        return;
+    }
+    let (x0, x1) = ((cx - rx).floor().max(0.0) as i32, (cx + rx).ceil().min(width as f32 - 1.0) as i32);
+    let (y0, y1) = ((cy - ry).floor().max(0.0) as i32, (cy + ry).ceil().min(height as f32 - 1.0) as i32);
+    for py in y0..=y1 {
+        for px in x0..=x1 {
+            let (dx, dy) = ((px as f32 + 0.5 - cx) / rx, (py as f32 + 0.5 - cy) / ry);
+            let d2 = dx * dx + dy * dy;
+            if d2 >= 1.0 {
+                continue;
+            }
+            let t = 1.0 - d2;
+            let a = (alpha * t * t.sqrt()).round() as u32;
+            if a == 0 {
+                continue;
+            }
+            // Koyu mavimsi gri: siyahtan daha doğal.
+            let (pr, pg, pb) = (28u32 * a / 255, 24 * a / 255, 40 * a / 255);
+            let o = ((py as u32 * width + px as u32) * 4) as usize;
+            let inv = 255 - a;
+            out[o] = (pb + out[o] as u32 * inv / 255) as u8;
+            out[o + 1] = (pg + out[o + 1] as u32 * inv / 255) as u8;
+            out[o + 2] = (pr + out[o + 2] as u32 * inv / 255) as u8;
+            out[o + 3] = (a + out[o + 3] as u32 * inv / 255) as u8;
+        }
+    }
+}
+
+/// Aynı sahne, ek olarak kedi ve objelerin altına yumuşak zemin gölgesi (`shadow_pct`: 0 kapalı, 100 en koyu).
+pub fn render_scene_with(
+    cats: &[&Cat],
+    world: Option<&World>,
+    width: u32,
+    height: u32,
+    scale: u32,
+    ground_px: i32,
+    opacity: u8,
+    shadow_pct: u8,
+) -> Vec<u8> {
     let mut out = vec![0u8; (width * height * 4) as usize];
     let scale = scale.max(1);
     use crate::objeler::Role;
@@ -228,6 +274,27 @@ pub fn render_scene(
         Some(w) if w.visible => w.objs.iter().collect(),
         _ => Vec::new(),
     };
+    if shadow_pct > 0 {
+        let base = shadow_pct.min(100) as f32 * 0.8 * 255.0 / 100.0 * opacity as f32 / 100.0;
+        let ws = scale as f32;
+        for o in objs.iter().filter(|o| matches!(o.def().role, Role::Bed | Role::Box | Role::Scratch | Role::Food | Role::Water)) {
+            let (ox, _, s) = obj_placement(o, scale, ground_px);
+            let rx = o.def().frame_w as f32 * s * 0.5;
+            let ry = (rx * 0.16).max(2.0 * ws * 0.5);
+            let w = o.def().frame_w as f32 * s;
+            soft_shadow(&mut out, width, height, (ox as f32 + w / 2.0, ground_px as f32 - ry * 0.55), (rx, ry), base * 0.8);
+        }
+        for i in draw_order(cats) {
+            let c = cats[i];
+            let Some(clip) = c.current_clip() else { continue };
+            let s = draw_scale(c, scale);
+            let lift = c.alt() * s;
+            let fade = 1.0 / (1.0 + lift / (14.0 * ws));
+            let rx = (clip.frame_w as f32 * s * 0.30) * (0.6 + 0.4 * fade);
+            let ry = (rx * 0.18).max(2.0 * ws * 0.5);
+            soft_shadow(&mut out, width, height, (c.x * ws, ground_px as f32 - ry * 0.55), (rx, ry), base * fade);
+        }
+    }
     for o in objs.iter().filter(|o| o.def().role != Role::Butterfly) {
         draw_obj(&mut out, width, height, o, scale, ground_px, false);
         // Boş yatak bütün hâliyle kedilerin arkasında kalır; ön kenar yalnız yatan kediyi örter.

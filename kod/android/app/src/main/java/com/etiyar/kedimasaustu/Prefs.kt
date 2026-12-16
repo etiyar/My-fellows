@@ -35,6 +35,11 @@ class Prefs(context: Context) {
             ?: if (sp.getBoolean(K_OBJELER, true)) VARSAYILAN_OBJELER else ""
         set(v) = sp.edit().putString(K_OBJE_LISTE, v).apply()
 
+    /** Zemin golgesi: 0 kapali, 100 en koyu. */
+    var shadowPct: Int
+        get() = sp.getInt(K_GOLGE, 35)
+        set(v) = sp.edit().putInt(K_GOLGE, v).apply()
+
     fun objectOn(id: String): Boolean = objectIds.split(",").contains(id)
 
     fun setObject(id: String, on: Boolean) {
@@ -51,6 +56,7 @@ class Prefs(context: Context) {
         const val K_ALT_BOSLUK = "bottomMarginDp"
         const val K_OBJELER = "objects"
         const val K_OBJE_LISTE = "objectIds"
+        const val K_GOLGE = "shadowPct"
         const val VARSAYILAN_OBJELER = "yatak,mama,su"
         const val VARSAYILAN_RENK = 0xFFF3E9D8.toInt()
     }
