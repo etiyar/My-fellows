@@ -175,6 +175,12 @@ const OBJ_RANGE_SLACK: f32 = 40.0;
 const BUTTERFLY_DX: f32 = 450.0;
 /// Yatağa uyku modunda ya da normal uykuda gitme olasılığı.
 const BED_CHANCE: f32 = 0.7;
+/// Arkadaşın yanında durma mesafesi ve en uzak ziyaret mesafesi (oyun pikseli).
+const BUDDY_GAP: f32 = 50.0;
+const BUDDY_RANGE: f32 = 420.0;
+/// Uyuyan komşunun yanında yatarken mesafe (yatan klipler daha geniş).
+const BUDDY_SLEEP_GAP: f32 = 80.0;
+const BUDDY_SIT_MS: (u32, u32) = (5000, 11000);
 /// Kutuda oturma süresi (ms).
 const BOX_SIT_MS: (u32, u32) = (8000, 20000);
 /// Kap ve direk eylemlerinde klibin tekrar sayısı.
@@ -227,6 +233,8 @@ pub struct Cat {
     pose: Pose,
     queue: VecDeque<Step>,
     neighbors: Vec<f32>,
+    /// Diğer kedilerin (x, uyuyor mu) bilgisi: ziyaret ve yanında yatma için.
+    buddies: Vec<(f32, bool)>,
     last_action: &'static str,
     /// Uyku eylemi sürüyor (yatma, uyku, kalkma).
     asleep: bool,
@@ -327,6 +335,7 @@ impl Cat {
             pose: Pose::Front,
             queue: VecDeque::new(),
             neighbors: Vec::new(),
+            buddies: Vec::new(),
             last_action: "",
             asleep: false,
             pending_pet: false,
@@ -817,6 +826,55 @@ impl Cat {
     pub fn set_neighbors(&mut self, xs: &[f32]) {
         self.neighbors.clear();
         self.neighbors.extend_from_slice(xs);
+    }
+
+    /// Diğer kedilerin konumu ve uyku durumu (her karede `update_all` bildirir).
+    pub fn set_buddies(&mut self, v: &[(f32, bool)]) {
+        self.buddies.clear();
+        self.buddies.extend_from_slice(v);
+    }
+
+    /// Yanına gidilecek komşu: yatan (`sleeping`) ya da uyanık en yakın kedi; duruş noktası ve bakış yönü.
+    fn buddy_target(&self, sleeping: bool, lo: f32, hi: f32) -> Option<(f32, Facing)> {
+        let gap = if sleeping { BUDDY_SLEEP_GAP } else { BUDDY_GAP };
+        let b = self
+            .buddies
+            .iter()
+            .filter(|b| b.1 == sleeping)
+            .min_by(|a, b| (a.0 - self.x).abs().total_cmp(&(b.0 - self.x).abs()))?;
+        let dist = (b.0 - self.x).abs();
+        let dir = if b.0 >= self.x { 1.0f32 } else { -1.0 };
+        let f = if dir > 0.0 { Facing::Right } else { Facing::Left };
+        let t = if dist <= gap + 10.0 { self.x } else { (b.0 - dir * gap).clamp(lo, hi) };
+        if (t - (b.0 - dir * gap)).abs() > 12.0 && t != self.x {
+            return None;
+        }
+        if !self.can_walk_to(t - self.x, f) {
+            return None;
+        }
+        Some((t, f))
+    }
+
+    /// Arkadaşça eylemler: uyanık komşunun yanına gidip yan yana oturmak, uyuyan komşunun yanına yatmak.
+    fn social_options(&self, lo: f32, hi: f32) -> Vec<(&'static str, f32)> {
+        let mut out = Vec::new();
+        if self.buddies.is_empty() || !self.pack.has("sit_breath") {
+            return out;
+        }
+        let near = |sl: bool, min: f32| {
+            self.buddies
+                .iter()
+                .any(|b| b.1 == sl && (b.0 - self.x).abs() >= min && (b.0 - self.x).abs() <= BUDDY_RANGE)
+        };
+        if near(false, BUDDY_GAP + 24.0) && self.buddy_target(false, lo, hi).is_some() {
+            out.push(("visit", self.params.w_walk * 0.45));
+        }
+        let s = side(self.facing);
+        let can_lie = !self.sleep_styles(s).is_empty() && self.pack.has(&format!("lie_{s}"));
+        if can_lie && self.params.w_sleep > 0.0 && near(true, 0.0) && self.buddy_target(true, lo, hi).is_some() {
+            out.push(("snuggle", self.params.w_sleep * 0.9));
+        }
+        out
     }
 
     /// Kedi uyku sırasında mı (yatma, uyku, kalkma dahil).
@@ -1516,6 +1574,10 @@ impl Cat {
         if o.x < lo || o.x > hi {
             return None;
         }
+        // Yatak ya da leke başka kedi tarafından doluysa üst üste yatma (yanına yatmak ayrı eylem).
+        if self.buddies.iter().any(|b| b.1 && (b.0 - o.x).abs() < 60.0) {
+            return None;
+        }
         let f = self.obj_face(o.x);
         let s = side(f);
         let ok = !self.sleep_styles(s).is_empty()
@@ -1684,6 +1746,7 @@ impl Cat {
             options.push(("ball", 1.0));
         }
         options.extend(self.object_options(lo, hi));
+        options.extend(self.social_options(lo, hi));
         if let Some(f) = self.forced.take() {
             if options.iter().any(|o| o.0 == f) {
                 options.retain(|o| o.0 == f);
@@ -1847,6 +1910,15 @@ impl Cat {
             self.facing = new_facing;
             walk_target = Some(target);
         }
+        // Arkadaşça eylemler: komşunun yanına yürü (yatana yatmak için de).
+        if matches!(chosen, "visit" | "snuggle") {
+            let Some((t, f)) = self.buddy_target(chosen == "snuggle", lo, hi) else {
+                self.return_to_front(lo, hi);
+                return;
+            };
+            self.turn_to(f, &mut steps);
+            walk_target = Some(t);
+        }
         // Obje eylemleri: hedef ve yön. Obje kümesi karar anında yeniden bakılır.
         let mut obj_id: Option<String> = None;
         if matches!(chosen, "eat" | "drink" | "scratch" | "bed" | "sun" | "box") {
@@ -1923,7 +1995,7 @@ impl Cat {
                 }
                 steps.push(play(stand, true, false));
             }
-            "bed" | "sun" => {
+            "bed" | "sun" | "snuggle" => {
                 let styles = self.sleep_styles(s);
                 if styles.is_empty() {
                     self.return_to_front(lo, hi);
@@ -1944,6 +2016,20 @@ impl Cat {
                 steps.push(play(down, true, false));
                 steps.push(play(lie, true, false));
                 self.asleep = true;
+            }
+            "visit" => {
+                let stand = self.clip_for("stand", s);
+                steps.push(play(stand.clone(), false, false));
+                steps.push(Step::WalkTo { target: walk_target.unwrap_or(self.x) });
+                steps.push(play(stand, true, false));
+                // Yanına önden oturur ve nefes alır.
+                let turn = self.clip_for("turn", s);
+                if self.pose == Pose::Side && self.pack.has(&turn) {
+                    steps.push(play(turn, true, false));
+                    self.pose = Pose::Front;
+                }
+                let ms = self.rng.range_u32(BUDDY_SIT_MS.0, BUDDY_SIT_MS.1) as i64;
+                steps.push(Step::Sleep { clip: "sit_breath".to_string(), ms });
             }
             "box" => {
                 let stand = self.clip_for("stand", s);
@@ -2076,7 +2162,12 @@ pub fn update_all(cats: &mut [Cat], dt_ms: u32, min_x: f32, max_x: f32) {
             .filter(|(j, _)| *j != i && cats[*j].active)
             .map(|(_, x)| *x)
             .collect();
+        let buddies: Vec<(f32, bool)> = (0..cats.len())
+            .filter(|j| *j != i && cats[*j].active)
+            .map(|j| (cats[j].x, cats[j].asleep && (cats[j].clip.starts_with("lie") || cats[j].clip.starts_with("sleep"))))
+            .collect();
         cats[i].set_neighbors(&others);
+        cats[i].set_buddies(&buddies);
         cats[i].update(dt_ms, min_x, max_x);
     }
 }

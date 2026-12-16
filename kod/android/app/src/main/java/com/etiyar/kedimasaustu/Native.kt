@@ -18,7 +18,8 @@ object Native {
         screenH: Int,
         scale: Int,
         bottomMarginPx: Int,
-        objects: Boolean,
+        /** Acik objelerin kimlikleri, virgulle: yatak,kutu,mama,su,direk,gunes,kelebek. */
+        objects: String,
     ): Long
 
     /** Serit yuksekligi (px). Serit genisligi = screenW. */

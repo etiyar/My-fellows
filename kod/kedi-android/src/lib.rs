@@ -74,8 +74,8 @@ fn kare_ofsetleri(scale: u32) -> u32 {
 impl Engine {
     /// `files_dir`: uygulamanın dosya klasörü (karakterler altına `kediler` olarak açılır).
     /// `screen_w`, `screen_h`: ekran pikseli. `scale`: bir oyun pikselinin ekran piksel sayısı (2 ile 6).
-    /// `bottom_margin_px`: şeridin ekran altından uzaklığı (dock payı). `objects`: yatak, mama ve su görünsün.
-    pub fn new(files_dir: &Path, screen_w: i32, screen_h: i32, scale: u32, bottom_margin_px: i32, objects: bool) -> Result<Engine, String> {
+    /// `bottom_margin_px`: şeridin ekran altından uzaklığı (dock payı). `objects`: açık objelerin kimlikleri, virgülle (örnek `yatak,mama,su`); boş: obje yok.
+    pub fn new(files_dir: &Path, screen_w: i32, screen_h: i32, scale: u32, bottom_margin_px: i32, objects: &str) -> Result<Engine, String> {
         if screen_w < 64 || screen_h < 64 {
             return Err(format!("ekran boyutu geçersiz: {screen_w}x{screen_h}"));
         }
@@ -96,18 +96,20 @@ impl Engine {
         settings.ground_offset = 0;
         settings.ensure_pets(&pets);
         settings.ensure_objects();
-        // Dar telefon şeridinde mama ve su kabı üst üste binmesin: aralarını açar (masaüstü varsayılanı dokunulmaz).
+        // Dar telefon şeridinde objeler üst üste binmesin: yerleri telefona göre ayarlanır, yalnız seçilenler açılır.
+        let acik: Vec<&str> = objects.split(',').map(str::trim).filter(|x| !x.is_empty()).collect();
         for o in settings.objects.iter_mut() {
             match o.id.as_str() {
-                "mama" => o.x = 0.76,
-                "su" => o.x = 0.92,
+                "yatak" => o.x = 0.07,
+                "kutu" => o.x = 0.31,
+                "gunes" => o.x = 0.47,
+                "direk" => o.x = 0.64,
+                "mama" => o.x = 0.82,
+                "su" => o.x = 0.95,
                 _ => {}
             }
-        }
-        if !objects {
-            for o in settings.objects.iter_mut() {
-                o.enabled = false;
-            }
+            // Yumak (top) telefonda kapalı: top oyunu yok.
+            o.enabled = o.id != "yumak" && acik.contains(&o.id.as_str());
         }
         for pet in &pets {
             let cs = settings.cat_mut(&pet.key);
