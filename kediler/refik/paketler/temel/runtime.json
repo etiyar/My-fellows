@@ -443,6 +443,26 @@
       "frame_ms": 140,
       "loop": true,
       "facing": "left"
+    },
+    "pair_greet_right": {
+      "sheet": "sheets/pair_greet_right.png",
+      "frame_w": 96,
+      "frame_h": 96,
+      "frame_count": 8,
+      "ground_y": 94,
+      "frame_ms": 220,
+      "loop": false,
+      "facing": "right"
+    },
+    "pair_greet_left": {
+      "sheet": "sheets/pair_greet_left.png",
+      "frame_w": 96,
+      "frame_h": 96,
+      "frame_count": 8,
+      "ground_y": 94,
+      "frame_ms": 220,
+      "loop": false,
+      "facing": "left"
     }
   }
 }

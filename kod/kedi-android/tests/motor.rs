@@ -88,3 +88,17 @@ fn farkli_olceklerde_calisir() {
         assert!(e.render(&mut buf), "olcek {s}");
     }
 }
+
+#[test]
+fn kediler_birbirini_selamlar_ve_klipler_birlikte_oynar() {
+    let (_d, mut e) = yeni(false);
+    let mut birlikte = 0u32;
+    for _ in 0..40_000 {
+        e.step(80);
+        let d = e.durum();
+        if d.matches("pair_greet").count() >= 2 {
+            birlikte += 1;
+        }
+    }
+    assert!(birlikte > 0, "selam hic oynanmadi");
+}
