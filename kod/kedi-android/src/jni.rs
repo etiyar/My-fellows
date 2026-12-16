@@ -44,6 +44,7 @@ pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_create(
     scale: jint,
     bottom_margin_px: jint,
     objects: JString,
+    shadow_pct: jint,
 ) -> jlong {
     let dir: String = match env.get_string(&files_dir) {
         Ok(s) => s.into(),
@@ -54,7 +55,7 @@ pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_create(
     };
     let objs: String = env.get_string(&objects).map(|s| s.into()).unwrap_or_default();
     let r = catch_unwind(AssertUnwindSafe(|| {
-        Engine::new(&PathBuf::from(dir), screen_w, screen_h, scale.max(1) as u32, bottom_margin_px, &objs)
+        Engine::new(&PathBuf::from(dir), screen_w, screen_h, scale.max(1) as u32, bottom_margin_px, &objs, shadow_pct.clamp(0, 100) as u8)
     }));
     match r {
         Ok(Ok(e)) => Box::into_raw(Box::new(e)) as jlong,

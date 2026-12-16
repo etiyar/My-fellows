@@ -178,7 +178,7 @@ class KediWallpaperService : WallpaperService() {
 
             try {
                 val h = Native.create(
-                    filesDir.absolutePath, screenW, screenH, scale, margin, prefs.objectIds
+                    filesDir.absolutePath, screenW, screenH, scale, margin, prefs.objectIds, prefs.shadowPct
                 )
                 if (h == 0L) {
                     Log.e(TAG, "Motor kurulamadi: " + Native.lastError())

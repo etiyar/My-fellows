@@ -124,6 +124,18 @@ class AyarActivity : Activity() {
         kok.addView(boslukBar)
         boslukEtiket.text = "Dock'un üstünden: ${boslukBar.progress} dp"
 
+        // Zemin gölgesi
+        val golge = Switch(this).apply {
+            text = "Zemin gölgesi"
+            isChecked = prefs.shadowPct > 0
+            setOnCheckedChangeListener { _, c -> prefs.shadowPct = if (c) 35 else 0 }
+        }
+        val golgeLp = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        golgeLp.topMargin = dp(16)
+        kok.addView(golge, golgeLp)
+
         // Objeler: her biri ayrı anahtar
         val objBaslik = TextView(this).apply {
             text = "Objeler"

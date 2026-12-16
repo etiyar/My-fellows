@@ -190,3 +190,8 @@ Her hayvanın ayar panelinde "Masaüstünde" şalteri var (`CatSettings.enabled`
 - Yatağın ön kenarı yalnız yatan kediyi örter; yatan kedi yatağın içinde görünsün diye yükseltilir.
 - Telefonda objeler tek tek açılır (yatak, mama, su, kutu, direk, güneş lekesi, kelebek). Hepsi açıkken şerit kalabalık olur, yerleşim buna göre ayarlandı.
 - Sürüm yayını: `main`'e yeni Android sürüm numarası girince iş akışı APK'yı kendisi yayınlar.
+
+## 16 Aralık 2026: zemin gölgesi (Android 0.1.4)
+- Çekirdekte `render_scene_with(.., shadow_pct)`: kedi ve objelerin (yatak, kutu, direk, mama, su) altına yumuşak elips gölge. `render_scene` eskisi gibi gölgesiz kalır, masaüstü bu sürümde değişmedi.
+- Telefonda varsayılan gölge yüzde 35, ayar ekranında anahtar var. Kutu ve direk telefonda yüzde 80 boyutla başlar.
+- Masaüstüne gölge, ayar paneline seçenek eklendiğinde (v0.4.0 planı) girer.

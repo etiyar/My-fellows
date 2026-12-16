@@ -20,6 +20,8 @@ object Native {
         bottomMarginPx: Int,
         /** Acik objelerin kimlikleri, virgulle: yatak,kutu,mama,su,direk,gunes,kelebek. */
         objects: String,
+        /** Zemin golgesi 0 (kapali) ile 100 arasi. */
+        shadowPct: Int,
     ): Long
 
     /** Serit yuksekligi (px). Serit genisligi = screenW. */

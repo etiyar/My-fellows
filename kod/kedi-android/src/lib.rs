@@ -7,7 +7,7 @@ use kedi_core::objeler::{ObjEvent, World};
 use kedi_core::pack::Pack;
 use kedi_core::pet::{seed_for, start_fraction, PetInfo};
 use kedi_core::rng::Rng;
-use kedi_core::scene::{hit_test, render_key_scene, render_scene};
+use kedi_core::scene::{hit_test, render_key_scene, render_scene_with};
 use kedi_core::settings::{FlightArea, Frequency, Settings};
 use kedi_core::temperament::Params;
 use kedi_core::uygula;
@@ -36,6 +36,7 @@ pub struct Engine {
     w: i32,
     h: i32,
     scale: u32,
+    shadow_pct: u8,
     game_w: f32,
     /// Ekranın üst kenarından şeridin üst kenarına uzaklık (dokunma eşlemesi için).
     strip_top: i32,
@@ -74,8 +75,8 @@ fn kare_ofsetleri(scale: u32) -> u32 {
 impl Engine {
     /// `files_dir`: uygulamanın dosya klasörü (karakterler altına `kediler` olarak açılır).
     /// `screen_w`, `screen_h`: ekran pikseli. `scale`: bir oyun pikselinin ekran piksel sayısı (2 ile 6).
-    /// `bottom_margin_px`: şeridin ekran altından uzaklığı (dock payı). `objects`: açık objelerin kimlikleri, virgülle (örnek `yatak,mama,su`); boş: obje yok.
-    pub fn new(files_dir: &Path, screen_w: i32, screen_h: i32, scale: u32, bottom_margin_px: i32, objects: &str) -> Result<Engine, String> {
+    /// `bottom_margin_px`: şeridin ekran altından uzaklığı (dock payı). `objects`: açık objelerin kimlikleri, virgülle (örnek `yatak,mama,su`); boş: obje yok. `shadow_pct`: zemin gölgesi (0 kapalı).
+    pub fn new(files_dir: &Path, screen_w: i32, screen_h: i32, scale: u32, bottom_margin_px: i32, objects: &str, shadow_pct: u8) -> Result<Engine, String> {
         if screen_w < 64 || screen_h < 64 {
             return Err(format!("ekran boyutu geçersiz: {screen_w}x{screen_h}"));
         }
@@ -108,6 +109,10 @@ impl Engine {
                 "su" => o.x = 0.95,
                 _ => {}
             }
+            // Telefon şeridi dar: iri objeler biraz küçük başlar.
+            if matches!(o.id.as_str(), "kutu" | "direk") {
+                o.size_pct = 80;
+            }
             // Yumak (top) telefonda kapalı: top oyunu yok.
             o.enabled = o.id != "yumak" && acik.contains(&o.id.as_str());
         }
@@ -133,6 +138,7 @@ impl Engine {
         let need = if top > 0 { (top + 8 + 15) / 16 * 16 } else { 0 };
         let h = base.max(need).min(screen_h);
         Ok(Engine {
+            shadow_pct,
             cats,
             world,
             settings,
@@ -209,7 +215,7 @@ impl Engine {
         if self.last_key == Some(key) {
             return false;
         }
-        let bgra = render_scene(&refs, Some(&self.world), self.w as u32, self.h as u32, self.scale, self.ground(), self.eff.opacity);
+        let bgra = render_scene_with(&refs, Some(&self.world), self.w as u32, self.h as u32, self.scale, self.ground(), self.eff.opacity, self.shadow_pct);
         for (o, p) in out[..need].chunks_exact_mut(4).zip(bgra.chunks_exact(4)) {
             o[0] = p[2];
             o[1] = p[1];
