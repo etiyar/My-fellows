@@ -119,7 +119,7 @@ fn sarj_soku_yalniz_takilinca_ve_ayar_aciksa_calisir() {
     assert!(e.render(&mut buf), "şok çizimi gelmeli");
     e.step(40);
     assert!(e.render(&mut buf), "şok sürerken her kare çizilir");
-    for _ in 0..60 {
+    for _ in 0..90 {
         e.step(40);
     }
     e.render(&mut buf);

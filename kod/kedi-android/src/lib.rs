@@ -27,7 +27,9 @@ const DOKUNMA_MS: i32 = 2500;
 /// Kedilerin yürüme aralığı kenarlardan bu kadar oyun pikseli içeride.
 const KENAR: f32 = 56.0;
 /// Şarj şoku: kıvılcım süresi, koşuşturma süresi, iki şok arası en az bekleme.
-const SOK_MS: i32 = 1400;
+const SOK_MS: i32 = 2500;
+/// Şokun ilk aşaması (parlama ve titreme) en az bu kadar sürer.
+const SOK_PARLAMA_MS: i32 = 600;
 const SOK_KOSU_MS: i64 = 6000;
 const SOK_BEKLEME_MS: i32 = 60_000;
 
@@ -317,7 +319,7 @@ impl Engine {
         let (w, h) = (self.w, self.h);
         let sc = self.scale as i32;
         let t = self.frames;
-        let flash = self.shock_ms > SOK_MS - 350;
+        let flash = self.shock_ms > SOK_MS - SOK_PARLAMA_MS;
         for (i, c) in self.cats.iter().enumerate() {
             let cx = (c.x * sc as f32) as i32;
             let base = self.ground();
