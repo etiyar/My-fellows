@@ -1488,3 +1488,70 @@ fn night_environment_makes_cats_sleep_more() {
     };
     assert!(run(Some(2)) > run(Some(18)), "gece daha çok uyumalı");
 }
+
+fn care_names() -> Vec<&'static str> {
+    ALL.iter().copied().chain(["lick_right", "lick_left", "tail_right", "tail_left", "ear_right", "ear_left"]).collect()
+}
+
+fn run_clips(names: &[&str], seed: u64, f: impl Fn(&mut Cat), steps: u32) -> std::collections::HashSet<String> {
+    let mut params = Params::from_temperament(&Temperament::enerjik_deli());
+    params.idle_ms = (300, 600);
+    let mut c = Cat::new("t", pack_with(names), params, Rng::new(seed), 300.0);
+    f(&mut c);
+    let mut seen = std::collections::HashSet::new();
+    for _ in 0..steps {
+        c.update(50, 100.0, 800.0);
+        seen.insert(c.clip_name().split('_').next().unwrap_or("").to_string());
+    }
+    seen
+}
+
+#[test]
+fn care_actions_play_and_can_be_switched_off() {
+    let on = run_clips(&care_names(), 4, |_| {}, 60_000);
+    for k in ["lick", "tail", "ear"] {
+        assert!(on.contains(k), "{k} hiç oynanmadı: {on:?}");
+    }
+    let off = run_clips(&care_names(), 4, |c| c.set_features(true, false, true), 60_000);
+    for k in ["lick", "tail", "ear"] {
+        assert!(!off.contains(k), "{k} kapalıyken oynadı");
+    }
+}
+
+#[test]
+fn zoomies_make_cats_run_much_more() {
+    let count = |zoom: bool| {
+        let mut params = Params::from_temperament(&Temperament::enerjik_deli());
+        params.idle_ms = (2000, 4000);
+        let mut c = Cat::new("t", pack_with(&ALL), params, Rng::new(9), 300.0);
+        if zoom {
+            c.start_zoomies(6_000);
+        }
+        let mut n = 0u32;
+        for _ in 0..120 {
+            c.update(50, 100.0, 800.0);
+            if c.clip_name().starts_with("walk") || c.clip_name().starts_with("run") {
+                n += 1;
+            }
+        }
+        n
+    };
+    // ALL pakette koşu klibi yok, yürüyüş var: koşuşturma yürüyüşü artırmalı.
+    assert!(count(true) > count(false), "{} {}", count(true), count(false));
+}
+
+#[test]
+fn pair_off_never_starts_pair_or_visit() {
+    let mk = |seed, x| {
+        let mut params = Params::from_temperament(&Temperament::enerjik_deli());
+        params.idle_ms = (500, 900);
+        let mut c = Cat::new("t", pack_with(&pair_names()), params, Rng::new(seed), x);
+        c.set_features(false, true, true);
+        c
+    };
+    let mut cats = vec![mk(1, 200.0), mk(51, 650.0)];
+    for _ in 0..30_000 {
+        update_all(&mut cats, 50, 100.0, 800.0);
+        assert!(!cats[0].clip_name().starts_with("pair_") && !cats[1].clip_name().starts_with("pair_"));
+    }
+}

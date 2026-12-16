@@ -202,3 +202,19 @@ Her hayvanın ayar panelinde "Masaüstünde" şalteri var (`CatSettings.enabled`
 - Ortam girdisi (`ortam.rs`): saat dilimine göre ağırlık çarpanları (gece uyku, akşam oyun, öğle güneş, şafak esneme ve mama), pil %20 ve altında şarjda değilken yorgun davranış, şarj takılınca 20 sn mama ve su iştahı. Kabuk 30 sn'de bir bildirir; Android saat ve pili izinsiz yapışkan yayından okur. Windows kabuğu v0.4.0'da aynı girdiyi verebilir.
 - Bulaşıcı esneme: komşu esneyince 9 sn esneme ağırlığı 3,5 kat.
 - Telefon ve masaüstü aynı çekirdeği paylaşır; masaüstü bu davranışları v0.4.0'da alır.
+
+## Android 0.2.1: burun burna selam
+
+- İlk eşli klip: `pair_greet_right` ve `pair_greet_left` (8 kare, 96x96, oturuş yan görünüm). Her iki kedinin paketinde de var. Gemini'den iki sayfa geldi (Hanım solda / Refik solda), kedi başına bölündü. İki sayfadaki kedi boyutları ve aralıkları farklı çıktığı için her klip, kedilerin oyun pikseli cinsinden gerçek aralığı (yaklaşık 55) motorun sabit eşli aralığına (50) oturacak biçimde kanvas içinde yatay kaydırıldı.
+- `paketle.py` her kedi paketini sıfırdan kurar ve yemek, su, tırmalama kliplerini siler (kaynakları `uretim/onayli` içinde yok). Bu yüzden selam klipleri paketlere elle (yalnız ekleme) yazıldı. `paketle.py` yine de bilgi için `pair_greet_*` kayıtlarını içerir. Aracı çalıştırmadan önce yemek, su, tırmalama sayfalarını `uretim/onayli` içine almak gerekir.
+
+## Android 0.3.0: bakım hareketleri, eşli yalama ve oyun, şarj şoku, ayarlar
+
+- Yeni klipler (iki kedide de var): `lick_*` (tüy yalama), `tail_*` (kuyruk), `ear_*` (kulak), `pair_groom_*` (birbirini yalama), `pair_play_*` (oyun kavgası). Hepsi 96x96, yan oturuştan başlar. Kaynak sayfalar `uretim/onayli`, istemler `uretim/promptlar/yalama_ve_selam`. Hanım yalanma sağ sayfasının 8. karesinde pati uzanmıştı, 1. kare kopyalandı.
+- Çekirdek: `lick`, `tail`, `ear` tek kedi eylemleri; eşli eylem listesinde `pair_groom` ve `pair_play`. Klibi olmayan karakter bu eylemleri hiç seçmez.
+- Özellik anahtarları (`Cat::set_features`, JNI `setFeatures`): eşli eylemler, bakım hareketleri, saat ve pil etkisi, şarj şoku, gece kararması. Hepsi telefonda ayarlar ekranında açılıp kapanır, varsayılan açık.
+- Şarj şoku: şarja yeni takılınca (açılışta zaten takılıysa değil) kediler `shock_<yön>` klibini oynar (8 kare, 112x112, iki kedide de), sahne ilk 0,6 saniye beyaza doğru yanıp söner, kıvılcımlar, çatallı yıldırım çizgileri ve kedinin üstünde sarı ⚡ çıkar (toplam 2,5 saniye), ardından 6 saniye koşuşturma (`Cat::start_zoomies`: koşma ve yürüme ağırlığı yüksek, bekleme kısa). Arka arkaya şoku önlemek için 60 saniye bekleme.
+- Gece kararması: 23 ile 05 arası renkler yüzde 78, akşam ve sabaha karşı yüzde 90. Varsayılan kapalı.
+- Arayüz: pastel kartlar (Tema.kt, sistemi izleyen karanlık mod), ustte gerçek motorla canlı önizleme (PreviewView), objeler için seçim çipleri, her davranış anahtarının altında açıklama, altta sabit "Duvar kağıdı yap" düğmesi.
+- Hata düzeltmesi: gömülü paketler yalnız damga değişince yenilenir ve damga `kedi-android` paket sürümüydü (0.3.0, hiç değişmedi). Eski kurulumlu telefonlar yeni klipleri hiç almazdı. Damga artık `lib.rs` içindeki `SURUM` sabiti (`android-0.3.0`). Paketler her değiştiğinde artırılmalı.
+- Masaüstü bu davranışları v0.4.0'da alır.

@@ -88,3 +88,101 @@ fn farkli_olceklerde_calisir() {
         assert!(e.render(&mut buf), "olcek {s}");
     }
 }
+
+#[test]
+fn kediler_birbirini_selamlar_ve_klipler_birlikte_oynar() {
+    let (_d, mut e) = yeni(false);
+    let mut birlikte = 0u32;
+    for _ in 0..40_000 {
+        e.step(80);
+        let d = e.durum();
+        if d.matches("pair_greet").count() >= 2 {
+            birlikte += 1;
+        }
+    }
+    assert!(birlikte > 0, "selam hic oynanmadi");
+}
+
+#[test]
+fn sarj_soku_yalniz_takilinca_ve_ayar_aciksa_calisir() {
+    let d = tempfile::tempdir().unwrap();
+    let mut e = Engine::new(d.path(), 1080, 2400, 3, 120, "", 35).unwrap();
+    let (w, h) = e.strip_size();
+    let mut buf = vec![0u8; (w * h * 4) as usize];
+    e.set_environment(12, 50, false);
+    e.step(40);
+    e.render(&mut buf);
+    // Şarj yokken kıvılcım yok: ardışık çizimler aynı sahneyi çizmez (false).
+    assert!(!e.render(&mut buf));
+    e.set_environment(12, 50, true);
+    e.step(40);
+    assert!(e.render(&mut buf), "şok çizimi gelmeli");
+    e.step(40);
+    assert!(e.render(&mut buf), "şok sürerken her kare çizilir");
+    for _ in 0..90 {
+        e.step(40);
+    }
+    e.render(&mut buf);
+    assert!(!e.render(&mut buf), "şok bitince sahne durağan");
+    // Kapalıyken tetiklenmez.
+    let mut k = Engine::new(d.path(), 1080, 2400, 3, 120, "", 35).unwrap();
+    k.set_features(true, true, true, false, true);
+    k.set_environment(12, 50, false);
+    k.step(40);
+    k.render(&mut buf);
+    k.set_environment(12, 50, true);
+    k.step(40);
+    k.render(&mut buf);
+    assert!(!k.render(&mut buf));
+}
+
+#[test]
+fn gece_kararmasi_renkleri_koyulastirir() {
+    let d = tempfile::tempdir().unwrap();
+    let toplam = |hour: i32, dim: bool| {
+        let mut e = Engine::new(d.path(), 1080, 2400, 3, 120, "", 0).unwrap();
+        e.set_features(true, true, true, true, dim);
+        e.set_environment(hour, 50, false);
+        let (w, h) = e.strip_size();
+        let mut buf = vec![0u8; (w * h * 4) as usize];
+        e.render(&mut buf);
+        buf.iter().map(|b| *b as u64).sum::<u64>()
+    };
+    assert!(toplam(2, true) < toplam(13, true));
+    assert_eq!(toplam(2, false), toplam(13, false));
+}
+
+#[test]
+fn yeni_hareketlerin_hepsi_gercek_paketlerle_oynar() {
+    let (_d, mut e) = yeni(false);
+    let adlar = ["lick_", "tail_", "ear_", "pair_groom_", "pair_play_"];
+    let mut gorulen = [0u32; 5];
+    for _ in 0..120_000 {
+        e.step(80);
+        let d = e.durum();
+        for (i, a) in adlar.iter().enumerate() {
+            if d.contains(a) {
+                gorulen[i] += 1;
+            }
+        }
+    }
+    for (i, a) in adlar.iter().enumerate() {
+        assert!(gorulen[i] > 0, "{a} hiç oynanmadı: {gorulen:?}");
+    }
+}
+
+#[test]
+fn sarj_sokunda_kediler_shock_klibini_oynar_sonra_kosar() {
+    let (_d, mut e) = yeni(false);
+    e.set_environment(12, 50, false);
+    for _ in 0..10 {
+        e.step(80);
+    }
+    e.set_environment(12, 50, true);
+    let mut sok = 0;
+    for _ in 0..60 {
+        e.step(80);
+        sok += e.durum().matches("shock_").count();
+    }
+    assert!(sok > 0, "shock klibi oynamadı");
+}

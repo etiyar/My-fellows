@@ -41,6 +41,11 @@ object Native {
     /** Yerel saat (0..23) ve pil yuzdesi; bilinmiyorsa -1. Kediler davranisini buna gore kaydirir. */
     external fun setEnvironment(h: Long, hour: Int, battery: Int, charging: Boolean)
 
+    /** Ozellik anahtarlari: esli eylemler, bakim hareketleri, saat ve pil etkisi, sarj soku, gece kararmasi. */
+    external fun setFeatures(
+        h: Long, pair: Boolean, care: Boolean, clock: Boolean, shock: Boolean, dim: Boolean
+    )
+
     external fun lastError(): String
 
     external fun destroy(h: Long)
