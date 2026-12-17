@@ -69,6 +69,19 @@ class KediWallpaperService : WallpaperService() {
             super.onCreate(surfaceHolder)
             prefs = Prefs(this@KediWallpaperService)
             setTouchEventsEnabled(true)
+            val f = IntentFilter().apply {
+                addAction(Intent.ACTION_POWER_CONNECTED)
+                addAction(Intent.ACTION_POWER_DISCONNECTED)
+            }
+            try {
+                if (android.os.Build.VERSION.SDK_INT >= 33) {
+                    this@KediWallpaperService.registerReceiver(powerReceiver, f, android.content.Context.RECEIVER_NOT_EXPORTED)
+                } else {
+                    this@KediWallpaperService.registerReceiver(powerReceiver, f)
+                }
+            } catch (e: Throwable) {
+                Log.e(TAG, "Sarj dinleyicisi kurulamadi", e)
+            }
             prefs.sp.registerOnSharedPreferenceChangeListener(prefListener)
         }
 
@@ -103,6 +116,7 @@ class KediWallpaperService : WallpaperService() {
             if (visible) {
                 lastTick = SystemClock.uptimeMillis()
                 needRedraw = true
+                envLeftMs = 0
                 handler.post(tick)
             }
         }
@@ -130,6 +144,10 @@ class KediWallpaperService : WallpaperService() {
 
         override fun onDestroy() {
             handler.removeCallbacksAndMessages(null)
+            try {
+                this@KediWallpaperService.unregisterReceiver(powerReceiver)
+            } catch (e: Throwable) {
+            }
             try {
                 prefs.sp.unregisterOnSharedPreferenceChangeListener(prefListener)
             } catch (e: Throwable) {
@@ -269,7 +287,33 @@ class KediWallpaperService : WallpaperService() {
 
         private var envLeftMs = 0
 
-        /** Her 30 saniyede bir saat ve pil durumunu motora bildirir (izin gerekmez, yapisik yayin). */
+        /** Sarj takildi ya da cikarildi: beklemeden motora bildirir (sticky yayin birkac saniye gec guncellenebilir). */
+        private val powerReceiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(context: android.content.Context?, intent: Intent?) {
+                val h = handle
+                if (h == 0L || intent == null) return
+                val plugged = when (intent.action) {
+                    Intent.ACTION_POWER_CONNECTED -> true
+                    Intent.ACTION_POWER_DISCONNECTED -> false
+                    else -> return
+                }
+                try {
+                    val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+                    Native.setEnvironment(h, hour, -1, plugged)
+                    envLeftMs = ENV_EVERY_MS
+                    needRedraw = true
+                    if (visible) {
+                        handler.removeCallbacks(tick)
+                        lastTick = SystemClock.uptimeMillis()
+                        handler.post(tick)
+                    }
+                } catch (e: Throwable) {
+                    Log.e(TAG, "Sarj bildirimi hatasi", e)
+                }
+            }
+        }
+
+        /** Her 5 saniyede bir saat ve pil durumunu motora bildirir (izin gerekmez, yapisik yayin). */
         private fun pushEnvironment(h: Long, dtMs: Int) {
             envLeftMs -= dtMs
             if (envLeftMs > 0) return
@@ -350,6 +394,6 @@ class KediWallpaperService : WallpaperService() {
     companion object {
         private const val TAG = "KediDuvar"
         private const val FRAME_MS = 83L
-        private const val ENV_EVERY_MS = 30_000
+        private const val ENV_EVERY_MS = 5_000
     }
 }

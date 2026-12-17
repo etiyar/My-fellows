@@ -218,3 +218,8 @@ Her hayvanın ayar panelinde "Masaüstünde" şalteri var (`CatSettings.enabled`
 - Arayüz: pastel kartlar (Tema.kt, sistemi izleyen karanlık mod), ustte gerçek motorla canlı önizleme (PreviewView), objeler için seçim çipleri, her davranış anahtarının altında açıklama, altta sabit "Duvar kağıdı yap" düğmesi.
 - Hata düzeltmesi: gömülü paketler yalnız damga değişince yenilenir ve damga `kedi-android` paket sürümüydü (0.3.0, hiç değişmedi). Eski kurulumlu telefonlar yeni klipleri hiç almazdı. Damga artık `lib.rs` içindeki `SURUM` sabiti (`android-0.3.0`). Paketler her değiştiğinde artırılmalı.
 - Masaüstü bu davranışları v0.4.0'da alır.
+
+## Android 0.3.1: şarj şoku gecikmesi
+
+- Neden: saat ve pil bilgisi 30 saniyede bir okunuyordu, şarja takmak en fazla 30 saniye geç fark ediliyordu (şok, takılmayı gören kenar tespitine bağlı). Ayrıca duvar kağıdı görünmezken hiç okunmuyordu.
+- Çözüm: `ACTION_POWER_CONNECTED` ve `POWER_DISCONNECTED` yayınları dinlenir ve durum beklemeden motora verilir (yapışık pil yayını birkaç saniye geç güncellenebildiği için takıldı bilgisi yayının kendisinden alınır). Normal okuma 5 saniyeye indi, duvar kağıdı görünür olunca hemen okunur.
