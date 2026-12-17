@@ -121,6 +121,18 @@ class PreviewView(context: Context, private val prefs: Prefs, private val radius
         if (handle == 0L) rebuild()
     }
 
+    override fun onVisibilityAggregated(isVisible: Boolean) {
+        super.onVisibilityAggregated(isVisible)
+        handler.removeCallbacks(tick)
+        if (isVisible) {
+            if (handle == 0L && width >= 64 && height >= 64) rebuild()
+            lastTick = 0L
+            handler.postDelayed(tick, FRAME_MS)
+        } else {
+            release()
+        }
+    }
+
     override fun onDetachedFromWindow() {
         handler.removeCallbacks(tick)
         prefs.sp.unregisterOnSharedPreferenceChangeListener(prefListener)
