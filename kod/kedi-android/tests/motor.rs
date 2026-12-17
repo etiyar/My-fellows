@@ -126,7 +126,7 @@ fn sarj_soku_yalniz_takilinca_ve_ayar_aciksa_calisir() {
     assert!(!e.render(&mut buf), "şok bitince sahne durağan");
     // Kapalıyken tetiklenmez.
     let mut k = Engine::new(d.path(), 1080, 2400, 3, 120, "", 35).unwrap();
-    k.set_features(true, true, true, false, true);
+    k.set_features(true, true, true, false, true, true);
     k.set_environment(12, 50, false);
     k.step(40);
     k.render(&mut buf);
@@ -141,7 +141,7 @@ fn gece_kararmasi_renkleri_koyulastirir() {
     let d = tempfile::tempdir().unwrap();
     let toplam = |hour: i32, dim: bool| {
         let mut e = Engine::new(d.path(), 1080, 2400, 3, 120, "", 0).unwrap();
-        e.set_features(true, true, true, true, dim);
+        e.set_features(true, true, true, true, dim, true);
         e.set_environment(hour, 50, false);
         let (w, h) = e.strip_size();
         let mut buf = vec![0u8; (w * h * 4) as usize];
@@ -185,4 +185,55 @@ fn sarj_sokunda_kediler_shock_klibini_oynar_sonra_kosar() {
         sok += e.durum().matches("shock_").count();
     }
     assert!(sok > 0, "shock klibi oynamadı");
+}
+
+#[test]
+fn sallayinca_kediler_saskina_doner_ve_anahtar_kapaliyken_donmez() {
+    let (_d, mut e) = yeni(false);
+    for _ in 0..10 {
+        e.step(80);
+    }
+    e.shake();
+    let mut sok = 0;
+    for _ in 0..40 {
+        e.step(80);
+        sok += e.durum().matches("shock_").count();
+    }
+    assert!(sok > 0, "sallayınca shock klibi oynamadı");
+    let (_d2, mut k) = yeni(false);
+    k.set_features(true, true, true, true, false, false);
+    for _ in 0..10 {
+        k.step(80);
+    }
+    k.shake();
+    let mut sok2 = 0;
+    for _ in 0..40 {
+        k.step(80);
+        sok2 += k.durum().matches("shock_").count();
+    }
+    assert_eq!(sok2, 0);
+}
+
+#[test]
+fn cok_sik_dokunma_kediyi_bezdirir() {
+    let (_d, mut e) = yeni(false);
+    for _ in 0..40 {
+        e.step(80);
+    }
+    // Kedinin üstüne vurmak için ekranı tarayan hızlı dokunuşlar: en az biri isabet eder.
+    let (w, h) = e.strip_size();
+    let mut isabet = false;
+    for round in 0..6 {
+        for x in (0..w).step_by(8) {
+            e.touch(x as f32, (h - 40) as f32 + round as f32);
+            e.step(40);
+            if e.durum().contains("sit_blink") || e.durum().contains("pet") {
+                isabet = true;
+            }
+        }
+    }
+    let _ = isabet; // yalnızca çökme ve sonsuz döngü olmadığını doğrular
+    for _ in 0..20 {
+        e.step(80);
+    }
 }

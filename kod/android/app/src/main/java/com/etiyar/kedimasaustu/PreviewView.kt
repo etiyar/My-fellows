@@ -73,7 +73,7 @@ class PreviewView(context: Context, private val prefs: Prefs, private val radius
                 Native.destroy(h)
                 return
             }
-            Native.setFeatures(h, prefs.featPair, prefs.featCare, prefs.featClock, prefs.featShock, prefs.featDim)
+            Native.setFeatures(h, prefs.featPair, prefs.featCare, prefs.featClock, prefs.featShock, prefs.featDim, prefs.featGestures)
             Native.setEnvironment(h, Calendar.getInstance().get(Calendar.HOUR_OF_DAY), -1, false)
             stripH = sh
             strip = Bitmap.createBitmap(width, sh, Bitmap.Config.ARGB_8888)

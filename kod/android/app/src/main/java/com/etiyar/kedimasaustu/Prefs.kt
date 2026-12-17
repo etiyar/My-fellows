@@ -60,6 +60,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean(K_PIL_AZ, true)
         set(v) = sp.edit().putBoolean(K_PIL_AZ, v).apply()
 
+    /** Cift ve uc dokunma, objeye dokunma, sallama, sayfa kaydirma tepkileri. */
+    var featGestures: Boolean
+        get() = sp.getBoolean(K_ELE, true)
+        set(v) = sp.edit().putBoolean(K_ELE, v).apply()
+
     var featPair: Boolean
         get() = sp.getBoolean(K_ESLI, true)
         set(v) = sp.edit().putBoolean(K_ESLI, v).apply()
@@ -98,6 +103,7 @@ class Prefs(context: Context) {
         const val K_OBJE_LISTE = "objectIds"
         const val K_GOLGE = "shadowPct"
         const val K_ESLI = "featPair"
+        const val K_ELE = "featGestures"
         const val K_CANLI = "liveMode"
         const val K_DOKUN_CANLAN = "tapWake"
         const val K_AKILLI_HIZ = "smartFps"

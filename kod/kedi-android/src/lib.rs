@@ -57,6 +57,9 @@ pub struct Engine {
     shock_ms: i32,
     shock_cd_ms: i32,
     was_charging: Option<bool>,
+    feat_gestures: bool,
+    clock_ms: i64,
+    taps: Vec<i64>,
     hour: Option<u8>,
     /// Gizliyken ya da çizilemezken zamanı ilerletmemek kabuğun işi; motor yalnız `step` ile ilerler.
     pub frames: u64,
@@ -171,6 +174,9 @@ impl Engine {
             shock_ms: 0,
             shock_cd_ms: 0,
             was_charging: None,
+            feat_gestures: true,
+            clock_ms: 0,
+            taps: Vec::new(),
             hour: None,
             frames: 0,
         })
@@ -188,6 +194,7 @@ impl Engine {
     /// Simülasyonu `dt_ms` kadar ilerletir.
     pub fn step(&mut self, dt_ms: u32) {
         let dt = dt_ms.min(250);
+        self.clock_ms += dt as i64;
         self.shock_ms = (self.shock_ms - dt as i32).max(0);
         self.shock_cd_ms = (self.shock_cd_ms - dt as i32).max(0);
         let (mn, mx) = Self::range(self.game_w);
@@ -258,9 +265,63 @@ impl Engine {
         let (px, py) = (x as i32, y as i32 - self.strip_top);
         let refs: Vec<&Cat> = self.cats.iter().collect();
         let hit = hit_test(&refs, self.scale, self.ground(), px, py);
+        // Dokunma ritmi: ardışık dokunuşlar arası en çok 450 ms ise "hızlı dizi" sayılır.
+        let now = self.clock_ms;
+        self.taps.retain(|t| now - *t < 2000);
+        self.taps.push(now);
+        let mut rapid = 1;
+        for w in self.taps.windows(2).rev() {
+            if w[1] - w[0] <= 450 {
+                rapid += 1;
+            } else {
+                break;
+            }
+        }
+        let recent = self.taps.len();
         if let Some(i) = hit {
-            self.cats[i].pet();
+            if !self.feat_gestures {
+                self.cats[i].pet();
+            } else if recent >= 5 {
+                self.cats[i].annoy(8000);
+                self.taps.clear();
+            } else if rapid >= 3 {
+                self.cats[i].start_zoomies(5000);
+            } else if rapid == 2 {
+                self.cats[i].pet();
+                self.cats[i].request_action("run");
+            } else {
+                self.cats[i].pet();
+            }
             return;
+        }
+        // Objeye dokunma: en yakın kedi oraya gider ve objeyle ilgili eylemi yapar.
+        if self.feat_gestures {
+            let sc = self.scale as f32;
+            let gx = x / sc;
+            let up = (self.ground() - py) as f32 / sc;
+            let hedef = self.world.infos().into_iter().find(|o| (gx - o.x).abs() <= o.half_w + 4.0 && up >= 0.0 && up <= o.lift + o.h + 4.0);
+            if let Some(o) = hedef {
+                let eylem = match o.role {
+                    kedi_core::objeler::Role::Bed => "bed",
+                    kedi_core::objeler::Role::Box => "box",
+                    kedi_core::objeler::Role::Food => "eat",
+                    kedi_core::objeler::Role::Water => "drink",
+                    kedi_core::objeler::Role::Scratch => "scratch",
+                    kedi_core::objeler::Role::Sun => "sun",
+                    kedi_core::objeler::Role::Butterfly => "butterfly",
+                    kedi_core::objeler::Role::Ball => "ball",
+                };
+                let en_yakin = self
+                    .cats
+                    .iter()
+                    .enumerate()
+                    .min_by(|a, b| (a.1.x - o.x).abs().partial_cmp(&(b.1.x - o.x).abs()).unwrap_or(std::cmp::Ordering::Equal))
+                    .map(|(i, _)| i);
+                if let Some(i) = en_yakin {
+                    self.cats[i].request_action(eylem);
+                    return;
+                }
+            }
         }
         let sc = self.scale as f32;
         self.touch_x = x / sc;
@@ -292,8 +353,30 @@ impl Engine {
         }
     }
 
+    /// Telefon sallandı: kediler şaşırıp sıçrar.
+    pub fn shake(&mut self) {
+        if !self.feat_gestures {
+            return;
+        }
+        for c in self.cats.iter_mut() {
+            c.startle();
+        }
+        self.last_key = None;
+    }
+
+    /// Ana ekran sayfası kaydırıldı: uyuyan kediler uyanır.
+    pub fn scrolled(&mut self) {
+        if !self.feat_gestures {
+            return;
+        }
+        for c in self.cats.iter_mut() {
+            c.nudge_awake();
+        }
+    }
+
     /// Özellik anahtarları: eşli eylemler, bakım hareketleri, saat ve pil etkisi, şarj şoku, gece kararması.
-    pub fn set_features(&mut self, pair: bool, care: bool, clock: bool, shock: bool, dim: bool) {
+    pub fn set_features(&mut self, pair: bool, care: bool, clock: bool, shock: bool, dim: bool, gestures: bool) {
+        self.feat_gestures = gestures;
         for c in self.cats.iter_mut() {
             c.set_features(pair, care, clock);
         }
