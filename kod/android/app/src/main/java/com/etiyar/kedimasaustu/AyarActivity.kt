@@ -56,6 +56,17 @@ class AyarActivity : Activity() {
             setPadding(0, dp(6), 0, dp(4))
         })
 
+        // Canli mod ve pil
+        val canli = kart(kok, "🔋", "Canlı mod ve pil")
+        anahtar(canli, "Canlı duvar kağıdı", "Kapatınca kediler tek kare durur, pil harcamaz",
+            { prefs.liveMode }, { prefs.liveMode = it })
+        anahtar(canli, "Dokununca canlansın", "Durağan modda dokunursan 10 saniye hareket eder",
+            { prefs.tapWake }, { prefs.tapWake = it })
+        anahtar(canli, "Akıllı kare hızı", "Kediler sakinken ve pil tasarrufunda daha seyrek çizer",
+            { prefs.smartFps }, { prefs.smartFps = it })
+        anahtar(canli, "Pil azalınca dursun", "Yüzde 15'in altında ve şarjda değilken durağan olur",
+            { prefs.lowBatteryPause }, { prefs.lowBatteryPause = it })
+
         // Gorunum
         val gorunum = kart(kok, "🎨", "Görünüm")
         gorunum.addView(altBaslik("Arka plan rengi"))

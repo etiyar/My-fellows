@@ -40,6 +40,26 @@ class Prefs(context: Context) {
         get() = sp.getInt(K_GOLGE, 35)
         set(v) = sp.edit().putInt(K_GOLGE, v).apply()
 
+    /** Canli mod kapaliysa duvar kagidi tek bir kare cizer ve durur (pil harcamaz). */
+    var liveMode: Boolean
+        get() = sp.getBoolean(K_CANLI, true)
+        set(v) = sp.edit().putBoolean(K_CANLI, v).apply()
+
+    /** Canli mod kapaliyken dokununca 10 saniye canlanir. */
+    var tapWake: Boolean
+        get() = sp.getBoolean(K_DOKUN_CANLAN, true)
+        set(v) = sp.edit().putBoolean(K_DOKUN_CANLAN, v).apply()
+
+    /** Kediler sakinken kare hizini yariya indirir, pil tasarrufu modunda daha da yavaslatir. */
+    var smartFps: Boolean
+        get() = sp.getBoolean(K_AKILLI_HIZ, true)
+        set(v) = sp.edit().putBoolean(K_AKILLI_HIZ, v).apply()
+
+    /** Pil yuzde 15'in altindayken ve sarj olmuyorken canli mod durur. */
+    var lowBatteryPause: Boolean
+        get() = sp.getBoolean(K_PIL_AZ, true)
+        set(v) = sp.edit().putBoolean(K_PIL_AZ, v).apply()
+
     var featPair: Boolean
         get() = sp.getBoolean(K_ESLI, true)
         set(v) = sp.edit().putBoolean(K_ESLI, v).apply()
@@ -78,6 +98,10 @@ class Prefs(context: Context) {
         const val K_OBJE_LISTE = "objectIds"
         const val K_GOLGE = "shadowPct"
         const val K_ESLI = "featPair"
+        const val K_CANLI = "liveMode"
+        const val K_DOKUN_CANLAN = "tapWake"
+        const val K_AKILLI_HIZ = "smartFps"
+        const val K_PIL_AZ = "lowBatteryPause"
         const val K_BAKIM = "featCare"
         const val K_SAAT = "featClock"
         const val K_SOK = "featShock"
