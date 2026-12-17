@@ -53,8 +53,45 @@ class AyarActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
-        t = Tema(this, prefs.theme != "pastel")
-        title = getString(R.string.app_name)
+        // Cokme olursa izini kaydet: bir sonraki acilista ekranda gosterilir.
+        val eski = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { th, ex ->
+            try {
+                prefs.sp.edit().putString(K_COKME, android.util.Log.getStackTraceString(ex)).commit()
+            } catch (e: Throwable) {
+            }
+            eski?.uncaughtException(th, ex)
+        }
+        try {
+            t = Tema(this, prefs.theme != "pastel")
+            title = getString(R.string.app_name)
+            kur()
+        } catch (e: Throwable) {
+            hataEkrani(android.util.Log.getStackTraceString(e))
+        }
+    }
+
+    /** Hata metnini ekranda gosterir (ekran goruntusu alinabilsin diye). */
+    private fun hataEkrani(metin: String) {
+        val tv = TextView(this).apply {
+            text = "Kedi Duvar Kağıdı hata verdi. Bu ekranın görüntüsünü gönder:\n\n$metin"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            setTextColor(Color.BLACK)
+            setPadding(dp(16), dp(32), dp(16), dp(16))
+        }
+        val sv = ScrollView(this)
+        sv.setBackgroundColor(Color.WHITE)
+        sv.addView(tv)
+        setContentView(sv)
+    }
+
+    private fun kur() {
+        val onceki = prefs.sp.getString(K_COKME, null)
+        if (onceki != null) {
+            prefs.sp.edit().remove(K_COKME).apply()
+            hataEkrani("Önceki açılışta çökme:\n$onceki")
+            return
+        }
         sistemCubuklari()
 
         val sayfaAna = ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(anaSayfa()) }
@@ -557,6 +594,7 @@ class AyarActivity : Activity() {
 
     companion object {
         private const val ISTEK_GORSEL = 1001
+        private const val K_COKME = "sonCokme"
         private val RENKLER = intArrayOf(
             0xFFF3E9D8.toInt(), // krem
             0xFFF2D4DA.toInt(), // pembe
