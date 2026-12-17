@@ -5,23 +5,38 @@ import android.app.WallpaperManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import org.json.JSONObject
+import java.io.File
+import kotlin.math.min
 
-/** Ayarlar ekrani: pastel kartlar, ustte canli onizleme, secim cipleri, altta sabit "Duvar kagidi yap" dugmesi. */
+/**
+ * Ayarlar ekrani: koyu adacayi yesili cam kartlar (ya da pastel tema), ustte canli onizleme,
+ * kategori kutucuklari, karakter kartlari ve altta uc sekmeli gezinme (Ana, Kediler, Ayarlar).
+ */
 class AyarActivity : Activity() {
 
     private lateinit var prefs: Prefs
@@ -30,164 +45,222 @@ class AyarActivity : Activity() {
     private lateinit var boslukEtiket: TextView
     private lateinit var gorselDurum: TextView
     private val renkDugmeleri = mutableListOf<Pair<View, Int>>()
+    private val sayfalar = mutableListOf<View>()
+    private val navEtiketleri = mutableListOf<TextView>()
+    private val handler = Handler(Looper.getMainLooper())
+    private var karakterKapsayici: LinearLayout? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
-        t = Tema(this)
+        t = Tema(this, prefs.theme != "pastel")
         title = getString(R.string.app_name)
+        sistemCubuklari()
 
-        val kok = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(8), dp(16), dp(16))
+        val sayfaAna = ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(anaSayfa()) }
+        val sayfaKedi = ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(kedilerSayfasi()) }
+        val sayfaAyar = ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(ayarlarSayfasi()) }
+        sayfalar.addAll(listOf(sayfaAna, sayfaKedi, sayfaAyar))
+
+        val icerik = FrameLayout(this)
+        for (s in sayfalar) icerik.addView(s, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+
+        val nav = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            background = yuvarlak(t.altCubuk, dp(28)).also { it.setStroke(dp(1), t.kartCizgi) }
+            setPadding(dp(8), dp(6), dp(8), dp(6))
+        }
+        val adlar = listOf("🏠" to "Ana", "🐱" to "Kediler", "⚙️" to "Ayarlar")
+        for ((i, a) in adlar.withIndex()) {
+            val tv = TextView(this).apply {
+                text = "${a.first}\n${a.second}"
+                gravity = Gravity.CENTER
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                setPadding(dp(8), dp(6), dp(8), dp(6))
+                isClickable = true
+                setOnClickListener { sekmeSec(i) }
+            }
+            navEtiketleri.add(tv)
+            nav.addView(tv, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                leftMargin = dp(4); rightMargin = dp(4)
+            })
+        }
+        val navKap = FrameLayout(this).apply {
+            setPadding(dp(20), dp(6), dp(20), dp(10))
+            addView(nav, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
 
-        // Baslik
+        val kolon = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            fitsSystemWindows = true
+            addView(icerik, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+            addView(navKap, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        val kok = FrameLayout(this)
+        kok.addView(ZeminView(this, t), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        kok.addView(kolon, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        setContentView(kok)
+        sekmeSec(0)
+        karakterleriDoldur()
+        // Ilk acilista paketler motor tarafindan yeni kuruluyor olabilir: birazdan yeniden dene.
+        handler.postDelayed({ karakterleriDoldur() }, 1200)
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        super.onDestroy()
+    }
+
+    // ---- Sayfalar ----
+
+    private fun anaSayfa(): View {
+        val kok = sayfaKok()
         kok.addView(yazi("Kedi Duvar Kağıdı", 26f, t.yazi, true).apply { setPadding(dp(4), dp(8), 0, 0) })
-        kok.addView(yazi("Ana ekranında Hanım ve Refik yaşasın", 14f, t.yaziSoluk, false).apply {
-            setPadding(dp(4), dp(2), 0, dp(12))
-        })
+        kok.addView(yazi("Ana ekranında Hanım ve Refik yaşasın", 14f, t.yaziSoluk, false).apply { setPadding(dp(4), dp(2), 0, dp(14)) })
 
-        // Canli onizleme
-        val onizleme = PreviewView(this, prefs, dp(24).toFloat())
-        kok.addView(onizleme, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(180)))
-        kok.addView(yazi("Önizleme canlı. Kedilere dokunabilirsin.", 12f, t.yaziSoluk, false).apply {
-            gravity = Gravity.CENTER
-            setPadding(0, dp(6), 0, dp(4))
-        })
+        // Hero: canli onizleme + baslik + buyuk dugme
+        val heroKolon = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), dp(10), dp(10), dp(14))
+            background = cam(dp(28))
+        }
+        heroKolon.addView(PreviewView(this, prefs, dp(20).toFloat()),
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(230)))
+        val alt = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8), dp(14), dp(8), 0)
+        }
+        alt.addView(yazi("Kedilerini yaşat", 22f, t.yazi, true))
+        alt.addView(yazi("Dokununca tepki verirler, şarja takınca şok olurlar.", 13f, t.yaziSoluk, false).apply { setPadding(0, dp(2), 0, dp(12)) })
+        alt.addView(anaDugme("Duvar kağıdı yap  →") { duvarKagidiOlarakAyarla() },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)))
+        heroKolon.addView(alt)
+        kok.addView(heroKolon, ust(dp(0)))
 
-        // Canli mod ve pil
-        val canli = kart(kok, "🔋", "Canlı mod ve pil")
-        anahtar(canli, "Canlı duvar kağıdı", "Kapatınca kediler tek kare durur, pil harcamaz",
-            { prefs.liveMode }, { prefs.liveMode = it })
-        anahtar(canli, "Dokununca canlansın", "Durağan modda dokunursan 10 saniye hareket eder",
-            { prefs.tapWake }, { prefs.tapWake = it })
-        anahtar(canli, "Akıllı kare hızı", "Kediler sakinken ve pil tasarrufunda daha seyrek çizer",
-            { prefs.smartFps }, { prefs.smartFps = it })
-        anahtar(canli, "Pil azalınca dursun", "Yüzde 15'in altında ve şarjda değilken durağan olur",
-            { prefs.lowBatteryPause }, { prefs.lowBatteryPause = it })
+        // Hizli ayarlar kutucuklari
+        kok.addView(baslik("Hızlı ayarlar"), ust(dp(22)))
+        val hizli = listOf(
+            kutucuk("✨", "Canlı", { prefs.liveMode }, { prefs.liveMode = it }),
+            kutucuk("💞", "Birlikte", { prefs.featPair }, { prefs.featPair = it }),
+            kutucuk("⚡", "Şok", { prefs.featShock }, { prefs.featShock = it }),
+            kutucuk("👆", "Dokunma", { prefs.featGestures }, { prefs.featGestures = it }),
+        )
+        kok.addView(izgara(hizli, 4), ust(dp(8)))
+
+        // Karakterler
+        kok.addView(baslik("Karakterler"), ust(dp(22)))
+        val kaydir = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+        val kap = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        kaydir.addView(kap)
+        karakterKapsayici = kap
+        kok.addView(kaydir, ust(dp(8)))
+        kok.addView(View(this), LinearLayout.LayoutParams(1, dp(16)))
+        return kok
+    }
+
+    private fun kedilerSayfasi(): View {
+        val kok = sayfaKok()
+        kok.addView(yazi("Kediler", 26f, t.yazi, true).apply { setPadding(dp(4), dp(8), 0, dp(4)) })
+
+        kok.addView(baslik("Objeler"), ust(dp(10)))
+        kok.addView(yazi("Kedilerin kullanacağı eşyaları seç", 13f, t.yaziSoluk, false).apply { setPadding(dp(4), 0, 0, 0) })
+        val objeler = listOf(
+            "yatak" to ("🛏" to "Yatak"),
+            "mama" to ("🍽" to "Mama"),
+            "su" to ("💧" to "Su"),
+            "kutu" to ("📦" to "Kutu"),
+            "direk" to ("🐾" to "Direk"),
+            "gunes" to ("☀️" to "Güneş"),
+            "kelebek" to ("🦋" to "Kelebek"),
+        ).map { (id, v) -> kutucuk(v.first, v.second, { prefs.objectOn(id) }, { prefs.setObject(id, it) }) }
+        kok.addView(izgara(objeler, 4), ust(dp(8)))
+
+        kok.addView(baslik("Davranışlar"), ust(dp(22)))
+        val k = cam(LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }, dp(24))
+        anahtar(k, "Birlikte oynasınlar", "Selamlaşma, birbirini yalama ve oyun kavgası", { prefs.featPair }, { prefs.featPair = it })
+        anahtar(k, "Kendi bakımları", "Tüy yalama, kuyruk sallama, kulak oynatma", { prefs.featCare }, { prefs.featCare = it })
+        anahtar(k, "Saate ve piline uysunlar", "Geceleri uykulu, şarj düşünce yorgun", { prefs.featClock }, { prefs.featClock = it })
+        anahtar(k, "Şarja takınca elektrik çarpsın", "Kısa bir şok, sonra koşuşturma", { prefs.featShock }, { prefs.featShock = it })
+        anahtar(k, "Gece hafif kararsın", "Geceleri renkler biraz koyulaşır", { prefs.featDim }, { prefs.featDim = it })
+        anahtar(k, "Dokunma ve sensörler", "Çift ve üç dokunma, objeye dokunma, sallama, sayfa kaydırma", { prefs.featGestures }, { prefs.featGestures = it })
+        kok.addView(k, ust(dp(8)))
+        kok.addView(View(this), LinearLayout.LayoutParams(1, dp(16)))
+        return kok
+    }
+
+    private fun ayarlarSayfasi(): View {
+        val kok = sayfaKok()
+        kok.addView(yazi("Ayarlar", 26f, t.yazi, true).apply { setPadding(dp(4), dp(8), 0, dp(4)) })
 
         // Gorunum
-        val gorunum = kart(kok, "🎨", "Görünüm")
-        gorunum.addView(altBaslik("Arka plan rengi"))
+        kok.addView(baslik("Görünüm"), ust(dp(10)))
+        val g = cam(LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }, dp(24))
+        g.addView(altBaslik("Arka plan rengi"))
         val renkler = FlowLayout(this).apply { gap = dp(10) }
         for (renk in RENKLER) {
             val v = View(this)
             v.layoutParams = ViewGroup.MarginLayoutParams(dp(42), dp(42))
-            v.setOnClickListener {
-                prefs.bgColor = renk
-                renkVurgula()
-            }
+            v.setOnClickListener { prefs.bgColor = renk; renkVurgula() }
             renkDugmeleri.add(Pair(v, renk))
             renkler.addView(v)
         }
-        gorunum.addView(renkler)
+        g.addView(renkler)
         renkVurgula()
-
-        gorunum.addView(altBaslik("Arka plan görseli"))
+        g.addView(altBaslik("Arka plan görseli"))
         gorselDurum = yazi("", 13f, t.yaziSoluk, false)
-        gorunum.addView(gorselDurum)
+        g.addView(gorselDurum)
         val gorselSatiri = FlowLayout(this).apply { gap = dp(8) }
         gorselSatiri.addView(hap("Görsel seç", true) { gorselSec() })
         gorselSatiri.addView(hap("Görseli kaldır", false) { gorseliKaldir() })
-        gorunum.addView(gorselSatiri, ilk(dp(6)))
+        g.addView(gorselSatiri, ust(dp(6)))
         gorselDurumuYenile()
-
-        gorunum.addView(altBaslik("Kedi boyutu"))
+        g.addView(altBaslik("Kedi boyutu"))
         olcekEtiket = yazi("", 13f, t.yaziSoluk, false)
-        gorunum.addView(olcekEtiket)
+        g.addView(olcekEtiket)
         val olcekBar = renkliBar(5, if (prefs.scaleOverride == 0) 0 else prefs.scaleOverride - 1,
-            { p -> olcekEtiketiniYaz(p) },
-            { p -> prefs.scaleOverride = if (p == 0) 0 else p + 1 })
-        gorunum.addView(olcekBar)
+            { p -> olcekEtiketiniYaz(p) }, { p -> prefs.scaleOverride = if (p == 0) 0 else p + 1 })
+        g.addView(olcekBar)
         olcekEtiketiniYaz(olcekBar.progress)
-
-        gorunum.addView(altBaslik("Alt boşluk"))
+        g.addView(altBaslik("Alt boşluk"))
         boslukEtiket = yazi("", 13f, t.yaziSoluk, false)
-        gorunum.addView(boslukEtiket)
+        g.addView(boslukEtiket)
         val boslukBar = renkliBar(200, prefs.bottomMarginDp.coerceIn(0, 200),
-            { p -> boslukEtiket.text = "Dock'un üstünden: $p dp" },
-            { p -> prefs.bottomMarginDp = p })
-        gorunum.addView(boslukBar)
+            { p -> boslukEtiket.text = "Dock'un üstünden: $p dp" }, { p -> prefs.bottomMarginDp = p })
+        g.addView(boslukBar)
         boslukEtiket.text = "Dock'un üstünden: ${boslukBar.progress} dp"
+        anahtar(g, "Zemin gölgesi", "Kedilerin ve objelerin altında yumuşak gölge", { prefs.shadowPct > 0 }, { prefs.shadowPct = if (it) 35 else 0 })
+        kok.addView(g, ust(dp(8)))
 
-        anahtar(gorunum, "Zemin gölgesi", "Kedilerin ve objelerin altında yumuşak gölge",
-            { prefs.shadowPct > 0 }, { prefs.shadowPct = if (it) 35 else 0 })
+        // Canli mod ve pil
+        kok.addView(baslik("Canlı mod ve pil"), ust(dp(22)))
+        val c = cam(LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }, dp(24))
+        anahtar(c, "Canlı duvar kağıdı", "Kapatınca kediler tek kare durur, pil harcamaz", { prefs.liveMode }, { prefs.liveMode = it })
+        anahtar(c, "Dokununca canlansın", "Durağan modda dokunursan 10 saniye hareket eder", { prefs.tapWake }, { prefs.tapWake = it })
+        anahtar(c, "Akıllı kare hızı", "Kediler sakinken ve pil tasarrufunda daha seyrek çizer", { prefs.smartFps }, { prefs.smartFps = it })
+        anahtar(c, "Pil azalınca dursun", "Yüzde 15'in altında ve şarjda değilken durağan olur", { prefs.lowBatteryPause }, { prefs.lowBatteryPause = it })
+        kok.addView(c, ust(dp(8)))
 
-        // Objeler: dokunulabilir cipler
-        val objeler = kart(kok, "🧶", "Objeler")
-        objeler.addView(yazi("Kedilerin kullanacağı eşyaları seç", 13f, t.yaziSoluk, false))
-        val cipler = FlowLayout(this).apply { gap = dp(8) }
-        for ((id, ad) in listOf(
-            "yatak" to "🛏  Yatak",
-            "mama" to "🍽  Mama kabı",
-            "su" to "💧  Su kabı",
-            "kutu" to "📦  Karton kutu",
-            "direk" to "🐾  Tırmalama direği",
-            "gunes" to "☀️  Güneş lekesi",
-            "kelebek" to "🦋  Kelebek",
-        )) {
-            cipler.addView(cip(ad, prefs.objectOn(id)) { prefs.setObject(id, it) })
-        }
-        objeler.addView(cipler, ilk(dp(10)))
-
-        // Davranislar
-        val davranis = kart(kok, "🐾", "Kedi davranışları")
-        anahtar(davranis, "Birlikte oynasınlar", "Selamlaşma, birbirini yalama ve oyun kavgası",
-            { prefs.featPair }, { prefs.featPair = it })
-        anahtar(davranis, "Kendi bakımları", "Tüy yalama, kuyruk sallama, kulak oynatma",
-            { prefs.featCare }, { prefs.featCare = it })
-        anahtar(davranis, "Saate ve piline uysunlar", "Geceleri uykulu, şarj düşünce yorgun",
-            { prefs.featClock }, { prefs.featClock = it })
-        anahtar(davranis, "Şarja takınca elektrik çarpsın", "Kısa bir şok, sonra koşuşturma",
-            { prefs.featShock }, { prefs.featShock = it })
-        anahtar(davranis, "Gece hafif kararsın", "Geceleri renkler biraz koyulaşır",
-            { prefs.featDim }, { prefs.featDim = it })
-
-        // Alt bosluk (sabit dugmenin altinda kalmasin)
-        kok.addView(View(this), LinearLayout.LayoutParams(1, dp(8)))
-
-        val kaydir = ScrollView(this).apply {
-            isVerticalScrollBarEnabled = false
-            addView(kok)
-        }
-
-        // Sabit alt dugme
-        val dugme = TextView(this).apply {
-            text = "Duvar kağıdı yap"
-            gravity = Gravity.CENTER
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-            setTypeface(Typeface.DEFAULT, Typeface.BOLD)
-            setTextColor(Color.WHITE)
-            background = yuvarlak(t.vurgu, dp(28))
-            isClickable = true
-            setOnClickListener { duvarKagidiOlarakAyarla() }
-        }
-        val altCubuk = LinearLayout(this).apply {
-            setBackgroundColor(t.zemin)
-            setPadding(dp(16), dp(10), dp(16), dp(10))
-            addView(dugme, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(54)))
-        }
-
-        val sayfa = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(t.zemin)
-            // Android 15 ve ustunde kenardan kenara cizim zorunlu: sistem cubuklari icerigi örtmesin.
-            fitsSystemWindows = true
-            addView(kaydir, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-            addView(altCubuk, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        }
-        setContentView(sayfa)
+        // Tema
+        kok.addView(baslik("Tema"), ust(dp(22)))
+        val tm = cam(LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }, dp(24))
+        val sat = FlowLayout(this).apply { gap = dp(8) }
+        sat.addView(hap("🌿 Koyu yeşil", prefs.theme != "pastel") { if (prefs.theme == "pastel") { prefs.theme = "koyu"; recreate() } })
+        sat.addView(hap("🌸 Pastel", prefs.theme == "pastel") { if (prefs.theme != "pastel") { prefs.theme = "pastel"; recreate() } })
+        tm.addView(sat)
+        kok.addView(tm, ust(dp(8)))
+        kok.addView(View(this), LinearLayout.LayoutParams(1, dp(16)))
+        return kok
     }
+
+    // ---- Eylemler ----
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode != ISTEK_GORSEL || resultCode != RESULT_OK) return
         val uri: Uri = data?.data ?: return
         try {
-            contentResolver.takePersistableUriPermission(
-                uri, Intent.FLAG_GRANT_READ_URI_PERMISSION
-            )
+            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         } catch (e: Exception) {
             Toast.makeText(this, "Kalıcı izin alınamadı", Toast.LENGTH_SHORT).show()
         }
@@ -199,10 +272,7 @@ class AyarActivity : Activity() {
         val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "image/*"
-            addFlags(
-                Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
-            )
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
         }
         try {
             startActivityForResult(i, ISTEK_GORSEL)
@@ -217,8 +287,7 @@ class AyarActivity : Activity() {
     }
 
     private fun gorselDurumuYenile() {
-        gorselDurum.text =
-            if (prefs.bgImageUri == null) "Görsel yok, düz renk kullanılıyor." else "Görsel seçili."
+        gorselDurum.text = if (prefs.bgImageUri == null) "Görsel yok, düz renk kullanılıyor." else "Görsel seçili."
     }
 
     private fun olcekEtiketiniYaz(p: Int) {
@@ -244,34 +313,99 @@ class AyarActivity : Activity() {
     private fun renkVurgula() {
         val secili = prefs.bgColor
         for ((v, renk) in renkDugmeleri) {
-            val g = GradientDrawable().apply {
+            v.background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(renk)
-                if (renk == secili) setStroke(dp(3), t.vurgu) else setStroke(dp(1), t.cizgi)
+                if (renk == secili) setStroke(dp(3), t.vurgu) else setStroke(dp(1), t.kartCizgi)
             }
-            v.background = g
         }
     }
 
-    // ---- Kucuk yapi tasi fonksiyonlari ----
-
-    private fun kart(ana: LinearLayout, simge: String, baslik: String): LinearLayout {
-        val k = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(16), dp(18), dp(16))
-            background = yuvarlak(t.kart, dp(24))
-            elevation = dp(2).toFloat()
+    private fun sekmeSec(i: Int) {
+        for ((k, s) in sayfalar.withIndex()) s.visibility = if (k == i) View.VISIBLE else View.GONE
+        for ((k, tv) in navEtiketleri.withIndex()) {
+            val secili = k == i
+            tv.setTextColor(if (secili) t.vurguYazi else t.yaziSoluk)
+            tv.setTypeface(Typeface.DEFAULT, if (secili) Typeface.BOLD else Typeface.NORMAL)
+            tv.background = if (secili) yuvarlak(t.vurgu, dp(22)) else null
         }
-        k.addView(yazi("$simge  $baslik", 18f, t.yazi, true))
+    }
+
+    // ---- Karakter kartlari ----
+
+    private fun karakterleriDoldur() {
+        val kap = karakterKapsayici ?: return
+        kap.removeAllViews()
+        val kok = File(filesDir, "kediler")
+        val adlar = kok.listFiles()?.filter { File(it, "paketler/temel/runtime.json").exists() }?.map { it.name }?.sorted().orEmpty()
+        val liste = if (adlar.isEmpty()) listOf("hanim", "refik") else adlar
+        for (pet in liste) {
+            val kart = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                background = cam(dp(24))
+                setPadding(dp(14), dp(14), dp(14), dp(14))
+            }
+            val bmp = sprite(pet)
+            val img = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                if (bmp != null) {
+                    setImageDrawable(BitmapDrawable(resources, bmp).apply { setFilterBitmap(false) })
+                }
+            }
+            kart.addView(img, LinearLayout.LayoutParams(dp(110), dp(110)))
+            val ad = when (pet) { "hanim" -> "Hanım"; "refik" -> "Refik"; else -> pet.replaceFirstChar { it.uppercase() } }
+            kart.addView(yazi(ad, 16f, t.yazi, true).apply { gravity = Gravity.CENTER; setPadding(0, dp(8), 0, 0) })
+            kart.addView(yazi("Kedi", 12f, t.yaziSoluk, false).apply { gravity = Gravity.CENTER })
+            kap.addView(kart, LinearLayout.LayoutParams(dp(150), ViewGroup.LayoutParams.WRAP_CONTENT).apply { rightMargin = dp(12) })
+        }
+    }
+
+    private fun sprite(pet: String): Bitmap? {
+        try {
+            val base = File(filesDir, "kediler/$pet/paketler/temel")
+            val clips = JSONObject(File(base, "runtime.json").readText()).getJSONObject("clips")
+            val c = clips.optJSONObject("sit_breath") ?: clips.optJSONObject("sit") ?: return null
+            val sheet = BitmapFactory.decodeFile(File(base, c.getString("sheet")).path) ?: return null
+            val fw = min(c.getInt("frame_w"), sheet.width)
+            val fh = min(c.getInt("frame_h"), sheet.height)
+            return Bitmap.createBitmap(sheet, 0, 0, fw, fh)
+        } catch (e: Throwable) {
+            return null
+        }
+    }
+
+    // ---- Yapi tasi fonksiyonlari ----
+
+    private fun sistemCubuklari() {
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(t.zeminUst))
+        val koyuZemin = t.koyu
+        if (Build.VERSION.SDK_INT >= 30) {
+            val c = window.insetsController
+            val acik = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            c?.setSystemBarsAppearance(if (koyuZemin) 0 else acik, acik)
+        } else {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility =
+                if (koyuZemin) 0 else (View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR)
+        }
+    }
+
+    private fun sayfaKok(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(16), dp(8), dp(16), dp(8))
+    }
+
+    private fun ust(m: Int): LinearLayout.LayoutParams {
         val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        lp.topMargin = dp(14)
-        ana.addView(k, lp)
-        return k
+        lp.topMargin = m
+        return lp
     }
 
-    private fun altBaslik(s: String): TextView = yazi(s, 15f, t.yazi, true).apply {
-        setPadding(0, dp(16), 0, dp(4))
-    }
+    private fun baslik(s: String): TextView = yazi(s, 18f, t.yazi, true).apply { setPadding(dp(4), 0, 0, 0) }
+
+    private fun altBaslik(s: String): TextView = yazi(s, 15f, t.yazi, true).apply { setPadding(0, dp(14), 0, dp(4)) }
 
     private fun yazi(s: String, sp: Float, renk: Int, kalin: Boolean): TextView = TextView(this).apply {
         text = s
@@ -286,19 +420,34 @@ class AyarActivity : Activity() {
         setColor(renk)
     }
 
-    private fun ilk(ust: Int): LinearLayout.LayoutParams {
-        val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        lp.topMargin = ust
-        return lp
+    /** Yari saydam cam kart zemini. */
+    private fun cam(r: Int): GradientDrawable = yuvarlak(t.kart, r).also { it.setStroke(dp(1), t.kartCizgi) }
+
+    /** Kutuyu cam kart yapar ve ic bosluk verir. */
+    private fun cam(k: LinearLayout, r: Int): LinearLayout {
+        k.background = cam(r)
+        k.setPadding(dp(18), dp(10), dp(18), dp(14))
+        return k
     }
 
-    /** Dolu ya da cerceveli hap dugme. */
+    /** Buyuk dolu dugme. */
+    private fun anaDugme(metin: String, tikla: () -> Unit): TextView = TextView(this).apply {
+        text = metin
+        gravity = Gravity.CENTER
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+        setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+        setTextColor(t.vurguYazi)
+        background = yuvarlak(t.vurgu, dp(26))
+        isClickable = true
+        setOnClickListener { tikla() }
+    }
+
     private fun hap(metin: String, dolu: Boolean, tikla: () -> Unit): TextView = TextView(this).apply {
         text = metin
         gravity = Gravity.CENTER
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
         setTypeface(Typeface.DEFAULT, Typeface.BOLD)
-        setTextColor(if (dolu) Color.WHITE else t.vurgu)
+        setTextColor(if (dolu) t.vurguYazi else t.vurgu)
         background = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = dp(22).toFloat()
@@ -312,34 +461,57 @@ class AyarActivity : Activity() {
         setOnClickListener { tikla() }
     }
 
-    /** Acilip kapanan secim cipi. */
-    private fun cip(metin: String, acik: Boolean, degisti: (Boolean) -> Unit): TextView {
-        val v = TextView(this)
-        var durum = acik
+    /** Ikonlu acilip kapanan kare kutucuk. Acik: vurgu rengiyle parlar. */
+    private fun kutucuk(simge: String, ad: String, oku: () -> Boolean, yaz: (Boolean) -> Unit): View {
+        val k = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(4), dp(12), dp(4), dp(10))
+            isClickable = true
+        }
+        val ikon = yazi(simge, 24f, t.yazi, false).apply { gravity = Gravity.CENTER }
+        val etiket = yazi(ad, 12f, t.yaziSoluk, false).apply { gravity = Gravity.CENTER; setPadding(0, dp(4), 0, 0) }
+        k.addView(ikon)
+        k.addView(etiket)
+        var durum = oku()
         fun boya() {
-            v.setTextColor(if (durum) t.vurgu else t.yaziSoluk)
-            v.setTypeface(Typeface.DEFAULT, if (durum) Typeface.BOLD else Typeface.NORMAL)
-            v.background = GradientDrawable().apply {
+            k.background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dp(20).toFloat()
-                setColor(if (durum) t.vurguAcik else Color.TRANSPARENT)
-                setStroke(dp(if (durum) 2 else 1), if (durum) t.vurgu else t.cizgi)
+                setColor(if (durum) t.vurguAcik else t.kart)
+                setStroke(dp(if (durum) 2 else 1), if (durum) t.vurgu else t.kartCizgi)
             }
+            etiket.setTextColor(if (durum) t.vurgu else t.yaziSoluk)
+            etiket.setTypeface(Typeface.DEFAULT, if (durum) Typeface.BOLD else Typeface.NORMAL)
+            ikon.alpha = if (durum) 1f else 0.55f
         }
-        v.text = metin
-        v.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-        v.setPadding(dp(14), dp(9), dp(14), dp(9))
-        v.isClickable = true
-        v.setOnClickListener {
+        k.setOnClickListener {
             durum = !durum
             boya()
-            degisti(durum)
+            yaz(durum)
         }
         boya()
-        return v
+        return k
     }
 
-    /** Baslik, kucuk aciklama ve sagda anahtar. */
+    /** Kutucuklari esit genislikte satirlara dizer. */
+    private fun izgara(ogeler: List<View>, sutun: Int): LinearLayout {
+        val kap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        var i = 0
+        while (i < ogeler.size) {
+            val satir = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            for (j in 0 until sutun) {
+                val v = if (i + j < ogeler.size) ogeler[i + j] else View(this)
+                val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                lp.setMargins(dp(4), dp(4), dp(4), dp(4))
+                satir.addView(v, lp)
+            }
+            kap.addView(satir)
+            i += sutun
+        }
+        return kap
+    }
+
     private fun anahtar(ana: LinearLayout, baslik: String, aciklama: String, oku: () -> Boolean, yaz: (Boolean) -> Unit) {
         val satir = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -361,7 +533,6 @@ class AyarActivity : Activity() {
         ana.addView(satir)
     }
 
-    /** Pastel renkli kaydirma cubugu. `degisince` surukleme sirasinda, `birakinca` parmak kalkinca cagrilir. */
     private fun renkliBar(en: Int, ilk: Int, degisince: (Int) -> Unit, birakinca: (Int) -> Unit): SeekBar =
         SeekBar(this).apply {
             max = en

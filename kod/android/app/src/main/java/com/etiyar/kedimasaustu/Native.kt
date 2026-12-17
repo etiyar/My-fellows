@@ -43,8 +43,14 @@ object Native {
 
     /** Ozellik anahtarlari: esli eylemler, bakim hareketleri, saat ve pil etkisi, sarj soku, gece kararmasi. */
     external fun setFeatures(
-        h: Long, pair: Boolean, care: Boolean, clock: Boolean, shock: Boolean, dim: Boolean
+        h: Long, pair: Boolean, care: Boolean, clock: Boolean, shock: Boolean, dim: Boolean, gestures: Boolean
     )
+
+    /** Telefon sallandi. */
+    external fun shake(h: Long)
+
+    /** Ana ekran sayfasi kaydirildi. */
+    external fun scrolled(h: Long)
 
     external fun lastError(): String
 

@@ -46,6 +46,74 @@ class KediWallpaperService : WallpaperService() {
 
         private var visible = false
         private var wakeUntil = 0L
+        private var lastShakeMs = 0L
+        private var lastShakeHit = 0L
+        private var lastScrollMs = 0L
+        private var lastOffsetX = -1f
+        private var sensorOn = false
+
+        private val shakeListener = object : android.hardware.SensorEventListener {
+            override fun onSensorChanged(e: android.hardware.SensorEvent) {
+                if (!prefs.featGestures) return
+                val g = Math.sqrt((e.values[0] * e.values[0] + e.values[1] * e.values[1] + e.values[2] * e.values[2]).toDouble()) / 9.81
+                if (g < 2.6) return
+                val now = SystemClock.uptimeMillis()
+                // Iki guclu sarsinti 700 ms icinde, ardindan 5 saniye bekleme.
+                if (now - lastShakeMs < 5_000) return
+                if (now - lastShakeHit < 700 && now - lastShakeHit > 80) {
+                    lastShakeMs = now
+                    val h = handle
+                    if (h != 0L) {
+                        try {
+                            Native.shake(h)
+                            calmFrames = 0
+                            handler.removeCallbacks(tick)
+                            lastTick = now
+                            handler.post(tick)
+                        } catch (t: Throwable) {
+                            Log.e(TAG, "shake hatasi", t)
+                        }
+                    }
+                }
+                lastShakeHit = now
+            }
+
+            override fun onAccuracyChanged(sensor: android.hardware.Sensor?, accuracy: Int) {}
+        }
+
+        private fun sensoruAyarla(ac: Boolean) {
+            val sm = this@KediWallpaperService.getSystemService(android.content.Context.SENSOR_SERVICE) as? android.hardware.SensorManager ?: return
+            if (ac && !sensorOn && prefs.featGestures) {
+                val a = sm.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER) ?: return
+                sensorOn = sm.registerListener(shakeListener, a, android.hardware.SensorManager.SENSOR_DELAY_UI)
+            } else if (!ac && sensorOn) {
+                sm.unregisterListener(shakeListener)
+                sensorOn = false
+            }
+        }
+
+        override fun onOffsetsChanged(xOffset: Float, yOffset: Float, xStep: Float, yStep: Float, xPixels: Int, yPixels: Int) {
+            super.onOffsetsChanged(xOffset, yOffset, xStep, yStep, xPixels, yPixels)
+            if (lastOffsetX < 0f) {
+                lastOffsetX = xOffset
+                return
+            }
+            val moved = Math.abs(xOffset - lastOffsetX) > 0.02f
+            lastOffsetX = xOffset
+            val now = SystemClock.uptimeMillis()
+            if (moved && prefs.featGestures && visible && now - lastScrollMs > 1_500) {
+                lastScrollMs = now
+                val h = handle
+                if (h != 0L) {
+                    try {
+                        Native.scrolled(h)
+                        calmFrames = 0
+                    } catch (t: Throwable) {
+                        Log.e(TAG, "scrolled hatasi", t)
+                    }
+                }
+            }
+        }
         private var calmFrames = 0
         private var lowBattery = false
 
@@ -129,6 +197,7 @@ class KediWallpaperService : WallpaperService() {
         override fun onVisibilityChanged(visible: Boolean) {
             this.visible = visible
             handler.removeCallbacks(tick)
+            sensoruAyarla(visible)
             if (visible) {
                 lastTick = SystemClock.uptimeMillis()
                 needRedraw = true
@@ -160,6 +229,7 @@ class KediWallpaperService : WallpaperService() {
 
         override fun onDestroy() {
             handler.removeCallbacksAndMessages(null)
+            sensoruAyarla(false)
             try {
                 this@KediWallpaperService.unregisterReceiver(powerReceiver)
             } catch (e: Throwable) {
@@ -244,7 +314,7 @@ class KediWallpaperService : WallpaperService() {
                             .order(ByteOrder.nativeOrder())
                         handle = h
                         Native.setFeatures(
-                            h, prefs.featPair, prefs.featCare, prefs.featClock, prefs.featShock, prefs.featDim
+                            h, prefs.featPair, prefs.featCare, prefs.featClock, prefs.featShock, prefs.featDim, prefs.featGestures
                         )
                         envLeftMs = 0
                     }

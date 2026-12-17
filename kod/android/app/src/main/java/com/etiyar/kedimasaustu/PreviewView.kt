@@ -73,7 +73,7 @@ class PreviewView(context: Context, private val prefs: Prefs, private val radius
                 Native.destroy(h)
                 return
             }
-            Native.setFeatures(h, prefs.featPair, prefs.featCare, prefs.featClock, prefs.featShock, prefs.featDim)
+            Native.setFeatures(h, prefs.featPair, prefs.featCare, prefs.featClock, prefs.featShock, prefs.featDim, prefs.featGestures)
             Native.setEnvironment(h, Calendar.getInstance().get(Calendar.HOUR_OF_DAY), -1, false)
             stripH = sh
             strip = Bitmap.createBitmap(width, sh, Bitmap.Config.ARGB_8888)
@@ -119,6 +119,18 @@ class PreviewView(context: Context, private val prefs: Prefs, private val radius
         lastTick = 0L
         handler.postDelayed(tick, FRAME_MS)
         if (handle == 0L) rebuild()
+    }
+
+    override fun onVisibilityAggregated(isVisible: Boolean) {
+        super.onVisibilityAggregated(isVisible)
+        handler.removeCallbacks(tick)
+        if (isVisible) {
+            if (handle == 0L && width >= 64 && height >= 64) rebuild()
+            lastTick = 0L
+            handler.postDelayed(tick, FRAME_MS)
+        } else {
+            release()
+        }
     }
 
     override fun onDetachedFromWindow() {

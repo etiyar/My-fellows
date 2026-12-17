@@ -162,9 +162,28 @@ pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_setFeatures(
     clock: jboolean,
     shock: jboolean,
     dim: jboolean,
+    gestures: jboolean,
 ) {
     if let Some(e) = motor(h) {
-        if let Err(p) = catch_unwind(AssertUnwindSafe(|| e.set_features(pair != 0, care != 0, clock != 0, shock != 0, dim != 0))) {
+        if let Err(p) = catch_unwind(AssertUnwindSafe(|| e.set_features(pair != 0, care != 0, clock != 0, shock != 0, dim != 0, gestures != 0))) {
+            hata_yaz(panik_metni(p));
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_shake(_env: JNIEnv, _this: JObject, h: jlong) {
+    if let Some(e) = motor(h) {
+        if let Err(p) = catch_unwind(AssertUnwindSafe(|| e.shake())) {
+            hata_yaz(panik_metni(p));
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_scrolled(_env: JNIEnv, _this: JObject, h: jlong) {
+    if let Some(e) = motor(h) {
+        if let Err(p) = catch_unwind(AssertUnwindSafe(|| e.scrolled())) {
             hata_yaz(panik_metni(p));
         }
     }

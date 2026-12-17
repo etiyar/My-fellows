@@ -257,6 +257,8 @@ pub struct Cat {
     feat_clock: bool,
     /// Şarj şoku sonrası koşuşturma: kalan süre.
     zoomies_ms: i64,
+    /// Çok sık dokunulunca bir süre okşanmaz.
+    annoyed_ms: i64,
     /// Eşli eylemde kendi klibi başladı: partnerin klibini başlatması için `update_all`'a işaret.
     pair_out: Option<&'static str>,
     last_action: &'static str,
@@ -368,6 +370,7 @@ impl Cat {
             feat_care: true,
             feat_clock: true,
             zoomies_ms: 0,
+            annoyed_ms: 0,
             pair_out: None,
             last_action: "",
             asleep: false,
@@ -443,8 +446,8 @@ impl Cat {
     }
 
     pub fn pet(&mut self) {
-        // Havadaki ya da uyku modundaki karakter okşanmaz.
-        if self.is_airborne() || self.force_sleep {
+        // Havadaki, uyku modundaki ya da dokunmaktan bıkmış karakter okşanmaz.
+        if self.is_airborne() || self.force_sleep || self.annoyed_ms > 0 {
             return;
         }
         if matches!(self.state, State::Pet { .. }) {
@@ -921,6 +924,26 @@ impl Cat {
         self.start_zoomies(zoomies_ms);
     }
 
+    /// Çok sık dokunuldu: kedi huzursuzlanır, uzaklaşır ve bir süre okşatmaz.
+    pub fn annoy(&mut self, ms: i64) {
+        self.annoyed_ms = ms;
+        if matches!(self.state, State::Pet { .. }) {
+            self.request_action("walk");
+        } else {
+            self.shock_wake();
+        }
+    }
+
+    /// Telefon sallandı: kısa şaşkınlık.
+    pub fn startle(&mut self) {
+        self.start_shock(0);
+    }
+
+    /// Kaydırma ya da benzeri bir dürtü: uyuyan kedi uyanır.
+    pub fn nudge_awake(&mut self) {
+        self.shock_wake();
+    }
+
     /// Koşuşturma modu: `ms` süre boyunca koşma ve yürüme eğilimi çok yüksek, bekleme kısa.
     pub fn start_zoomies(&mut self, ms: i64) {
         self.zoomies_ms = ms;
@@ -1064,6 +1087,7 @@ impl Cat {
         self.mouse_cd_ms = (self.mouse_cd_ms - dt_ms as i64).max(0);
         self.treat_ms = (self.treat_ms - dt_ms as i64).max(0);
         self.zoomies_ms = (self.zoomies_ms - dt_ms as i64).max(0);
+        self.annoyed_ms = (self.annoyed_ms - dt_ms as i64).max(0);
         self.yawn_echo_ms = (self.yawn_echo_ms - dt_ms as i64).max(0);
         self.track_cursor(dt_ms as i64);
         self.ball_cd_ms = (self.ball_cd_ms - dt).max(0);
