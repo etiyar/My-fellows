@@ -92,8 +92,6 @@ class AyarActivity : Activity() {
             hataEkrani("Önceki açılışta çökme:\n$onceki")
             return
         }
-        sistemCubuklari()
-
         val sayfaAna = ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(anaSayfa()) }
         val sayfaKedi = ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(kedilerSayfasi()) }
         val sayfaAyar = ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(ayarlarSayfasi()) }
@@ -138,6 +136,7 @@ class AyarActivity : Activity() {
         kok.addView(ZeminView(this, t), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         kok.addView(kolon, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         setContentView(kok)
+        sistemCubuklari()
         sekmeSec(0)
         karakterleriDoldur()
         // Ilk acilista paketler motor tarafindan yeni kuruluyor olabilir: birazdan yeniden dene.
@@ -415,6 +414,7 @@ class AyarActivity : Activity() {
     // ---- Yapi tasi fonksiyonlari ----
 
     private fun sistemCubuklari() {
+      try {
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(t.zeminUst))
         val koyuZemin = t.koyu
         if (Build.VERSION.SDK_INT >= 30) {
@@ -427,6 +427,8 @@ class AyarActivity : Activity() {
             window.decorView.systemUiVisibility =
                 if (koyuZemin) 0 else (View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR)
         }
+      } catch (e: Throwable) {
+      }
     }
 
     private fun sayfaKok(): LinearLayout = LinearLayout(this).apply {
