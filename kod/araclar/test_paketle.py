@@ -49,7 +49,8 @@ def test_all_clips_present(kedi):
     # Ejderha klipleri yalniz ejderha turunde beklenir; yoksa eksik sayilmaz.
     beklenen = {k for k in paketle.KLIPLER if not k.startswith(paketle.EJDERHA_ONEKLERI)}
     assert beklenen <= set(clips)
-    assert set(clips) <= set(paketle.KLIPLER)
+    # gaze_*: reach klibinin ilk karesinden turetilir.
+    assert set(clips) <= set(paketle.KLIPLER) | {"gaze_left", "gaze_right"}
     if not ejderha:
         assert not any(k.startswith(paketle.EJDERHA_ONEKLERI) for k in clips)
 

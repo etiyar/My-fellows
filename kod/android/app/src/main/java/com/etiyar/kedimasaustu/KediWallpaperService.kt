@@ -342,7 +342,7 @@ class KediWallpaperService : WallpaperService() {
                         Native.setManualRefill(h, prefs.manualRefill)
                         handle = h
                         tuy = Tuy(scale.coerceIn(2, 6))
-                        tuyDurum = -1L
+                        tuyDurum = -1L to -1L
                         Native.setFeatures(
                             h, prefs.featPair, prefs.featCare, prefs.featClock, prefs.featShock, prefs.featDim, prefs.featGestures
                         )
