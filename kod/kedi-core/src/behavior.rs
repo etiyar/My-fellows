@@ -2226,8 +2226,11 @@ impl Cat {
                 if self.pack.has(&pounce) && self.rng.next_f32() < 0.3 {
                     steps.push(Step::Pounce { dir: if self.facing == Facing::Right { 1.0 } else { -1.0 } });
                 } else {
+                    // Havaya uzanma klibi varsa o, yoksa pati vurma.
+                    let reach = self.clip_for("reach", s);
+                    let vurus = if self.pack.has(&reach) { reach } else { self.clip_for("swat", s) };
                     for _ in 0..self.rng.range_u32(1, 2) {
-                        steps.push(play(self.clip_for("swat", s), false, false));
+                        steps.push(play(vurus.clone(), false, false));
                     }
                 }
             }

@@ -22,6 +22,7 @@ VARSAYILAN_TUVAL = {
     "tail": [96, 96],
     "ear": [96, 96],
     "swat": [96, 128],  # arka ayak ustunde boy uzar
+    "reach": [96, 128],
     "stalk": [112, 96],
     "pounce": [112, 96],
     "roll": [112, 88],
@@ -58,6 +59,9 @@ KLIPLER = {
     # Pati vurma: yan oturuştan arka ayaklar üstüne kalkıp iki vuruş, yine yan oturuşa dönüş (tek sefer).
     "swat_right": ("pati_vurma_sag_sheet", 130, False, "right"),
     "swat_left": ("pati_vurma_sol_sheet", 130, False, "left"),
+    # Tuy yakalama: yan oturustan arka ayaklar ustune kalkip havada pati, yine yan oturus.
+    "reach_right": ("tuy_yakalama_sag_sheet", 120, False, "right"),
+    "reach_left": ("tuy_yakalama_sol_sheet", 120, False, "left"),
     # Sinsi yaklasma: 8 karelik alcak yurume dongusu, govde yerinde; hiz motorda (yaklasik 35 px/sn).
     "stalk_right": ("sinsi_yuruyus_sag_sheet", 190, True, "right"),
     "stalk_left": ("sinsi_yuruyus_sol_sheet", 190, True, "left"),
@@ -192,7 +196,7 @@ def paketle(kedi, rapor):
             if klip.startswith(EJDERHA_ONEKLERI):
                 if meta.get("tur") == "ejderha":
                     rapor.append(f"{kedi}/{klip}: henuz uretilmedi ({ek})")
-            elif klip.startswith(("run_", "swat_", "stalk_", "pounce_", "ballhit_", "pair_", "lick_", "tail_", "ear_", "shock_")):
+            elif klip.startswith(("run_", "swat_", "reach_", "stalk_", "pounce_", "ballhit_", "pair_", "lick_", "tail_", "ear_", "shock_")):
                 rapor.append(f"{kedi}/{klip}: henuz uretilmedi ({ek})")
             elif not klip.startswith(("sleepin_", "sleep_")) or "_flop_" not in klip and "_head_" not in klip:
                 rapor.append(f"{kedi}/{klip}: EKSIK ({ek})")

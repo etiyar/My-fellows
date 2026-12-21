@@ -278,7 +278,7 @@ fn tap_above_strip_drops_a_feather_that_cats_chase() {
         onceki = y;
         e.step(100);
         let d = e.durum();
-        tepki |= ["stalk", "pounce", "turn", "swat"].iter().any(|k| d.contains(k));
+        tepki |= ["stalk", "pounce", "turn", "swat", "reach"].iter().any(|k| d.contains(k));
         adim += 1;
         assert!(adim < 1500, "tuy kaybolmadi");
     }
