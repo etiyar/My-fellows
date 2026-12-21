@@ -319,7 +319,7 @@ fn test_modu_eylemleri_sirayla_oynatir() {
             klipler.insert(klip.split('_').next().unwrap().to_string());
         }
     }
-    for k in ["walk", "run", "eat", "drink"] {
+    for k in ["walk", "eat", "drink", "sleep"] {
         assert!(klipler.contains(k), "{k} oynamadı: {klipler:?}");
     }
     assert!(klipler.len() >= 10, "{klipler:?}");

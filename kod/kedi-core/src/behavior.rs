@@ -2180,7 +2180,7 @@ impl Cat {
                 };
                 let dist = if is_run { 120.0 + self.rng.next_f32() * 280.0 } else { 50.0 + self.rng.next_f32() * 130.0 };
                 let t = (self.x + dir * dist).clamp(lo, hi);
-                if (t - self.x).abs() >= 20.0 && self.clear_of(t, if is_run { RUN_GAP } else { MIN_GAP }) && !self.neighbors.iter().any(|n| (n - self.x) * (n - t) < 0.0 && (n - self.x).abs() > 8.0) {
+                if (t - self.x).abs() >= 20.0 && self.clear_of(t, if is_run { RUN_GAP } else { MIN_GAP }) {
                     found = Some(t);
                     break;
                 }
