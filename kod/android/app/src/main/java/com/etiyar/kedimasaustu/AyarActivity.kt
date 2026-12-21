@@ -168,7 +168,7 @@ class AyarActivity : Activity() {
             setPadding(dp(8), dp(14), dp(8), 0)
         }
         alt.addView(yazi("Kedilerini yaşat", 22f, t.yazi, true))
-        alt.addView(yazi("Dokununca tepki verirler. Objeleri sürükleyip yerleştirebilirsin.", 13f, t.yaziSoluk, false).apply { setPadding(0, dp(2), 0, dp(12)) })
+        alt.addView(yazi("Dokununca tepki verirler. Yukarıya dokun, tüy düşsün.", 13f, t.yaziSoluk, false).apply { setPadding(0, dp(2), 0, dp(12)) })
         alt.addView(anaDugme("Duvar kağıdı yap  →") { duvarKagidiOlarakAyarla() },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)))
         heroKolon.addView(alt)
@@ -200,7 +200,7 @@ class AyarActivity : Activity() {
         kok.addView(yazi("Kediler", 26f, t.yazi, true).apply { setPadding(dp(4), dp(8), 0, dp(4)) })
 
         kok.addView(baslik("Objeler"), ust(dp(10)))
-        kok.addView(yazi("Kedilerin kullanacağı eşyaları seç", 13f, t.yaziSoluk, false).apply { setPadding(dp(4), 0, 0, 0) })
+        kok.addView(yazi("Eşyaları seç, yerlerini önizlemede sürükle", 13f, t.yaziSoluk, false).apply { setPadding(dp(4), 0, 0, 0) })
         val objeler = listOf(
             "yatak" to ("🛏" to "Yatak"),
             "mama" to ("🍽" to "Mama"),

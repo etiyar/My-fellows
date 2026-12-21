@@ -259,3 +259,24 @@ fn bundled_characters_cannot_be_removed() {
     assert!(kedi_android::remove_character(d.path(), "hanim").is_err());
     assert!(kedi_android::remove_character(d.path(), "../x").is_err());
 }
+
+#[test]
+fn tap_above_strip_drops_a_feather_that_cats_chase() {
+    let (_d, mut e) = yeni(false);
+    for _ in 0..20 {
+        e.step(100);
+    }
+    e.touch(900.0, 300.0);
+    let (_, y0, _) = e.feather().expect("tuy");
+    assert!((200..400).contains(&y0), "{y0}");
+    let mut tepki = false;
+    let mut adim = 0;
+    while e.feather().is_some() {
+        e.step(100);
+        let d = e.durum();
+        tepki |= ["stalk", "pounce", "turn", "swat"].iter().any(|k| d.contains(k));
+        adim += 1;
+        assert!(adim < 1500, "tuy kaybolmadi");
+    }
+    assert!(tepki);
+}

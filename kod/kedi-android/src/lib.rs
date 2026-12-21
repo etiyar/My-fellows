@@ -5,13 +5,14 @@ use kedi_core::behavior::{update_all, Cat, CursorInfo};
 use kedi_core::efekt::{self, SOK_MS};
 use kedi_core::etkilesim::{self, Gesture, Taps};
 use kedi_core::modlar::{Context, Effective};
-use kedi_core::objeler::{ObjEvent, World};
+use kedi_core::objeler::{ObjEvent, ObjInfo, Role, World};
 use kedi_core::pack::Pack;
 use kedi_core::pet::{seed_for, start_fraction, PetInfo};
 use kedi_core::rng::Rng;
 use kedi_core::scene::{hit_test, render_key_scene, render_scene_with};
 use kedi_core::settings::{FlightArea, Frequency, Settings};
 use kedi_core::temperament::Params;
+use kedi_core::tuy::{self, Feather};
 use kedi_core::uygula;
 use std::path::Path;
 use std::sync::Arc;
@@ -87,6 +88,9 @@ pub struct Engine {
     taps: Taps,
     /// Sürüklenen obje (yalnız ayar ekranı önizlemesi).
     drag: Option<String>,
+    feather: Option<Feather>,
+    /// Kediler tüye yeniden ne zaman bakacak.
+    feather_nudge_ms: i32,
     hour: Option<u8>,
     /// Gizliyken ya da çizilemezken zamanı ilerletmemek kabuğun işi; motor yalnız `step` ile ilerler.
     pub frames: u64,
@@ -220,6 +224,8 @@ impl Engine {
             clock_ms: 0,
             taps: Taps::default(),
             drag: None,
+            feather: None,
+            feather_nudge_ms: 0,
             hour: None,
             frames: 0,
         })
@@ -256,7 +262,21 @@ impl Engine {
             c.feed_ball(None, false);
         }
         self.world.update(dt, mn, mx);
-        let infos = self.world.infos();
+        let mut infos = self.world.infos();
+        if let Some(f) = self.feather.as_mut() {
+            if f.update(dt, mn, mx) {
+                infos.push(ObjInfo { id: tuy::ID.into(), role: Role::Butterfly, x: f.x, half_w: tuy::W as f32 / 2.0, h: tuy::H as f32, lift: f.lift, fill: 0 });
+                self.feather_nudge_ms -= dt as i32;
+                if self.feather_nudge_ms <= 0 {
+                    self.feather_nudge_ms = 1500;
+                    for c in self.cats.iter_mut().filter(|c| !c.is_asleep()) {
+                        c.request_action("butterfly");
+                    }
+                }
+            } else {
+                self.feather = None;
+            }
+        }
         for c in self.cats.iter_mut() {
             c.feed_objects(&infos);
         }
@@ -265,6 +285,15 @@ impl Engine {
             for ev in c.take_object_events() {
                 match ev {
                     ObjEvent::Consumed(id) => self.world.consume(&id),
+                }
+            }
+        }
+        // Yanına varıp atılan ya da pati vuran kedi tüyü havalandırır.
+        if let Some(f) = self.feather.as_mut() {
+            for c in self.cats.iter() {
+                let vurus = ["pounce", "swat"].iter().any(|k| c.clip_name().starts_with(k));
+                if vurus && (c.x - f.x).abs() < 40.0 && f.kick(c.x) {
+                    break;
                 }
             }
         }
@@ -348,11 +377,34 @@ impl Engine {
                 }
             }
         }
+        // Şeridin üstündeki boşluğa dokunma: oradan bir tüy süzülür.
+        if self.feat_gestures && py < 0 && self.feather.is_none() {
+            let (mn, mx) = Self::range(self.game_w);
+            let sc = self.scale as f32;
+            let lift = (self.ground() - py) as f32 / sc;
+            self.feather = Some(Feather::new((x / sc).clamp(mn, mx), lift));
+            self.feather_nudge_ms = 0;
+            return false;
+        }
         let sc = self.scale as f32;
         self.touch_x = x / sc;
         self.touch_above = (self.ground() - py) as f32 / sc;
         self.touch_ms = DOKUNMA_MS;
         false
+    }
+
+    /// Tüyün ekrandaki sol üst köşesi (piksel) ve aynalı olup olmadığı. Şeridin dışında da olabileceği
+    /// için kabuk onu ayrıca çizer.
+    pub fn feather(&self) -> Option<(i32, i32, bool)> {
+        let f = self.feather.as_ref()?;
+        let sc = self.scale as f32;
+        let x = (f.x * sc) as i32 - tuy::W as i32 * self.scale as i32 / 2;
+        let y = self.strip_top + self.ground() - ((f.lift + tuy::H as f32) * sc) as i32;
+        Some((x, y, f.flip()))
+    }
+
+    pub fn scale(&self) -> u32 {
+        self.scale
     }
 
     /// Uzun aradan sonra ana ekrana dönüldü.

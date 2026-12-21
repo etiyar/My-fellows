@@ -21,3 +21,4 @@ pub mod rng;
 pub mod scene;
 pub mod settings;
 pub mod temperament;
+pub mod tuy;

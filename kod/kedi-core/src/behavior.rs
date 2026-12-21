@@ -1790,8 +1790,9 @@ impl Cat {
         let b = self
             .objects
             .iter()
-            .filter(|o| o.role == Role::Butterfly && (o.x - self.x).abs() < BUTTERFLY_DX)
-            .min_by(|a, b| (a.x - self.x).abs().total_cmp(&(b.x - self.x).abs()))?;
+            // Tüy her uzaklıktan ilgi çeker ve kelebeğin önüne geçer.
+            .filter(|o| o.role == Role::Butterfly && (o.id == crate::tuy::ID || (o.x - self.x).abs() < BUTTERFLY_DX))
+            .min_by_key(|o| (o.id != crate::tuy::ID, (o.x - self.x).abs() as i32))?;
         let f = self.obj_face(b.x);
         let s = side(f);
         let watch = self.pack.has(&format!("turn_{s}"));

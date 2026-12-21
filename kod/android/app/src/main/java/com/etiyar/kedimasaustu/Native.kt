@@ -42,6 +42,10 @@ object Native {
     /** Uzun aradan sonra ana ekrana dönüldü. */
     external fun welcome(h: Long)
 
+    /** Tüy yoksa -1; bitler: ayna (32), x (16..31), y (0..15), 0x8000 kaydırmalı. */
+    external fun feather(h: Long): Long
+    external fun featherImage(scale: Int, flip: Boolean): IntArray
+
     external fun setManualRefill(h: Long, on: Boolean)
 
     /** Önizlemede obje sürükleme: tut, taşı, bırak ("kimlik@oran" ya da boş). */
