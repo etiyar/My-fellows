@@ -265,12 +265,25 @@ impl Engine {
         let mut infos = self.world.infos();
         if let Some(f) = self.feather.as_mut() {
             if f.update(dt, mn, mx) {
+                let (fx, flift) = (f.x, f.lift);
                 infos.push(ObjInfo { id: tuy::ID.into(), role: Role::Butterfly, x: f.x, half_w: tuy::W as f32 / 2.0, h: tuy::H as f32, lift: f.lift, fill: 0 });
                 self.feather_nudge_ms -= dt as i32;
                 if self.feather_nudge_ms <= 0 {
                     self.feather_nudge_ms = 1500;
-                    for c in self.cats.iter_mut().filter(|c| !c.is_asleep()) {
-                        c.request_action("butterfly");
+                    // Tüye yakın olan yetişebiliyorsa gider, öbürü yalnız izler: iki kedi üst üste binmesin.
+                    let hunter = self
+                        .cats
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, c)| !c.is_asleep())
+                        .min_by(|a, b| (a.1.x - fx).abs().total_cmp(&(b.1.x - fx).abs()))
+                        .map(|(i, _)| i);
+                    for (i, c) in self.cats.iter_mut().enumerate().filter(|(_, c)| !c.is_asleep()) {
+                        if Some(i) == hunter && flift < tuy::REACH + 60.0 {
+                            c.bat(fx);
+                        } else {
+                            c.request_action("butterfly");
+                        }
                     }
                 }
             } else {
@@ -288,11 +301,15 @@ impl Engine {
                 }
             }
         }
-        // Yanına varıp atılan ya da pati vuran kedi tüyü havalandırır.
+        // Temas yalnız vuruş karelerinde ve pati tüyün yanındayken.
         if let Some(f) = self.feather.as_mut() {
             for c in self.cats.iter() {
-                let vurus = ["pounce", "swat"].iter().any(|k| c.clip_name().starts_with(k));
-                if vurus && (c.x - f.x).abs() < 40.0 && f.kick(c.x) {
+                let (klip, kare) = (c.clip_name(), c.frame_index());
+                let onde = if c.facing == kedi_core::pack::Facing::Right { f.x - c.x } else { c.x - f.x };
+                let pati = klip.starts_with("swat") && (2..=5).contains(&kare) && (0.0..=55.0).contains(&onde);
+                let atilma = klip.starts_with("pounce") && (3..=6).contains(&kare) && (-10.0..=65.0).contains(&onde) && f.lift < 45.0;
+                if (pati || atilma) && f.kick(c.x) {
+                    self.feather_nudge_ms = 700;
                     break;
                 }
             }
@@ -382,7 +399,8 @@ impl Engine {
             let (mn, mx) = Self::range(self.game_w);
             let sc = self.scale as f32;
             let lift = (self.ground() - py) as f32 / sc;
-            self.feather = Some(Feather::new((x / sc).clamp(mn, mx), lift));
+            let zaman = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(0);
+            self.feather = Some(Feather::new((x / sc).clamp(mn, mx), lift, zaman ^ self.frames.wrapping_mul(0x9E37_79B9)));
             self.feather_nudge_ms = 0;
             return false;
         }
@@ -393,14 +411,17 @@ impl Engine {
         false
     }
 
-    /// Tüyün ekrandaki sol üst köşesi (piksel) ve aynalı olup olmadığı. Şeridin dışında da olabileceği
+    /// Tüy karesinin ekrandaki sol üst köşesi (piksel) ve eğim karesi. Şeridin dışında da olabileceği
     /// için kabuk onu ayrıca çizer.
-    pub fn feather(&self) -> Option<(i32, i32, bool)> {
+    pub fn feather(&self) -> Option<(i32, i32, i8)> {
         let f = self.feather.as_ref()?;
         let sc = self.scale as f32;
-        let x = (f.x * sc) as i32 - tuy::W as i32 * self.scale as i32 / 2;
-        let y = self.strip_top + self.ground() - ((f.lift + tuy::H as f32) * sc) as i32;
-        Some((x, y, f.flip()))
+        let yari = tuy::SIZE as f32 / 2.0;
+        // Kare merkezi: tüyün ortası zeminden `lift + pay` yukarıda.
+        let pay = if f.landed() { 3.0 } else { tuy::H as f32 / 2.0 };
+        let x = ((f.x - yari) * sc) as i32;
+        let y = self.strip_top + self.ground() - ((f.lift + pay + yari) * sc) as i32;
+        Some((x, y, f.tilt()))
     }
 
     pub fn scale(&self) -> u32 {

@@ -95,6 +95,10 @@ fn kediler_birbirini_selamlar_ve_klipler_birlikte_oynar() {
     let mut birlikte = 0u32;
     for _ in 0..40_000 {
         e.step(80);
+        if let Some((_, y, _)) = e.feather() {
+            temas |= y < onceki - 2;
+            onceki = y;
+        }
         let d = e.durum();
         if d.matches("pair_greet").count() >= 2 {
             birlikte += 1;
@@ -270,6 +274,8 @@ fn tap_above_strip_drops_a_feather_that_cats_chase() {
     let (_, y0, _) = e.feather().expect("tuy");
     assert!((200..400).contains(&y0), "{y0}");
     let mut tepki = false;
+    let mut temas = false;
+    let mut onceki = y0;
     let mut adim = 0;
     while e.feather().is_some() {
         e.step(100);
@@ -279,4 +285,5 @@ fn tap_above_strip_drops_a_feather_that_cats_chase() {
         assert!(adim < 1500, "tuy kaybolmadi");
     }
     assert!(tepki);
+    eprintln!("temas: {temas}");
 }

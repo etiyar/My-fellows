@@ -264,23 +264,23 @@ fn metin(env: JNIEnv, s: &str) -> jstring {
     env.new_string(s).map(|j| j.into_raw()).unwrap_or(std::ptr::null_mut())
 }
 
-/// Tüy yoksa -1; varsa `x`, `y`, ayna bitleri paketlenir.
+/// Tüy yoksa -1; varsa `x`, `y`, eğim bitleri paketlenir.
 #[no_mangle]
 pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_feather(_env: JNIEnv, _this: JObject, h: jlong) -> jlong {
-    let Some((x, y, flip)) = motor(h).and_then(|e| e.feather()) else { return -1 };
+    let Some((x, y, tilt)) = motor(h).and_then(|e| e.feather()) else { return -1 };
     let kaydir = |v: i32| (v + 0x8000).clamp(0, 0xFFFF) as jlong;
-    (flip as jlong) << 32 | kaydir(x) << 16 | kaydir(y)
+    ((tilt + 2) as jlong) << 32 | kaydir(x) << 16 | kaydir(y)
 }
 
-/// Tüy resmi (ARGB piksel dizisi, `11*scale` x `17*scale`).
+/// Tüy resmi (ARGB piksel dizisi, kenarı `21*scale`). `tilt`: -2..=3.
 #[no_mangle]
 pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_featherImage(
     env: JNIEnv,
     _this: JObject,
     scale: jint,
-    flip: jboolean,
+    tilt: jint,
 ) -> jni::sys::jintArray {
-    let (rgba, _, _) = kedi_core::tuy::image(scale.clamp(1, 8) as u32, flip != 0);
+    let (rgba, _, _) = kedi_core::tuy::image(scale.clamp(1, 8) as u32, tilt.clamp(-2, 3) as i8);
     let px: Vec<jint> = rgba.chunks_exact(4).map(|p| u32::from_be_bytes([p[3], p[0], p[1], p[2]]) as jint).collect();
     let Ok(arr) = env.new_int_array(px.len() as i32) else { return std::ptr::null_mut() };
     if env.set_int_array_region(&arr, 0, &px).is_err() {

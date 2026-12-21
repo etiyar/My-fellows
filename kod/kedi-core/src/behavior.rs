@@ -823,6 +823,7 @@ impl Cat {
             "walk" => "walk",
             "run" => "run",
             "swat" => "swat",
+            "bat" => "bat",
             "watch" => "watch",
             "chase" => "chase",
             "hunt" => "hunt",
@@ -860,6 +861,15 @@ impl Cat {
             State::Sleeping { left_ms } => *left_ms = 0,
             _ => {}
         }
+    }
+
+    /// Tüye yürüyüp pati at ya da atıl. Uyuyan ya da eylemin ortasındaki kedi şimdilik bakmaz.
+    pub fn bat(&mut self, x: f32) {
+        if self.asleep || !matches!(self.state, State::Sit { .. } | State::SideIdle { .. }) {
+            return;
+        }
+        self.mouse_target = x;
+        self.request_action("bat");
     }
 
     /// Diğer kedilerin yatay konumları. Yürüyüş hedefi ve adımı buna göre seçilir.
@@ -1980,6 +1990,7 @@ impl Cat {
                 o.1 *= 3.0;
             }
         }
+        let wants_bat = self.forced == Some("bat");
         if let Some(f) = self.forced.take() {
             if options.iter().any(|o| o.0 == f) {
                 options.retain(|o| o.0 == f);
@@ -1994,6 +2005,9 @@ impl Cat {
                 // Aynı hareketi art arda seçme (tek seçenek kalırsa izin ver).
                 options.retain(|o| o.0 != self.last_action);
             }
+        }
+        if wants_bat {
+            options = vec![("bat", 1.0)];
         }
         let total: f32 = options.iter().map(|o| o.1).sum();
         if options.is_empty() || total <= 0.0 {
@@ -2190,8 +2204,35 @@ impl Cat {
                 self.pose = Pose::Side;
             }
         }
+        let is_bat = chosen == "bat";
+        if is_bat {
+            // Tüyün bir pati boyu gerisinde dur; her seferinde biraz farklı.
+            let dir = if self.mouse_target >= self.x { 1.0f32 } else { -1.0 };
+            let gap = 18.0 + self.rng.next_f32() * 18.0;
+            let t = if (self.mouse_target - self.x).abs() <= gap + 8.0 { self.x } else { (self.mouse_target - dir * gap).clamp(lo, hi) };
+            let f = if dir > 0.0 { Facing::Right } else { Facing::Left };
+            self.turn_to(f, &mut steps);
+            walk_target = Some(t);
+        }
+        // Dönüş, klip adının yönünü de değiştirir.
+        let s = if is_bat { side(self.facing) } else { s };
         let play = |clip: String, reverse: bool, hold: bool| Step::Play { clip, reverse, hold };
         match chosen {
+            "bat" => {
+                let stand = self.clip_for("stand", s);
+                steps.push(play(stand.clone(), false, false));
+                steps.push(Step::WalkTo { target: walk_target.unwrap_or(self.x) });
+                steps.push(play(stand.clone(), true, false));
+                // Çoğunlukla pati; bazen kısa bir atılma.
+                let pounce = self.clip_for("pounce", s);
+                if self.pack.has(&pounce) && self.rng.next_f32() < 0.3 {
+                    steps.push(Step::Pounce { dir: if self.facing == Facing::Right { 1.0 } else { -1.0 } });
+                } else {
+                    for _ in 0..self.rng.range_u32(1, 2) {
+                        steps.push(play(self.clip_for("swat", s), false, false));
+                    }
+                }
+            }
             "walk" | "run" | "chase" => {
                 let stand = self.clip_for("stand", s);
                 steps.push(play(stand.clone(), false, false));
