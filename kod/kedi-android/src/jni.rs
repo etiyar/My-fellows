@@ -266,8 +266,8 @@ fn metin(env: JNIEnv, s: &str) -> jstring {
 
 /// Tüy yoksa -1; varsa `x`, `y`, eğim bitleri paketlenir.
 #[no_mangle]
-pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_feather(_env: JNIEnv, _this: JObject, h: jlong) -> jlong {
-    let Some((x, y, tilt)) = motor(h).and_then(|e| e.feather()) else { return -1 };
+pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_feather(_env: JNIEnv, _this: JObject, h: jlong, sira: jint) -> jlong {
+    let Some((x, y, tilt)) = motor(h).and_then(|e| e.feather_at(sira.max(0) as usize)) else { return -1 };
     let kaydir = |v: i32| (v + 0x8000).clamp(0, 0xFFFF) as jlong;
     ((tilt + 2) as jlong) << 32 | kaydir(x) << 16 | kaydir(y)
 }

@@ -104,7 +104,7 @@ class PreviewView(context: Context, private val prefs: Prefs, private val radius
                 bmp.copyPixelsFromBuffer(buf)
                 invalidate()
             }
-            if (Native.feather(h) >= 0) invalidate()
+            if (Native.feather(h, 0) >= 0) invalidate()
         } catch (e: Throwable) {
             Log.e(TAG, "Onizleme kare hatasi", e)
         }
@@ -153,7 +153,7 @@ class PreviewView(context: Context, private val prefs: Prefs, private val radius
         if (bmp != null) {
             canvas.drawBitmap(bmp, 0f, (height - stripH).toFloat(), null)
         }
-        if (handle != 0L) tuy?.ciz(canvas, Native.feather(handle))
+        tuy?.ciz(canvas, handle)
         canvas.restore()
     }
 

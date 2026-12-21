@@ -53,7 +53,7 @@ class KediWallpaperService : WallpaperService() {
         private var sensorOn = false
         private var hiddenAt = 0L
         private var tuy: Tuy? = null
-        private var tuyDurum = -1L
+        private var tuyDurum = -1L to -1L
 
         private val shakeListener = object : android.hardware.SensorEventListener {
             override fun onSensorChanged(e: android.hardware.SensorEvent) {
@@ -486,12 +486,12 @@ class KediWallpaperService : WallpaperService() {
                 }
             }
             // Tüy şeridin dışına da çıkar: hareket ettiği ya da kaybolduğu karede tüm yüzey çizilir.
-            val yeni = if (h != 0L) Native.feather(h) else -1L
+            val yeni = if (h != 0L) Native.feather(h, 0) to Native.feather(h, 1) else -1L to -1L
             if (yeni != tuyDurum) {
                 tuyDurum = yeni
                 needRedraw = true
             }
-            if (yeni >= 0 && changed) needRedraw = true
+            if (yeni.first >= 0 && changed) needRedraw = true
             calmFrames = if (changed || needRedraw) 0 else calmFrames + 1
             if (needRedraw) drawNow(true) else if (changed) drawNow(false)
         }
@@ -515,7 +515,7 @@ class KediWallpaperService : WallpaperService() {
                 if (s != null) {
                     canvas.drawBitmap(s, 0f, (screenH - stripH - marginPx).toFloat(), null)
                 }
-                tuy?.ciz(canvas, tuyDurum)
+                tuy?.ciz(canvas, handle)
                 needRedraw = false
             } catch (e: Throwable) {
                 Log.e(TAG, "Cizim hatasi", e)

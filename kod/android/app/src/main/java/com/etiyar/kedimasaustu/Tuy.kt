@@ -10,7 +10,13 @@ class Tuy(private val scale: Int) {
         (-2..3).map { Bitmap.createBitmap(Native.featherImage(scale, it), kenar, kenar, Bitmap.Config.ARGB_8888) }
     }
 
-    fun ciz(canvas: Canvas, durum: Long) {
+    fun ciz(canvas: Canvas, h: Long) {
+        if (h == 0L) return
+        ciz1(canvas, Native.feather(h, 0))
+        ciz1(canvas, Native.feather(h, 1))
+    }
+
+    private fun ciz1(canvas: Canvas, durum: Long) {
         if (durum < 0) return
         val x = ((durum shr 16) and 0xFFFF).toInt() - 0x8000
         val y = (durum and 0xFFFF).toInt() - 0x8000

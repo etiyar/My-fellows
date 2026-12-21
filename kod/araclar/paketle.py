@@ -229,6 +229,13 @@ def paketle(kedi, rapor):
             if hiz:
                 clips[klip]["ground_speed_px_s"] = hiz
         print(f"{kedi} {klip}: {fw}x{fh} x{n}{notu}")
+    # "Yukari bakma" tek karesi: tuy yakalama klibinin ilk karesi.
+    for yon in ("right", "left"):
+        reach = clips.get(f"reach_{yon}")
+        if reach:
+            ilk = Image.open(hedef / reach["sheet"]).crop((0, 0, reach["frame_w"], reach["frame_h"]))
+            ilk.save(hedef / "sheets" / f"gaze_{yon}.png")
+            clips[f"gaze_{yon}"] = {**reach, "sheet": f"sheets/gaze_{yon}.png", "frame_count": 1, "frame_ms": 550}
     (hedef / "runtime.json").write_text(
         json.dumps({"clips": clips}, indent=2, ensure_ascii=False), encoding="utf-8")
     bilgi = {"name": meta.get("name", kedi.capitalize())}

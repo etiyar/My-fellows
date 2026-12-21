@@ -543,6 +543,26 @@
       "frame_ms": 1200,
       "loop": true,
       "facing": "left"
+    },
+    "gaze_right": {
+      "sheet": "sheets/gaze_right.png",
+      "frame_w": 96,
+      "frame_h": 128,
+      "frame_count": 1,
+      "ground_y": 126,
+      "frame_ms": 550,
+      "loop": false,
+      "facing": "right"
+    },
+    "gaze_left": {
+      "sheet": "sheets/gaze_left.png",
+      "frame_w": 96,
+      "frame_h": 128,
+      "frame_count": 1,
+      "ground_y": 126,
+      "frame_ms": 550,
+      "loop": false,
+      "facing": "left"
     }
   }
 }

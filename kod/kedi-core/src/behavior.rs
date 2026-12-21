@@ -824,6 +824,7 @@ impl Cat {
             "run" => "run",
             "swat" => "swat",
             "bat" => "bat",
+            "gaze" => "gaze",
             "watch" => "watch",
             "chase" => "chase",
             "hunt" => "hunt",
@@ -870,6 +871,15 @@ impl Cat {
         }
         self.mouse_target = x;
         self.request_action("bat");
+    }
+
+    /// Yalnız dönüp yukarı bakar (tüy başka kedinin).
+    pub fn gaze(&mut self, x: f32) {
+        if self.asleep || !matches!(self.state, State::Sit { .. } | State::SideIdle { .. }) {
+            return;
+        }
+        self.mouse_target = x;
+        self.request_action("gaze");
     }
 
     /// Diğer kedilerin yatay konumları. Yürüyüş hedefi ve adımı buna göre seçilir.
@@ -1801,8 +1811,8 @@ impl Cat {
             .objects
             .iter()
             // Tüy her uzaklıktan ilgi çeker ve kelebeğin önüne geçer.
-            .filter(|o| o.role == Role::Butterfly && (o.id == crate::tuy::ID || (o.x - self.x).abs() < BUTTERFLY_DX))
-            .min_by_key(|o| (o.id != crate::tuy::ID, (o.x - self.x).abs() as i32))?;
+            .filter(|o| o.role == Role::Butterfly && (o.x - self.x).abs() < BUTTERFLY_DX)
+            .min_by_key(|o| (o.x - self.x).abs() as i32)?;
         let f = self.obj_face(b.x);
         let s = side(f);
         let watch = self.pack.has(&format!("turn_{s}"));
@@ -1990,7 +2000,7 @@ impl Cat {
                 o.1 *= 3.0;
             }
         }
-        let wants_bat = self.forced == Some("bat");
+        let wants_bat = self.forced.filter(|f| *f == "bat" || *f == "gaze");
         if let Some(f) = self.forced.take() {
             if options.iter().any(|o| o.0 == f) {
                 options.retain(|o| o.0 == f);
@@ -2006,8 +2016,8 @@ impl Cat {
                 options.retain(|o| o.0 != self.last_action);
             }
         }
-        if wants_bat {
-            options = vec![("bat", 1.0)];
+        if let Some(istek) = wants_bat {
+            options = vec![(istek, 1.0)];
         }
         let total: f32 = options.iter().map(|o| o.1).sum();
         if options.is_empty() || total <= 0.0 {
@@ -2201,6 +2211,10 @@ impl Cat {
             self.turn_to(f, &mut steps);
             walk_target = Some(t);
         }
+        if chosen == "gaze" {
+            let f = if self.mouse_target >= self.x { Facing::Right } else { Facing::Left };
+            self.turn_to(f, &mut steps);
+        }
         let s = side(self.facing);
         // Önden oturuştan yan oturuşa dön.
         if self.pose == Pose::Front {
@@ -2216,7 +2230,18 @@ impl Cat {
         }
         let play = |clip: String, reverse: bool, hold: bool| Step::Play { clip, reverse, hold };
         match chosen {
+            "gaze" => {
+                let gaze = self.clip_for("gaze", s);
+                if self.pack.has(&gaze) {
+                    steps.push(play(gaze, false, false));
+                }
+            }
             "bat" => {
+                // Önce fark eder: başını kaldırıp bir an bakar, sonra yaklaşır.
+                let gaze = self.clip_for("gaze", s);
+                if self.pack.has(&gaze) {
+                    steps.push(play(gaze, false, false));
+                }
                 let stand = self.clip_for("stand", s);
                 steps.push(play(stand.clone(), false, false));
                 steps.push(Step::WalkTo { target: walk_target.unwrap_or(self.x) });

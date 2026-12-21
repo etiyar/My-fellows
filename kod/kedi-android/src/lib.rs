@@ -5,7 +5,7 @@ use kedi_core::behavior::{update_all, Cat, CursorInfo};
 use kedi_core::efekt::{self, SOK_MS};
 use kedi_core::etkilesim::{self, Gesture, Taps};
 use kedi_core::modlar::{Context, Effective};
-use kedi_core::objeler::{ObjEvent, ObjInfo, Role, World};
+use kedi_core::objeler::{ObjEvent, World};
 use kedi_core::pack::Pack;
 use kedi_core::pet::{seed_for, start_fraction, PetInfo};
 use kedi_core::rng::Rng;
@@ -45,6 +45,8 @@ pub fn remove_character(files_dir: &Path, key: &str) -> Result<(), String> {
 
 static VARSAYILAN: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/varsayilan_karakterler.zip"));
 /// Gömülü paketlerin damgası. Telefonda eski kurulum paketleri yalnız bu değer değişince yenilenir: paketler (klipler) her değiştiğinde artır.
+/// Aynı anda havada olabilecek tüy sayısı.
+const TUY_EN_COK: usize = 2;
 const SURUM: &str = "android-0.4.0";
 
 /// Zemin çizgisi şeridin altından bu kadar ekran pikseli yukarıda.
@@ -88,7 +90,10 @@ pub struct Engine {
     taps: Taps,
     /// Sürüklenen obje (yalnız ayar ekranı önizlemesi).
     drag: Option<String>,
-    feather: Option<Feather>,
+    /// Havadaki tüyler (en çok `TUY_EN_COK`).
+    feathers: Vec<Feather>,
+    /// Her kedinin yeni tüyü fark etmesine kalan süre (ms).
+    notice_ms: Vec<i32>,
     /// Kediler tüye yeniden ne zaman bakacak.
     feather_nudge_ms: i32,
     hour: Option<u8>,
@@ -224,7 +229,8 @@ impl Engine {
             clock_ms: 0,
             taps: Taps::default(),
             drag: None,
-            feather: None,
+            feathers: Vec::new(),
+            notice_ms: Vec::new(),
             feather_nudge_ms: 0,
             hour: None,
             frames: 0,
@@ -262,32 +268,17 @@ impl Engine {
             c.feed_ball(None, false);
         }
         self.world.update(dt, mn, mx);
-        let mut infos = self.world.infos();
-        if let Some(f) = self.feather.as_mut() {
-            if f.update(dt, mn, mx) {
-                let (fx, flift) = (f.x, f.lift);
-                infos.push(ObjInfo { id: tuy::ID.into(), role: Role::Butterfly, x: f.x, half_w: tuy::W as f32 / 2.0, h: tuy::H as f32, lift: f.lift, fill: 0 });
-                self.feather_nudge_ms -= dt as i32;
-                if self.feather_nudge_ms <= 0 {
-                    self.feather_nudge_ms = 1500;
-                    // Tüye yakın olan yetişebiliyorsa gider, öbürü yalnız izler: iki kedi üst üste binmesin.
-                    let hunter = self
-                        .cats
-                        .iter()
-                        .enumerate()
-                        .filter(|(_, c)| !c.is_asleep())
-                        .min_by(|a, b| (a.1.x - fx).abs().total_cmp(&(b.1.x - fx).abs()))
-                        .map(|(i, _)| i);
-                    for (i, c) in self.cats.iter_mut().enumerate().filter(|(_, c)| !c.is_asleep()) {
-                        if Some(i) == hunter && flift < tuy::REACH + 60.0 {
-                            c.bat(fx);
-                        } else {
-                            c.request_action("butterfly");
-                        }
-                    }
-                }
-            } else {
-                self.feather = None;
+        let infos = self.world.infos();
+        self.feathers.retain_mut(|f| f.update(dt, mn, mx));
+        self.notice_ms.resize(self.cats.len(), 0);
+        for n in &mut self.notice_ms {
+            *n = (*n - dt as i32).max(0);
+        }
+        if !self.feathers.is_empty() {
+            self.feather_nudge_ms -= dt as i32;
+            if self.feather_nudge_ms <= 0 {
+                self.feather_nudge_ms = 250;
+                self.share_feathers();
             }
         }
         for c in self.cats.iter_mut() {
@@ -302,19 +293,47 @@ impl Engine {
             }
         }
         // Temas yalnız vuruş karelerinde ve pati tüyün yanındayken.
-        if let Some(f) = self.feather.as_mut() {
+        for f in self.feathers.iter_mut() {
             for c in self.cats.iter() {
                 let (klip, kare) = (c.clip_name(), c.frame_index());
                 let onde = if c.facing == kedi_core::pack::Facing::Right { f.x - c.x } else { c.x - f.x };
                 let pati = ((klip.starts_with("swat") && (2..=5).contains(&kare)) || (klip.starts_with("reach") && (3..=5).contains(&kare))) && (0.0..=55.0).contains(&onde);
                 let atilma = klip.starts_with("pounce") && (3..=6).contains(&kare) && (-10.0..=65.0).contains(&onde) && f.lift < 45.0;
                 if (pati || atilma) && f.kick(c.x) {
-                    self.feather_nudge_ms = 700;
                     break;
                 }
             }
         }
         self.frames += 1;
+    }
+
+    /// Tüyleri fark etmiş uyanık kedilere dağıtır: en yakın çift önce, her kediye ayrı tüy.
+    /// Tüysüz kalan kedi en yakın tüyü yalnız izler.
+    fn share_feathers(&mut self) {
+        let hazir: Vec<usize> = (0..self.cats.len()).filter(|&i| !self.cats[i].is_asleep() && self.notice_ms[i] == 0).collect();
+        let mut ciftler: Vec<(f32, usize, usize)> = Vec::new();
+        for &i in &hazir {
+            for (j, f) in self.feathers.iter().enumerate() {
+                ciftler.push(((self.cats[i].x - f.x).abs(), i, j));
+            }
+        }
+        ciftler.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut kedi = vec![false; self.cats.len()];
+        let mut tuyu = vec![false; self.feathers.len()];
+        for &(_, i, j) in &ciftler {
+            let f = &self.feathers[j];
+            if !kedi[i] && !tuyu[j] && f.lift < tuy::REACH + 60.0 {
+                kedi[i] = true;
+                tuyu[j] = true;
+                self.cats[i].bat(f.x);
+            }
+        }
+        for &(_, i, j) in &ciftler {
+            if !kedi[i] {
+                kedi[i] = true;
+                self.cats[i].gaze(self.feathers[j].x);
+            }
+        }
     }
 
     fn ground(&self) -> i32 {
@@ -395,13 +414,19 @@ impl Engine {
             }
         }
         // Şeridin üstündeki boşluğa dokunma: oradan bir tüy süzülür.
-        if self.feat_gestures && py < 0 && self.feather.is_none() {
+        if self.feat_gestures && py < 0 {
             let (mn, mx) = Self::range(self.game_w);
             let sc = self.scale as f32;
             let lift = (self.ground() - py) as f32 / sc;
             let zaman = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(0);
-            self.feather = Some(Feather::new((x / sc).clamp(mn, mx), lift, zaman ^ self.frames.wrapping_mul(0x9E37_79B9)));
-            self.feather_nudge_ms = 0;
+            let tohum = zaman ^ self.frames.wrapping_mul(0x9E37_79B9) ^ (x as u64) << 32;
+            if self.feathers.len() >= TUY_EN_COK {
+                self.feathers.remove(0);
+            }
+            self.feathers.push(Feather::new((x / sc).clamp(mn, mx), lift, tohum));
+            // Her kedi kendi süresinde fark eder.
+            let mut rng = kedi_core::rng::Rng::new(tohum);
+            self.notice_ms = self.cats.iter().map(|_| rng.range_u32(350, 1200) as i32).collect();
             return false;
         }
         let sc = self.scale as f32;
@@ -414,7 +439,11 @@ impl Engine {
     /// Tüy karesinin ekrandaki sol üst köşesi (piksel) ve eğim karesi. Şeridin dışında da olabileceği
     /// için kabuk onu ayrıca çizer.
     pub fn feather(&self) -> Option<(i32, i32, i8)> {
-        let f = self.feather.as_ref()?;
+        self.feather_at(0)
+    }
+
+    pub fn feather_at(&self, sira: usize) -> Option<(i32, i32, i8)> {
+        let f = self.feathers.get(sira)?;
         let sc = self.scale as f32;
         let yari = tuy::SIZE as f32 / 2.0;
         // Kare merkezi: tüyün ortası zeminden `lift + pay` yukarıda.

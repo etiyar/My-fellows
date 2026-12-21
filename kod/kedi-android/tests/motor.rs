@@ -285,3 +285,24 @@ fn tap_above_strip_drops_a_feather_that_cats_chase() {
     assert!(tepki);
     eprintln!("temas: {temas}");
 }
+
+#[test]
+fn iki_tuy_birden_ve_kediler_gecikmeyle_fark_eder() {
+    let (_d, mut e) = yeni(false);
+    for _ in 0..20 {
+        e.step(100);
+    }
+    e.touch(200.0, 300.0);
+    e.touch(850.0, 300.0);
+    assert!(e.feather_at(1).is_some());
+    e.touch(500.0, 300.0);
+    assert!(e.feather_at(2).is_none(), "en cok iki tuy");
+    e.step(100);
+    assert!(!e.durum().contains("reach"), "aninda atilmaz");
+    let mut adim = 0;
+    while e.feather().is_some() {
+        e.step(100);
+        adim += 1;
+        assert!(adim < 1500, "tuyler kaybolmadi");
+    }
+}
