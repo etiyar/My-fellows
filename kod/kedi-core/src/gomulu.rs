@@ -98,6 +98,11 @@ fn write_pack(root: &Path, key: &str, files: &[(String, Vec<u8>)], replace: bool
     }
 }
 
+/// Gömülü zip'teki karakter anahtarları (kabuk bunları "kaldırılamaz" sayar).
+pub fn keys(zip_bytes: &[u8]) -> Vec<String> {
+    parse(zip_bytes).map(|p| p.into_keys().collect()).unwrap_or_default()
+}
+
 /// Gömülü paketleri `root` altına kurar ya da günceller. `version`: uygulama sürümü.
 pub fn seed(zip_bytes: &[u8], root: &Path, version: &str) -> SeedReport {
     let mut report = SeedReport::default();

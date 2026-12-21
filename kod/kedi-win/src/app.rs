@@ -4,6 +4,9 @@ use crate::tray::{Tray, TrayCmd};
 use crate::{autostart, watch, window};
 use kedi_core::ball::{self, Ball};
 use kedi_core::behavior::{Cat, CursorInfo};
+use kedi_core::efekt::{self, SOK_MS};
+use kedi_core::etkilesim::{self, Taps};
+use kedi_core::ortam::Environment;
 use kedi_core::layout::HoverTimer;
 use kedi_core::modlar::{Context, Effective};
 use kedi_core::panel::CatInfo;
@@ -13,7 +16,7 @@ use kedi_core::rng::Rng;
 use kedi_core::balon::{self, Balon};
 use kedi_core::guncelleme::{Denetleyici, Durum, Surum};
 use kedi_core::objeler::{self, ObjEvent, World};
-use kedi_core::scene::{hit_test, obj_rect, render_key_scene, render_scene};
+use kedi_core::scene::{hit_test, obj_rect, render_key_scene, render_scene_with};
 use kedi_core::uygula;
 use kedi_core::settings::{Frequency, Settings};
 use kedi_core::temperament::Params;
@@ -25,6 +28,8 @@ use std::time::{Duration, Instant};
 
 const FRAME_MS: u64 = 50; // 20 kare/sn
 const PET_HOLD_MS: u32 = 1200;
+/// Bu kadar süre görünmedikten sonra dönünce karşılama.
+const AWAY_FOR_GREETING: Duration = Duration::from_secs(10 * 60);
 const BOTTOM_PAD: i32 = 4; // zemin çizgisi pencere altından bu kadar yukarıda
 
 fn log(msg: &str) {
@@ -360,6 +365,17 @@ pub fn run() {
     let mut balloon_was_down = false;
     // Obje düzenleme: sürüklenen obje (kimlik, imleçle fark x, imleçle fark yükseklik).
     let mut drag: Option<(String, f32, f32)> = None;
+    // Tıklama ritmi, ortam (saat, pil) ve şarj şoku.
+    let mut taps = Taps::default();
+    let mut click_was_down = false;
+    let mut env_at: Option<Instant> = None;
+    let mut was_charging: Option<bool> = None;
+    let mut shock_ms: i32 = 0;
+    let mut frame_no: u64 = 0;
+    let mut away_since: Option<Instant> = None;
+    for c in cats.iter_mut() {
+        c.set_features(true, true, settings.clock_behaviour);
+    }
     let mut edit_was_down = false;
 
     let (icon_rgba, iw, ih) = tray_icon_src.unwrap_or((vec![255; 16 * 16 * 4], 16, 16));
@@ -591,6 +607,18 @@ pub fn run() {
                     upd.baslat(version.clone(), format!("KediMasaustu/{version}"));
                 }
                 SettingsEvent::Autostart(on) => autostart::set_enabled(on),
+                SettingsEvent::Extra(x, on) => {
+                    x.set(&mut settings, on);
+                    save_settings(&settings, &settings_path);
+                    for c in cats.iter_mut() {
+                        c.set_features(true, true, settings.clock_behaviour);
+                    }
+                    if !settings.shock_effect {
+                        shock_ms = 0;
+                    }
+                    env_at = None;
+                    last_key = None;
+                }
                 SettingsEvent::Export(i) => {
                     if let Some(c) = cats.get(i) {
                         let dir = export_dir();
@@ -779,6 +807,7 @@ pub fn run() {
             }
         }
         if suspended || hidden || paused || eff.hidden {
+            away_since.get_or_insert_with(Instant::now);
             if hittable {
                 hittable = false;
                 window::set_hittable(hwnd, false);
@@ -792,6 +821,29 @@ pub fn run() {
         let now = Instant::now();
         let dt = now.duration_since(last).as_millis().min(250) as u32;
         last = now;
+        if away_since.take().is_some_and(|t| t.elapsed() >= AWAY_FOR_GREETING) && settings.greet {
+            etkilesim::welcome(&mut cats);
+        }
+        // Saat ve pil: 2 saniyede bir. Kablo yeni takıldıysa şok.
+        shock_ms = (shock_ms - dt as i32).max(0);
+        frame_no += 1;
+        if env_at.map_or(true, |t| t.elapsed() >= Duration::from_secs(2)) {
+            env_at = Some(Instant::now());
+            let (battery_pct, charging) = watch::power();
+            let env = Environment { hour: Some((watch::local_clock().0 / 60) as u8), battery_pct, charging };
+            for c in cats.iter_mut() {
+                c.set_environment(env);
+            }
+            // Pili olmayan bilgisayarda şok yok.
+            let plugged = battery_pct.is_some() && was_charging == Some(false) && charging;
+            was_charging = Some(charging);
+            if plugged && settings.shock_effect {
+                shock_ms = SOK_MS;
+                for c in cats.iter_mut() {
+                    c.start_shock(6000);
+                }
+            }
+        }
         // İmleç bilgisi (oyun pikseli): kedilerin fare oyunları için.
         let (mx, my) = window::cursor_pos();
         move_acc += (mx - last_cursor.0).abs() + (my - last_cursor.1).abs();
@@ -991,11 +1043,23 @@ pub fn run() {
         }
         let pet = hover.update(dt, hit.is_some(), PET_HOLD_MS);
         let key = render_key_scene(&refs, Some(&world), lay.w as u32, lay.h as u32, scale, ground, eff.opacity);
-        if last_key != Some(key) {
-            let buf = render_scene(&refs, Some(&world), lay.w as u32, lay.h as u32, scale, ground, eff.opacity);
+        if shock_ms > 0 || last_key != Some(key) {
+            let mut buf = render_scene_with(&refs, Some(&world), lay.w as u32, lay.h as u32, scale, ground, eff.opacity, settings.shadow_pct);
+            if shock_ms > 0 {
+                let xs: Vec<f32> = cats.iter().filter(|c| c.is_active()).map(|c| c.x).collect();
+                efekt::sparks(&mut buf, lay.w, lay.h, scale, ground, &xs, frame_no, shock_ms, true);
+            }
             window::present(hwnd, &buf, lay.w, lay.h);
-            last_key = Some(key);
+            // Efekt biter bitmez temiz kare çizilsin.
+            last_key = if shock_ms > 0 { None } else { Some(key) };
         }
+        if down && !click_was_down && settings.gestures && !world.edit && !ball_over {
+            if let Some(i) = hit {
+                let g = taps.tap(app_start.elapsed().as_millis() as i64);
+                etkilesim::apply(&mut cats[i], g);
+            }
+        }
+        click_was_down = down;
         if pet {
             if let Some(i) = hit {
                 cats[i].pet();

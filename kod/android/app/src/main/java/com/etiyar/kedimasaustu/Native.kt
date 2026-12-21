@@ -36,7 +36,24 @@ object Native {
     external fun render(h: Long, out: ByteBuffer): Boolean
 
     /** Ekran pikseli, sol ust orijin. */
-    external fun touch(h: Long, x: Float, y: Float)
+    /** Kedi okşandıysa true (mırlama titreşimi için). */
+    external fun touch(h: Long, x: Float, y: Float): Boolean
+
+    /** Uzun aradan sonra ana ekrana dönüldü. */
+    external fun welcome(h: Long)
+
+    external fun setManualRefill(h: Long, on: Boolean)
+
+    /** Önizlemede obje sürükleme: tut, taşı, bırak ("kimlik@oran" ya da boş). */
+    external fun grab(h: Long, x: Float, y: Float): Boolean
+    external fun dragTo(h: Long, x: Float)
+    external fun dropObject(h: Long): String
+
+    /** "ok:<anahtar>" ya da hata metni. */
+    external fun importCharacter(filesDir: String, file: String): String
+
+    /** Boş metin: başarılı. */
+    external fun removeCharacter(filesDir: String, key: String): String
 
     /** Yerel saat (0..23) ve pil yuzdesi; bilinmiyorsa -1. Kediler davranisini buna gore kaydirir. */
     external fun setEnvironment(h: Long, hour: Int, battery: Int, charging: Boolean)

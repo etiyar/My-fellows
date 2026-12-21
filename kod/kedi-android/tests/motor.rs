@@ -237,3 +237,25 @@ fn cok_sik_dokunma_kediyi_bezdirir() {
         e.step(80);
     }
 }
+
+#[test]
+fn drag_saves_position_and_is_restored() {
+    let d = tempfile::tempdir().unwrap();
+    let mut e = kedi_android::Engine::new(d.path(), 1080, 2400, 2, 0, "mama@0.500", 0).unwrap();
+    let h = e.strip_size().1;
+    // Kabın ortasını bul: şeridin alt kenarına yakın, ekranın ortası.
+    let y = (2400 - h) as f32 + (h - 10) as f32;
+    assert!(e.grab(540.0, y));
+    e.drag_to(200.0);
+    let kayit = e.drop_object();
+    let oran: f32 = kayit.strip_prefix("mama@").unwrap().parse().unwrap();
+    assert!(oran < 0.3, "{kayit}");
+}
+
+#[test]
+fn bundled_characters_cannot_be_removed() {
+    let d = tempfile::tempdir().unwrap();
+    kedi_android::Engine::new(d.path(), 1080, 2400, 2, 0, "", 0).unwrap();
+    assert!(kedi_android::remove_character(d.path(), "hanim").is_err());
+    assert!(kedi_android::remove_character(d.path(), "../x").is_err());
+}

@@ -1,4 +1,5 @@
 //! Tam ekran uygulama ve ekran kilidi algılama.
+use windows_sys::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
 use windows_sys::Win32::Foundation::*;
 use windows_sys::Win32::Graphics::Gdi::*;
 use windows_sys::Win32::System::StationsAndDesktops::*;
@@ -119,4 +120,16 @@ pub fn running_apps() -> Vec<String> {
     }
     v.sort();
     v
+}
+
+/// (pil yüzdesi, fişte mi). Pili olmayan ya da bildirmeyen cihazda yüzde `None`.
+pub fn power() -> (Option<u8>, bool) {
+    // Güvenli: yapı sıfırlanmış olarak verilir, çağrı yalnız onu doldurur.
+    let mut s: SYSTEM_POWER_STATUS = unsafe { std::mem::zeroed() };
+    if unsafe { GetSystemPowerStatus(&mut s) } == 0 {
+        return (None, false);
+    }
+    // BatteryFlag 128: pil yok. BatteryLifePercent 255: bilinmiyor.
+    let pct = (s.BatteryFlag & 128 == 0 && s.BatteryLifePercent <= 100).then_some(s.BatteryLifePercent);
+    (pct, s.ACLineStatus == 1)
 }

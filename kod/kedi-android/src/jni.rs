@@ -112,10 +112,14 @@ pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_render(
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_touch(_env: JNIEnv, _this: JObject, h: jlong, x: jfloat, y: jfloat) {
-    if let Some(e) = motor(h) {
-        if let Err(p) = catch_unwind(AssertUnwindSafe(|| e.touch(x, y))) {
+pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_touch(_env: JNIEnv, _this: JObject, h: jlong, x: jfloat, y: jfloat) -> jboolean {
+    let Some(e) = motor(h) else { return JNI_FALSE };
+    match catch_unwind(AssertUnwindSafe(|| e.touch(x, y))) {
+        Ok(true) => JNI_TRUE,
+        Ok(false) => JNI_FALSE,
+        Err(p) => {
             hata_yaz(panik_metni(p));
+            JNI_FALSE
         }
     }
 }
@@ -187,4 +191,75 @@ pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_scrolled(_env: JNIEnv
             hata_yaz(panik_metni(p));
         }
     }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_welcome(_env: JNIEnv, _this: JObject, h: jlong) {
+    if let Some(e) = motor(h) {
+        if let Err(p) = catch_unwind(AssertUnwindSafe(|| e.welcome())) {
+            hata_yaz(panik_metni(p));
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_setManualRefill(_env: JNIEnv, _this: JObject, h: jlong, on: jboolean) {
+    if let Some(e) = motor(h) {
+        if let Err(p) = catch_unwind(AssertUnwindSafe(|| e.set_manual_refill(on != 0))) {
+            hata_yaz(panik_metni(p));
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_dragTo(_env: JNIEnv, _this: JObject, h: jlong, x: jfloat) {
+    if let Some(e) = motor(h) {
+        if let Err(p) = catch_unwind(AssertUnwindSafe(|| e.drag_to(x))) {
+            hata_yaz(panik_metni(p));
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_grab(_env: JNIEnv, _this: JObject, h: jlong, x: jfloat, y: jfloat) -> jboolean {
+    let grabbed = motor(h).map(|e| catch_unwind(AssertUnwindSafe(|| e.grab(x, y))).unwrap_or(false));
+    if grabbed == Some(true) { JNI_TRUE } else { JNI_FALSE }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_dropObject(env: JNIEnv, _this: JObject, h: jlong) -> jstring {
+    let s = motor(h).and_then(|e| catch_unwind(AssertUnwindSafe(|| e.drop_object())).ok()).unwrap_or_default();
+    metin(env, &s)
+}
+
+/// "ok:<anahtar>" ya da hata metni.
+#[no_mangle]
+pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_importCharacter(mut env: JNIEnv, _this: JObject, files_dir: JString, file: JString) -> jstring {
+    let dir: String = env.get_string(&files_dir).map(|s| s.into()).unwrap_or_default();
+    let file: String = env.get_string(&file).map(|s| s.into()).unwrap_or_default();
+    let r = catch_unwind(AssertUnwindSafe(|| crate::import_character(&PathBuf::from(dir), &PathBuf::from(file))));
+    let s = match r {
+        Ok(Ok(k)) => format!("ok:{k}"),
+        Ok(Err(m)) => m,
+        Err(p) => panik_metni(p),
+    };
+    metin(env, &s)
+}
+
+/// Boş metin: başarılı.
+#[no_mangle]
+pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_removeCharacter(mut env: JNIEnv, _this: JObject, files_dir: JString, key: JString) -> jstring {
+    let dir: String = env.get_string(&files_dir).map(|s| s.into()).unwrap_or_default();
+    let key: String = env.get_string(&key).map(|s| s.into()).unwrap_or_default();
+    let r = catch_unwind(AssertUnwindSafe(|| crate::remove_character(&PathBuf::from(dir), &key)));
+    let s = match r {
+        Ok(Ok(())) => String::new(),
+        Ok(Err(m)) => m,
+        Err(p) => panik_metni(p),
+    };
+    metin(env, &s)
+}
+
+fn metin(env: JNIEnv, s: &str) -> jstring {
+    env.new_string(s).map(|j| j.into_raw()).unwrap_or(std::ptr::null_mut())
 }

@@ -168,7 +168,7 @@ class AyarActivity : Activity() {
             setPadding(dp(8), dp(14), dp(8), 0)
         }
         alt.addView(yazi("Kedilerini yaşat", 22f, t.yazi, true))
-        alt.addView(yazi("Dokununca tepki verirler, şarja takınca şok olurlar.", 13f, t.yaziSoluk, false).apply { setPadding(0, dp(2), 0, dp(12)) })
+        alt.addView(yazi("Dokununca tepki verirler. Objeleri sürükleyip yerleştirebilirsin.", 13f, t.yaziSoluk, false).apply { setPadding(0, dp(2), 0, dp(12)) })
         alt.addView(anaDugme("Duvar kağıdı yap  →") { duvarKagidiOlarakAyarla() },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)))
         heroKolon.addView(alt)
@@ -212,6 +212,12 @@ class AyarActivity : Activity() {
         ).map { (id, v) -> kutucuk(v.first, v.second, { prefs.objectOn(id) }, { prefs.setObject(id, it) }) }
         kok.addView(izgara(objeler, 4), ust(dp(8)))
 
+        kok.addView(hap("Obje yerlerini sıfırla", false) { prefs.resetObjectPos() }, ust(dp(8)))
+
+        kok.addView(baslik("Karakter ekle"), ust(dp(22)))
+        kok.addView(yazi("Bir .karakter dosyası seç. Eklediklerini kartına uzun basarak kaldırırsın.", 13f, t.yaziSoluk, false).apply { setPadding(dp(4), 0, 0, dp(6)) })
+        kok.addView(hap("Dosya seç", true) { karakterSec() }, ust(dp(4)))
+
         kok.addView(baslik("Davranışlar"), ust(dp(22)))
         val k = cam(LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }, dp(24))
         anahtar(k, "Birlikte oynasınlar", "Selamlaşma, birbirini yalama ve oyun kavgası", { prefs.featPair }, { prefs.featPair = it })
@@ -220,6 +226,9 @@ class AyarActivity : Activity() {
         anahtar(k, "Şarja takınca elektrik çarpsın", "Kısa bir şok, sonra koşuşturma", { prefs.featShock }, { prefs.featShock = it })
         anahtar(k, "Gece hafif kararsın", "Geceleri renkler biraz koyulaşır", { prefs.featDim }, { prefs.featDim = it })
         anahtar(k, "Dokunma ve sensörler", "Çift ve üç dokunma, objeye dokunma, sallama, sayfa kaydırma", { prefs.featGestures }, { prefs.featGestures = it })
+        anahtar(k, "Dönünce karşılasınlar", "Yarım saatten uzun aradan sonra gerinir ya da selamlaşırlar", { prefs.featGreet }, { prefs.featGreet = it })
+        anahtar(k, "Okşayınca mırlasınlar", "Telefon hafifçe titrer", { prefs.featPurr }, { prefs.featPurr = it })
+        anahtar(k, "Mama ve suyu sen doldur", "Boş kaba dokununca dolar. Kapalıyken kendiliğinden dolar", { prefs.manualRefill }, { prefs.manualRefill = it })
         kok.addView(k, ust(dp(8)))
         kok.addView(View(this), LinearLayout.LayoutParams(1, dp(16)))
         return kok
@@ -293,6 +302,10 @@ class AyarActivity : Activity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == ISTEK_KARAKTER && resultCode == RESULT_OK) {
+            data?.data?.let { karakterKur(it) }
+            return
+        }
         if (requestCode != ISTEK_GORSEL || resultCode != RESULT_OK) return
         val uri: Uri = data?.data ?: return
         try {
@@ -302,6 +315,86 @@ class AyarActivity : Activity() {
         }
         prefs.bgImageUri = uri.toString()
         gorselDurumuYenile()
+    }
+
+    private fun karakterSec() {
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+        }
+        try {
+            startActivityForResult(i, ISTEK_KARAKTER)
+        } catch (e: Exception) {
+            Toast.makeText(this, "Dosya seçici açılamadı", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /** Seçilen dosyayı kendi adıyla önbelleğe kopyalar (ad, karakter anahtarıdır) ve motora kurdurur. */
+    private fun karakterKur(uri: Uri) {
+        var gecici: File? = null
+        val mesaj = try {
+            var ad = ""
+            contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+                if (it.moveToFirst()) ad = it.getString(0) ?: ""
+            }
+            ad = File(ad).name
+            if (!ad.endsWith(".karakter", true)) {
+                "Bu bir .karakter dosyası değil"
+            } else {
+                val f = File(cacheDir, ad)
+                gecici = f
+                contentResolver.openInputStream(uri)!!.use { giris ->
+                    f.outputStream().use { cikis ->
+                        val tampon = ByteArray(65536)
+                        var toplam = 0L
+                        while (true) {
+                            val n = giris.read(tampon)
+                            if (n < 0) break
+                            toplam += n
+                            require(toplam <= EN_BUYUK_PAKET) { "Dosya çok büyük" }
+                            cikis.write(tampon, 0, n)
+                        }
+                    }
+                }
+                val r = Native.importCharacter(filesDir.absolutePath, f.absolutePath)
+                if (r.startsWith("ok:")) {
+                    prefs.charactersChanged()
+                    karakterleriDoldur()
+                    "Karakter eklendi"
+                } else r
+            }
+        } catch (e: Throwable) {
+            "Eklenemedi: ${e.message}"
+        } finally {
+            gecici?.delete()
+        }
+        Toast.makeText(this, mesaj, Toast.LENGTH_LONG).show()
+    }
+
+    private fun karakterKaldirSor(key: String, ad: String) {
+        android.app.AlertDialog.Builder(this)
+            .setMessage("$ad kaldırılsın mı?")
+            .setPositiveButton("Kaldır") { _, _ ->
+                val r = Native.removeCharacter(filesDir.absolutePath, key)
+                if (r.isEmpty()) {
+                    prefs.charactersChanged()
+                    karakterleriDoldur()
+                } else {
+                    Toast.makeText(this, r, Toast.LENGTH_LONG).show()
+                }
+            }
+            .setNegativeButton("Vazgeç", null)
+            .show()
+    }
+
+    /** Paketin kendi adı; yoksa klasör adı. */
+    private fun karakterAdi(key: String): String {
+        val ad = try {
+            JSONObject(File(filesDir, "kediler/$key/kedi.json").readText()).optString("name")
+        } catch (e: Throwable) {
+            ""
+        }
+        return ad.ifBlank { key.replaceFirstChar { it.uppercase() } }
     }
 
     private fun gorselSec() {
@@ -390,9 +483,10 @@ class AyarActivity : Activity() {
                 }
             }
             kart.addView(img, LinearLayout.LayoutParams(dp(110), dp(110)))
-            val ad = when (pet) { "hanim" -> "Hanım"; "refik" -> "Refik"; else -> pet.replaceFirstChar { it.uppercase() } }
+            val ad = karakterAdi(pet)
+            kart.setOnLongClickListener { karakterKaldirSor(pet, ad); true }
             kart.addView(yazi(ad, 16f, t.yazi, true).apply { gravity = Gravity.CENTER; setPadding(0, dp(8), 0, 0) })
-            kart.addView(yazi("Kedi", 12f, t.yaziSoluk, false).apply { gravity = Gravity.CENTER })
+            kart.addView(yazi("Karakter", 12f, t.yaziSoluk, false).apply { gravity = Gravity.CENTER })
             kap.addView(kart, LinearLayout.LayoutParams(dp(150), ViewGroup.LayoutParams.WRAP_CONTENT).apply { rightMargin = dp(12) })
         }
     }
@@ -596,6 +690,8 @@ class AyarActivity : Activity() {
 
     companion object {
         private const val ISTEK_GORSEL = 1001
+        private const val ISTEK_KARAKTER = 1002
+        private const val EN_BUYUK_PAKET = 32L * 1024 * 1024
         private const val K_COKME = "sonCokme"
         private val RENKLER = intArrayOf(
             0xFFF3E9D8.toInt(), // krem

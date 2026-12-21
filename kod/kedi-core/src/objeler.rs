@@ -280,11 +280,13 @@ pub struct World {
     pub visible: bool,
     /// Düzenleme modu: objeler çerçeveli çizilir ve sürüklenebilir (kabuk yönetir).
     pub edit: bool,
+    /// Boşalan kabın kendiliğinden dolma süresi.
+    pub refill_after_ms: i64,
 }
 
 impl World {
     pub fn new() -> World {
-        World { objs: Vec::new(), visible: true, edit: false }
+        World { objs: Vec::new(), visible: true, edit: false, refill_after_ms: REFILL_MS }
     }
 
     /// Ayarlardaki açık objeleri kurar. `min_x`, `max_x`: kedilerin yürüme aralığı (oyun pikseli).
@@ -366,10 +368,11 @@ impl World {
 
     /// Kedi kabı boşalttı: yeniden dolma sayacı başlar.
     pub fn consume(&mut self, id: &str) {
+        let sure = self.refill_after_ms;
         if let Some(o) = self.objs.iter_mut().find(|o| o.id == id) {
             if matches!(o.def.role, Role::Food | Role::Water) {
                 o.fill = 1;
-                o.refill_ms = REFILL_MS;
+                o.refill_ms = sure;
             }
         }
     }

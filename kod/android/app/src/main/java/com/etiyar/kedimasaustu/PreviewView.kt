@@ -63,7 +63,7 @@ class PreviewView(context: Context, private val prefs: Prefs, private val radius
         try {
             val scaleOv = prefs.scaleOverride
             val scale = if (scaleOv == 0) max(2, width / 480) else scaleOv
-            val h = Native.create(context.filesDir.absolutePath, width, height, scale, 0, prefs.objectIds, prefs.shadowPct)
+            val h = Native.create(context.filesDir.absolutePath, width, height, scale, 0, prefs.objectSpec(), prefs.shadowPct)
             if (h == 0L) {
                 Log.e(TAG, "Onizleme motoru kurulamadi: " + Native.lastError())
                 return
@@ -75,6 +75,7 @@ class PreviewView(context: Context, private val prefs: Prefs, private val radius
             }
             Native.setFeatures(h, prefs.featPair, prefs.featCare, prefs.featClock, prefs.featShock, prefs.featDim, prefs.featGestures)
             Native.setEnvironment(h, Calendar.getInstance().get(Calendar.HOUR_OF_DAY), -1, false)
+            Native.setManualRefill(h, prefs.manualRefill)
             stripH = sh
             strip = Bitmap.createBitmap(width, sh, Bitmap.Config.ARGB_8888)
             buffer = ByteBuffer.allocateDirect(width * sh * 4).order(ByteOrder.nativeOrder())
@@ -152,16 +153,39 @@ class PreviewView(context: Context, private val prefs: Prefs, private val radius
         canvas.restore()
     }
 
+    private var surukle = false
+    private var basX = 0f
+    private var tasindi = false
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (event.actionMasked == MotionEvent.ACTION_DOWN && handle != 0L) {
-            try {
-                Native.touch(handle, event.x, event.y)
-            } catch (e: Throwable) {
-                Log.e(TAG, "touch", e)
+        val h = handle
+        if (h == 0L) return super.onTouchEvent(event)
+        try {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    basX = event.x
+                    tasindi = false
+                    surukle = Native.grab(h, event.x, event.y)
+                    // Obje tutulunca sayfa kaymasın.
+                    if (surukle) parent?.requestDisallowInterceptTouchEvent(true)
+                    else Native.touch(h, event.x, event.y)
+                }
+                MotionEvent.ACTION_MOVE -> if (surukle) {
+                    if (Math.abs(event.x - basX) > 12f) tasindi = true
+                    if (tasindi) Native.dragTo(h, event.x)
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (surukle) {
+                    surukle = false
+                    val kayit = Native.dropObject(h)
+                    // Sürüklenmediyse dokunmadır.
+                    if (tasindi) prefs.setObjectPos(kayit)
+                    else if (event.actionMasked == MotionEvent.ACTION_UP) Native.touch(h, event.x, event.y)
+                }
             }
-            return true
+        } catch (e: Throwable) {
+            Log.e(TAG, "touch", e)
         }
-        return super.onTouchEvent(event)
+        return true
     }
 
     companion object {

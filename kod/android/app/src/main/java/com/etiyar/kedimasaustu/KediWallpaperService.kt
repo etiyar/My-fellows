@@ -51,6 +51,7 @@ class KediWallpaperService : WallpaperService() {
         private var lastScrollMs = 0L
         private var lastOffsetX = -1f
         private var sensorOn = false
+        private var hiddenAt = 0L
 
         private val shakeListener = object : android.hardware.SensorEventListener {
             override fun onSensorChanged(e: android.hardware.SensorEvent) {
@@ -202,7 +203,18 @@ class KediWallpaperService : WallpaperService() {
                 lastTick = SystemClock.uptimeMillis()
                 needRedraw = true
                 envLeftMs = 0
+                val h = handle
+                if (h != 0L && prefs.featGreet && hiddenAt != 0L && SystemClock.elapsedRealtime() - hiddenAt >= KARSILAMA_ARASI_MS) {
+                    try {
+                        Native.welcome(h)
+                    } catch (t: Throwable) {
+                        Log.e(TAG, "welcome hatasi", t)
+                    }
+                }
+                hiddenAt = 0L
                 handler.post(tick)
+            } else if (hiddenAt == 0L) {
+                hiddenAt = SystemClock.elapsedRealtime()
             }
         }
 
@@ -260,9 +272,22 @@ class KediWallpaperService : WallpaperService() {
             }
             calmFrames = 0
             try {
-                Native.touch(h, x, y)
+                if (Native.touch(h, x, y) && prefs.featPurr && !isPreview) mirla()
             } catch (e: Throwable) {
                 Log.e(TAG, "touch hatasi", e)
+            }
+        }
+
+        /** Kısa, hafif, kesikli titreşim: mırlama. */
+        private fun mirla() {
+            val v = this@KediWallpaperService.getSystemService(android.content.Context.VIBRATOR_SERVICE) as? android.os.Vibrator ?: return
+            if (!v.hasVibrator()) return
+            val sure = longArrayOf(0, 35, 45, 35, 45, 35, 45, 35)
+            val guc = intArrayOf(0, 40, 0, 55, 0, 55, 0, 30)
+            try {
+                v.vibrate(android.os.VibrationEffect.createWaveform(sure, guc, -1))
+            } catch (e: Throwable) {
+                Log.w(TAG, "titresim", e)
             }
         }
 
@@ -298,7 +323,7 @@ class KediWallpaperService : WallpaperService() {
 
             try {
                 val h = Native.create(
-                    filesDir.absolutePath, screenW, screenH, scale, margin, prefs.objectIds, prefs.shadowPct
+                    filesDir.absolutePath, screenW, screenH, scale, margin, prefs.objectSpec(), prefs.shadowPct
                 )
                 if (h == 0L) {
                     Log.e(TAG, "Motor kurulamadi: " + Native.lastError())
@@ -312,6 +337,7 @@ class KediWallpaperService : WallpaperService() {
                         strip = Bitmap.createBitmap(screenW, sh, Bitmap.Config.ARGB_8888)
                         buffer = ByteBuffer.allocateDirect(screenW * sh * 4)
                             .order(ByteOrder.nativeOrder())
+                        Native.setManualRefill(h, prefs.manualRefill)
                         handle = h
                         Native.setFeatures(
                             h, prefs.featPair, prefs.featCare, prefs.featClock, prefs.featShock, prefs.featDim, prefs.featGestures
@@ -499,5 +525,6 @@ class KediWallpaperService : WallpaperService() {
         private const val FRAME_MS_YAVAS = 166L
         private const val DOKUNUNCA_CANLI_MS = 10_000L
         private const val ENV_EVERY_MS = 5_000
+        private const val KARSILAMA_ARASI_MS = 30 * 60 * 1000L
     }
 }

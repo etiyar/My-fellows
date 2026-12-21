@@ -2,4 +2,5 @@
 <resources>
     <string name="app_name">Kedi Duvar Kağıdı</string>
     <string name="wallpaper_description">Ana ekranda yaşayan kediler</string>
+    <string name="kutucuk_canli">Canlı kediler</string>
 </resources>

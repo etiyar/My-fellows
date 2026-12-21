@@ -90,6 +90,39 @@ class Prefs(context: Context) {
         get() = sp.getBoolean(K_KARARMA, false)
         set(v) = sp.edit().putBoolean(K_KARARMA, v).apply()
 
+    var featGreet: Boolean
+        get() = sp.getBoolean("featGreet", true)
+        set(v) = sp.edit().putBoolean("featGreet", v).apply()
+
+    var featPurr: Boolean
+        get() = sp.getBoolean("featPurr", true)
+        set(v) = sp.edit().putBoolean("featPurr", v).apply()
+
+    var manualRefill: Boolean
+        get() = sp.getBoolean("manualRefill", true)
+        set(v) = sp.edit().putBoolean("manualRefill", v).apply()
+
+    /** Sürüklenerek verilen obje yeri (0 sol, 1 sağ); yoksa null. */
+    fun objectPos(id: String): String? = sp.getString("objPos_$id", null)
+
+    fun setObjectPos(kayit: String) {
+        val (id, x) = kayit.split("@").takeIf { it.size == 2 } ?: return
+        sp.edit().putString("objPos_$id", x).apply()
+    }
+
+    fun resetObjectPos() {
+        val e = sp.edit()
+        sp.all.keys.filter { it.startsWith("objPos_") }.forEach { e.remove(it) }
+        e.apply()
+    }
+
+    /** Motora giden obje listesi: "yatak,mama@0.420". */
+    fun objectSpec(): String = objectIds.split(",").filter { it.isNotBlank() }
+        .joinToString(",") { id -> objectPos(id)?.let { "$id@$it" } ?: id }
+
+    /** Karakter eklenince ya da kaldırılınca artar; motorlar yeniden kurulur. */
+    fun charactersChanged() = sp.edit().putInt("charsVersion", sp.getInt("charsVersion", 0) + 1).apply()
+
     fun objectOn(id: String): Boolean = objectIds.split(",").contains(id)
 
     fun setObject(id: String, on: Boolean) {

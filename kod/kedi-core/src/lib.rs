@@ -3,6 +3,8 @@ pub mod anim;
 pub mod balon;
 pub mod ball;
 pub mod behavior;
+pub mod efekt;
+pub mod etkilesim;
 pub mod font;
 pub mod gomulu;
 pub mod guncelleme;

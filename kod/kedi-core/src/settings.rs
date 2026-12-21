@@ -264,6 +264,16 @@ pub struct Settings {
     pub objects: Vec<crate::objeler::ObjectSettings>,
     /// Oyun topunun (yumak) boyutu, yüzde (50 ile 300); kedi boyutundan bağımsız.
     pub ball_size_pct: u16,
+    /// Zemin gölgesi: 0 kapalı, 100 en koyu.
+    pub shadow_pct: u8,
+    /// Şarj kablosu takılınca elektrik şoku.
+    pub shock_effect: bool,
+    /// Saate ve pile göre davranış.
+    pub clock_behaviour: bool,
+    /// Tıklama ritmi: iki tık oyun, üç tık koşuşturma, çok tık bıkma.
+    pub gestures: bool,
+    /// Kilit ya da uzun gizlemeden dönünce karşılama.
+    pub greet: bool,
     /// Açılışta GitHub'da yeni sürüm var mı diye bak.
     pub update_check: bool,
     /// En son bildirimi yapılan sürüm (aynı sürüm için tekrar balon çıkmasın).
@@ -286,6 +296,11 @@ impl Default for Settings {
             mode: None,
             objects: Vec::new(),
             ball_size_pct: 100,
+            shadow_pct: 0,
+            shock_effect: true,
+            clock_behaviour: true,
+            gestures: true,
+            greet: true,
             update_check: true,
             update_notified: None,
         }
@@ -342,6 +357,7 @@ impl Settings {
         self.opacity = self.opacity.clamp(20, 100);
         self.ground_offset = self.ground_offset.clamp(-60, 60);
         crate::modlar::Mode::ensure_defaults(&mut self.modes);
+        self.shadow_pct = self.shadow_pct.min(100);
         self.ensure_objects();
         if let Some(m) = &self.mode {
             if !self.modes.iter().any(|x| &x.name == m) {

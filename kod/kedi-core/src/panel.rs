@@ -107,6 +107,47 @@ pub enum PanelEvent {
     UpdateCheck(bool),
     /// "Şimdi denetle" düğmesi.
     UpdateNow,
+    /// "Hareketler" kartındaki aç/kapa.
+    Extra(Extra, bool),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Extra {
+    Shadow,
+    Shock,
+    Clock,
+    Gestures,
+    Greet,
+}
+
+impl Extra {
+    pub const ALL: [(Extra, &'static str); 5] = [
+        (Extra::Shadow, "Zemin gölgesi"),
+        (Extra::Shock, "Şarja takınca elektrik çarpsın"),
+        (Extra::Clock, "Saate ve pile uysunlar"),
+        (Extra::Gestures, "İki ve üç tıkla oynasınlar"),
+        (Extra::Greet, "Dönünce karşılasınlar"),
+    ];
+
+    pub fn get(self, s: &Settings) -> bool {
+        match self {
+            Extra::Shadow => s.shadow_pct > 0,
+            Extra::Shock => s.shock_effect,
+            Extra::Clock => s.clock_behaviour,
+            Extra::Gestures => s.gestures,
+            Extra::Greet => s.greet,
+        }
+    }
+
+    pub fn set(self, s: &mut Settings, on: bool) {
+        match self {
+            Extra::Shadow => s.shadow_pct = if on { 35 } else { 0 },
+            Extra::Shock => s.shock_effect = on,
+            Extra::Clock => s.clock_behaviour = on,
+            Extra::Gestures => s.gestures = on,
+            Extra::Greet => s.greet = on,
+        }
+    }
 }
 
 /// Sekmeler.
@@ -223,6 +264,7 @@ enum Kind {
     EditObjects,
     UpdateCheck,
     UpdateNow,
+    Extra(Extra),
 }
 
 #[derive(Clone, Debug)]
@@ -729,6 +771,15 @@ impl Panel {
         let st = if self.update_status.is_empty() { "Henüz denetlenmedi.".to_string() } else { truncate(&self.update_status, 50) };
         self.text(ix, ry, &st, INK_SOFT);
         ry += 8;
+        let y = self.card_end(c, ry);
+
+        let c = self.card_start(y, CardKind::Plain);
+        self.text(ix, y + 8, "Hareketler", ACCENT_DARK);
+        let mut ry = y + 24;
+        for (x, l) in Extra::ALL {
+            self.add(ix, ry, 13 + text_width(l), 11, Kind::Extra(x), l);
+            ry += 15;
+        }
         self.card_end(c, ry)
     }
 
@@ -945,6 +996,7 @@ impl Panel {
             Kind::Autostart => self.autostart,
             Kind::ObjEnabled(id) => self.obj_settings(id).enabled,
             Kind::UpdateCheck => self.settings.update_check,
+            Kind::Extra(x) => x.get(&self.settings),
             Kind::AddAppRule => self.app_list_open,
             _ => false,
         }
@@ -1130,6 +1182,7 @@ impl Panel {
             }
             PanelEvent::BallSize(p) => self.settings.ball_size_pct = (*p).clamp(50, 300),
             PanelEvent::UpdateCheck(on) => self.settings.update_check = *on,
+            PanelEvent::Extra(x, on) => x.set(&mut self.settings, *on),
             PanelEvent::Export(_) | PanelEvent::AddCharacter | PanelEvent::EditObjects | PanelEvent::UpdateNow => {}
         }
     }
@@ -1452,6 +1505,7 @@ impl Panel {
             Kind::EditObjects => out.push(PanelEvent::EditObjects),
             Kind::UpdateCheck => out.push(PanelEvent::UpdateCheck(!self.settings.update_check)),
             Kind::UpdateNow => out.push(PanelEvent::UpdateNow),
+            Kind::Extra(x) => out.push(PanelEvent::Extra(x, !x.get(&self.settings))),
         }
     }
 
@@ -1629,6 +1683,7 @@ impl Panel {
             | Kind::ModeObjects
             | Kind::ObjEnabled(_)
             | Kind::UpdateCheck
+            | Kind::Extra(_)
             | Kind::RuleSwitch(_) => {
                 self.draw_check(clip, w, on, hover)
             }
