@@ -2191,6 +2191,16 @@ impl Cat {
             walk_target = Some(t);
             obj_id = Some(o.id);
         }
+        let is_bat = chosen == "bat";
+        if is_bat {
+            // Tüyün bir pati boyu gerisinde dur; her seferinde biraz farklı.
+            let dir = if self.mouse_target >= self.x { 1.0f32 } else { -1.0 };
+            let gap = 18.0 + self.rng.next_f32() * 18.0;
+            let t = if (self.mouse_target - self.x).abs() <= gap + 8.0 { self.x } else { (self.mouse_target - dir * gap).clamp(lo, hi) };
+            let f = if dir > 0.0 { Facing::Right } else { Facing::Left };
+            self.turn_to(f, &mut steps);
+            walk_target = Some(t);
+        }
         let s = side(self.facing);
         // Önden oturuştan yan oturuşa dön.
         if self.pose == Pose::Front {
@@ -2204,18 +2214,6 @@ impl Cat {
                 self.pose = Pose::Side;
             }
         }
-        let is_bat = chosen == "bat";
-        if is_bat {
-            // Tüyün bir pati boyu gerisinde dur; her seferinde biraz farklı.
-            let dir = if self.mouse_target >= self.x { 1.0f32 } else { -1.0 };
-            let gap = 18.0 + self.rng.next_f32() * 18.0;
-            let t = if (self.mouse_target - self.x).abs() <= gap + 8.0 { self.x } else { (self.mouse_target - dir * gap).clamp(lo, hi) };
-            let f = if dir > 0.0 { Facing::Right } else { Facing::Left };
-            self.turn_to(f, &mut steps);
-            walk_target = Some(t);
-        }
-        // Dönüş, klip adının yönünü de değiştirir.
-        let s = if is_bat { side(self.facing) } else { s };
         let play = |clip: String, reverse: bool, hold: bool| Step::Play { clip, reverse, hold };
         match chosen {
             "bat" => {
