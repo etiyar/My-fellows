@@ -28,7 +28,8 @@ fn hizli_denetim_esikleri_asilmaz() {
 #[test]
 #[ignore]
 fn denetle() {
-    kos(20, 2);
+    let n = std::env::var("DENETIM_TOHUM").ok().and_then(|v| v.parse().ok()).unwrap_or(20);
+    kos(n, 2);
 }
 
 struct Rapor { isinlanma: u32, takili: u32, cift_tuy: u32, ic_ice_yuzde: f64 }

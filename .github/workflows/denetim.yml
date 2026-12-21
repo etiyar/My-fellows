@@ -1,0 +1,31 @@
+name: Surum oncesi denetim
+
+# Elle baslatilir (Actions > Surum oncesi denetim > Run workflow).
+# Ekransiz, hizli simulasyonla kedi davranislarini tarar ve raporu ciktiya yazar.
+on:
+  workflow_dispatch:
+    inputs:
+      tohum:
+        description: "Kac farkli rastgele oyun (her biri 2 saat)"
+        default: "20"
+
+jobs:
+  denetim:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: kod
+      - name: Denetim
+        working-directory: kod
+        env:
+          DENETIM_TOHUM: ${{ inputs.tohum }}
+        run: |
+          cargo test --release -p kedi-android --test denetci -- --ignored --nocapture | tee ../denetim-raporu.txt
+          { echo '## Denetim raporu'; echo '```'; grep -v '^running\|^$' ../denetim-raporu.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: denetim-raporu
+          path: denetim-raporu.txt
