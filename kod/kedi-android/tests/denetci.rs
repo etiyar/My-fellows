@@ -15,9 +15,25 @@ fn yon(c: &str) -> Option<char> {
 }
 fn hareketli(c: &str) -> bool { c.starts_with("walk") || c.starts_with("run") || c.starts_with("stalk") }
 
+/// Hızlı kapı: her sürümde çalışır. Büyük kusurlar (ışınlanma, takılma, çift tüy, aşırı çakışma) testi kırar.
+#[test]
+fn hizli_denetim_esikleri_asilmaz() {
+    let r = kos(3, 1);
+    assert_eq!(r.isinlanma, 0, "kediler isinlandi");
+    assert_eq!(r.takili, 0, "bir hareket takildi");
+    assert_eq!(r.cift_tuy, 0, "tek dokunusta iki tuy");
+    assert!(r.ic_ice_yuzde < 8.0, "kediler cok ic ice: %{:.2}", r.ic_ice_yuzde);
+}
+
 #[test]
 #[ignore]
 fn denetle() {
+    kos(20, 2);
+}
+
+struct Rapor { isinlanma: u32, takili: u32, cift_tuy: u32, ic_ice_yuzde: f64 }
+
+fn kos(tohum_sayisi: u32, saat: u32) -> Rapor {
     let mut sayac: HashMap<&str, u32> = HashMap::new();
     let mut ornek: HashMap<&str, Vec<String>> = HashMap::new();
     let mut gecis: HashMap<String, u32> = HashMap::new();
@@ -25,14 +41,14 @@ fn denetle() {
     let mut kova: HashMap<i32, u32> = HashMap::new();
     let mut toplam = 0u64;
     let mut tuy_tek = (0u32, 0u32); // dokunuş, iki tüy görülen
-    for tohum in 0..20u32 {
+    for tohum in 0..tohum_sayisi {
         let d = tempfile::tempdir().unwrap();
         let mut e = Engine::new(d.path(), 1200, 2608, 3, 120, "yatak,mama,su,kutu,direk", 35).unwrap();
         let (_, sh) = e.strip_size();
         let ust = 2608 - sh - 120;
         let mut onceki: Vec<(String, f32)> = Vec::new();
         let mut ayni_ms = vec![0i64; 2];
-        for i in 0..(2 * 3600 * 1000 / 80) as u32 {
+        for i in 0..(saat * 3600 * 1000 / 80) as u32 {
             // rastgele dokunuş: bazen boşluğa (tüy), bazen şeride
             if std::env::var("NOTAP").is_err() && i % 400 == 137 + tohum {
                 let x = ((i * 7919 + tohum * 131) % 1100 + 50) as f32;
@@ -92,4 +108,7 @@ fn denetle() {
     println!("--- x kovasi {:?}", kk);
     println!("--- en sik gecisler");
     for (a, n) in g.iter().take(25) { println!("{n:6} {a}"); }
+    let n = |k: &str| sayac.get(k).copied().unwrap_or(0);
+    Rapor { isinlanma: n("isinlanma"), takili: n("takili"), cift_tuy: tuy_tek.1, ic_ice_yuzde: n("ic_ice_duran") as f64 * 100.0 / toplam as f64 }
 }
+
