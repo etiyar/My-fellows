@@ -336,3 +336,39 @@ fn bos_kaba_dokunus_yalniz_doldurur() {
     let mama = w.infos().into_iter().find(|o| o.id == "mama").unwrap();
     assert!(mama.fill == 0 && mama.bekle);
 }
+
+#[test]
+fn efektler_tetiklenir_ve_acma_kapama_calisir() {
+    let (_d, mut e) = yeni(false);
+    // Boş zemine dokunuş: çiçek.
+    assert_eq!(e.take_effect(), -1);
+    e.touch(500.0, 2608.0 - 120.0 - 10.0);
+    let k = e.take_effect();
+    assert!(k >= 0 && (k >> 32) == 2, "cicek beklenir: {k}");
+    // Kapalıyken çiçek yok.
+    e.set_effects(true, true, false);
+    for _ in 0..20 { e.step(80); }
+    e.touch(300.0, 2608.0 - 120.0 - 10.0);
+    assert_eq!(e.take_effect(), -1);
+    // Şarj dolunca 3 havai fişek (gecikmeli).
+    e.set_environment(12, 99, true);
+    e.set_environment(12, 100, true);
+    for _ in 0..30 { e.step(80); }
+    let mut n = 0;
+    while e.take_effect() >= 0 { n += 1; }
+    assert_eq!(n, 3);
+    // Karşılama: kedi sayısı kadar halka.
+    e.welcome();
+    let mut r = 0;
+    loop {
+        let k = e.take_effect();
+        if k < 0 { break }
+        assert_eq!(k >> 32, 0);
+        r += 1;
+    }
+    assert!(r >= 1);
+    // Kapalıyken halka yok.
+    e.set_effects(false, true, true);
+    e.welcome();
+    assert_eq!(e.take_effect(), -1);
+}

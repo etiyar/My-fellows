@@ -231,6 +231,13 @@ class AyarActivity : Activity() {
         anahtar(k, "Mama ve suyu sen doldur", "Boş kaba dokununca dolar. Kapalıyken kendiliğinden dolar", { prefs.manualRefill }, { prefs.manualRefill = it })
         anahtar(k, "Hızlı test modu", "Bütün objeler açılır, hareketler 6 saniyede bir sırayla oynar", { prefs.testMode }, { prefs.testMode = it })
         kok.addView(k, ust(dp(8)))
+
+        kok.addView(baslik("Efektler"), ust(dp(22)))
+        val fx = cam(LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }, dp(24))
+        anahtar(fx, "Çiçek", "Boş zemine dokununca orada bir çiçek büyür", { prefs.fxFlower }, { prefs.fxFlower = it })
+        anahtar(fx, "Havai fişek", "Şarj yüzde 100 olunca gökyüzünde patlar", { prefs.fxFirework }, { prefs.fxFirework = it })
+        anahtar(fx, "Büyü halkası", "Uzun aradan dönünce kedilerin altında belirir", { prefs.fxRing }, { prefs.fxRing = it })
+        kok.addView(fx, ust(dp(8)))
         kok.addView(View(this), LinearLayout.LayoutParams(1, dp(16)))
         return kok
     }

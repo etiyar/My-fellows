@@ -78,6 +78,14 @@ pub struct Engine {
     game_w: f32,
     /// Ekranın üst kenarından şeridin üst kenarına uzaklık (dokunma eşlemesi için).
     strip_top: i32,
+    /// Ekran yüksekliği (havai fişek gökyüzünde patlar).
+    screen_h: i32,
+    /// Efekt tetikleyicileri açık mı: büyü halkası, havai fişek, çiçek.
+    fx_on: [bool; 3],
+    /// Oynatılmayı bekleyen efektler: (tür, x, y ekran pikseli, gecikme ms).
+    fx_queue: Vec<(u8, i32, i32, i32)>,
+    fx_flower_cd_ms: i32,
+    was_full: bool,
     touch_ms: i32,
     touch_x: f32,
     touch_above: f32,
@@ -223,6 +231,11 @@ impl Engine {
             scale,
             game_w,
             strip_top: screen_h - h - bottom_margin_px.max(0),
+            screen_h,
+            fx_on: [true; 3],
+            fx_queue: Vec::new(),
+            fx_flower_cd_ms: 0,
+            was_full: false,
             touch_ms: 0,
             touch_x: 0.0,
             touch_above: 0.0,
@@ -262,6 +275,10 @@ impl Engine {
         self.clock_ms += dt as i64;
         self.shock_ms = (self.shock_ms - dt as i32).max(0);
         self.shock_cd_ms = (self.shock_cd_ms - dt as i32).max(0);
+        self.fx_flower_cd_ms = (self.fx_flower_cd_ms - dt as i32).max(0);
+        for q in self.fx_queue.iter_mut() {
+            q.3 -= dt as i32;
+        }
         let (mn, mx) = Self::range(self.game_w);
         if self.touch_ms > 0 {
             self.touch_ms -= dt as i32;
@@ -351,7 +368,18 @@ impl Engine {
         self.demo_ms = DEMO_ARA_MS;
         self.world.fill_all();
         let infos = self.world.infos();
-        if self.demo_i % 4 == 3 {
+        if self.demo_i % 4 == 1 {
+            // Efekt turu: halka, havai fişek, çiçek sırayla (açma kapamaya bakmaz).
+            let (mn, mx) = Self::range(self.game_w);
+            match (self.demo_i / 4) % 3 {
+                0 => self.queue_rings(),
+                1 => self.queue_fireworks(),
+                _ => {
+                    let x = (mn + (mx - mn) * ((self.demo_i * 29 % 100) as f32 / 100.0)) * self.scale as f32;
+                    self.fx_queue.push((kedi_core::sprite_efekt::FLOWER, x as i32, self.strip_top + self.ground(), 0));
+                }
+            }
+        } else if self.demo_i % 4 == 3 {
             let (mn, mx) = Self::range(self.game_w);
             let x = mn + (mx - mn) * ((self.demo_i * 37 % 100) as f32 / 100.0);
             self.drop_feather(x, 180.0);
@@ -362,6 +390,33 @@ impl Engine {
             }
         }
         self.demo_i += 1;
+    }
+
+    /// Efekt türlerinin açık/kapalı durumu: büyü halkası, havai fişek, çiçek.
+    pub fn set_effects(&mut self, ring: bool, firework: bool, flower: bool) {
+        self.fx_on = [ring, firework, flower];
+    }
+
+    fn queue_fireworks(&mut self) {
+        let w = self.w;
+        for (i, (fx, fy)) in [(0.25f32, 0.30f32), (0.68, 0.22), (0.45, 0.36)].iter().enumerate() {
+            self.fx_queue.push((kedi_core::sprite_efekt::FIREWORK, (w as f32 * fx) as i32, (self.screen_h as f32 * fy) as i32, i as i32 * 750));
+        }
+    }
+
+    fn queue_rings(&mut self) {
+        let (y, sc) = (self.strip_top + self.ground(), self.scale as f32);
+        let xs: Vec<i32> = self.cats.iter().filter(|c| c.is_active()).map(|c| (c.x * sc) as i32).collect();
+        for x in xs {
+            self.fx_queue.push((kedi_core::sprite_efekt::RING, x, y, 0));
+        }
+    }
+
+    /// Sıradaki hazır efekt: `tür << 32 | (x + 0x8000) << 16 | (y + 0x8000)`; yoksa -1.
+    pub fn take_effect(&mut self) -> i64 {
+        let Some(i) = self.fx_queue.iter().position(|q| q.3 <= 0) else { return -1 };
+        let (k, x, y, _) = self.fx_queue.remove(i);
+        ((k as i64) << 32) | (((x.clamp(-0x7FFF, 0x7FFF) + 0x8000) as i64) << 16) | (y.clamp(-0x7FFF, 0x7FFF) + 0x8000) as i64
     }
 
     /// Tüyleri fark etmiş uyanık kedilere dağıtır: en yakın çift önce, her kediye ayrı tüy.
@@ -483,6 +538,11 @@ impl Engine {
             self.drop_feather((x / sc).clamp(mn, mx), lift);
             return false;
         }
+        // Boş zemine dokunuş: çiçek biter (en çok iki, kısa aralıkla).
+        if self.fx_on[2] && self.fx_flower_cd_ms == 0 && self.fx_queue.iter().filter(|q| q.0 == kedi_core::sprite_efekt::FLOWER).count() < 2 {
+            self.fx_flower_cd_ms = 600;
+            self.fx_queue.push((kedi_core::sprite_efekt::FLOWER, x as i32, self.strip_top + self.ground(), 0));
+        }
         let sc = self.scale as f32;
         self.touch_x = x / sc;
         self.touch_above = (self.ground() - py) as f32 / sc;
@@ -514,6 +574,9 @@ impl Engine {
     /// Uzun aradan sonra ana ekrana dönüldü.
     pub fn welcome(&mut self) {
         etkilesim::welcome(&mut self.cats);
+        if self.fx_on[0] {
+            self.queue_rings();
+        }
     }
 
     /// Açıkken boş kap dokununca dolar; kendiliğinden dolması saatler sürer.
@@ -566,6 +629,11 @@ impl Engine {
             c.set_environment(env);
         }
         // Şarja yeni takıldı: şok, sonra koşuşturma. Açılışta zaten takılıysa tetiklenmez.
+        let full = charging && battery_pct >= 100;
+        if full && !self.was_full && self.fx_on[1] {
+            self.queue_fireworks();
+        }
+        self.was_full = full;
         let plugged = self.was_charging == Some(false) && charging;
         self.was_charging = Some(charging);
         if plugged && self.feat_shock && self.shock_cd_ms == 0 {

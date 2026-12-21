@@ -221,6 +221,45 @@ pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_setDemo(_env: JNIEnv,
 }
 
 #[no_mangle]
+pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_setEffects(_env: JNIEnv, _this: JObject, h: jlong, ring: jboolean, firework: jboolean, flower: jboolean) {
+    if let Some(e) = motor(h) {
+        if let Err(p) = catch_unwind(AssertUnwindSafe(|| e.set_effects(ring != 0, firework != 0, flower != 0))) {
+            hata_yaz(panik_metni(p));
+        }
+    }
+}
+
+/// Sıradaki efekt (tür, yer) ya da -1.
+#[no_mangle]
+pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_takeEffect(_env: JNIEnv, _this: JObject, h: jlong) -> jlong {
+    motor(h).and_then(|e| catch_unwind(AssertUnwindSafe(|| e.take_effect())).ok()).unwrap_or(-1)
+}
+
+/// Efekt bilgisi: [kare genişliği, yüksekliği, kare sayısı, kare süresi ms, çapa x, çapa y]; bilinmiyorsa boş.
+#[no_mangle]
+pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_effectInfo(env: JNIEnv, _this: JObject, kind: jint) -> jni::sys::jintArray {
+    let Some(d) = kedi_core::sprite_efekt::def(kind.clamp(0, 255) as u8) else { return std::ptr::null_mut() };
+    let v = [d.frame_w as jint, d.frame_h as jint, d.frames as jint, d.frame_ms as jint, d.anchor.0 as jint, d.anchor.1 as jint];
+    let Ok(arr) = env.new_int_array(6) else { return std::ptr::null_mut() };
+    if env.set_int_array_region(&arr, 0, &v).is_err() {
+        return std::ptr::null_mut();
+    }
+    arr.into_raw()
+}
+
+/// Efekt karesi (ARGB piksel dizisi), `scale` kat büyük.
+#[no_mangle]
+pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_effectImage(env: JNIEnv, _this: JObject, kind: jint, idx: jint, scale: jint) -> jni::sys::jintArray {
+    let Some((rgba, _, _)) = kedi_core::sprite_efekt::frame(kind.clamp(0, 255) as u8, idx.max(0) as u32, scale.clamp(1, 8) as u32) else { return std::ptr::null_mut() };
+    let px: Vec<jint> = rgba.chunks_exact(4).map(|p| u32::from_be_bytes([p[3], p[0], p[1], p[2]]) as jint).collect();
+    let Ok(arr) = env.new_int_array(px.len() as i32) else { return std::ptr::null_mut() };
+    if env.set_int_array_region(&arr, 0, &px).is_err() {
+        return std::ptr::null_mut();
+    }
+    arr.into_raw()
+}
+
+#[no_mangle]
 pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_status(env: JNIEnv, _this: JObject, h: jlong) -> jstring {
     let s = motor(h).and_then(|e| catch_unwind(AssertUnwindSafe(|| e.durum())).ok()).unwrap_or_default();
     match env.new_string(s) {

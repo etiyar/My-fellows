@@ -98,6 +98,19 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("featPurr", true)
         set(v) = sp.edit().putBoolean("featPurr", v).apply()
 
+    /** Çizilmiş efektler: büyü halkası (karşılama), havai fişek (şarj dolunca), çiçek (zemine dokununca). */
+    var fxRing: Boolean
+        get() = sp.getBoolean("fxRing", true)
+        set(v) = sp.edit().putBoolean("fxRing", v).apply()
+
+    var fxFirework: Boolean
+        get() = sp.getBoolean("fxFirework", true)
+        set(v) = sp.edit().putBoolean("fxFirework", v).apply()
+
+    var fxFlower: Boolean
+        get() = sp.getBoolean("fxFlower", true)
+        set(v) = sp.edit().putBoolean("fxFlower", v).apply()
+
     var testMode: Boolean
         get() = sp.getBoolean("testMode", false)
         set(v) = sp.edit().putBoolean("testMode", v).apply()

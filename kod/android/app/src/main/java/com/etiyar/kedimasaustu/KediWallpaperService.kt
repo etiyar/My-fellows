@@ -53,6 +53,7 @@ class KediWallpaperService : WallpaperService() {
         private var sensorOn = false
         private var hiddenAt = 0L
         private var tuy: Tuy? = null
+        private var efekt: Efekt? = null
         private var tuyDurum = -1L to -1L
         private var sonDokunmaMs = 0L
         private var sonDokunmaX = 0f
@@ -358,6 +359,8 @@ class KediWallpaperService : WallpaperService() {
                         Native.setDemo(h, prefs.testMode)
                         handle = h
                         tuy = Tuy(scale.coerceIn(2, 6))
+                        efekt = Efekt(scale.coerceIn(2, 6))
+                        Native.setEffects(h, prefs.fxRing, prefs.fxFirework, prefs.fxFlower)
                         tuyDurum = -1L to -1L
                         Native.setFeatures(
                             h, prefs.featPair, prefs.featCare, prefs.featClock, prefs.featShock, prefs.featDim, prefs.featGestures
@@ -508,6 +511,15 @@ class KediWallpaperService : WallpaperService() {
                 needRedraw = true
             }
             if (yeni.first >= 0 && changed) needRedraw = true
+            // Efektler: yeni olanları al, oynayanlar için her karede tüm yüzeyi çiz.
+            efekt?.let { fx ->
+                fx.al(h)
+                if (fx.aktif) {
+                    needRedraw = true
+                    changed = true
+                }
+                if (fx.temizle()) needRedraw = true
+            }
             if (h != 0L && prefs.testMode) {
                 val yazi = Native.status(h)
                 if (yazi != testYazisi) {
@@ -539,6 +551,7 @@ class KediWallpaperService : WallpaperService() {
                     canvas.drawBitmap(s, 0f, (screenH - stripH - marginPx).toFloat(), null)
                 }
                 tuy?.ciz(canvas, handle)
+                efekt?.ciz(canvas)
                 if (prefs.testMode) canvas.drawText(testYazisi, 24f, screenH * 0.12f, testBoya)
                 needRedraw = false
             } catch (e: Throwable) {

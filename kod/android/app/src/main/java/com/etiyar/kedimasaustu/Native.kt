@@ -48,6 +48,10 @@ object Native {
 
     external fun setManualRefill(h: Long, on: Boolean)
     external fun setDemo(h: Long, on: Boolean)
+    external fun setEffects(h: Long, ring: Boolean, firework: Boolean, flower: Boolean)
+    external fun takeEffect(h: Long): Long
+    external fun effectInfo(kind: Int): IntArray?
+    external fun effectImage(kind: Int, idx: Int, scale: Int): IntArray?
     external fun status(h: Long): String
 
     /** Önizlemede obje sürükleme: tut, taşı, bırak ("kimlik@oran" ya da boş). */
