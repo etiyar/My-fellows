@@ -113,3 +113,24 @@ fn kos(tohum_sayisi: u32, saat: u32) -> Rapor {
     Rapor { isinlanma: n("isinlanma"), takili: n("takili"), cift_tuy: tuy_tek.1, ic_ice_yuzde: n("ic_ice_duran") as f64 * 100.0 / toplam as f64 }
 }
 
+
+/// Test modunda iki kedi aynı yatağa ya da objeye aynı anda gitmemeli.
+#[test]
+fn test_modunda_ayni_objeye_yigilma_az() {
+    let mut yigin = 0u32;
+    let mut toplam = 0u32;
+    for tohum in 0..4u32 {
+        let d = tempfile::tempdir().unwrap();
+        let mut e = Engine::new(d.path(), 1200, 2608, 3, 120, "yatak,mama,su,kutu,direk", 35).unwrap();
+        e.set_demo(true);
+        for i in 0..(1800 * 1000 / 80) {
+            e.step(80);
+            let v = ayir(&e.durum());
+            let lie = |c: &str| c.starts_with("lie") || c.starts_with("sleep");
+            if v.len() >= 2 && lie(&v[0].0) && lie(&v[1].0) && (v[0].1 - v[1].1).abs() < 30.0 { yigin += 1; }
+            toplam += 1;
+            let _ = (tohum, i);
+        }
+    }
+    assert!((yigin as f64) * 100.0 / (toplam as f64) < 3.0, "iki kedi ayni yerde uyuyor: {yigin}/{toplam}");
+}

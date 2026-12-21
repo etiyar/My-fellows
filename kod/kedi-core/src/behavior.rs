@@ -247,6 +247,8 @@ pub struct Cat {
     pose: Pose,
     queue: VecDeque<Step>,
     neighbors: Vec<f32>,
+    /// Komşuların gitmekte olduğu yerler (ikisi aynı yeri aynı anda seçmesin).
+    dests: Vec<f32>,
     /// Diğer kedilerin (x, uyuyor mu) bilgisi: ziyaret ve yanında yatma için.
     buddies: Vec<(f32, bool)>,
     /// Komşuların eşli eylem yetenekleri (`PAIR_ACTIONS` sırasıyla bit maskesi), `buddies` ile aynı sırada.
@@ -375,6 +377,7 @@ impl Cat {
             pose: Pose::Front,
             queue: VecDeque::new(),
             neighbors: Vec::new(),
+            dests: Vec::new(),
             buddies: Vec::new(),
             buddy_masks: Vec::new(),
             env: Environment::default(),
@@ -901,6 +904,25 @@ impl Cat {
     }
 
     /// Diğer kedilerin yatay konumları. Yürüyüş hedefi ve adımı buna göre seçilir.
+    /// Gidilen yer: yürüyorsa ya da yürüyüşü sıradaysa hedef, değilse bulunduğu yer.
+    pub fn dest_x(&self) -> f32 {
+        if let State::Walk { target, .. } = self.state {
+            return target;
+        }
+        for st in self.queue.iter() {
+            match st {
+                Step::Walk { target, .. } | Step::WalkTo { target, .. } => return *target,
+                _ => {}
+            }
+        }
+        self.x
+    }
+
+    pub fn set_dests(&mut self, xs: &[f32]) {
+        self.dests.clear();
+        self.dests.extend_from_slice(xs);
+    }
+
     pub fn set_neighbors(&mut self, xs: &[f32]) {
         self.neighbors.clear();
         self.neighbors.extend_from_slice(xs);
@@ -1104,7 +1126,7 @@ impl Cat {
 
     /// Hedef konum tüm komşulardan (uyuyanlar dahil) en az `gap` uzakta mı?
     fn clear_of(&self, x: f32, gap: f32) -> bool {
-        self.neighbors.iter().all(|n| (x - n).abs() >= gap)
+        self.neighbors.iter().all(|n| (x - n).abs() >= gap) && self.dests.iter().all(|n| (x - n).abs() >= gap)
     }
 
     /// Hareketsiz kalma süresi: iki zarın ortalaması, uçlara az düşer.
@@ -2529,6 +2551,8 @@ pub fn update_all(cats: &mut [Cat], dt_ms: u32, min_x: f32, max_x: f32) {
         let masks: Vec<u8> = (0..cats.len()).filter(|j| *j != i && cats[*j].active).map(|j| cats[j].pair_mask()).collect();
         let yawning = (0..cats.len()).any(|j| j != i && cats[j].active && cats[j].clip.starts_with("yawn"));
         cats[i].set_neighbors(&others);
+        let dests: Vec<f32> = (0..cats.len()).filter(|j| *j != i && cats[*j].active).map(|j| cats[j].dest_x()).collect();
+        cats[i].set_dests(&dests);
         cats[i].set_buddies(&buddies);
         cats[i].set_buddy_masks(&masks);
         if yawning {

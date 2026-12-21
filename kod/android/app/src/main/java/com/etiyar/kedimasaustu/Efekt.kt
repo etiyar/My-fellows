@@ -21,9 +21,13 @@ class Efekt(private val scale: Int) {
         if (v.size < 6) null else Bilgi(v[0], v[1], v[2], v[3], v[4], v[5])
     }
 
+    /** Havai fişek gökyüzünde daha görkemli olsun diye iki kat büyük çizilir. */
+    private fun olcek(tur: Int): Int = if (tur == 1) (scale * 2).coerceAtMost(8) else scale
+
     private fun kare(tur: Int, i: Int, b: Bilgi): Bitmap? = kareler.getOrPut(tur.toLong() * 1000 + i) {
-        val px = Native.effectImage(tur, i, scale) ?: return@getOrPut null
-        Bitmap.createBitmap(px, b.w * scale, b.h * scale, Bitmap.Config.ARGB_8888)
+        val o = olcek(tur)
+        val px = Native.effectImage(tur, i, o) ?: return@getOrPut null
+        Bitmap.createBitmap(px, b.w * o, b.h * o, Bitmap.Config.ARGB_8888)
     }
 
     /** Motorda bekleyen efektleri alır. */
@@ -58,7 +62,7 @@ class Efekt(private val scale: Int) {
             val i = ((simdi - c.basla) / b.ms).toInt()
             if (i >= b.kare) continue
             val bm = kare(c.tur, i, b) ?: continue
-            canvas.drawBitmap(bm, (c.x - b.ax * scale).toFloat(), (c.y - b.ay * scale).toFloat(), null)
+            canvas.drawBitmap(bm, (c.x - b.ax * olcek(c.tur)).toFloat(), (c.y - b.ay * olcek(c.tur)).toFloat(), null)
         }
     }
 }
