@@ -306,3 +306,33 @@ fn iki_tuy_birden_ve_kediler_gecikmeyle_fark_eder() {
         assert!(adim < 1500, "tuyler kaybolmadi");
     }
 }
+
+#[test]
+fn test_modu_eylemleri_sirayla_oynatir() {
+    let (_d, mut e) = yeni(true);
+    e.set_demo(true);
+    let mut klipler = std::collections::HashSet::new();
+    for _ in 0..(150_000 / 80) {
+        e.step(80);
+        for p in e.durum().split(' ') {
+            let klip = p.split_once(':').unwrap().1.split_once('@').unwrap().0;
+            klipler.insert(klip.split('_').next().unwrap().to_string());
+        }
+    }
+    for k in ["walk", "run", "eat", "drink"] {
+        assert!(klipler.contains(k), "{k} oynamadı: {klipler:?}");
+    }
+    assert!(klipler.len() >= 10, "{klipler:?}");
+}
+
+#[test]
+fn bos_kaba_dokunus_yalniz_doldurur() {
+    let mut w = kedi_core::objeler::World::new();
+    let mut s = kedi_core::settings::Settings::default();
+    s.ensure_objects();
+    w.sync(&s, true, 20.0, 380.0);
+    w.consume("mama");
+    w.refill("mama");
+    let mama = w.infos().into_iter().find(|o| o.id == "mama").unwrap();
+    assert!(mama.fill == 0 && mama.bekle);
+}

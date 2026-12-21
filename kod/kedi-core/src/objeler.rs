@@ -205,6 +205,8 @@ pub struct ObjInfo {
     pub lift: f32,
     /// Kaplarda 0 dolu, 1 boş.
     pub fill: u8,
+    /// Yeni elle dolduruldu: kendiliğinden yenmez/içilmez.
+    pub bekle: bool,
 }
 
 impl ObjInfo {
@@ -222,6 +224,8 @@ pub enum ObjEvent {
 }
 
 /// Boşalan kabın yeniden dolma süresi.
+/// Elle doldurulan kabın dokunulmadan kaldığı süre.
+pub const DOLU_KALMA_MS: i64 = 3 * 60 * 1000;
 pub const REFILL_MS: i64 = 6 * 60 * 1000;
 
 #[derive(Clone, Debug)]
@@ -235,6 +239,8 @@ pub struct Obj {
     /// 0 dolu, 1 boş (kaplar).
     pub fill: u8,
     refill_ms: i64,
+    /// Elle doldurulan kap bir süre dolu kalır: kediler kendiliğinden gitmez.
+    hold_ms: i64,
     anim_ms: i64,
     // Kelebek yolu.
     bx: f32,
@@ -268,7 +274,7 @@ impl Obj {
     }
     pub fn info(&self) -> ObjInfo {
         let (w, h) = self.size_game();
-        ObjInfo { id: self.id.clone(), role: self.def.role, x: self.x, half_w: w / 2.0, h, lift: self.lift, fill: self.fill }
+        ObjInfo { id: self.id.clone(), role: self.def.role, x: self.x, half_w: w / 2.0, h, lift: self.lift, fill: self.fill, bekle: self.hold_ms > 0 }
     }
 }
 
@@ -315,6 +321,7 @@ impl World {
                     opacity: os.opacity,
                     fill: 0,
                     refill_ms: 0,
+                    hold_ms: 0,
                     anim_ms: 0,
                     bx: x,
                     by: os.lift,
@@ -335,6 +342,7 @@ impl World {
         let edit = self.edit;
         for o in self.objs.iter_mut() {
             o.anim_ms += dt;
+            o.hold_ms = (o.hold_ms - dt).max(0);
             if o.fill == 1 {
                 o.refill_ms -= dt;
                 if o.refill_ms <= 0 {
@@ -381,6 +389,22 @@ impl World {
     pub fn refill(&mut self, id: &str) {
         if let Some(o) = self.objs.iter_mut().find(|o| o.id == id) {
             o.fill = 0;
+            o.hold_ms = DOLU_KALMA_MS;
+        }
+    }
+
+    /// Dolu kaba dokunuldu: bekleme biter, kediler gidebilir.
+    pub fn release(&mut self, id: &str) {
+        if let Some(o) = self.objs.iter_mut().find(|o| o.id == id) {
+            o.hold_ms = 0;
+        }
+    }
+
+    /// Bütün kapları doldurur (test modu).
+    pub fn fill_all(&mut self) {
+        for o in self.objs.iter_mut() {
+            o.fill = 0;
+            o.hold_ms = 0;
         }
     }
 

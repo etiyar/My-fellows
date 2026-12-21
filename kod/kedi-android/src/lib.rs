@@ -46,6 +46,9 @@ pub fn remove_character(files_dir: &Path, key: &str) -> Result<(), String> {
 static VARSAYILAN: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/varsayilan_karakterler.zip"));
 /// Gömülü paketlerin damgası. Telefonda eski kurulum paketleri yalnız bu değer değişince yenilenir: paketler (klipler) her değiştiğinde artır.
 /// Aynı anda havada olabilecek tüy sayısı.
+/// Test modunda her kediye sırayla istenen eylemler ve aralığı.
+const DEMO_SIRASI: [&str; 17] = ["walk", "eat", "run", "drink", "stretch", "scratch", "butterfly", "yawn", "bed", "roll", "box", "lick", "sun", "tail", "swat", "ear", "sleep"];
+const DEMO_ARA_MS: i32 = 6000;
 const TUY_EN_COK: usize = 2;
 const SURUM: &str = "android-0.4.0";
 
@@ -96,6 +99,10 @@ pub struct Engine {
     notice_ms: Vec<i32>,
     /// Kediler tüye yeniden ne zaman bakacak.
     feather_nudge_ms: i32,
+    /// Hızlı test modu: sıradaki eylem, sıra numarası.
+    demo: bool,
+    demo_ms: i32,
+    demo_i: usize,
     hour: Option<u8>,
     /// Gizliyken ya da çizilemezken zamanı ilerletmemek kabuğun işi; motor yalnız `step` ile ilerler.
     pub frames: u64,
@@ -232,6 +239,9 @@ impl Engine {
             feathers: Vec::new(),
             notice_ms: Vec::new(),
             feather_nudge_ms: 0,
+            demo: false,
+            demo_ms: 0,
+            demo_i: 0,
             hour: None,
             frames: 0,
         })
@@ -274,12 +284,20 @@ impl Engine {
         for n in &mut self.notice_ms {
             *n = (*n - dt as i32).max(0);
         }
+        if self.demo {
+            self.demo_step(dt as i32);
+        }
         if !self.feathers.is_empty() {
             self.feather_nudge_ms -= dt as i32;
             if self.feather_nudge_ms <= 0 {
                 self.feather_nudge_ms = 250;
                 self.share_feathers();
             }
+        }
+        for c in self.cats.iter_mut() {
+            let x = c.x;
+            let yakin = self.feathers.iter().min_by(|a, b| (a.x - x).abs().total_cmp(&(b.x - x).abs()));
+            c.set_prey(yakin.map(|f| (f.x, f.lift)));
         }
         for c in self.cats.iter_mut() {
             c.feed_objects(&infos);
@@ -297,7 +315,7 @@ impl Engine {
             for c in self.cats.iter() {
                 let (klip, kare) = (c.clip_name(), c.frame_index());
                 let onde = if c.facing == kedi_core::pack::Facing::Right { f.x - c.x } else { c.x - f.x };
-                let pati = ((klip.starts_with("swat") && (2..=5).contains(&kare)) || (klip.starts_with("reach") && (3..=5).contains(&kare))) && (0.0..=55.0).contains(&onde);
+                let pati = ((klip.starts_with("swat") && (2..=5).contains(&kare)) || (klip.starts_with("reach") && (3..=5).contains(&kare)) || (klip.starts_with("ballhit") && (2..=5).contains(&kare) && f.lift < 30.0)) && (0.0..=55.0).contains(&onde);
                 let atilma = klip.starts_with("pounce") && (3..=6).contains(&kare) && (-10.0..=65.0).contains(&onde) && f.lift < 45.0;
                 if (pati || atilma) && f.kick(c.x) {
                     break;
@@ -305,6 +323,45 @@ impl Engine {
             }
         }
         self.frames += 1;
+    }
+
+    fn drop_feather(&mut self, x: f32, lift: f32) {
+        let zaman = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(0);
+        let tohum = zaman ^ self.frames.wrapping_mul(0x9E37_79B9) ^ (x as u64) << 32;
+        if self.feathers.len() >= TUY_EN_COK {
+            self.feathers.remove(0);
+        }
+        self.feathers.push(Feather::new(x, lift, tohum));
+        // Her kedi kendi süresinde fark eder.
+        let mut rng = kedi_core::rng::Rng::new(tohum);
+        self.notice_ms = self.cats.iter().map(|_| rng.range_u32(350, 1200) as i32).collect();
+    }
+
+    /// Hızlı test modu: eylemleri sırayla istetir, kapları dolu tutar, arada tüy bırakır.
+    pub fn set_demo(&mut self, on: bool) {
+        self.demo = on;
+        self.demo_ms = 0;
+    }
+
+    fn demo_step(&mut self, dt: i32) {
+        self.demo_ms -= dt;
+        if self.demo_ms > 0 {
+            return;
+        }
+        self.demo_ms = DEMO_ARA_MS;
+        self.world.fill_all();
+        let infos = self.world.infos();
+        if self.demo_i % 4 == 3 {
+            let (mn, mx) = Self::range(self.game_w);
+            let x = mn + (mx - mn) * ((self.demo_i * 37 % 100) as f32 / 100.0);
+            self.drop_feather(x, 180.0);
+        } else {
+            for (i, c) in self.cats.iter_mut().enumerate() {
+                c.feed_objects(&infos);
+                c.request_action(DEMO_SIRASI[(self.demo_i + i * 6) % DEMO_SIRASI.len()]);
+            }
+        }
+        self.demo_i += 1;
     }
 
     /// Tüyleri fark etmiş uyanık kedilere dağıtır: en yakın çift önce, her kediye ayrı tüy.
@@ -404,10 +461,15 @@ impl Engine {
                     .min_by(|a, b| (a.1.x - o.x).abs().partial_cmp(&(b.1.x - o.x).abs()).unwrap_or(std::cmp::Ordering::Equal))
                     .map(|(i, _)| i);
                 if o.fill > 0 {
+                    // Boş kap yalnız dolar; yemeleri için dolu kaba ayrıca dokunulur.
                     self.world.refill(&o.id);
                     self.last_key = None;
+                    return false;
                 }
                 if let Some(i) = en_yakin {
+                    self.world.release(&o.id);
+                    let infos = self.world.infos();
+                    self.cats[i].feed_objects(&infos);
                     self.cats[i].request_action(eylem);
                     return false;
                 }
@@ -418,15 +480,7 @@ impl Engine {
             let (mn, mx) = Self::range(self.game_w);
             let sc = self.scale as f32;
             let lift = (self.ground() - py) as f32 / sc;
-            let zaman = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(0);
-            let tohum = zaman ^ self.frames.wrapping_mul(0x9E37_79B9) ^ (x as u64) << 32;
-            if self.feathers.len() >= TUY_EN_COK {
-                self.feathers.remove(0);
-            }
-            self.feathers.push(Feather::new((x / sc).clamp(mn, mx), lift, tohum));
-            // Her kedi kendi süresinde fark eder.
-            let mut rng = kedi_core::rng::Rng::new(tohum);
-            self.notice_ms = self.cats.iter().map(|_| rng.range_u32(350, 1200) as i32).collect();
+            self.drop_feather((x / sc).clamp(mn, mx), lift);
             return false;
         }
         let sc = self.scale as f32;

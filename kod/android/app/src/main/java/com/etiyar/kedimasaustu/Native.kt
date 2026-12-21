@@ -47,6 +47,8 @@ object Native {
     external fun featherImage(scale: Int, tilt: Int): IntArray
 
     external fun setManualRefill(h: Long, on: Boolean)
+    external fun setDemo(h: Long, on: Boolean)
+    external fun status(h: Long): String
 
     /** Önizlemede obje sürükleme: tut, taşı, bırak ("kimlik@oran" ya da boş). */
     external fun grab(h: Long, x: Float, y: Float): Boolean

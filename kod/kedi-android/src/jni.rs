@@ -212,6 +212,24 @@ pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_setManualRefill(_env:
 }
 
 #[no_mangle]
+pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_setDemo(_env: JNIEnv, _this: JObject, h: jlong, on: jboolean) {
+    if let Some(e) = motor(h) {
+        if let Err(p) = catch_unwind(AssertUnwindSafe(|| e.set_demo(on != 0))) {
+            hata_yaz(panik_metni(p));
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_status(env: JNIEnv, _this: JObject, h: jlong) -> jstring {
+    let s = motor(h).and_then(|e| catch_unwind(AssertUnwindSafe(|| e.durum())).ok()).unwrap_or_default();
+    match env.new_string(s) {
+        Ok(j) => j.into_raw(),
+        Err(_) => std::ptr::null_mut(),
+    }
+}
+
+#[no_mangle]
 pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_dragTo(_env: JNIEnv, _this: JObject, h: jlong, x: jfloat) {
     if let Some(e) = motor(h) {
         if let Err(p) = catch_unwind(AssertUnwindSafe(|| e.drag_to(x))) {

@@ -54,6 +54,15 @@ class KediWallpaperService : WallpaperService() {
         private var hiddenAt = 0L
         private var tuy: Tuy? = null
         private var tuyDurum = -1L to -1L
+        private var sonDokunmaMs = 0L
+        private var sonDokunmaX = 0f
+        private var sonDokunmaY = 0f
+        private var testYazisi = ""
+        private val testBoya = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE
+            textSize = 36f
+            setShadowLayer(4f, 0f, 0f, android.graphics.Color.BLACK)
+        }
 
         private val shakeListener = object : android.hardware.SensorEventListener {
             override fun onSensorChanged(e: android.hardware.SensorEvent) {
@@ -222,6 +231,9 @@ class KediWallpaperService : WallpaperService() {
 
         override fun onTouchEvent(event: MotionEvent) {
             if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                sonDokunmaMs = SystemClock.uptimeMillis()
+                sonDokunmaX = event.x
+                sonDokunmaY = event.y
                 sendTouch(event.x, event.y)
             }
             super.onTouchEvent(event)
@@ -236,7 +248,10 @@ class KediWallpaperService : WallpaperService() {
             resultRequested: Boolean,
         ): Bundle? {
             if (action == WallpaperManager.COMMAND_TAP || action == "android.wallpaper.tap") {
-                sendTouch(x.toFloat(), y.toFloat())
+                // Ana ekran uygulaması aynı dokunuşu bir de komut olarak yollar; ikinci kez işlenmez.
+                val ayni = SystemClock.uptimeMillis() - sonDokunmaMs < 1000 &&
+                    Math.abs(x - sonDokunmaX) < 64 && Math.abs(y - sonDokunmaY) < 64
+                if (!ayni) sendTouch(x.toFloat(), y.toFloat())
             }
             return super.onCommand(action, x, y, z, extras, resultRequested)
         }
@@ -340,6 +355,7 @@ class KediWallpaperService : WallpaperService() {
                         buffer = ByteBuffer.allocateDirect(screenW * sh * 4)
                             .order(ByteOrder.nativeOrder())
                         Native.setManualRefill(h, prefs.manualRefill)
+                        Native.setDemo(h, prefs.testMode)
                         handle = h
                         tuy = Tuy(scale.coerceIn(2, 6))
                         tuyDurum = -1L to -1L
@@ -492,6 +508,13 @@ class KediWallpaperService : WallpaperService() {
                 needRedraw = true
             }
             if (yeni.first >= 0 && changed) needRedraw = true
+            if (h != 0L && prefs.testMode) {
+                val yazi = Native.status(h)
+                if (yazi != testYazisi) {
+                    testYazisi = yazi
+                    needRedraw = true
+                }
+            }
             calmFrames = if (changed || needRedraw) 0 else calmFrames + 1
             if (needRedraw) drawNow(true) else if (changed) drawNow(false)
         }
@@ -516,6 +539,7 @@ class KediWallpaperService : WallpaperService() {
                     canvas.drawBitmap(s, 0f, (screenH - stripH - marginPx).toFloat(), null)
                 }
                 tuy?.ciz(canvas, handle)
+                if (prefs.testMode) canvas.drawText(testYazisi, 24f, screenH * 0.12f, testBoya)
                 needRedraw = false
             } catch (e: Throwable) {
                 Log.e(TAG, "Cizim hatasi", e)

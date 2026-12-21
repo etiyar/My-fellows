@@ -98,6 +98,10 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("featPurr", true)
         set(v) = sp.edit().putBoolean("featPurr", v).apply()
 
+    var testMode: Boolean
+        get() = sp.getBoolean("testMode", false)
+        set(v) = sp.edit().putBoolean("testMode", v).apply()
+
     var manualRefill: Boolean
         get() = sp.getBoolean("manualRefill", true)
         set(v) = sp.edit().putBoolean("manualRefill", v).apply()
@@ -117,7 +121,7 @@ class Prefs(context: Context) {
     }
 
     /** Motora giden obje listesi: "yatak,mama@0.420". */
-    fun objectSpec(): String = objectIds.split(",").filter { it.isNotBlank() }
+    fun objectSpec(): String = (if (testMode) "yatak,kutu,gunes,direk,mama,su,kelebek" else objectIds).split(",").filter { it.isNotBlank() }
         .joinToString(",") { id -> objectPos(id)?.let { "$id@$it" } ?: id }
 
     /** Karakter eklenince ya da kaldırılınca artar; motorlar yeniden kurulur. */

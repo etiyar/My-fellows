@@ -76,7 +76,7 @@ fn cat(seed: u64) -> Cat {
 }
 
 fn obj(id: &str, role: Role, x: f32) -> ObjInfo {
-    ObjInfo { id: id.into(), role, x, half_w: 20.0, h: 20.0, lift: 0.0, fill: 0 }
+    ObjInfo { id: id.into(), role, x, half_w: 20.0, h: 20.0, lift: 0.0, fill: 0, bekle: false }
 }
 
 /// Kediyi `ms` kadar ilerletir (her karede objeleri bildirir); karede `f(kedi, olaylar)` çağrılır.

@@ -229,6 +229,7 @@ class AyarActivity : Activity() {
         anahtar(k, "Dönünce karşılasınlar", "Yarım saatten uzun aradan sonra gerinir ya da selamlaşırlar", { prefs.featGreet }, { prefs.featGreet = it })
         anahtar(k, "Okşayınca mırlasınlar", "Telefon hafifçe titrer", { prefs.featPurr }, { prefs.featPurr = it })
         anahtar(k, "Mama ve suyu sen doldur", "Boş kaba dokununca dolar. Kapalıyken kendiliğinden dolar", { prefs.manualRefill }, { prefs.manualRefill = it })
+        anahtar(k, "Hızlı test modu", "Bütün objeler açılır, hareketler 6 saniyede bir sırayla oynar", { prefs.testMode }, { prefs.testMode = it })
         kok.addView(k, ust(dp(8)))
         kok.addView(View(this), LinearLayout.LayoutParams(1, dp(16)))
         return kok
