@@ -1,0 +1,88 @@
+//! Sanal denetçi: ekransız, hızlı simülasyonla davranış hatalarını sayar.
+//! Çalıştır: cargo test -p kedi-android --release --test denetci -- --ignored --nocapture
+use kedi_android::Engine;
+use std::collections::HashMap;
+
+fn ayir(s: &str) -> Vec<(String, f32)> {
+    s.split(' ').map(|p| {
+        let (_, r) = p.split_once(':').unwrap();
+        let (c, x) = r.split_once('@').unwrap();
+        (c.to_string(), x.parse().unwrap())
+    }).collect()
+}
+fn yon(c: &str) -> Option<char> {
+    if c.ends_with("_left") { Some('L') } else if c.ends_with("_right") { Some('R') } else { None }
+}
+fn hareketli(c: &str) -> bool { c.starts_with("walk") || c.starts_with("run") || c.starts_with("stalk") }
+
+#[test]
+#[ignore]
+fn denetle() {
+    let mut sayac: HashMap<&str, u32> = HashMap::new();
+    let mut ornek: HashMap<&str, Vec<String>> = HashMap::new();
+    let mut gecis: HashMap<String, u32> = HashMap::new();
+    let mut toplam = 0u64;
+    let mut tuy_tek = (0u32, 0u32); // dokunuş, iki tüy görülen
+    for tohum in 0..20u32 {
+        let d = tempfile::tempdir().unwrap();
+        let mut e = Engine::new(d.path(), 1200, 2608, 3, 120, "yatak,mama,su,kutu,direk", 35).unwrap();
+        let (_, sh) = e.strip_size();
+        let ust = 2608 - sh - 120;
+        let mut onceki: Vec<(String, f32)> = Vec::new();
+        let mut ayni_ms = vec![0i64; 2];
+        for i in 0..(2 * 3600 * 1000 / 80) as u32 {
+            // rastgele dokunuş: bazen boşluğa (tüy), bazen şeride
+            if i % 400 == 137 + tohum {
+                let x = ((i * 7919 + tohum * 131) % 1100 + 50) as f32;
+                let y = if (i / 400) % 2 == 0 { ust as f32 - 300.0 } else { (ust + sh - 60) as f32 };
+                let once = (e.feather_at(0).is_some(), e.feather_at(1).is_some());
+                e.touch(x, y);
+                if y < ust as f32 {
+                    tuy_tek.0 += 1;
+                    if once.0 == false && e.feather_at(1).is_some() { tuy_tek.1 += 1; }
+                }
+            }
+            e.step(80);
+            toplam += 1;
+            let v = ayir(&e.durum());
+            let mut bayrak = |k: &'static str, s: String| {
+                *sayac.entry(k).or_default() += 1;
+                let l = ornek.entry(k).or_default();
+                if l.len() < 3 { l.push(format!("t={}dk {}", toplam * 80 / 60000, s)); }
+            };
+            if v.len() == onceki.len() {
+                for (k, (c, x)) in v.iter().enumerate() {
+                    let (pc, px) = &onceki[k];
+                    if (x - px).abs() > 45.0 && !c.starts_with("fly") && !pc.starts_with("fly") { bayrak("isinlanma", format!("{pc}->{c} {px:.0}->{x:.0}")); }
+                    if pc != c {
+                        *gecis.entry(format!("{pc} > {c}")).or_default() += 1;
+                        if let (Some(a), Some(b)) = (yon(pc), yon(c)) {
+                            if a != b && !pc.starts_with("turn") && !c.starts_with("turn") && !pc.starts_with("pair") && !c.starts_with("pair") {
+                                bayrak("yon_degisimi_donussuz", format!("{pc}->{c}"));
+                            }
+                        }
+                        ayni_ms[k] = 0;
+                    } else { ayni_ms[k] += 80; }
+                    if ayni_ms[k] > 90_000 && !c.starts_with("sleep") && !c.starts_with("lie") && !c.starts_with("sit") {
+                        bayrak("takili", format!("{c} 90 sn"));
+                        ayni_ms[k] = 0;
+                    }
+                }
+                if v.len() >= 2 {
+                    let dx = (v[0].1 - v[1].1).abs();
+                    let h = hareketli(&v[0].0) || hareketli(&v[1].0);
+                    if dx < 32.0 && !h && !v[0].0.starts_with("pair") { bayrak("ic_ice_duran", format!("{} + {} dx={dx:.0}", v[0].0, v[1].0)); }
+                    if dx < 40.0 && h { bayrak("ic_ice_yuruyen", format!("{} + {} dx={dx:.0}", v[0].0, v[1].0)); }
+                }
+            }
+            onceki = v;
+        }
+    }
+    println!("\n=== DENETIM RAPORU ({:.1} saat simulasyon) ===", toplam as f32 * 0.08 / 3600.0);
+    println!("dokunus basina iki tuy: {} / {}", tuy_tek.1, tuy_tek.0);
+    let mut k: Vec<_> = sayac.iter().collect(); k.sort();
+    for (a, n) in k { println!("{a}: {n}  (%{:.3} kare)  ornek: {:?}", *n as f64 * 100.0 / toplam as f64, ornek[a]); }
+    let mut g: Vec<_> = gecis.into_iter().collect(); g.sort_by_key(|a| std::cmp::Reverse(a.1));
+    println!("--- en sik gecisler");
+    for (a, n) in g.iter().take(25) { println!("{n:6} {a}"); }
+}
