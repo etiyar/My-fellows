@@ -21,6 +21,8 @@ fn denetle() {
     let mut sayac: HashMap<&str, u32> = HashMap::new();
     let mut ornek: HashMap<&str, Vec<String>> = HashMap::new();
     let mut gecis: HashMap<String, u32> = HashMap::new();
+    let mut ikili: HashMap<String, u32> = HashMap::new();
+    let mut kova: HashMap<i32, u32> = HashMap::new();
     let mut toplam = 0u64;
     let mut tuy_tek = (0u32, 0u32); // dokunuş, iki tüy görülen
     for tohum in 0..20u32 {
@@ -32,7 +34,7 @@ fn denetle() {
         let mut ayni_ms = vec![0i64; 2];
         for i in 0..(2 * 3600 * 1000 / 80) as u32 {
             // rastgele dokunuş: bazen boşluğa (tüy), bazen şeride
-            if i % 400 == 137 + tohum {
+            if std::env::var("NOTAP").is_err() && i % 400 == 137 + tohum {
                 let x = ((i * 7919 + tohum * 131) % 1100 + 50) as f32;
                 let y = if (i / 400) % 2 == 0 { ust as f32 - 300.0 } else { (ust + sh - 60) as f32 };
                 let once = (e.feather_at(0).is_some(), e.feather_at(1).is_some());
@@ -71,7 +73,7 @@ fn denetle() {
                 if v.len() >= 2 {
                     let dx = (v[0].1 - v[1].1).abs();
                     let h = hareketli(&v[0].0) || hareketli(&v[1].0);
-                    if dx < 32.0 && !h && !v[0].0.starts_with("pair") { bayrak("ic_ice_duran", format!("{} + {} dx={dx:.0}", v[0].0, v[1].0)); }
+                    if dx < 32.0 && !h && !v[0].0.starts_with("pair") { let mut a = [v[0].0.split('_').next().unwrap(), v[1].0.split('_').next().unwrap()]; a.sort(); *ikili.entry(a.join("+")).or_default() += 1; *kova.entry(((v[0].1 + v[1].1) / 2.0 / 40.0) as i32 * 40).or_default() += 1; bayrak("ic_ice_duran", format!("{} + {} dx={dx:.0}", v[0].0, v[1].0)); }
                     if dx < 40.0 && h { bayrak("ic_ice_yuruyen", format!("{} + {} dx={dx:.0}", v[0].0, v[1].0)); }
                 }
             }
@@ -83,6 +85,11 @@ fn denetle() {
     let mut k: Vec<_> = sayac.iter().collect(); k.sort();
     for (a, n) in k { println!("{a}: {n}  (%{:.3} kare)  ornek: {:?}", *n as f64 * 100.0 / toplam as f64, ornek[a]); }
     let mut g: Vec<_> = gecis.into_iter().collect(); g.sort_by_key(|a| std::cmp::Reverse(a.1));
+    let mut q: Vec<_> = ikili.into_iter().collect(); q.sort_by_key(|a| std::cmp::Reverse(a.1));
+    println!("--- ic ice duran ciftler");
+    for (a, n) in q.iter().take(14) { println!("{n:6} {a}"); }
+    let mut kk: Vec<_> = kova.into_iter().collect(); kk.sort();
+    println!("--- x kovasi {:?}", kk);
     println!("--- en sik gecisler");
     for (a, n) in g.iter().take(25) { println!("{n:6} {a}"); }
 }

@@ -328,6 +328,8 @@ const BAT_RUN_DIST: f32 = 70.0;
 const PREY_LOW: f32 = 30.0;
 /// Bundan yakın duran iki kedi üst üste görünür (eşli eylem mesafesi `PAIR_GAP` altında kalmalı).
 const STACK_GAP: f32 = 44.0;
+/// Uyumak için komşuya en az bu kadar uzak olmak gerekir.
+const SLEEP_CLEAR: f32 = 56.0;
 /// Koşan kedi için daha geniş mesafe (koşu klibi daha geniş, yanında geçmek üst üste biner).
 pub const RUN_GAP: f32 = 96.0;
 
@@ -1254,6 +1256,21 @@ impl Cat {
                 // Kediler birbirinin yanından geçebilir (önde olan çizimde öne alınır); yalnız
                 // duracakları nokta diğer kediden uzak seçilir (`clear_of`).
                 if dist.abs() <= step {
+                    // Başka kedinin üstünde duracaksa aynı yönde biraz daha yürüyüp açılır.
+                    if !self.walk_exact && !self.clear_of(next, STACK_GAP) {
+                        let dir = if self.facing == Facing::Left { -1.0f32 } else { 1.0 };
+                        let ileri = self
+                            .neighbors
+                            .iter()
+                            .map(|n| n + dir * MIN_GAP)
+                            .filter(|c| (c - next) * dir > 0.0 && (c - next).abs() <= 130.0 && *c >= lo && *c <= hi && self.clear_of(*c, STACK_GAP))
+                            .min_by(|a, b| (a - next).abs().total_cmp(&(b - next).abs()));
+                        if let Some(c) = ileri {
+                            self.x = next;
+                            self.state = State::Walk { target: c, tail_left_ms: None };
+                            return;
+                        }
+                    }
                     self.x = next;
                     let rem = self.player.cycle_remaining_ms() as i64;
                     if rem <= 0 {
@@ -1953,7 +1970,9 @@ impl Cat {
         }
         let sleep_ok = !self.sleep_styles(s).is_empty()
             && self.pack.has(&format!("lie_{s}"))
-            && (self.params.w_sleep > 0.0 || self.forced == Some("sleep"));
+            && (self.params.w_sleep > 0.0 || self.forced == Some("sleep"))
+            // Başka kedinin üstüne yatmaz; önce açılır (yan yana yatma "snuggle" ile ayrı).
+            && (self.forced == Some("sleep") || self.clear_of(self.x, SLEEP_CLEAR));
         if sleep_ok {
             options.push(("sleep", self.params.w_sleep));
         }
@@ -2161,7 +2180,7 @@ impl Cat {
                 };
                 let dist = if is_run { 120.0 + self.rng.next_f32() * 280.0 } else { 50.0 + self.rng.next_f32() * 130.0 };
                 let t = (self.x + dir * dist).clamp(lo, hi);
-                if (t - self.x).abs() >= 20.0 && self.clear_of(t, if is_run { RUN_GAP } else { MIN_GAP }) {
+                if (t - self.x).abs() >= 20.0 && self.clear_of(t, if is_run { RUN_GAP } else { MIN_GAP }) && !self.neighbors.iter().any(|n| (n - self.x) * (n - t) < 0.0 && (n - self.x).abs() > 8.0) {
                     found = Some(t);
                     break;
                 }
@@ -2221,6 +2240,8 @@ impl Cat {
                 _ => Some((o.x.clamp(lo, hi), self.obj_face(o.x))),
             });
             // Kapta ya da direkte öteki kedi varsa üstüne binmez, sonra gelir.
+            // Obje başında (yatak, kutu, güneş dahil) başka kedi varsa üstüne binmez.
+            let plan = plan.filter(|p| (p.0 - self.x).abs() < 1.0 || self.clear_of(p.0, STACK_GAP));
             let (Some(o), Some((t, f))) = (found, plan) else {
                 self.return_to_front(lo, hi);
                 return;
