@@ -26,6 +26,11 @@ impl Player {
     }
 
     /// Döngülü klipte bir sonraki döngü başına kalan süre (ms). Tam başta 0.
+    /// Bir döngünün süresi (ms).
+    pub fn cycle_ms(&self) -> u64 {
+        self.frame_count as u64 * self.frame_ms as u64
+    }
+
     pub fn cycle_remaining_ms(&self) -> u64 {
         let cycle = self.frame_count as u64 * self.frame_ms as u64;
         let pos = self.elapsed_ms % cycle;

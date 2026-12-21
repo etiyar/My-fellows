@@ -32,7 +32,7 @@ fn denetle() {
     kos(n, 2);
 }
 
-struct Rapor { isinlanma: u32, takili: u32, cift_tuy: u32, ic_ice_yuzde: f64 }
+struct Rapor { isinlanma: u32, takili: u32, cift_tuy: u32, ic_ice_yuzde: f64, yerinde: u32, geri: u32 }
 
 fn kos(tohum_sayisi: u32, saat: u32) -> Rapor {
     let mut sayac: HashMap<&str, u32> = HashMap::new();
@@ -49,6 +49,7 @@ fn kos(tohum_sayisi: u32, saat: u32) -> Rapor {
         let ust = 2608 - sh - 120;
         let mut onceki: Vec<(String, f32)> = Vec::new();
         let mut ayni_ms = vec![0i64; 2];
+        let mut yerinde_ms = vec![0i64; 2];
         for i in 0..(saat * 3600 * 1000 / 80) as u32 {
             // rastgele dokunuş: bazen boşluğa (tüy), bazen şeride
             if std::env::var("NOTAP").is_err() && i % 400 == 137 + tohum {
@@ -73,6 +74,13 @@ fn kos(tohum_sayisi: u32, saat: u32) -> Rapor {
                 for (k, (c, x)) in v.iter().enumerate() {
                     let (pc, px) = &onceki[k];
                     if (x - px).abs() > 45.0 && !c.starts_with("fly") && !pc.starts_with("fly") { bayrak("isinlanma", format!("{pc}->{c} {px:.0}->{x:.0}")); }
+                    // Yürüme klibi oynarken yerinde saymak ve yüzüne ters yöne kaymak.
+                    if (c.starts_with("walk") || c.starts_with("run")) && c == pc {
+                        let dx = x - px;
+                        if dx.abs() < 0.05 { yerinde_ms[k] += 80; } else { yerinde_ms[k] = 0; }
+                        if yerinde_ms[k] == 480 { bayrak("yerinde_yuruyen", format!("{c} @{x:.0}")); }
+                        if (c.ends_with("_left") && dx > 0.3) || (c.ends_with("_right") && dx < -0.3) { bayrak("geri_kayan", format!("{c} dx={dx:.1}")); }
+                    } else { yerinde_ms[k] = 0; }
                     if pc != c {
                         *gecis.entry(format!("{pc} > {c}")).or_default() += 1;
                         if let (Some(a), Some(b)) = (yon(pc), yon(c)) {
@@ -110,7 +118,7 @@ fn kos(tohum_sayisi: u32, saat: u32) -> Rapor {
     println!("--- en sik gecisler");
     for (a, n) in g.iter().take(25) { println!("{n:6} {a}"); }
     let n = |k: &str| sayac.get(k).copied().unwrap_or(0);
-    Rapor { isinlanma: n("isinlanma"), takili: n("takili"), cift_tuy: tuy_tek.1, ic_ice_yuzde: n("ic_ice_duran") as f64 * 100.0 / toplam as f64 }
+    Rapor { isinlanma: n("isinlanma"), takili: n("takili"), cift_tuy: tuy_tek.1, ic_ice_yuzde: n("ic_ice_duran") as f64 * 100.0 / toplam as f64, yerinde: n("yerinde_yuruyen"), geri: n("geri_kayan") }
 }
 
 

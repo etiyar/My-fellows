@@ -1270,6 +1270,23 @@ impl Cat {
                     return;
                 }
                 let dist = target - self.x;
+                // Obje yürüyüşünde son döngüyü hedefe tam varacak hızda bitir: yerinde adım atmasın.
+                let step = if self.walk_exact {
+                    let rem = self.player.cycle_remaining_ms() as f32;
+                    let full = step * rem / dt.max(1) as f32;
+                    if rem > dt as f32 && dist.abs() < full && dist.abs() > 0.35 * full {
+                        dist.abs() * dt as f32 / rem
+                    } else if dist.abs() <= 0.35 * full && rem >= 0.8 * self.player.cycle_ms() as f32 {
+                        // Döngü yeni başladı (ayakta duruş karesi) ve kalan yol çok kısa: yerinde adım atmadan bitir.
+                        self.x = target.clamp(lo, hi);
+                        self.next_step(lo, hi);
+                        return;
+                    } else {
+                        step
+                    }
+                } else {
+                    step
+                };
                 let next = if dist.abs() <= step {
                     target.clamp(lo, hi)
                 } else {
@@ -1650,6 +1667,8 @@ impl Cat {
                     let Some(clip) = dene.iter().map(|b| self.clip_for(b, s)).find(|c| self.pack.has(c)) else { continue };
                     self.queue.push_front(Step::Play { clip, reverse: false, hold: false });
                 }
+                Some(Step::WalkTo { target, .. }) if (target - self.x).abs() < 1.5 => continue,
+                Some(Step::Walk { target, .. }) if (target - self.x).abs() < 1.5 => continue,
                 Some(Step::WalkTo { target, run }) => {
                     let clip = format!("{}_{}", if run { "run" } else { "walk" }, side(self.facing));
                     if !self.pack.has(&clip) {
@@ -2277,16 +2296,7 @@ impl Cat {
             // Tüyün bir pati boyu gerisinde dur; her seferinde biraz farklı.
             let dir = if self.mouse_target >= self.x { 1.0f32 } else { -1.0 };
             let gap = 18.0 + self.rng.next_f32() * 18.0;
-            let mut t = if (self.mouse_target - self.x).abs() <= gap + 8.0 { self.x } else { (self.mouse_target - dir * gap).clamp(lo, hi) };
-            let mut dir = dir;
-            // Orada öteki kedi duruyorsa tüyün öbür yanından yaklaş.
-            if !self.clear_of(t, STACK_GAP) {
-                let t2 = (self.mouse_target + dir * gap).clamp(lo, hi);
-                if self.clear_of(t2, STACK_GAP) {
-                    t = t2;
-                    dir = -dir;
-                }
-            }
+            let t = if (self.mouse_target - self.x).abs() <= gap + 8.0 { self.x } else { (self.mouse_target - dir * gap).clamp(lo, hi) };
             let f = if dir > 0.0 { Facing::Right } else { Facing::Left };
             self.turn_to(f, &mut steps);
             walk_target = Some(t);

@@ -367,6 +367,21 @@ fn efektler_tetiklenir_ve_acma_kapama_calisir() {
         r += 1;
     }
     assert!(r >= 1);
+    // Saat başı: ekran açıkken saat değişince havai fişek, gece saatinde yok.
+    e.set_environment(11, 50, false);
+    for _ in 0..30 { e.step(80); }
+    while e.take_effect() >= 0 {}
+    e.set_environment(12, 50, false);
+    for _ in 0..30 { e.step(80); }
+    let mut s = 0;
+    while e.take_effect() >= 0 { s += 1; }
+    assert_eq!(s, 3, "saat basi havai fisek");
+    e.set_environment(23, 50, false);
+    for _ in 0..30 { e.step(80); }
+    while e.take_effect() >= 0 {}
+    e.set_environment(0, 50, false);
+    for _ in 0..30 { e.step(80); }
+    assert_eq!(e.take_effect(), -1, "gece havai fisek olmamali");
     // Kapalıyken halka yok.
     e.set_effects(false, true, true);
     e.welcome();

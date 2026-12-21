@@ -86,6 +86,9 @@ pub struct Engine {
     fx_queue: Vec<(u8, i32, i32, i32)>,
     fx_flower_cd_ms: i32,
     was_full: bool,
+    /// Saat başı havai fişeği için: önceki saat ve en son ortam bildiriminin zamanı (ekran kapalıyken bildirim gelmez).
+    last_hour: Option<u8>,
+    last_env_at: Option<std::time::Instant>,
     touch_ms: i32,
     touch_x: f32,
     touch_above: f32,
@@ -236,6 +239,8 @@ impl Engine {
             fx_queue: Vec::new(),
             fx_flower_cd_ms: 0,
             was_full: false,
+            last_hour: None,
+            last_env_at: None,
             touch_ms: 0,
             touch_x: 0.0,
             touch_above: 0.0,
@@ -629,6 +634,16 @@ impl Engine {
             c.set_environment(env);
         }
         // Şarja yeni takıldı: şok, sonra koşuşturma. Açılışta zaten takılıysa tetiklenmez.
+        // Saat başı: ekran açıkken saat değişirse (uzun aradan dönüşte değil) gündüz saatlerinde havai fişek.
+        let now = std::time::Instant::now();
+        let kesintisiz = self.last_env_at.map(|t| now.duration_since(t).as_secs() < 30).unwrap_or(false);
+        if let (Some(onceki), Some(simdi)) = (self.last_hour, env.hour) {
+            if kesintisiz && onceki != simdi && (8..=22).contains(&simdi) && self.fx_on[1] {
+                self.queue_fireworks();
+            }
+        }
+        self.last_hour = env.hour;
+        self.last_env_at = Some(now);
         let full = charging && battery_pct >= 100;
         if full && !self.was_full && self.fx_on[1] {
             self.queue_fireworks();
