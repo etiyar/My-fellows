@@ -28,6 +28,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 const FRAME_MS: u64 = 50; // 20 kare/sn
+const SMOOTH_FRAME_MS: u64 = 16; // fizik görünürken 60 kare/sn
 const PET_HOLD_MS: u32 = 1200;
 /// Basılı tutarken bu kadar çekilirse (ekran pikseli) ya da bu kadar beklenirse karakter tutulur.
 const GRAB_MOVE_PX: i32 = 6;
@@ -1154,6 +1155,9 @@ pub fn run() {
             }
         }
         let spent = now.elapsed().as_millis() as u64;
-        std::thread::sleep(Duration::from_millis(FRAME_MS.saturating_sub(spent)));
+        // Elde sallanırken ve düşerken akıcı, öbür zamanlarda pil ve işlemci dostu.
+        let akici = carry_layout || ball.as_ref().is_some_and(|b| b.is_held() || !b.is_resting());
+        let frame_ms = if akici { SMOOTH_FRAME_MS } else { FRAME_MS };
+        std::thread::sleep(Duration::from_millis(frame_ms.saturating_sub(spent)));
     }
 }
