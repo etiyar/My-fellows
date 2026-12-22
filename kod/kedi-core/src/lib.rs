@@ -2,7 +2,10 @@
 pub mod anim;
 pub mod balon;
 pub mod ball;
+pub mod sprite_efekt;
 pub mod behavior;
+pub mod efekt;
+pub mod etkilesim;
 pub mod font;
 pub mod gomulu;
 pub mod guncelleme;
@@ -19,3 +22,4 @@ pub mod rng;
 pub mod scene;
 pub mod settings;
 pub mod temperament;
+pub mod tuy;

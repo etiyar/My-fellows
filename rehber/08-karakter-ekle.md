@@ -28,7 +28,7 @@ python3 kod/araclar/karakter_ekle.py toplu pamuk --paket temel
 
 Grids are character independent and shared: `uretim/promptlar/_izgaralar/izgara_<frames per row>.png`, for example `izgara_8-6-6.png`. Save results as `uretim/ham/pamuk_paket_temel.jpeg` (page) and `uretim/ham/pamuk_acilar.jpeg` (turnaround). `isle` cuts every page into rows and treats each row as one clip; `acilar` is a reference only and is never processed as a clip. Use `toplu ... --cikar clip1,clip2` to leave clips out of a page. If the cut frames look far too small, `isle pamuk --aralik 2.8,3.8` narrows the pixel size search.
 
-Packs per type are in `rehber/turler/*.json` under `paketler`. Page size: 3 rows or fewer gave the most consistent frames. Known weak spots: the generator draws the character at a different size on each page, so check clip sizes against the sitting clip; flight and fire clips are not played by the engine yet; always give wide canvases to winged characters (wings touching the cell edge is the most common warning).
+Packs per type are in `rehber/turler/*.json` under `paketler`. Page size: 3 rows or fewer gave the most consistent frames. Known weak spots: the generator draws the character at a different size on each page, so check clip sizes against the sitting clip; always give wide canvases to winged characters (wings touching the cell edge is the most common warning).
 
 ## 3. Process
 

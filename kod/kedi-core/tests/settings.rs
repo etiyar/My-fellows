@@ -204,3 +204,18 @@ fn pets_are_enabled_by_default_and_old_settings_files_stay_enabled() {
     assert!(!back.cat("refik").enabled);
     assert!(back.cat("hanim").enabled);
 }
+
+#[test]
+fn old_settings_file_gets_pair_and_care_on() {
+    let d = tempfile::tempdir().unwrap();
+    let path = d.path().join("a.json");
+    std::fs::write(&path, r#"{"version":2,"scale":3,"greet":false}"#).unwrap();
+    let (mut s, warn) = kedi_core::settings::Settings::load(&path);
+    assert!(warn.is_none(), "{warn:?}");
+    assert!(s.pair_play && s.self_care && !s.greet);
+    s.pair_play = false;
+    s.self_care = false;
+    s.save(&path).unwrap();
+    let (s, _) = kedi_core::settings::Settings::load(&path);
+    assert!(!s.pair_play && !s.self_care);
+}

@@ -9,6 +9,7 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import android.view.MotionEvent
 import android.view.View
@@ -26,6 +27,7 @@ class PreviewView(context: Context, private val prefs: Prefs, private val radius
     private var strip: Bitmap? = null
     private var buffer: ByteBuffer? = null
     private var stripH = 0
+    private var tuy: Tuy? = null
     private val handler = Handler(Looper.getMainLooper())
     private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val clip = Path()
@@ -33,8 +35,9 @@ class PreviewView(context: Context, private val prefs: Prefs, private val radius
 
     private val tick = object : Runnable {
         override fun run() {
+            val bas = SystemClock.uptimeMillis()
             frame()
-            handler.postDelayed(this, FRAME_MS)
+            handler.postDelayed(this, max(1L, bas + FRAME_MS - SystemClock.uptimeMillis()))
         }
     }
 
@@ -63,7 +66,7 @@ class PreviewView(context: Context, private val prefs: Prefs, private val radius
         try {
             val scaleOv = prefs.scaleOverride
             val scale = if (scaleOv == 0) max(2, width / 480) else scaleOv
-            val h = Native.create(context.filesDir.absolutePath, width, height, scale, 0, prefs.objectIds, prefs.shadowPct)
+            val h = Native.create(context.filesDir.absolutePath, width, height, scale, 0, prefs.objectSpec(), prefs.shadowPct)
             if (h == 0L) {
                 Log.e(TAG, "Onizleme motoru kurulamadi: " + Native.lastError())
                 return
@@ -75,7 +78,9 @@ class PreviewView(context: Context, private val prefs: Prefs, private val radius
             }
             Native.setFeatures(h, prefs.featPair, prefs.featCare, prefs.featClock, prefs.featShock, prefs.featDim, prefs.featGestures)
             Native.setEnvironment(h, Calendar.getInstance().get(Calendar.HOUR_OF_DAY), -1, false)
+            Native.setManualRefill(h, prefs.manualRefill)
             stripH = sh
+            tuy = Tuy(scale.coerceIn(2, 6))
             strip = Bitmap.createBitmap(width, sh, Bitmap.Config.ARGB_8888)
             buffer = ByteBuffer.allocateDirect(width * sh * 4).order(ByteOrder.nativeOrder())
             handle = h
@@ -101,6 +106,7 @@ class PreviewView(context: Context, private val prefs: Prefs, private val radius
                 bmp.copyPixelsFromBuffer(buf)
                 invalidate()
             }
+            if (Native.feather(h, 0) >= 0) invalidate()
         } catch (e: Throwable) {
             Log.e(TAG, "Onizleme kare hatasi", e)
         }
@@ -149,19 +155,43 @@ class PreviewView(context: Context, private val prefs: Prefs, private val radius
         if (bmp != null) {
             canvas.drawBitmap(bmp, 0f, (height - stripH).toFloat(), null)
         }
+        tuy?.ciz(canvas, handle)
         canvas.restore()
     }
 
+    private var surukle = false
+    private var basX = 0f
+    private var tasindi = false
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (event.actionMasked == MotionEvent.ACTION_DOWN && handle != 0L) {
-            try {
-                Native.touch(handle, event.x, event.y)
-            } catch (e: Throwable) {
-                Log.e(TAG, "touch", e)
+        val h = handle
+        if (h == 0L) return super.onTouchEvent(event)
+        try {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    basX = event.x
+                    tasindi = false
+                    surukle = Native.grab(h, event.x, event.y)
+                    // Obje tutulunca sayfa kaymasın.
+                    if (surukle) parent?.requestDisallowInterceptTouchEvent(true)
+                    else Native.touch(h, event.x, event.y)
+                }
+                MotionEvent.ACTION_MOVE -> if (surukle) {
+                    if (Math.abs(event.x - basX) > 12f) tasindi = true
+                    if (tasindi) Native.dragTo(h, event.x)
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (surukle) {
+                    surukle = false
+                    val kayit = Native.dropObject(h)
+                    // Sürüklenmediyse dokunmadır.
+                    if (tasindi) prefs.setObjectPos(kayit)
+                    else if (event.actionMasked == MotionEvent.ACTION_UP) Native.touch(h, event.x, event.y)
+                }
             }
-            return true
+        } catch (e: Throwable) {
+            Log.e(TAG, "touch", e)
         }
-        return super.onTouchEvent(event)
+        return true
     }
 
     companion object {

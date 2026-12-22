@@ -61,7 +61,7 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putBoolean(K_PIL_AZ, v).apply()
 
     /** Cift ve uc dokunma, objeye dokunma, sallama, sayfa kaydirma tepkileri. */
-    /** Tema: "koyu" (varsayilan) ya da "pastel". */
+    /** Tema: "koyu" (varsayilan), "pastel" ya da "sistem". */
     var theme: String
         get() = sp.getString(K_TEMA, "koyu") ?: "koyu"
         set(v) = sp.edit().putString(K_TEMA, v).apply()
@@ -89,6 +89,56 @@ class Prefs(context: Context) {
     var featDim: Boolean
         get() = sp.getBoolean(K_KARARMA, false)
         set(v) = sp.edit().putBoolean(K_KARARMA, v).apply()
+
+    var featGreet: Boolean
+        get() = sp.getBoolean("featGreet", true)
+        set(v) = sp.edit().putBoolean("featGreet", v).apply()
+
+    var featPurr: Boolean
+        get() = sp.getBoolean("featPurr", true)
+        set(v) = sp.edit().putBoolean("featPurr", v).apply()
+
+    /** Çizilmiş efektler: büyü halkası (karşılama), havai fişek (şarj dolunca), çiçek (zemine dokununca). */
+    var fxRing: Boolean
+        get() = sp.getBoolean("fxRing", true)
+        set(v) = sp.edit().putBoolean("fxRing", v).apply()
+
+    var fxFirework: Boolean
+        get() = sp.getBoolean("fxFirework", true)
+        set(v) = sp.edit().putBoolean("fxFirework", v).apply()
+
+    var fxFlower: Boolean
+        get() = sp.getBoolean("fxFlower", true)
+        set(v) = sp.edit().putBoolean("fxFlower", v).apply()
+
+    var testMode: Boolean
+        get() = sp.getBoolean("testMode", false)
+        set(v) = sp.edit().putBoolean("testMode", v).apply()
+
+    var manualRefill: Boolean
+        get() = sp.getBoolean("manualRefill", true)
+        set(v) = sp.edit().putBoolean("manualRefill", v).apply()
+
+    /** Sürüklenerek verilen obje yeri (0 sol, 1 sağ); yoksa null. */
+    fun objectPos(id: String): String? = sp.getString("objPos_$id", null)
+
+    fun setObjectPos(kayit: String) {
+        val (id, x) = kayit.split("@").takeIf { it.size == 2 } ?: return
+        sp.edit().putString("objPos_$id", x).apply()
+    }
+
+    fun resetObjectPos() {
+        val e = sp.edit()
+        sp.all.keys.filter { it.startsWith("objPos_") }.forEach { e.remove(it) }
+        e.apply()
+    }
+
+    /** Motora giden obje listesi: "yatak,mama@0.420". */
+    fun objectSpec(): String = (if (testMode) "yatak,kutu,gunes,direk,mama,su,kelebek" else objectIds).split(",").filter { it.isNotBlank() }
+        .joinToString(",") { id -> objectPos(id)?.let { "$id@$it" } ?: id }
+
+    /** Karakter eklenince ya da kaldırılınca artar; motorlar yeniden kurulur. */
+    fun charactersChanged() = sp.edit().putInt("charsVersion", sp.getInt("charsVersion", 0) + 1).apply()
 
     fun objectOn(id: String): Boolean = objectIds.split(",").contains(id)
 

@@ -26,7 +26,7 @@
     },
     {
       "id": "mama",
-      "label": "Mama kabi",
+      "label": "Mama kabı",
       "role": "food",
       "sheet": "mama.png",
       "frame_w": 42,
@@ -38,7 +38,7 @@
     },
     {
       "id": "su",
-      "label": "Su kabi",
+      "label": "Su kabı",
       "role": "water",
       "sheet": "su.png",
       "frame_w": 42,

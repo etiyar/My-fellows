@@ -51,6 +51,19 @@ class KediWallpaperService : WallpaperService() {
         private var lastScrollMs = 0L
         private var lastOffsetX = -1f
         private var sensorOn = false
+        private var hiddenAt = 0L
+        private var tuy: Tuy? = null
+        private var efekt: Efekt? = null
+        private var tuyDurum = -1L to -1L
+        private var sonDokunmaMs = 0L
+        private var sonDokunmaX = 0f
+        private var sonDokunmaY = 0f
+        private var testYazisi = ""
+        private val testBoya = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE
+            textSize = 36f
+            setShadowLayer(4f, 0f, 0f, android.graphics.Color.BLACK)
+        }
 
         private val shakeListener = object : android.hardware.SensorEventListener {
             override fun onSensorChanged(e: android.hardware.SensorEvent) {
@@ -145,7 +158,10 @@ class KediWallpaperService : WallpaperService() {
                 val dt = min(max(now - lastTick, 0L), 250L).toInt()
                 lastTick = now
                 frame(dt)
-                if (visible && keepRunning(SystemClock.uptimeMillis())) handler.postDelayed(this, nextDelay())
+                if (visible && keepRunning(SystemClock.uptimeMillis())) {
+                    // Hedef "kare baslangici + adim": cizim suresi araya eklenmez.
+                    handler.postDelayed(this, max(1L, now + nextDelay() - SystemClock.uptimeMillis()))
+                }
             }
         }
 
@@ -202,12 +218,26 @@ class KediWallpaperService : WallpaperService() {
                 lastTick = SystemClock.uptimeMillis()
                 needRedraw = true
                 envLeftMs = 0
+                val h = handle
+                if (h != 0L && prefs.featGreet && hiddenAt != 0L && SystemClock.elapsedRealtime() - hiddenAt >= KARSILAMA_ARASI_MS) {
+                    try {
+                        Native.welcome(h)
+                    } catch (t: Throwable) {
+                        Log.e(TAG, "welcome hatasi", t)
+                    }
+                }
+                hiddenAt = 0L
                 handler.post(tick)
+            } else if (hiddenAt == 0L) {
+                hiddenAt = SystemClock.elapsedRealtime()
             }
         }
 
         override fun onTouchEvent(event: MotionEvent) {
             if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                sonDokunmaMs = SystemClock.uptimeMillis()
+                sonDokunmaX = event.x
+                sonDokunmaY = event.y
                 sendTouch(event.x, event.y)
             }
             super.onTouchEvent(event)
@@ -222,7 +252,10 @@ class KediWallpaperService : WallpaperService() {
             resultRequested: Boolean,
         ): Bundle? {
             if (action == WallpaperManager.COMMAND_TAP || action == "android.wallpaper.tap") {
-                sendTouch(x.toFloat(), y.toFloat())
+                // Ana ekran uygulaması aynı dokunuşu bir de komut olarak yollar; ikinci kez işlenmez.
+                val ayni = SystemClock.uptimeMillis() - sonDokunmaMs < 1000 &&
+                    Math.abs(x - sonDokunmaX) < 64 && Math.abs(y - sonDokunmaY) < 64
+                if (!ayni) sendTouch(x.toFloat(), y.toFloat())
             }
             return super.onCommand(action, x, y, z, extras, resultRequested)
         }
@@ -260,9 +293,22 @@ class KediWallpaperService : WallpaperService() {
             }
             calmFrames = 0
             try {
-                Native.touch(h, x, y)
+                if (Native.touch(h, x, y) && prefs.featPurr && !isPreview) mirla()
             } catch (e: Throwable) {
                 Log.e(TAG, "touch hatasi", e)
+            }
+        }
+
+        /** Kısa, hafif, kesikli titreşim: mırlama. */
+        private fun mirla() {
+            val v = this@KediWallpaperService.getSystemService(android.content.Context.VIBRATOR_SERVICE) as? android.os.Vibrator ?: return
+            if (!v.hasVibrator()) return
+            val sure = longArrayOf(0, 35, 45, 35, 45, 35, 45, 35)
+            val guc = intArrayOf(0, 40, 0, 55, 0, 55, 0, 30)
+            try {
+                v.vibrate(android.os.VibrationEffect.createWaveform(sure, guc, -1))
+            } catch (e: Throwable) {
+                Log.w(TAG, "titresim", e)
             }
         }
 
@@ -298,7 +344,7 @@ class KediWallpaperService : WallpaperService() {
 
             try {
                 val h = Native.create(
-                    filesDir.absolutePath, screenW, screenH, scale, margin, prefs.objectIds, prefs.shadowPct
+                    filesDir.absolutePath, screenW, screenH, scale, margin, prefs.objectSpec(), prefs.shadowPct
                 )
                 if (h == 0L) {
                     Log.e(TAG, "Motor kurulamadi: " + Native.lastError())
@@ -312,7 +358,13 @@ class KediWallpaperService : WallpaperService() {
                         strip = Bitmap.createBitmap(screenW, sh, Bitmap.Config.ARGB_8888)
                         buffer = ByteBuffer.allocateDirect(screenW * sh * 4)
                             .order(ByteOrder.nativeOrder())
+                        Native.setManualRefill(h, prefs.manualRefill)
+                        Native.setDemo(h, prefs.testMode)
                         handle = h
+                        tuy = Tuy(scale.coerceIn(2, 6))
+                        efekt = Efekt(scale.coerceIn(2, 6))
+                        Native.setEffects(h, prefs.fxRing, prefs.fxFirework, prefs.fxFlower)
+                        tuyDurum = -1L to -1L
                         Native.setFeatures(
                             h, prefs.featPair, prefs.featCare, prefs.featClock, prefs.featShock, prefs.featDim, prefs.featGestures
                         )
@@ -455,6 +507,29 @@ class KediWallpaperService : WallpaperService() {
                     Log.e(TAG, "Kare hatasi", e)
                 }
             }
+            // Tüy şeridin dışına da çıkar: hareket ettiği ya da kaybolduğu karede tüm yüzey çizilir.
+            val yeni = if (h != 0L) Native.feather(h, 0) to Native.feather(h, 1) else -1L to -1L
+            if (yeni != tuyDurum) {
+                tuyDurum = yeni
+                needRedraw = true
+            }
+            if (yeni.first >= 0 && changed) needRedraw = true
+            // Efektler: yeni olanları al, oynayanlar için her karede tüm yüzeyi çiz.
+            efekt?.let { fx ->
+                fx.al(h)
+                if (fx.aktif) {
+                    needRedraw = true
+                    changed = true
+                }
+                if (fx.temizle()) needRedraw = true
+            }
+            if (h != 0L && prefs.testMode) {
+                val yazi = Native.status(h)
+                if (yazi != testYazisi) {
+                    testYazisi = yazi
+                    needRedraw = true
+                }
+            }
             calmFrames = if (changed || needRedraw) 0 else calmFrames + 1
             if (needRedraw) drawNow(true) else if (changed) drawNow(false)
         }
@@ -478,6 +553,9 @@ class KediWallpaperService : WallpaperService() {
                 if (s != null) {
                     canvas.drawBitmap(s, 0f, (screenH - stripH - marginPx).toFloat(), null)
                 }
+                tuy?.ciz(canvas, handle)
+                efekt?.ciz(canvas)
+                if (prefs.testMode) canvas.drawText(testYazisi, 24f, screenH * 0.12f, testBoya)
                 needRedraw = false
             } catch (e: Throwable) {
                 Log.e(TAG, "Cizim hatasi", e)
@@ -499,5 +577,6 @@ class KediWallpaperService : WallpaperService() {
         private const val FRAME_MS_YAVAS = 166L
         private const val DOKUNUNCA_CANLI_MS = 10_000L
         private const val ENV_EVERY_MS = 5_000
+        private const val KARSILAMA_ARASI_MS = 30 * 60 * 1000L
     }
 }

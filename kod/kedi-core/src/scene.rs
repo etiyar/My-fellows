@@ -302,6 +302,10 @@ pub fn render_scene_with(
             draw_obj(&mut out, width, height, o, scale, ground_px, true);
         }
     }
+    // Kelebek kedilerin yüzünü örtmesin diye arkalarında uçar.
+    for o in objs.iter().filter(|o| o.def().role == Role::Butterfly) {
+        draw_obj(&mut out, width, height, o, scale, ground_px, false);
+    }
     for i in draw_order(cats) {
         let c = cats[i];
         let (Some(clip), Some((x0, y0, s))) = (c.current_clip(), placement(c, scale, ground_px)) else {
@@ -326,9 +330,6 @@ pub fn render_scene_with(
             continue;
         }
         draw_obj(&mut out, width, height, o, scale, ground_px, true);
-    }
-    for o in objs.iter().filter(|o| o.def().role == Role::Butterfly) {
-        draw_obj(&mut out, width, height, o, scale, ground_px, false);
     }
     if let Some(w) = world {
         if w.visible && w.edit {

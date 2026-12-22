@@ -1,0 +1,645 @@
+{
+ "surum": 1,
+ "aciklama": "Hareket müfredatı. Sıra sabittir: ana sprite sheet satırları ve üretim sırası buradan gelir. Her klip `bas` pozunda başlar, `son` pozunda biter. Köprü klipler motorda ters de oynar. `kod/araclar/mufredat.py` bu dosyayı okur.",
+ "dersler": {
+  "0": "Kimlik: açılar, palet, ana pozlar",
+  "1": "Temel yaşam",
+  "2": "Dinlenme",
+  "3": "Bakış ve bakım",
+  "4": "Hareket ve oyun",
+  "5": "Objeler",
+  "6": "Eşli",
+  "7": "Türe özel"
+ },
+ "pozlar": {
+  "on_oturma": "Önden oturma",
+  "yan_oturma": "Yan oturma",
+  "ayakta": "Ayakta, yandan",
+  "yatma": "Yatma (sfenks)",
+  "uyku_kivrik": "Kıvrık uyku",
+  "uyku_flop": "Yan devrik uyku",
+  "uyku_head": "Baş yerde uyku",
+  "pusu": "Alçak pusu",
+  "arka_ayak": "Arka ayak üstünde",
+  "kosu": "Koşu",
+  "yeme": "Baş aşağı yeme",
+  "havada": "Havada, kanat açık"
+ },
+ "olcu": {
+  "aciklama": "Renk eşleşmesi. Hanım ve Refik üzerinde ayarlandı: aynı poz 0,65 üstü, farklı poz 0,50 altı.",
+  "ayni": 0.65,
+  "farkli": 0.55,
+  "kayma_px": 2,
+  "olcek_tolerans": 0.06,
+  "sicrama_px": 6,
+  "kenar_px": 4,
+  "nefes_dongu_ms": [
+   1600,
+   4000
+  ]
+ },
+ "turler": {
+  "kedi": {
+   "baslik": "Kedi ve kedi gibi dört ayaklı",
+   "poz_ref": {
+    "on_oturma": [
+     "sit_breath",
+     0
+    ],
+    "yan_oturma": [
+     "turn",
+     -1
+    ],
+    "ayakta": [
+     "stand",
+     -1
+    ],
+    "yatma": [
+     "lie",
+     -1
+    ],
+    "uyku_kivrik": [
+     "sleep",
+     0
+    ],
+    "uyku_flop": [
+     "sleep_flop",
+     0
+    ],
+    "uyku_head": [
+     "sleep_head",
+     0
+    ],
+    "pusu": [
+     "stalk",
+     0
+    ]
+   },
+   "klipler": [
+    {
+     "ad": "sit_breath",
+     "dosya": "oturma_nefes",
+     "ders": 1,
+     "tip": "dongu",
+     "bas": "on_oturma",
+     "son": "on_oturma",
+     "kare": 2,
+     "ms": 1000,
+     "zorunlu": true,
+     "yonsuz": true
+    },
+    {
+     "ad": "sit_blink",
+     "dosya": "oturma_goz_kirpma",
+     "ders": 1,
+     "tip": "eylem",
+     "bas": "on_oturma",
+     "son": "on_oturma",
+     "kare": 3,
+     "ms": 150,
+     "zorunlu": true,
+     "yonsuz": true
+    },
+    {
+     "ad": "turn",
+     "dosya": "don",
+     "ders": 1,
+     "tip": "kopru",
+     "bas": "on_oturma",
+     "son": "yan_oturma",
+     "kare": 4,
+     "ms": 150,
+     "zorunlu": true
+    },
+    {
+     "ad": "stand",
+     "dosya": "kalk",
+     "ders": 1,
+     "tip": "kopru",
+     "bas": "yan_oturma",
+     "son": "ayakta",
+     "kare": 4,
+     "ms": 150,
+     "zorunlu": true
+    },
+    {
+     "ad": "walk",
+     "dosya": "yurume",
+     "ders": 1,
+     "tip": "gidis",
+     "bas": "ayakta",
+     "son": "ayakta",
+     "kare": 8,
+     "ms": 110,
+     "zorunlu": true
+    },
+    {
+     "ad": "yawn",
+     "dosya": "esneme",
+     "ders": 2,
+     "tip": "eylem",
+     "bas": "yan_oturma",
+     "son": "yan_oturma",
+     "kare": 8,
+     "ms": 300,
+     "zorunlu": true
+    },
+    {
+     "ad": "stretch",
+     "dosya": "gerinme",
+     "ders": 2,
+     "tip": "eylem",
+     "bas": "ayakta",
+     "son": "ayakta",
+     "kare": 8,
+     "ms": 300,
+     "zorunlu": false
+    },
+    {
+     "ad": "lie",
+     "dosya": "yat",
+     "ders": 2,
+     "tip": "kopru",
+     "bas": "yan_oturma",
+     "son": "yatma",
+     "kare": 4,
+     "ms": 150,
+     "zorunlu": true
+    },
+    {
+     "ad": "sleepin",
+     "dosya": "uyku_kivrik_kopru",
+     "ders": 2,
+     "tip": "kopru",
+     "bas": "yatma",
+     "son": "uyku_kivrik",
+     "kare": 4,
+     "ms": 200,
+     "zorunlu": true
+    },
+    {
+     "ad": "sleep",
+     "dosya": "uyku_kivrik_nefes",
+     "ders": 2,
+     "tip": "dongu",
+     "bas": "uyku_kivrik",
+     "son": "uyku_kivrik",
+     "kare": 2,
+     "ms": 1200,
+     "zorunlu": true
+    },
+    {
+     "ad": "sleepin_flop",
+     "dosya": "uyku_flop_kopru",
+     "ders": 2,
+     "tip": "kopru",
+     "bas": "yatma",
+     "son": "uyku_flop",
+     "kare": 4,
+     "ms": 200,
+     "zorunlu": false
+    },
+    {
+     "ad": "sleep_flop",
+     "dosya": "uyku_flop_nefes",
+     "ders": 2,
+     "tip": "dongu",
+     "bas": "uyku_flop",
+     "son": "uyku_flop",
+     "kare": 2,
+     "ms": 1200,
+     "zorunlu": false
+    },
+    {
+     "ad": "sleepin_head",
+     "dosya": "uyku_head_kopru",
+     "ders": 2,
+     "tip": "kopru",
+     "bas": "yatma",
+     "son": "uyku_head",
+     "kare": 4,
+     "ms": 200,
+     "zorunlu": false
+    },
+    {
+     "ad": "sleep_head",
+     "dosya": "uyku_head_nefes",
+     "ders": 2,
+     "tip": "dongu",
+     "bas": "uyku_head",
+     "son": "uyku_head",
+     "kare": 2,
+     "ms": 1200,
+     "zorunlu": false
+    },
+    {
+     "ad": "roll",
+     "dosya": "yuvarlanma",
+     "ders": 2,
+     "tip": "eylem",
+     "bas": "yatma",
+     "son": "yatma",
+     "kare": 14,
+     "ms": 220,
+     "zorunlu": false
+    },
+    {
+     "ad": "gaze",
+     "dosya": "tuy_yakalama",
+     "ders": 3,
+     "tip": "eylem",
+     "bas": "yan_oturma",
+     "son": "yan_oturma",
+     "kare": 1,
+     "ms": 550,
+     "zorunlu": false,
+     "turetilen": "reach karesi 1"
+    },
+    {
+     "ad": "lick",
+     "dosya": "yalanma",
+     "ders": 3,
+     "tip": "eylem",
+     "bas": "yan_oturma",
+     "son": "yan_oturma",
+     "kare": 8,
+     "ms": 170,
+     "zorunlu": false
+    },
+    {
+     "ad": "tail",
+     "dosya": "kuyruk",
+     "ders": 3,
+     "tip": "eylem",
+     "bas": "yan_oturma",
+     "son": "yan_oturma",
+     "kare": 8,
+     "ms": 150,
+     "zorunlu": false
+    },
+    {
+     "ad": "ear",
+     "dosya": "kulak",
+     "ders": 3,
+     "tip": "eylem",
+     "bas": "yan_oturma",
+     "son": "yan_oturma",
+     "kare": 6,
+     "ms": 160,
+     "zorunlu": false
+    },
+    {
+     "ad": "run",
+     "dosya": "kosma",
+     "ders": 4,
+     "tip": "gidis",
+     "bas": "kosu",
+     "son": "kosu",
+     "kare": 8,
+     "ms": 90,
+     "zorunlu": false
+    },
+    {
+     "ad": "stalk",
+     "dosya": "sinsi_yuruyus",
+     "ders": 4,
+     "tip": "gidis",
+     "bas": "pusu",
+     "son": "pusu",
+     "kare": 8,
+     "ms": 190,
+     "zorunlu": false
+    },
+    {
+     "ad": "pounce",
+     "dosya": "atlama",
+     "ders": 4,
+     "tip": "eylem",
+     "bas": "pusu",
+     "son": "ayakta",
+     "kare": 8,
+     "ms": 130,
+     "zorunlu": false,
+     "yer_degistirir": true
+    },
+    {
+     "ad": "ballhit",
+     "dosya": "top_vurus",
+     "ders": 4,
+     "tip": "eylem",
+     "bas": "yan_oturma",
+     "son": "yan_oturma",
+     "kare": 8,
+     "ms": 140,
+     "zorunlu": false
+    },
+    {
+     "ad": "swat",
+     "dosya": "pati_vurma",
+     "ders": 4,
+     "tip": "eylem",
+     "bas": "yan_oturma",
+     "son": "yan_oturma",
+     "kare": 8,
+     "ms": 130,
+     "zorunlu": false,
+     "yer_degistirir": true
+    },
+    {
+     "ad": "reach",
+     "dosya": "tuy_yakalama",
+     "ders": 4,
+     "tip": "eylem",
+     "bas": "yan_oturma",
+     "son": "yan_oturma",
+     "kare": 8,
+     "ms": 120,
+     "zorunlu": false,
+     "yer_degistirir": true
+    },
+    {
+     "ad": "shock",
+     "dosya": "sok",
+     "ders": 4,
+     "tip": "eylem",
+     "bas": "yan_oturma",
+     "son": "yan_oturma",
+     "kare": 8,
+     "ms": 80,
+     "zorunlu": false,
+     "yer_degistirir": true
+    },
+    {
+     "ad": "eat",
+     "dosya": "mama_yeme",
+     "ders": 5,
+     "tip": "dongu",
+     "bas": "yeme",
+     "son": "yeme",
+     "kare": 4,
+     "ms": 220,
+     "zorunlu": false
+    },
+    {
+     "ad": "drink",
+     "dosya": "su_yeme",
+     "ders": 5,
+     "tip": "dongu",
+     "bas": "yeme",
+     "son": "yeme",
+     "kare": 4,
+     "ms": 200,
+     "zorunlu": false
+    },
+    {
+     "ad": "scratch",
+     "dosya": "tirmalama",
+     "ders": 5,
+     "tip": "dongu",
+     "bas": "arka_ayak",
+     "son": "arka_ayak",
+     "kare": 6,
+     "ms": 140,
+     "zorunlu": false
+    },
+    {
+     "ad": "pair_greet",
+     "dosya": "selam",
+     "ders": 6,
+     "tip": "eylem",
+     "bas": "yan_oturma",
+     "son": "yan_oturma",
+     "kare": 8,
+     "ms": 220,
+     "zorunlu": false
+    },
+    {
+     "ad": "pair_groom",
+     "dosya": "birbirini_yalama",
+     "ders": 6,
+     "tip": "eylem",
+     "bas": "yan_oturma",
+     "son": "yan_oturma",
+     "kare": 8,
+     "ms": 260,
+     "zorunlu": false
+    },
+    {
+     "ad": "pair_play",
+     "dosya": "oyun_kavgasi",
+     "ders": 6,
+     "tip": "eylem",
+     "bas": "yan_oturma",
+     "son": "yan_oturma",
+     "kare": 8,
+     "ms": 210,
+     "zorunlu": false
+    }
+   ]
+  },
+  "ejderha": {
+   "baslik": "Uçan dört ayaklı",
+   "poz_ref": {
+    "yan_oturma": [
+     "sit_breath",
+     0
+    ],
+    "ayakta": [
+     "walk",
+     0
+    ],
+    "pusu": [
+     "stalk",
+     0
+    ],
+    "havada": [
+     "fly",
+     0
+    ]
+   },
+   "klipler": [
+    {
+     "ad": "sit_breath",
+     "dosya": "oturma_nefes",
+     "ders": 1,
+     "tip": "dongu",
+     "bas": "yan_oturma",
+     "son": "yan_oturma",
+     "kare": 2,
+     "ms": 1000,
+     "zorunlu": true,
+     "yonsuz": true,
+     "sol_ek": true
+    },
+    {
+     "ad": "sit_blink",
+     "dosya": "oturma_goz_kirpma",
+     "ders": 1,
+     "tip": "eylem",
+     "bas": "yan_oturma",
+     "son": "yan_oturma",
+     "kare": 3,
+     "ms": 150,
+     "zorunlu": true,
+     "yonsuz": true,
+     "sol_ek": true
+    },
+    {
+     "ad": "turn",
+     "dosya": "don",
+     "ders": 1,
+     "tip": "kopru",
+     "bas": "on_oturma",
+     "son": "yan_oturma",
+     "kare": 4,
+     "ms": 150,
+     "zorunlu": true
+    },
+    {
+     "ad": "stand",
+     "dosya": "kalk",
+     "ders": 1,
+     "tip": "kopru",
+     "bas": "yan_oturma",
+     "son": "ayakta",
+     "kare": 4,
+     "ms": 150,
+     "zorunlu": true
+    },
+    {
+     "ad": "walk",
+     "dosya": "yurume",
+     "ders": 1,
+     "tip": "gidis",
+     "bas": "ayakta",
+     "son": "ayakta",
+     "kare": 8,
+     "ms": 110,
+     "zorunlu": true
+    },
+    {
+     "ad": "yawn",
+     "dosya": "esneme",
+     "ders": 2,
+     "tip": "eylem",
+     "bas": "yan_oturma",
+     "son": "yan_oturma",
+     "kare": 8,
+     "ms": 300,
+     "zorunlu": true
+    },
+    {
+     "ad": "stretch",
+     "dosya": "gerinme",
+     "ders": 2,
+     "tip": "eylem",
+     "bas": "ayakta",
+     "son": "ayakta",
+     "kare": 8,
+     "ms": 300,
+     "zorunlu": false,
+     "yer_degistirir": true
+    },
+    {
+     "ad": "lie",
+     "dosya": "yat",
+     "ders": 2,
+     "tip": "kopru",
+     "bas": "yan_oturma",
+     "son": "yatma",
+     "kare": 4,
+     "ms": 150,
+     "zorunlu": true
+    },
+    {
+     "ad": "sleepin",
+     "dosya": "uyku_kivrik_kopru",
+     "ders": 2,
+     "tip": "kopru",
+     "bas": "yatma",
+     "son": "uyku_kivrik",
+     "kare": 4,
+     "ms": 200,
+     "zorunlu": true
+    },
+    {
+     "ad": "sleep",
+     "dosya": "uyku_kivrik_nefes",
+     "ders": 2,
+     "tip": "dongu",
+     "bas": "uyku_kivrik",
+     "son": "uyku_kivrik",
+     "kare": 2,
+     "ms": 1200,
+     "zorunlu": true
+    },
+    {
+     "ad": "stalk",
+     "dosya": "sinsi_yuruyus",
+     "ders": 4,
+     "tip": "gidis",
+     "bas": "pusu",
+     "son": "pusu",
+     "kare": 8,
+     "ms": 190,
+     "zorunlu": false
+    },
+    {
+     "ad": "flap",
+     "dosya": "kanat_cirpma",
+     "ders": 7,
+     "tip": "eylem",
+     "bas": "yan_oturma",
+     "son": "yan_oturma",
+     "kare": 6,
+     "ms": 100,
+     "zorunlu": false
+    },
+    {
+     "ad": "breath",
+     "dosya": "ates_ufleme",
+     "ders": 7,
+     "tip": "eylem",
+     "bas": "yan_oturma",
+     "son": "yan_oturma",
+     "kare": 6,
+     "ms": 140,
+     "zorunlu": false
+    },
+    {
+     "ad": "takeoff",
+     "dosya": "havalanma",
+     "ders": 7,
+     "tip": "kopru",
+     "bas": "yan_oturma",
+     "son": "havada",
+     "kare": 5,
+     "ms": 130,
+     "zorunlu": true
+    },
+    {
+     "ad": "fly",
+     "dosya": "ucus",
+     "ders": 7,
+     "tip": "gidis",
+     "bas": "havada",
+     "son": "havada",
+     "kare": 6,
+     "ms": 110,
+     "zorunlu": true
+    },
+    {
+     "ad": "land",
+     "dosya": "inis",
+     "ders": 7,
+     "tip": "kopru",
+     "bas": "havada",
+     "son": "yan_oturma",
+     "kare": 3,
+     "ms": 150,
+     "zorunlu": true
+    }
+   ]
+  }
+ }
+}

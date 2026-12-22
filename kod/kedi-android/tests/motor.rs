@@ -237,3 +237,156 @@ fn cok_sik_dokunma_kediyi_bezdirir() {
         e.step(80);
     }
 }
+
+#[test]
+fn drag_saves_position_and_is_restored() {
+    let d = tempfile::tempdir().unwrap();
+    let mut e = kedi_android::Engine::new(d.path(), 1080, 2400, 2, 0, "mama@0.500", 0).unwrap();
+    let h = e.strip_size().1;
+    // Kabın ortasını bul: şeridin alt kenarına yakın, ekranın ortası.
+    let y = (2400 - h) as f32 + (h - 10) as f32;
+    assert!(e.grab(540.0, y));
+    e.drag_to(200.0);
+    let kayit = e.drop_object();
+    let oran: f32 = kayit.strip_prefix("mama@").unwrap().parse().unwrap();
+    assert!(oran < 0.3, "{kayit}");
+}
+
+#[test]
+fn bundled_characters_cannot_be_removed() {
+    let d = tempfile::tempdir().unwrap();
+    kedi_android::Engine::new(d.path(), 1080, 2400, 2, 0, "", 0).unwrap();
+    assert!(kedi_android::remove_character(d.path(), "hanim").is_err());
+    assert!(kedi_android::remove_character(d.path(), "../x").is_err());
+}
+
+#[test]
+fn tap_above_strip_drops_a_feather_that_cats_chase() {
+    let (_d, mut e) = yeni(false);
+    for _ in 0..20 {
+        e.step(100);
+    }
+    e.touch(900.0, 300.0);
+    let (_, y0, _) = e.feather().expect("tuy");
+    assert!((200..400).contains(&y0), "{y0}");
+    let mut tepki = false;
+    let mut temas = false;
+    let mut onceki = y0;
+    let mut adim = 0;
+    while let Some((_, y, _)) = e.feather() {
+        temas |= y < onceki - 2;
+        onceki = y;
+        e.step(100);
+        let d = e.durum();
+        tepki |= ["stalk", "pounce", "turn", "swat", "reach"].iter().any(|k| d.contains(k));
+        adim += 1;
+        assert!(adim < 1500, "tuy kaybolmadi");
+    }
+    assert!(tepki);
+    eprintln!("temas: {temas}");
+}
+
+#[test]
+fn iki_tuy_birden_ve_kediler_gecikmeyle_fark_eder() {
+    let (_d, mut e) = yeni(false);
+    for _ in 0..20 {
+        e.step(100);
+    }
+    e.touch(200.0, 300.0);
+    e.touch(850.0, 300.0);
+    assert!(e.feather_at(1).is_some());
+    e.touch(500.0, 300.0);
+    assert!(e.feather_at(2).is_none(), "en cok iki tuy");
+    e.step(100);
+    assert!(!e.durum().contains("reach"), "aninda atilmaz");
+    let mut adim = 0;
+    while e.feather().is_some() {
+        e.step(100);
+        adim += 1;
+        assert!(adim < 1500, "tuyler kaybolmadi");
+    }
+}
+
+#[test]
+fn test_modu_eylemleri_sirayla_oynatir() {
+    // Motorun tohumu saate bağlı: tek kısa oyunda bir eylem %4-6 olasılıkla denk gelmiyordu. Dört oyunun toplamına bakılır.
+    let mut klipler = std::collections::HashSet::new();
+    for _ in 0..4 {
+        let (_d, mut e) = yeni(true);
+        e.set_demo(true);
+        for _ in 0..(150_000 / 80) {
+            e.step(80);
+            for p in e.durum().split(' ') {
+                let klip = p.split_once(':').unwrap().1.split_once('@').unwrap().0;
+                klipler.insert(klip.split('_').next().unwrap().to_string());
+            }
+        }
+    }
+    for k in ["walk", "eat", "drink", "sleep"] {
+        assert!(klipler.contains(k), "{k} oynamadı: {klipler:?}");
+    }
+    assert!(klipler.len() >= 10, "{klipler:?}");
+}
+
+#[test]
+fn bos_kaba_dokunus_yalniz_doldurur() {
+    let mut w = kedi_core::objeler::World::new();
+    let mut s = kedi_core::settings::Settings::default();
+    s.ensure_objects();
+    w.sync(&s, true, 20.0, 380.0);
+    w.consume("mama");
+    w.refill("mama");
+    let mama = w.infos().into_iter().find(|o| o.id == "mama").unwrap();
+    assert!(mama.fill == 0 && mama.bekle);
+}
+
+#[test]
+fn efektler_tetiklenir_ve_acma_kapama_calisir() {
+    let (_d, mut e) = yeni(false);
+    // Boş zemine dokunuş: çiçek.
+    assert_eq!(e.take_effect(), -1);
+    e.touch(500.0, 2608.0 - 120.0 - 10.0);
+    let k = e.take_effect();
+    assert!(k >= 0 && (k >> 32) == 2, "cicek beklenir: {k}");
+    // Kapalıyken çiçek yok.
+    e.set_effects(true, true, false);
+    for _ in 0..20 { e.step(80); }
+    e.touch(300.0, 2608.0 - 120.0 - 10.0);
+    assert_eq!(e.take_effect(), -1);
+    // Şarj dolunca 3 havai fişek (gecikmeli).
+    e.set_environment(12, 99, true);
+    e.set_environment(12, 100, true);
+    for _ in 0..30 { e.step(80); }
+    let mut n = 0;
+    while e.take_effect() >= 0 { n += 1; }
+    assert_eq!(n, 3);
+    // Karşılama: kedi sayısı kadar halka.
+    e.welcome();
+    let mut r = 0;
+    loop {
+        let k = e.take_effect();
+        if k < 0 { break }
+        assert_eq!(k >> 32, 0);
+        r += 1;
+    }
+    assert!(r >= 1);
+    // Saat başı: ekran açıkken saat değişince havai fişek, gece saatinde yok.
+    e.set_environment(11, 50, false);
+    for _ in 0..30 { e.step(80); }
+    while e.take_effect() >= 0 {}
+    e.set_environment(12, 50, false);
+    for _ in 0..30 { e.step(80); }
+    let mut s = 0;
+    while e.take_effect() >= 0 { s += 1; }
+    assert_eq!(s, 3, "saat basi havai fisek");
+    e.set_environment(23, 50, false);
+    for _ in 0..30 { e.step(80); }
+    while e.take_effect() >= 0 {}
+    e.set_environment(0, 50, false);
+    for _ in 0..30 { e.step(80); }
+    assert_eq!(e.take_effect(), -1, "gece havai fisek olmamali");
+    // Kapalıyken halka yok.
+    e.set_effects(false, true, true);
+    e.welcome();
+    assert_eq!(e.take_effect(), -1);
+}

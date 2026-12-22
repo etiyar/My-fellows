@@ -2,6 +2,8 @@
 //! Kotlin kabuğu (kod/android) şeridi bitmap olarak yüzeye basar. Çekirdek (kedi-core) platformdan bağımsızdır,
 //! bu dosyadaki `Engine` Linux'ta da test edilir. JNI köprüsü `jni.rs` içinde.
 use kedi_core::behavior::{update_all, Cat, CursorInfo};
+use kedi_core::efekt::{self, SOK_MS};
+use kedi_core::etkilesim::{self, Gesture, Taps};
 use kedi_core::modlar::{Context, Effective};
 use kedi_core::objeler::{ObjEvent, World};
 use kedi_core::pack::Pack;
@@ -10,15 +12,45 @@ use kedi_core::rng::Rng;
 use kedi_core::scene::{hit_test, render_key_scene, render_scene_with};
 use kedi_core::settings::{FlightArea, Frequency, Settings};
 use kedi_core::temperament::Params;
+use kedi_core::tuy::{self, Feather};
 use kedi_core::uygula;
 use std::path::Path;
 use std::sync::Arc;
 
 pub mod jni;
 
+/// `.karakter` dosyasını kurar; başarıda anahtar döner.
+pub fn import_character(files_dir: &Path, file: &Path) -> Result<String, String> {
+    use kedi_core::karakter::{import_file, ImportStatus};
+    let root = files_dir.join("kediler");
+    std::fs::create_dir_all(&root).map_err(|e| e.to_string())?;
+    let r = import_file(file, &root);
+    match r.status {
+        ImportStatus::Imported => Ok(r.key),
+        ImportStatus::AlreadyInstalled => Err(format!("\"{}\" zaten kurulu", r.key)),
+        ImportStatus::Rejected(why) => Err(why),
+    }
+}
+
+/// Eklenen karakteri `kaldirilan` altına taşır. Uygulamayla gelen karakterler kaldırılamaz.
+pub fn remove_character(files_dir: &Path, key: &str) -> Result<(), String> {
+    if kedi_core::karakter::key_from_name(key).as_deref() != Some(key) {
+        return Err("geçersiz ad".into());
+    }
+    if kedi_core::gomulu::keys(VARSAYILAN).iter().any(|k| k == key) {
+        return Err("uygulamayla gelen karakter kaldırılamaz".into());
+    }
+    kedi_core::karakter::remove(&files_dir.join("kediler"), key, &files_dir.join("kaldirilan")).map(|_| ())
+}
+
 static VARSAYILAN: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/varsayilan_karakterler.zip"));
-/// Gömülü paketlerin damgası. Telefonda eski kurulum paketleri yalnız bu değer değişince yenilenir: paketler (klipler) her değiştiğinde artır.
-const SURUM: &str = "android-0.3.0";
+/// Aynı anda havada olabilecek tüy sayısı.
+/// Test modunda her kediye sırayla istenen eylemler ve aralığı.
+const DEMO_SIRASI: [&str; 17] = ["walk", "eat", "run", "drink", "stretch", "scratch", "butterfly", "yawn", "bed", "roll", "box", "lick", "sun", "tail", "swat", "ear", "sleep"];
+const DEMO_ARA_MS: i32 = 6000;
+const TUY_EN_COK: usize = 2;
+/// Damga paketlerin özetidir (build.rs üretir): klip değişince kendiliğinden değişir, elle artırmak gerekmez.
+const SURUM: &str = concat!("android-", env!("PAKET_OZETI"));
 
 /// Zemin çizgisi şeridin altından bu kadar ekran pikseli yukarıda.
 const ALT_PAY: i32 = 4;
@@ -26,12 +58,11 @@ const ALT_PAY: i32 = 4;
 const DOKUNMA_MS: i32 = 2500;
 /// Kedilerin yürüme aralığı kenarlardan bu kadar oyun pikseli içeride.
 const KENAR: f32 = 56.0;
-/// Şarj şoku: kıvılcım süresi, koşuşturma süresi, iki şok arası en az bekleme.
-const SOK_MS: i32 = 2500;
-/// Şokun ilk aşaması (parlama ve titreme) en az bu kadar sürer.
-const SOK_PARLAMA_MS: i32 = 600;
+/// Şarj şoku: koşuşturma süresi, iki şok arası en az bekleme.
 const SOK_KOSU_MS: i64 = 6000;
 const SOK_BEKLEME_MS: i32 = 60_000;
+/// Elle doldurma açıkken boş kap bu süre sonunda yine de dolar.
+const ELLE_DOLUM_MS: i64 = 3 * 60 * 60 * 1000;
 
 pub struct Engine {
     cats: Vec<Cat>,
@@ -47,6 +78,17 @@ pub struct Engine {
     game_w: f32,
     /// Ekranın üst kenarından şeridin üst kenarına uzaklık (dokunma eşlemesi için).
     strip_top: i32,
+    /// Ekran yüksekliği (havai fişek gökyüzünde patlar).
+    screen_h: i32,
+    /// Efekt tetikleyicileri açık mı: büyü halkası, havai fişek, çiçek.
+    fx_on: [bool; 3],
+    /// Oynatılmayı bekleyen efektler: (tür, x, y ekran pikseli, gecikme ms).
+    fx_queue: Vec<(u8, i32, i32, i32)>,
+    fx_flower_cd_ms: i32,
+    was_full: bool,
+    /// Saat başı havai fişeği için: önceki saat ve en son ortam bildiriminin zamanı (ekran kapalıyken bildirim gelmez).
+    last_hour: Option<u8>,
+    last_env_at: Option<std::time::Instant>,
     touch_ms: i32,
     touch_x: f32,
     touch_above: f32,
@@ -59,7 +101,19 @@ pub struct Engine {
     was_charging: Option<bool>,
     feat_gestures: bool,
     clock_ms: i64,
-    taps: Vec<i64>,
+    taps: Taps,
+    /// Sürüklenen obje (yalnız ayar ekranı önizlemesi).
+    drag: Option<String>,
+    /// Havadaki tüyler (en çok `TUY_EN_COK`).
+    feathers: Vec<Feather>,
+    /// Her kedinin yeni tüyü fark etmesine kalan süre (ms).
+    notice_ms: Vec<i32>,
+    /// Kediler tüye yeniden ne zaman bakacak.
+    feather_nudge_ms: i32,
+    /// Hızlı test modu: sıradaki eylem, sıra numarası.
+    demo: bool,
+    demo_ms: i32,
+    demo_i: usize,
     hour: Option<u8>,
     /// Gizliyken ya da çizilemezken zamanı ilerletmemek kabuğun işi; motor yalnız `step` ile ilerler.
     pub frames: u64,
@@ -115,7 +169,16 @@ impl Engine {
         settings.ensure_pets(&pets);
         settings.ensure_objects();
         // Dar telefon şeridinde objeler üst üste binmesin: yerleri telefona göre ayarlanır, yalnız seçilenler açılır.
-        let acik: Vec<&str> = objects.split(',').map(str::trim).filter(|x| !x.is_empty()).collect();
+        // Girdi "yatak,mama@0.42": `@` sonrası kullanıcının sürükleyerek verdiği yer.
+        let secim: Vec<(&str, Option<f32>)> = objects
+            .split(',')
+            .map(str::trim)
+            .filter(|x| !x.is_empty())
+            .map(|x| match x.split_once('@') {
+                Some((id, v)) => (id, v.parse::<f32>().ok().filter(|v| v.is_finite()).map(|v| v.clamp(0.0, 1.0))),
+                None => (x, None),
+            })
+            .collect();
         for o in settings.objects.iter_mut() {
             match o.id.as_str() {
                 "yatak" => o.x = 0.07,
@@ -131,11 +194,17 @@ impl Engine {
                 o.size_pct = 80;
             }
             // Yumak (top) telefonda kapalı: top oyunu yok.
-            o.enabled = o.id != "yumak" && acik.contains(&o.id.as_str());
+            let sec = secim.iter().find(|s| s.0 == o.id);
+            if let Some(x) = sec.and_then(|s| s.1) {
+                o.x = x;
+            }
+            o.enabled = o.id != "yumak" && sec.is_some();
         }
         for pet in &pets {
             let cs = settings.cat_mut(&pet.key);
-            cs.size = Some((scale * 10) as u8);
+            // Paketin kendi boyutu (ör. kediden büyük bir karakter) 3x tabanına oranla korunur.
+            let oran = pet.default_size.unwrap_or(30) as u32;
+            cs.size = Some((scale * 10 * oran / 30).clamp(10, 60) as u8);
             // Telefonda uçuş yok: şerit alçak kalır.
             cs.area = FlightArea::Ground;
         }
@@ -165,6 +234,13 @@ impl Engine {
             scale,
             game_w,
             strip_top: screen_h - h - bottom_margin_px.max(0),
+            screen_h,
+            fx_on: [true; 3],
+            fx_queue: Vec::new(),
+            fx_flower_cd_ms: 0,
+            was_full: false,
+            last_hour: None,
+            last_env_at: None,
             touch_ms: 0,
             touch_x: 0.0,
             touch_above: 0.0,
@@ -176,7 +252,14 @@ impl Engine {
             was_charging: None,
             feat_gestures: true,
             clock_ms: 0,
-            taps: Vec::new(),
+            taps: Taps::default(),
+            drag: None,
+            feathers: Vec::new(),
+            notice_ms: Vec::new(),
+            feather_nudge_ms: 0,
+            demo: false,
+            demo_ms: 0,
+            demo_i: 0,
             hour: None,
             frames: 0,
         })
@@ -197,6 +280,10 @@ impl Engine {
         self.clock_ms += dt as i64;
         self.shock_ms = (self.shock_ms - dt as i32).max(0);
         self.shock_cd_ms = (self.shock_cd_ms - dt as i32).max(0);
+        self.fx_flower_cd_ms = (self.fx_flower_cd_ms - dt as i32).max(0);
+        for q in self.fx_queue.iter_mut() {
+            q.3 -= dt as i32;
+        }
         let (mn, mx) = Self::range(self.game_w);
         if self.touch_ms > 0 {
             self.touch_ms -= dt as i32;
@@ -214,6 +301,26 @@ impl Engine {
         }
         self.world.update(dt, mn, mx);
         let infos = self.world.infos();
+        self.feathers.retain_mut(|f| f.update(dt, mn, mx));
+        self.notice_ms.resize(self.cats.len(), 0);
+        for n in &mut self.notice_ms {
+            *n = (*n - dt as i32).max(0);
+        }
+        if self.demo {
+            self.demo_step(dt as i32);
+        }
+        if !self.feathers.is_empty() {
+            self.feather_nudge_ms -= dt as i32;
+            if self.feather_nudge_ms <= 0 {
+                self.feather_nudge_ms = 250;
+                self.share_feathers();
+            }
+        }
+        for c in self.cats.iter_mut() {
+            let x = c.x;
+            let yakin = self.feathers.iter().min_by(|a, b| (a.x - x).abs().total_cmp(&(b.x - x).abs()));
+            c.set_prey(yakin.map(|f| (f.x, f.lift)));
+        }
         for c in self.cats.iter_mut() {
             c.feed_objects(&infos);
         }
@@ -225,7 +332,125 @@ impl Engine {
                 }
             }
         }
+        // Temas yalnız vuruş karelerinde ve pati tüyün yanındayken.
+        for f in self.feathers.iter_mut() {
+            for c in self.cats.iter() {
+                let (klip, kare) = (c.clip_name(), c.frame_index());
+                let onde = if c.facing == kedi_core::pack::Facing::Right { f.x - c.x } else { c.x - f.x };
+                let pati = ((klip.starts_with("swat") && (2..=5).contains(&kare)) || (klip.starts_with("reach") && (3..=5).contains(&kare)) || (klip.starts_with("ballhit") && (2..=5).contains(&kare) && f.lift < 30.0)) && (0.0..=55.0).contains(&onde);
+                let atilma = klip.starts_with("pounce") && (3..=6).contains(&kare) && (-10.0..=65.0).contains(&onde) && f.lift < 45.0;
+                if (pati || atilma) && f.kick(c.x) {
+                    break;
+                }
+            }
+        }
         self.frames += 1;
+    }
+
+    fn drop_feather(&mut self, x: f32, lift: f32) {
+        let zaman = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(0);
+        let tohum = zaman ^ self.frames.wrapping_mul(0x9E37_79B9) ^ (x as u64) << 32;
+        if self.feathers.len() >= TUY_EN_COK {
+            self.feathers.remove(0);
+        }
+        self.feathers.push(Feather::new(x, lift, tohum));
+        // Her kedi kendi süresinde fark eder.
+        let mut rng = kedi_core::rng::Rng::new(tohum);
+        self.notice_ms = self.cats.iter().map(|_| rng.range_u32(350, 1200) as i32).collect();
+    }
+
+    /// Hızlı test modu: eylemleri sırayla istetir, kapları dolu tutar, arada tüy bırakır.
+    pub fn set_demo(&mut self, on: bool) {
+        self.demo = on;
+        self.demo_ms = 0;
+    }
+
+    fn demo_step(&mut self, dt: i32) {
+        self.demo_ms -= dt;
+        if self.demo_ms > 0 {
+            return;
+        }
+        self.demo_ms = DEMO_ARA_MS;
+        self.world.fill_all();
+        let infos = self.world.infos();
+        if self.demo_i % 4 == 1 {
+            // Efekt turu: halka, havai fişek, çiçek sırayla (açma kapamaya bakmaz).
+            let (mn, mx) = Self::range(self.game_w);
+            match (self.demo_i / 4) % 3 {
+                0 => self.queue_rings(),
+                1 => self.queue_fireworks(),
+                _ => {
+                    let x = (mn + (mx - mn) * ((self.demo_i * 29 % 100) as f32 / 100.0)) * self.scale as f32;
+                    self.fx_queue.push((kedi_core::sprite_efekt::FLOWER, x as i32, self.strip_top + self.ground(), 0));
+                }
+            }
+        } else if self.demo_i % 4 == 3 {
+            let (mn, mx) = Self::range(self.game_w);
+            let x = mn + (mx - mn) * ((self.demo_i * 37 % 100) as f32 / 100.0);
+            self.drop_feather(x, 180.0);
+        } else {
+            for (i, c) in self.cats.iter_mut().enumerate() {
+                c.feed_objects(&infos);
+                c.request_action(DEMO_SIRASI[(self.demo_i + i * 6) % DEMO_SIRASI.len()]);
+            }
+        }
+        self.demo_i += 1;
+    }
+
+    /// Efekt türlerinin açık/kapalı durumu: büyü halkası, havai fişek, çiçek.
+    pub fn set_effects(&mut self, ring: bool, firework: bool, flower: bool) {
+        self.fx_on = [ring, firework, flower];
+    }
+
+    fn queue_fireworks(&mut self) {
+        let w = self.w;
+        for (i, (fx, fy)) in [(0.25f32, 0.30f32), (0.68, 0.22), (0.45, 0.36)].iter().enumerate() {
+            self.fx_queue.push((kedi_core::sprite_efekt::FIREWORK, (w as f32 * fx) as i32, (self.screen_h as f32 * fy) as i32, i as i32 * 750));
+        }
+    }
+
+    fn queue_rings(&mut self) {
+        let (y, sc) = (self.strip_top + self.ground(), self.scale as f32);
+        let xs: Vec<i32> = self.cats.iter().filter(|c| c.is_active()).map(|c| (c.x * sc) as i32).collect();
+        for x in xs {
+            self.fx_queue.push((kedi_core::sprite_efekt::RING, x, y, 0));
+        }
+    }
+
+    /// Sıradaki hazır efekt: `tür << 32 | (x + 0x8000) << 16 | (y + 0x8000)`; yoksa -1.
+    pub fn take_effect(&mut self) -> i64 {
+        let Some(i) = self.fx_queue.iter().position(|q| q.3 <= 0) else { return -1 };
+        let (k, x, y, _) = self.fx_queue.remove(i);
+        ((k as i64) << 32) | (((x.clamp(-0x7FFF, 0x7FFF) + 0x8000) as i64) << 16) | (y.clamp(-0x7FFF, 0x7FFF) + 0x8000) as i64
+    }
+
+    /// Tüyleri fark etmiş uyanık kedilere dağıtır: en yakın çift önce, her kediye ayrı tüy.
+    /// Tüysüz kalan kedi en yakın tüyü yalnız izler.
+    fn share_feathers(&mut self) {
+        let hazir: Vec<usize> = (0..self.cats.len()).filter(|&i| !self.cats[i].is_asleep() && self.notice_ms[i] == 0).collect();
+        let mut ciftler: Vec<(f32, usize, usize)> = Vec::new();
+        for &i in &hazir {
+            for (j, f) in self.feathers.iter().enumerate() {
+                ciftler.push(((self.cats[i].x - f.x).abs(), i, j));
+            }
+        }
+        ciftler.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut kedi = vec![false; self.cats.len()];
+        let mut tuyu = vec![false; self.feathers.len()];
+        for &(_, i, j) in &ciftler {
+            let f = &self.feathers[j];
+            if !kedi[i] && !tuyu[j] && f.lift < tuy::REACH + 60.0 {
+                kedi[i] = true;
+                tuyu[j] = true;
+                self.cats[i].bat(f.x);
+            }
+        }
+        for &(_, i, j) in &ciftler {
+            if !kedi[i] {
+                kedi[i] = true;
+                self.cats[i].gaze(self.feathers[j].x);
+            }
+        }
     }
 
     fn ground(&self) -> i32 {
@@ -254,52 +479,30 @@ impl Engine {
             o[3] = p[3];
         }
         if self.shock_ms > 0 {
-            self.draw_sparks(&mut out[..need]);
+            let xs: Vec<f32> = self.cats.iter().map(|c| c.x).collect();
+            efekt::sparks(&mut out[..need], self.w, self.h, self.scale, self.ground(), &xs, self.frames, self.shock_ms, false);
         }
         self.last_key = Some(key);
         true
     }
 
     /// Dokunma (ekran pikseli, sol üst orijin): kediye dokunulduysa okşanır, değilse kediler oraya ilgi gösterir.
-    pub fn touch(&mut self, x: f32, y: f32) {
+    /// Kedi okşandıysa `true` döner (kabuk mırlama titreşimi verir).
+    pub fn touch(&mut self, x: f32, y: f32) -> bool {
         let (px, py) = (x as i32, y as i32 - self.strip_top);
         let refs: Vec<&Cat> = self.cats.iter().collect();
-        let hit = hit_test(&refs, self.scale, self.ground(), px, py);
-        // Dokunma ritmi: ardışık dokunuşlar arası en çok 450 ms ise "hızlı dizi" sayılır.
-        let now = self.clock_ms;
-        self.taps.retain(|t| now - *t < 2000);
-        self.taps.push(now);
-        let mut rapid = 1;
-        for w in self.taps.windows(2).rev() {
-            if w[1] - w[0] <= 450 {
-                rapid += 1;
-            } else {
-                break;
-            }
-        }
-        let recent = self.taps.len();
-        if let Some(i) = hit {
-            if !self.feat_gestures {
-                self.cats[i].pet();
-            } else if recent >= 5 {
-                self.cats[i].annoy(8000);
-                self.taps.clear();
-            } else if rapid >= 3 {
-                self.cats[i].start_zoomies(5000);
-            } else if rapid == 2 {
-                self.cats[i].pet();
-                self.cats[i].request_action("run");
-            } else {
-                self.cats[i].pet();
-            }
-            return;
+        if let Some(i) = hit_test(&refs, self.scale, self.ground(), px, py) {
+            let g = if self.feat_gestures { self.taps.tap(self.clock_ms) } else { Gesture::Pet };
+            etkilesim::apply(&mut self.cats[i], g);
+            return matches!(g, Gesture::Pet | Gesture::Play);
         }
         // Objeye dokunma: en yakın kedi oraya gider ve objeyle ilgili eylemi yapar.
-        if self.feat_gestures {
+        // Hareketler kapalıyken de boş kap doldurulabilsin.
+        {
             let sc = self.scale as f32;
             let gx = x / sc;
             let up = (self.ground() - py) as f32 / sc;
-            let hedef = self.world.infos().into_iter().find(|o| (gx - o.x).abs() <= o.half_w + 4.0 && up >= 0.0 && up <= o.lift + o.h + 4.0);
+            let hedef = self.world.infos().into_iter().find(|o| (gx - o.x).abs() <= o.half_w + 4.0 && up >= 0.0 && up <= o.lift + o.h + 4.0 && (self.feat_gestures || o.fill > 0));
             if let Some(o) = hedef {
                 let eylem = match o.role {
                     kedi_core::objeler::Role::Bed => "bed",
@@ -317,16 +520,106 @@ impl Engine {
                     .enumerate()
                     .min_by(|a, b| (a.1.x - o.x).abs().partial_cmp(&(b.1.x - o.x).abs()).unwrap_or(std::cmp::Ordering::Equal))
                     .map(|(i, _)| i);
+                if o.fill > 0 {
+                    // Boş kap yalnız dolar; yemeleri için dolu kaba ayrıca dokunulur.
+                    self.world.refill(&o.id);
+                    self.last_key = None;
+                    return false;
+                }
                 if let Some(i) = en_yakin {
+                    self.world.release(&o.id);
+                    let infos = self.world.infos();
+                    self.cats[i].feed_objects(&infos);
                     self.cats[i].request_action(eylem);
-                    return;
+                    return false;
                 }
             }
+        }
+        // Şeridin üstündeki boşluğa dokunma: oradan bir tüy süzülür.
+        if self.feat_gestures && py < 0 {
+            let (mn, mx) = Self::range(self.game_w);
+            let sc = self.scale as f32;
+            let lift = (self.ground() - py) as f32 / sc;
+            self.drop_feather((x / sc).clamp(mn, mx), lift);
+            return false;
+        }
+        // Boş zemine dokunuş: çiçek biter (en çok iki, kısa aralıkla).
+        if self.fx_on[2] && self.fx_flower_cd_ms == 0 && self.fx_queue.iter().filter(|q| q.0 == kedi_core::sprite_efekt::FLOWER).count() < 2 {
+            self.fx_flower_cd_ms = 600;
+            self.fx_queue.push((kedi_core::sprite_efekt::FLOWER, x as i32, self.strip_top + self.ground(), 0));
         }
         let sc = self.scale as f32;
         self.touch_x = x / sc;
         self.touch_above = (self.ground() - py) as f32 / sc;
         self.touch_ms = DOKUNMA_MS;
+        false
+    }
+
+    /// Tüy karesinin ekrandaki sol üst köşesi (piksel) ve eğim karesi. Şeridin dışında da olabileceği
+    /// için kabuk onu ayrıca çizer.
+    pub fn feather(&self) -> Option<(i32, i32, i8)> {
+        self.feather_at(0)
+    }
+
+    pub fn feather_at(&self, sira: usize) -> Option<(i32, i32, i8)> {
+        let f = self.feathers.get(sira)?;
+        let sc = self.scale as f32;
+        let yari = tuy::SIZE as f32 / 2.0;
+        // Kare merkezi: tüyün ortası zeminden `lift + pay` yukarıda.
+        let pay = if f.landed() { 3.0 } else { tuy::H as f32 / 2.0 };
+        let x = ((f.x - yari) * sc) as i32;
+        let y = self.strip_top + self.ground() - ((f.lift + pay + yari) * sc) as i32;
+        Some((x, y, f.tilt()))
+    }
+
+    pub fn scale(&self) -> u32 {
+        self.scale
+    }
+
+    /// Uzun aradan sonra ana ekrana dönüldü.
+    pub fn welcome(&mut self) {
+        etkilesim::welcome(&mut self.cats);
+        if self.fx_on[0] {
+            self.queue_rings();
+        }
+    }
+
+    /// Açıkken boş kap dokununca dolar; kendiliğinden dolması saatler sürer.
+    pub fn set_manual_refill(&mut self, on: bool) {
+        self.world.refill_after_ms = if on { ELLE_DOLUM_MS } else { kedi_core::objeler::REFILL_MS };
+    }
+
+    /// Ayar önizlemesi: dokunulan yerdeki objeyi tutar.
+    pub fn grab(&mut self, x: f32, y: f32) -> bool {
+        let gx = x / self.scale as f32;
+        let up = (self.ground() - (y as i32 - self.strip_top)) as f32 / self.scale as f32;
+        self.drag = self
+            .world
+            .infos()
+            .into_iter()
+            .filter(|o| o.role != kedi_core::objeler::Role::Butterfly)
+            .find(|o| (gx - o.x).abs() <= o.half_w + 4.0 && up >= -4.0 && up <= o.lift + o.h + 4.0)
+            .map(|o| o.id);
+        self.world.edit = self.drag.is_some();
+        self.drag.is_some()
+    }
+
+    pub fn drag_to(&mut self, x: f32) {
+        let (mn, mx) = Self::range(self.game_w);
+        if let Some(id) = &self.drag {
+            self.world.move_to(id, (x / self.scale as f32).clamp(mn, mx), 0.0);
+        }
+    }
+
+    /// Bırakır; `"kimlik@oran"` döner (kabuk kaydeder), tutulan yoksa boş.
+    pub fn drop_object(&mut self) -> String {
+        self.world.edit = false;
+        let (mn, mx) = Self::range(self.game_w);
+        let Some(id) = self.drag.take() else { return String::new() };
+        match self.world.get(&id) {
+            Some(o) => format!("{id}@{:.3}", ((o.x - mn) / (mx - mn)).clamp(0.0, 1.0)),
+            None => String::new(),
+        }
     }
 
     /// Kabuk saat ve pil bilgisini bildirir. Negatif değer: bilinmiyor.
@@ -341,6 +634,21 @@ impl Engine {
             c.set_environment(env);
         }
         // Şarja yeni takıldı: şok, sonra koşuşturma. Açılışta zaten takılıysa tetiklenmez.
+        // Saat başı: ekran açıkken saat değişirse (uzun aradan dönüşte değil) gündüz saatlerinde havai fişek.
+        let now = std::time::Instant::now();
+        let kesintisiz = self.last_env_at.map(|t| now.duration_since(t).as_secs() < 30).unwrap_or(false);
+        if let (Some(onceki), Some(simdi)) = (self.last_hour, env.hour) {
+            if kesintisiz && onceki != simdi && (8..=22).contains(&simdi) && self.fx_on[1] {
+                self.queue_fireworks();
+            }
+        }
+        self.last_hour = env.hour;
+        self.last_env_at = Some(now);
+        let full = charging && battery_pct >= 100;
+        if full && !self.was_full && self.fx_on[1] {
+            self.queue_fireworks();
+        }
+        self.was_full = full;
         let plugged = self.was_charging == Some(false) && charging;
         self.was_charging = Some(charging);
         if plugged && self.feat_shock && self.shock_cd_ms == 0 {
@@ -397,80 +705,9 @@ impl Engine {
         }
     }
 
-    /// Şok sırasında kedilerin çevresine mavi beyaz kıvılcım çizer (önceden çarpılmış RGBA).
-    fn draw_sparks(&self, out: &mut [u8]) {
-        let (w, h) = (self.w, self.h);
-        let sc = self.scale as i32;
-        let t = self.frames;
-        let flash = self.shock_ms > SOK_MS - SOK_PARLAMA_MS;
-        // Parlama: ilk aşamada her iki karede bir sahne beyaza doğru açılır.
-        if flash && (t / 2) % 2 == 0 {
-            for p in out.chunks_exact_mut(4) {
-                let a = p[3] as u32;
-                if a > 0 {
-                    for c in p.iter_mut().take(3) {
-                        let v = *c as u32;
-                        *c = (v + (a - v.min(a)) * 45 / 100) as u8;
-                    }
-                }
-            }
-        }
-        let put = |out: &mut [u8], x: i32, y: i32, size: i32, col: [u8; 3]| {
-            for yy in y..y + size {
-                for xx in x..x + size {
-                    if xx >= 0 && yy >= 0 && xx < w && yy < h {
-                        let o = ((yy * w + xx) * 4) as usize;
-                        out[o..o + 4].copy_from_slice(&[col[0], col[1], col[2], 255]);
-                    }
-                }
-            }
-        };
-        for (i, c) in self.cats.iter().enumerate() {
-            let cx = (c.x * sc as f32) as i32;
-            let base = self.ground();
-            // Çatallı yıldırım çizgileri: kedinin üstünden gövdesine doğru rastgele yürüyüş.
-            for l in 0..2u64 {
-                let hs = (t / 3).wrapping_mul(0x85EB_CA6B).wrapping_add(l * 31 + i as u64 * 977);
-                let mut x = cx + ((hs % 31) as i32 - 15) * sc;
-                let mut y = base - 96 * sc;
-                for seg in 0..7u64 {
-                    let r = (hs >> (seg * 4)) & 15;
-                    put(out, x, y, sc.max(2), [255, 255, 255]);
-                    put(out, x + sc, y, sc.max(2), [120, 200, 255]);
-                    x += (r as i32 % 7 - 3) * sc * 2;
-                    y += 9 * sc;
-                }
-            }
-            // ⚡ simgesi: kedinin üstünde sarı şimşek.
-            if self.shock_ms < SOK_MS - SOK_PARLAMA_MS {
-                const BOLT: [&str; 7] = ["...XXX.", "..XXX..", ".XXX...", "XXXXXX.", "..XXX..", ".XX....", "X......"];
-                for (by, row) in BOLT.iter().enumerate() {
-                    for (bx, ch) in row.bytes().enumerate() {
-                        if ch == b'X' {
-                            put(out, cx - 4 * sc * 2 + bx as i32 * sc * 2, base - 118 * sc + by as i32 * sc * 2, sc * 2, [255, 214, 51]);
-                        }
-                    }
-                }
-            }
-            for k in 0..14u64 {
-                let hsh = (t / 2).wrapping_mul(0x9E37_79B9).wrapping_add(k * 7919 + i as u64 * 104_729);
-                let hsh = hsh ^ (hsh >> 13);
-                let dx = (hsh % 41) as i32 - 20;
-                let dy = ((hsh / 41) % 40) as i32;
-                let px = cx + dx * sc;
-                let py = base - (8 + dy) * sc;
-                let col: [u8; 3] = if (hsh >> 7) & 1 == 0 { [255, 255, 255] } else { [120, 200, 255] };
-                let size = if flash { 3 } else { 2 } * sc;
-                for y in py..py + size {
-                    for x in px..px + size {
-                        if x >= 0 && y >= 0 && x < w && y < h {
-                            let o = ((y * w + x) * 4) as usize;
-                            out[o..o + 4].copy_from_slice(&[col[0], col[1], col[2], 255]);
-                        }
-                    }
-                }
-            }
-        }
+    /// Geçiş denetimi: `ad:klip#kare@x`. Ters oynatma dahil ekrandaki gerçek kareyi verir.
+    pub fn durum_ayrinti(&self) -> String {
+        self.cats.iter().map(|c| format!("{}:{}#{}@{:.2}", c.name, c.clip_name(), c.frame_index(), c.x)).collect::<Vec<_>>().join(" ")
     }
 
     /// Hata ayıklama: kedilerin o anki klipleri.

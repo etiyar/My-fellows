@@ -108,5 +108,84 @@
       112,
       80
     ]
+  },
+  "duzeltme": {
+    "yawn": {
+      "sira": [
+        1,
+        2,
+        3,
+        4,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    "stretch_right": {
+      "sira": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        1
+      ],
+      "kaydir": -7
+    },
+    "stretch_left": {
+      "sira": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        1
+      ],
+      "kaydir": 7
+    },
+    "reach_right": {
+      "kaydir": 12
+    },
+    "lick_left": {
+      "kaydir": -10
+    },
+    "tail_left": {
+      "kaydir": -10
+    },
+    "ear_left": {
+      "kaydir": -10
+    },
+    "shock_left": {
+      "kaydir": -10
+    },
+    "ear_right": {
+      "kaydir": 1
+    },
+    "lick_right": {
+      "kaydir": 1
+    },
+    "shock_right": {
+      "kaydir": 1
+    }
+  },
+  "bilinen_kusur": {
+    "pounce_right": "kör göz açık: kare 1-4",
+    "ballhit_right": "kör göz açık (ince): kare 2-6",
+    "shock_right": "kör göz açık: kare 2-8",
+    "swat_right": "kör göz açık: kare 7",
+    "pair_play_right": "kör göz açık: kare 1, 5, 7, 8",
+    "pair_play_left": "kör göz açık: kare 1, 8",
+    "pair_groom_left": "kör göz açık: kare 1; öteki kediden parça: kare 4-5",
+    "lick_right": "kör göz açık: kare 5",
+    "roll_right": "kör göz açık: kare 8",
+    "sleepin_right": "kör göz yarı açık: kare 2",
+    "sleepin_head_right": "kör göz açık: kare 2, 3"
   }
 }
