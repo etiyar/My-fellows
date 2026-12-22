@@ -108,5 +108,71 @@
       112,
       80
     ]
+  },
+  "duzeltme": {
+    "yawn": {
+      "sira": [
+        1,
+        2,
+        3,
+        4,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    "stretch_right": {
+      "sira": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        1
+      ],
+      "kaydir": -7
+    },
+    "stretch_left": {
+      "sira": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        1
+      ],
+      "kaydir": 7
+    },
+    "reach_right": {
+      "kaydir": 12
+    },
+    "lick_left": {
+      "kaydir": -10
+    },
+    "tail_left": {
+      "kaydir": -10
+    },
+    "ear_left": {
+      "kaydir": -10
+    },
+    "shock_left": {
+      "kaydir": -10
+    },
+    "ear_right": {
+      "kaydir": 1
+    },
+    "lick_right": {
+      "kaydir": 1
+    },
+    "shock_right": {
+      "kaydir": 1
+    }
   }
 }

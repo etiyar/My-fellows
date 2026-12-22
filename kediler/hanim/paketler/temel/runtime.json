@@ -84,6 +84,26 @@
       "loop": false,
       "facing": "left"
     },
+    "reach_right": {
+      "sheet": "sheets/reach_right.png",
+      "frame_w": 112,
+      "frame_h": 128,
+      "frame_count": 8,
+      "ground_y": 126,
+      "frame_ms": 120,
+      "loop": false,
+      "facing": "right"
+    },
+    "reach_left": {
+      "sheet": "sheets/reach_left.png",
+      "frame_w": 96,
+      "frame_h": 128,
+      "frame_count": 8,
+      "ground_y": 126,
+      "frame_ms": 120,
+      "loop": false,
+      "facing": "left"
+    },
     "stalk_right": {
       "sheet": "sheets/stalk_right.png",
       "frame_w": 112,
@@ -148,7 +168,7 @@
       "sheet": "sheets/stretch_right.png",
       "frame_w": 96,
       "frame_h": 96,
-      "frame_count": 8,
+      "frame_count": 9,
       "ground_y": 94,
       "frame_ms": 300,
       "loop": true,
@@ -158,7 +178,7 @@
       "sheet": "sheets/stretch_left.png",
       "frame_w": 96,
       "frame_h": 96,
-      "frame_count": 8,
+      "frame_count": 9,
       "ground_y": 94,
       "frame_ms": 300,
       "loop": true,
@@ -202,6 +222,146 @@
       "ground_y": 78,
       "frame_ms": 220,
       "loop": true,
+      "facing": "left"
+    },
+    "pair_greet_right": {
+      "sheet": "sheets/pair_greet_right.png",
+      "frame_w": 96,
+      "frame_h": 96,
+      "frame_count": 8,
+      "ground_y": 94,
+      "frame_ms": 220,
+      "loop": false,
+      "facing": "right"
+    },
+    "pair_greet_left": {
+      "sheet": "sheets/pair_greet_left.png",
+      "frame_w": 96,
+      "frame_h": 96,
+      "frame_count": 8,
+      "ground_y": 94,
+      "frame_ms": 220,
+      "loop": false,
+      "facing": "left"
+    },
+    "shock_right": {
+      "sheet": "sheets/shock_right.png",
+      "frame_w": 112,
+      "frame_h": 112,
+      "frame_count": 8,
+      "ground_y": 110,
+      "frame_ms": 80,
+      "loop": false,
+      "facing": "right"
+    },
+    "shock_left": {
+      "sheet": "sheets/shock_left.png",
+      "frame_w": 112,
+      "frame_h": 112,
+      "frame_count": 8,
+      "ground_y": 110,
+      "frame_ms": 80,
+      "loop": false,
+      "facing": "left"
+    },
+    "lick_right": {
+      "sheet": "sheets/lick_right.png",
+      "frame_w": 96,
+      "frame_h": 96,
+      "frame_count": 8,
+      "ground_y": 94,
+      "frame_ms": 170,
+      "loop": false,
+      "facing": "right"
+    },
+    "lick_left": {
+      "sheet": "sheets/lick_left.png",
+      "frame_w": 96,
+      "frame_h": 96,
+      "frame_count": 8,
+      "ground_y": 94,
+      "frame_ms": 170,
+      "loop": false,
+      "facing": "left"
+    },
+    "tail_right": {
+      "sheet": "sheets/tail_right.png",
+      "frame_w": 96,
+      "frame_h": 96,
+      "frame_count": 8,
+      "ground_y": 94,
+      "frame_ms": 150,
+      "loop": false,
+      "facing": "right"
+    },
+    "tail_left": {
+      "sheet": "sheets/tail_left.png",
+      "frame_w": 96,
+      "frame_h": 96,
+      "frame_count": 8,
+      "ground_y": 94,
+      "frame_ms": 150,
+      "loop": false,
+      "facing": "left"
+    },
+    "ear_right": {
+      "sheet": "sheets/ear_right.png",
+      "frame_w": 96,
+      "frame_h": 96,
+      "frame_count": 6,
+      "ground_y": 94,
+      "frame_ms": 160,
+      "loop": false,
+      "facing": "right"
+    },
+    "ear_left": {
+      "sheet": "sheets/ear_left.png",
+      "frame_w": 96,
+      "frame_h": 96,
+      "frame_count": 6,
+      "ground_y": 94,
+      "frame_ms": 160,
+      "loop": false,
+      "facing": "left"
+    },
+    "pair_groom_right": {
+      "sheet": "sheets/pair_groom_right.png",
+      "frame_w": 96,
+      "frame_h": 96,
+      "frame_count": 8,
+      "ground_y": 94,
+      "frame_ms": 260,
+      "loop": false,
+      "facing": "right"
+    },
+    "pair_groom_left": {
+      "sheet": "sheets/pair_groom_left.png",
+      "frame_w": 96,
+      "frame_h": 96,
+      "frame_count": 8,
+      "ground_y": 94,
+      "frame_ms": 260,
+      "loop": false,
+      "facing": "left"
+    },
+    "pair_play_right": {
+      "sheet": "sheets/pair_play_right.png",
+      "frame_w": 96,
+      "frame_h": 96,
+      "frame_count": 8,
+      "ground_y": 94,
+      "frame_ms": 210,
+      "loop": false,
+      "facing": "right"
+    },
+    "pair_play_left": {
+      "sheet": "sheets/pair_play_left.png",
+      "frame_w": 96,
+      "frame_h": 96,
+      "frame_count": 8,
+      "ground_y": 94,
+      "frame_ms": 210,
+      "loop": false,
       "facing": "left"
     },
     "turn_right": {
@@ -444,175 +604,15 @@
       "loop": true,
       "facing": "left"
     },
-    "pair_greet_right": {
-      "sheet": "sheets/pair_greet_right.png",
-      "frame_w": 96,
-      "frame_h": 96,
-      "frame_count": 8,
-      "ground_y": 94,
-      "frame_ms": 220,
-      "loop": false,
-      "facing": "right"
-    },
-    "pair_greet_left": {
-      "sheet": "sheets/pair_greet_left.png",
-      "frame_w": 96,
-      "frame_h": 96,
-      "frame_count": 8,
-      "ground_y": 94,
-      "frame_ms": 220,
-      "loop": false,
-      "facing": "left"
-    },
-    "lick_right": {
-      "sheet": "sheets/lick_right.png",
-      "frame_w": 96,
-      "frame_h": 96,
-      "frame_count": 8,
-      "ground_y": 94,
-      "frame_ms": 170,
-      "loop": false,
-      "facing": "right"
-    },
-    "lick_left": {
-      "sheet": "sheets/lick_left.png",
-      "frame_w": 96,
-      "frame_h": 96,
-      "frame_count": 8,
-      "ground_y": 94,
-      "frame_ms": 170,
-      "loop": false,
-      "facing": "left"
-    },
-    "tail_right": {
-      "sheet": "sheets/tail_right.png",
-      "frame_w": 96,
-      "frame_h": 96,
-      "frame_count": 8,
-      "ground_y": 94,
-      "frame_ms": 150,
-      "loop": false,
-      "facing": "right"
-    },
-    "tail_left": {
-      "sheet": "sheets/tail_left.png",
-      "frame_w": 96,
-      "frame_h": 96,
-      "frame_count": 8,
-      "ground_y": 94,
-      "frame_ms": 150,
-      "loop": false,
-      "facing": "left"
-    },
-    "ear_right": {
-      "sheet": "sheets/ear_right.png",
-      "frame_w": 96,
-      "frame_h": 96,
-      "frame_count": 6,
-      "ground_y": 94,
-      "frame_ms": 160,
-      "loop": false,
-      "facing": "right"
-    },
-    "ear_left": {
-      "sheet": "sheets/ear_left.png",
-      "frame_w": 96,
-      "frame_h": 96,
-      "frame_count": 6,
-      "ground_y": 94,
-      "frame_ms": 160,
-      "loop": false,
-      "facing": "left"
-    },
-    "pair_groom_right": {
-      "sheet": "sheets/pair_groom_right.png",
-      "frame_w": 96,
-      "frame_h": 96,
-      "frame_count": 8,
-      "ground_y": 94,
-      "frame_ms": 260,
-      "loop": false,
-      "facing": "right"
-    },
-    "pair_groom_left": {
-      "sheet": "sheets/pair_groom_left.png",
-      "frame_w": 96,
-      "frame_h": 96,
-      "frame_count": 8,
-      "ground_y": 94,
-      "frame_ms": 260,
-      "loop": false,
-      "facing": "left"
-    },
-    "pair_play_right": {
-      "sheet": "sheets/pair_play_right.png",
-      "frame_w": 96,
-      "frame_h": 96,
-      "frame_count": 8,
-      "ground_y": 94,
-      "frame_ms": 210,
-      "loop": false,
-      "facing": "right"
-    },
-    "pair_play_left": {
-      "sheet": "sheets/pair_play_left.png",
-      "frame_w": 96,
-      "frame_h": 96,
-      "frame_count": 8,
-      "ground_y": 94,
-      "frame_ms": 210,
-      "loop": false,
-      "facing": "left"
-    },
-    "shock_right": {
-      "sheet": "sheets/shock_right.png",
-      "frame_w": 112,
-      "frame_h": 112,
-      "frame_count": 8,
-      "ground_y": 110,
-      "frame_ms": 80,
-      "loop": false,
-      "facing": "right"
-    },
-    "shock_left": {
-      "sheet": "sheets/shock_left.png",
-      "frame_w": 112,
-      "frame_h": 112,
-      "frame_count": 8,
-      "ground_y": 110,
-      "frame_ms": 80,
-      "loop": false,
-      "facing": "left"
-    },
-    "reach_right": {
-      "sheet": "sheets/reach_right.png",
-      "frame_w": 96,
-      "frame_h": 128,
-      "frame_count": 8,
-      "ground_y": 126,
-      "frame_ms": 120,
-      "loop": false,
-      "facing": "right"
-    },
     "gaze_right": {
       "sheet": "sheets/gaze_right.png",
-      "frame_w": 96,
+      "frame_w": 112,
       "frame_h": 128,
       "frame_count": 1,
       "ground_y": 126,
       "frame_ms": 550,
       "loop": false,
       "facing": "right"
-    },
-    "reach_left": {
-      "sheet": "sheets/reach_left.png",
-      "frame_w": 96,
-      "frame_h": 128,
-      "frame_count": 8,
-      "ground_y": 126,
-      "frame_ms": 120,
-      "loop": false,
-      "facing": "left"
     },
     "gaze_left": {
       "sheet": "sheets/gaze_left.png",
