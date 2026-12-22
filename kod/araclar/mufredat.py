@@ -183,7 +183,7 @@ def denetle(p, m, yalniz=None):
         for y in ys:
             ters[y].add(x)
     ulasan, donen = erisim("yan_oturma", komsu), erisim("yan_oturma", ters)
-    for q in sorted(kullanilan):
+    for q in sorted(kullanilan - set(m.get("elle_pozlar", []))):  # fareyle girilen poza köprü gerekmez, fizik taşır
         if q not in ulasan:
             ekle("CIZIM", "kopru-yok", q, "bu poza giren köprü klip yok, geçiş sert kesilir")
         if q not in donen:

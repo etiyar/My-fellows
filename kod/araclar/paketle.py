@@ -34,6 +34,9 @@ VARSAYILAN_TUVAL = {
     "eat": [112, 96],
     "drink": [112, 96],
     "scratch": [96, 128],
+    "held": [120, 136],
+    "lift": [112, 120],
+    "drop": [112, 112],
 }
 SINSI_HIZ = 35.0  # motordaki STALK_SPEED ile ayni
 VARSAYILAN_KOSU = {"speed": 110.0, "frame_ms": 85}
@@ -133,6 +136,20 @@ KLIPLER = {
     "sleepin_head_left": ("uyku_head_kopru_sol_sheet", 200, False, "left"),
     "sleep_head_right": ("uyku_head_nefes_sag_sheet", 1200, True, "right"),
     "sleep_head_left": ("uyku_head_nefes_sol_sheet", 1200, True, "left"),
+    # Fareyle tasima: elde asili (0 duz, 1 ayaklar solda, 2 sagda, 3 goz kirpma; kareyi fizik secer), kaldirilma, dusus.
+    "held_right": ("tutulma_sag_sheet", 1000, True, "right"),
+    "held_left": ("tutulma_sol_sheet", 1000, True, "left"),
+    "lift_right": ("kaldirma_sag_sheet", 200, False, "right"),
+    "lift_left": ("kaldirma_sol_sheet", 200, False, "left"),
+    "drop_right": ("dusus_sag_sheet", 200, False, "right"),
+    "drop_left": ("dusus_sol_sheet", 200, False, "left"),
+    # Kanatli inis (yalniz ejderha): yana suzulme, yere yakin frenleme, ayak uzatma.
+    "glide_right": ("suzulme_sag_sheet", 200, False, "right"),
+    "glide_left": ("suzulme_sol_sheet", 200, False, "left"),
+    "brake_right": ("frenleme_sag_sheet", 200, False, "right"),
+    "brake_left": ("frenleme_sol_sheet", 200, False, "left"),
+    "touch_right": ("degme_sag_sheet", 200, False, "right"),
+    "touch_left": ("degme_sol_sheet", 200, False, "left"),
     # Objeler: mama ve su kabi, tirmalama diregi.
     "eat_right": ("mama_yeme_sag_sheet", 220, True, "right"),
     "eat_left": ("mama_yeme_sol_sheet", 220, True, "left"),
@@ -152,7 +169,7 @@ SURELER = {
 }
 
 # Yalniz ejderha turunde beklenen kliplar; kedilerde eksik sayilmaz.
-EJDERHA_ONEKLERI = ("flap_", "breath_", "takeoff_", "fly_", "land_")
+EJDERHA_ONEKLERI = ("flap_", "breath_", "takeoff_", "fly_", "land_", "glide_", "brake_", "touch_")
 
 
 def tuval(meta, klip, yukseklik):
@@ -282,7 +299,7 @@ def paketle(kedi, rapor, klip_silinsin=False):
             if klip.startswith(EJDERHA_ONEKLERI):
                 if meta.get("tur") == "ejderha":
                     rapor.append(f"{kedi}/{klip}: henuz uretilmedi ({ek})")
-            elif klip.startswith(("run_", "swat_", "reach_", "stalk_", "pounce_", "ballhit_", "pair_", "lick_", "tail_", "ear_", "shock_", "eat_", "drink_", "scratch_")):
+            elif klip.startswith(("run_", "swat_", "reach_", "stalk_", "pounce_", "ballhit_", "pair_", "lick_", "tail_", "ear_", "shock_", "eat_", "drink_", "scratch_", "held_", "lift_", "drop_")):
                 rapor.append(f"{kedi}/{klip}: henuz uretilmedi ({ek})")
             elif not klip.startswith(("sleepin_", "sleep_")) or "_flop_" not in klip and "_head_" not in klip:
                 rapor.append(f"{kedi}/{klip}: EKSIK ({ek})")

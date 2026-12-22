@@ -18,6 +18,7 @@ fn clip(name: &str, w: u32, h: u32, count: u32, ms: u32, looped: bool, facing: F
         looped,
         facing,
         ground_speed: None,
+        grip: None,
         frame_durations: Vec::new(),
         rgba: vec![255; (w * count * h * 4) as usize],
     }

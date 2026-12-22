@@ -48,6 +48,7 @@ Diğer klipler için [İngilizce README](README.md) sayfasındaki tablolara bak.
 - İstediğin sayıda hayvan. Her birinin kendi görünümü, mizacı ve ayar sayfası var. Yeni bir hayvan klasörü ekle, görünsün. Panelden tek tek kapatıp açabilirsin.
 - Boşta davranışlar: yürüme, oturma, göz kırpma, gerinme, esneme, yuvarlanma, farklı pozlarda uyuma.
 - Fareyle oyun, hepsi isteğe bağlı: okşama, imlece pati atma, sinsi yaklaşıp atlama.
+- Sol tuşla tutup kaldırma, sallama, fırlatma ve yere bırakma. Ağırlık, salınım ve düşüş gerçek fiziğe uyar.
 - İmleçle tutup bırakabildiğin oyun topu. En yakın kedi koşup topa vurur.
 - Ayar paneli ve tepsi menüsü. Her davranış kapatılabilir ya da azaltılabilir, bıktırmaz.
 - Geliştiriciler için süreleri kısaltan ve günlük yazan test modu.

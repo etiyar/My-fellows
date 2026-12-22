@@ -156,7 +156,8 @@
     "olculer": {
       "oturan": ["turn_right", 3, [46, 1, 76, 33]],
       "ayakta": ["walk_right", 0, [54, 24, 89, 54]],
-      "pusu": ["stalk_right", 0, [100, 45, 132, 75]]
+      "pusu": ["stalk_right", 0, [100, 45, 132, 75]],
+      "on": ["sit_breath", 0, [31, 1, 63, 31]]
     }
   }
 }

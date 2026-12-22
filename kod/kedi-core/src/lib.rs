@@ -3,6 +3,7 @@ pub mod anim;
 pub mod balon;
 pub mod ball;
 pub mod sprite_efekt;
+pub mod tasima;
 pub mod behavior;
 pub mod efekt;
 pub mod etkilesim;
