@@ -143,6 +143,13 @@ KLIPLER = {
     "lift_left": ("kaldirma_sol_sheet", 200, False, "left"),
     "drop_right": ("dusus_sag_sheet", 200, False, "right"),
     "drop_left": ("dusus_sol_sheet", 200, False, "left"),
+    # Kanatli inis (yalniz ejderha): yana suzulme, yere yakin frenleme, ayak uzatma.
+    "glide_right": ("suzulme_sag_sheet", 200, False, "right"),
+    "glide_left": ("suzulme_sol_sheet", 200, False, "left"),
+    "brake_right": ("frenleme_sag_sheet", 200, False, "right"),
+    "brake_left": ("frenleme_sol_sheet", 200, False, "left"),
+    "touch_right": ("degme_sag_sheet", 200, False, "right"),
+    "touch_left": ("degme_sol_sheet", 200, False, "left"),
     # Objeler: mama ve su kabi, tirmalama diregi.
     "eat_right": ("mama_yeme_sag_sheet", 220, True, "right"),
     "eat_left": ("mama_yeme_sol_sheet", 220, True, "left"),
@@ -162,7 +169,7 @@ SURELER = {
 }
 
 # Yalniz ejderha turunde beklenen kliplar; kedilerde eksik sayilmaz.
-EJDERHA_ONEKLERI = ("flap_", "breath_", "takeoff_", "fly_", "land_")
+EJDERHA_ONEKLERI = ("flap_", "breath_", "takeoff_", "fly_", "land_", "glide_", "brake_", "touch_")
 
 
 def tuval(meta, klip, yukseklik):
