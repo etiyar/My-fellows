@@ -307,9 +307,11 @@ def paketle(kedi, rapor, klip_silinsin=False):
             img, fw = duzelt(img, fw, kural)
             n = img.width // fw
             notu += " (duzeltme)"
-        zemin, buyume, kesik = fh - 2, 1.0, {}
+        zemin, buyume, kesik, yuruyus = fh - 2, 1.0, {}, None
         if kural and "boy" in kural:
             kesik = kesikler(img, fw)
+            if klip.startswith("walk"):  # hız boylamadan ÖNCE ölçülür: yeniden örneklenen ayak ölçüyü yanıltıyor
+                yuruyus = zemin_hizi(img, fw, zemin, ms, facing)
             img, fw, fh, zemin, buyume = boylandir(img, fw, zemin, kural["boy"])
         ad = f"{klip}.png"
         img.save(hedef / "sheets" / ad)
@@ -332,7 +334,7 @@ def paketle(kedi, rapor, klip_silinsin=False):
         if klip.startswith("stalk_") and buyume != 1.0:
             clips[klip]["ground_speed_px_s"] = round(SINSI_HIZ * buyume, 1)
         if klip.startswith("walk"):
-            hiz = zemin_hizi(img, fw, zemin, ms, facing)
+            hiz = round(yuruyus * buyume, 1) if yuruyus else zemin_hizi(img, fw, zemin, ms, facing)
             if hiz:
                 clips[klip]["ground_speed_px_s"] = hiz
         print(f"{kedi} {klip}: {fw}x{fh} x{n}{notu}")

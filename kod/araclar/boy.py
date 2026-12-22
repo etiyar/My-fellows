@@ -13,8 +13,11 @@ Düzeltme <karakter>.pet.json > "duzeltme" > klip > "boy": 1.1 ya da kare başı
   python boy.py olc ejderya --kok <karakter klasörünün üstü> --kart <pet.json>
 """
 import argparse
+import hashlib
 import json
+import os
 import sys
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -22,7 +25,7 @@ import numpy as np
 import mufredat
 
 TOLERANS = 0.05   # kural: baş en çok yüzde 5 oynar
-OLCUM_PAYI = 0.03  # ölçünün kendi hatası (bilinen oranla boylanmış karelerde sınandı)
+OLCUM_PAYI = 0.02  # ölçünün kendi hatası için pay: yüzde 7'yi geçen sapma bulgudur
 ZEMIN_RENK = (255, 0, 255)
 
 
@@ -127,7 +130,11 @@ class Olcu:
             p = 3
             k = np.pad(k, ((p, p), (p, p), (0, 0)))[y0:y1 + 2 * p, x0:x1 + 2 * p]
             self.sablon[ad] = _duz(k), k[..., 3] > 30
-        self.kimlik = tuple(t.tobytes() for t, _ in self.sablon.values())
+        # Kimlik; ölçü kareleri ile bu dosyanın kendisidir: kart ya da yöntem değişirse kasadaki sonuç kullanılmaz.
+        h = hashlib.sha256(Path(__file__).read_bytes())
+        for t, _ in self.sablon.values():
+            h.update(repr(t.shape).encode() + t.tobytes())
+        self.kimlik = h.hexdigest()[:16]
 
     def _ara(self, resim, ad, oranlar):
         import cv2
@@ -168,10 +175,21 @@ class Olcu:
 
     def klip(self, p, ad):
         """Klibin güvenilir karelerinin boyları: {kare no: boy}. Aynı görüntü ikinci kez ölçülmez."""
-        anahtar = (self.kimlik, ad.endswith("_left"), p.ozet(ad))
-        if anahtar not in _BELLEK:
-            _BELLEK[anahtar] = self._klip(p, ad)
-        return _BELLEK[anahtar]
+        yon = "sol" if ad.endswith("_left") else "sag"
+        dosya = _KASA / f"{self.kimlik}-{yon}-{p.ozet(ad)}.json"
+        try:
+            return {int(i): s for i, s in json.loads(dosya.read_text(encoding="utf-8")).items()}
+        except (OSError, ValueError):
+            pass
+        o = self._klip(p, ad)
+        try:
+            _KASA.mkdir(parents=True, exist_ok=True)
+            gecici = dosya.with_suffix(f".{os.getpid()}")  # paralel testler yarım dosya okumasın
+            gecici.write_text(json.dumps(o), encoding="utf-8")
+            gecici.replace(dosya)
+        except OSError:
+            pass  # kasa yalnız hızlandırır, yazılamazsa ölçüm yine doğrudur
+        return o
 
     def _klip(self, p, ad):
         o = {}
@@ -183,7 +201,8 @@ class Olcu:
         return o
 
 
-_BELLEK = {}
+# Ölçüm kasası: aynı görüntü, aynı kart ve aynı yöntem ikinci kez ölçülmez.
+_KASA = Path(os.environ.get("BOY_KASA") or Path(tempfile.gettempdir()) / "kedi-boy-kasa")
 GUVEN = 58  # bu hatanın üstünde baş "aynı baş" sayılmaz
 
 
@@ -205,7 +224,7 @@ def denetle(p, kart=None):
             continue
         orta[ad] = float(np.median(list(d.values())))
         kotu = {i: s for i, s in d.items() if abs(s - 1) > TOLERANS + OLCUM_PAYI}
-        if len(kotu) > len(d) / 2 or len(kotu) >= 3:
+        if len(kotu) >= len(d) / 2 or len(kotu) >= 3:
             sapan.append((ad, float(np.median(list(kotu.values()))), sorted(kotu)))
     return sapan, yok, orta
 

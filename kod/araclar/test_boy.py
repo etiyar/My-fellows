@@ -26,7 +26,7 @@ def test_olcu_bilinen_orani_bulur(k):
         for s in (0.75, 0.9, 1.0, 1.15, 1.3):
             (b,), *_ = boy.klip_boyla([p.ham(klip, i)], [s], v["ground_y"])
             olc, hata = o.kare(b)
-            assert abs(olc - s) <= boy.OLCUM_PAYI + 0.005 and hata <= boy.GUVEN, (klip, s, olc, hata)
+            assert abs(olc - s) <= 0.035 and hata <= boy.GUVEN, (klip, s, olc, hata)
 
 
 @pytest.mark.parametrize("k", KEDI)
@@ -50,6 +50,38 @@ def test_yanlis_boylu_klip_yakalanir():
     kart = boy.kart_oku("hanim")
     kart["olculer"] = {"oturan": kart["olculer"]["oturan"]}
     assert [x[0] for x in boy.denetle(p, kart)[0]] == ["walk_right"]
+
+
+def test_olculemeyen_klip_degisince_kapi_kirilir(tmp_path):
+    """Sayı alınamayan klip sessizce geçmez: gözle onaylanan görüntüye kilitlidir."""
+    b = mufredat.boy_denetle(paket("hanim"), boy.kart_oku("hanim"))
+    x = next(q for q in b if q["klip"] == "eat_right" and q["kod"] == "boy-gozle")
+    borc = json.loads((mufredat.KOK / "rehber/mufredat_borc.json").read_text(encoding="utf-8"))
+    assert mufredat.anahtar(x) in borc
+    p = paket("hanim")
+    p.ham("eat_right", 0)
+    p._s["eat_right"] = p._s["eat_right"].copy()
+    p._s["eat_right"][:, :, :3] //= 2
+    y = next(q for q in mufredat.boy_denetle(p, boy.kart_oku("hanim")) if q["klip"] == "eat_right")
+    assert mufredat.anahtar(y) not in borc
+
+
+@pytest.mark.parametrize("k", KEDI)
+def test_hiz_boyla_ayni_oranda_buyur(k):
+    """Adım büyüyünce hız da büyümeli, yoksa ayak kayar."""
+    import paketle
+    from PIL import Image
+    p, kural = paket(k), paketle.meta_oku(k)["duzeltme"]
+    for yon in ("right", "left"):
+        v = p.klipler[f"walk_{yon}"]
+        r = kural.get(f"walk_{yon}") or kural["walk"]
+        img = Image.open(paketle.dosya_bul(k, f"yurume_{'sag' if yon == 'right' else 'sol'}_sheet")).convert("RGBA")
+        fw = paketle.tuval(paketle.meta_oku(k), f"walk_{yon}", img.height)[0]
+        if img.height == 80:
+            img, fw = paketle.pad_96(img, fw), 96
+        img, fw = paketle.duzelt(img, fw, r)
+        ham = paketle.zemin_hizi(img, fw, img.height - 2, v["frame_ms"], yon)
+        assert abs(v["ground_speed_px_s"] / ham - r["boy"]) < 0.01
 
 
 @pytest.mark.parametrize("s", (0.78, 1.1, 1.33))

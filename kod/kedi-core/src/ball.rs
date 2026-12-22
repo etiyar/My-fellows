@@ -130,6 +130,7 @@ impl Ball {
             self.vx = 0.0;
             self.vh = 0.0;
         }
+        self.squash_ms = 0.0;
         self.x = x;
         self.h = h.max(0.0);
     }

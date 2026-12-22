@@ -34,7 +34,7 @@
       "frame_ms": 110,
       "loop": true,
       "facing": "right",
-      "ground_speed_px_s": 45.5
+      "ground_speed_px_s": 52.0
     },
     "walk_left": {
       "sheet": "sheets/walk_left.png",
@@ -45,7 +45,7 @@
       "frame_ms": 110,
       "loop": true,
       "facing": "left",
-      "ground_speed_px_s": 45.5
+      "ground_speed_px_s": 52.0
     },
     "run_right": {
       "sheet": "sheets/run_right.png",

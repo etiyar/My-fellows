@@ -206,3 +206,13 @@ fn every_look_has_the_same_size_and_a_full_body() {
         }
     }
 }
+
+#[test]
+fn a_squashed_yarn_is_round_again_when_picked_up() {
+    let mut b = drop_from(200.0);
+    while b.squash() == 1.0 {
+        b.update(8, 0.0, 800.0);
+    }
+    b.hold(300.0, 50.0, 16);
+    assert_eq!(b.squash(), 1.0);
+}

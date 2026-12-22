@@ -197,8 +197,10 @@ def boy_denetle(p, kart):
         return [dict(karakter=p.ad, tur="BAK", kod="boy-karti-yok", klip="-", ozet="-",
                      mesaj="boy kartı yok: karakterin standart boyu tanımsız, boy denetlenemiyor (rehber/10-boy.md)")]
     import boy
-    sapan, _, _ = boy.denetle(p, kart)
-    return [dict(karakter=p.ad, tur="KOD", kod="boy", klip=ad, ozet=p.ozet(ad),
+    sapan, yok, _ = boy.denetle(p, kart)
+    # Ölçülemeyen klip gözle onaylanır ve görüntüsüne kilitlenir: değişirse borç anahtarı tutmaz, yeniden bakılır.
+    return [dict(karakter=p.ad, tur="BAK", kod="boy-gozle", klip=ad, ozet=p.ozet(ad),
+                 mesaj="baş ölçülemiyor (dönük, eğik ya da gözü kapalı): boyuna gözle bak") for ad in yok] + [dict(karakter=p.ad, tur="KOD", kod="boy", klip=ad, ozet=p.ozet(ad),
                  mesaj=f"baş standart boyun {s:.2f} katı (kare {', '.join(map(str, kareler))}); duzeltme > boy ile düzelir")
             for ad, s, kareler in sapan]
 
