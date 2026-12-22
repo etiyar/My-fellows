@@ -1,3 +1,6 @@
+**New in this version:** hold a pet with the left mouse button and pick it up, swing it, throw it or set it down.
+**Bu sürümde yeni:** sol tuşa basılı tutup karakteri kaldırabilir, sallayabilir, fırlatabilir ya da yere bırakabilirsin.
+
 ## Download and run (Windows 10/11, 64-bit)
 
 1. Download `KediMasaustu-...-windows-x64.zip` below.
