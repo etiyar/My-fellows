@@ -11,8 +11,10 @@ Short map of the repository. Start with `README.md`, then `SKILL.md` if the task
 - `rehber`: the guide and templates. `docs`: design notes and decisions (`docs/kararlar.md`).
 
 Rules that matter:
+- `rehber/mufredat.json` is the single list of clips: order, start pose, end pose, frames, timing. Add a clip there first. Check with `kod/araclar/mufredat.py denetle hanim refik --borc rehber/mufredat_borc.json`. Never add to the debt file just to make CI green; that needs an explicit decision by the owner.
+- Never patch `kediler/` by hand. Corrections go into `duzeltme` in `<pet>.pet.json`; a test rebuilds the packs and compares every pixel.
 - Pets are data. Never hard code a pet name in engine or shell code.
 - The engine plays only the clips a pet has. Keep it that way.
 - Never commit anything from `ozel/` (real photos and videos of the animals).
-- `paketle.py` rebuilds `kediler/` from scratch. Run tools and tests on a copy if the folder sits on a flaky network drive.
+- `paketle.py` rebuilds packs from `uretim/onayli` and refuses to drop an existing clip. Run tools and tests on a copy if the folder sits on a flaky network drive.
 - Art is CC BY-NC 4.0, code is MIT.

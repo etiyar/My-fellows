@@ -174,5 +174,18 @@
     "shock_right": {
       "kaydir": 1
     }
+  },
+  "bilinen_kusur": {
+    "pounce_right": "kör göz açık: kare 1-4",
+    "ballhit_right": "kör göz açık (ince): kare 2-6",
+    "shock_right": "kör göz açık: kare 2-8",
+    "swat_right": "kör göz açık: kare 7",
+    "pair_play_right": "kör göz açık: kare 1, 5, 7, 8",
+    "pair_play_left": "kör göz açık: kare 1, 8",
+    "pair_groom_left": "kör göz açık: kare 1; öteki kediden parça: kare 4-5",
+    "lick_right": "kör göz açık: kare 5",
+    "roll_right": "kör göz açık: kare 8",
+    "sleepin_right": "kör göz yarı açık: kare 2",
+    "sleepin_head_right": "kör göz açık: kare 2, 3"
   }
 }

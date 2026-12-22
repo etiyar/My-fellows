@@ -33,7 +33,9 @@ class Paket:
         meta = json.loads((self.klasor / "kedi.json").read_text(encoding="utf-8")) if (self.klasor / "kedi.json").exists() else {}
         self.tur = meta.get("tur") or ("ejderha" if any(c.startswith("fly") for c in self.klipler) else "kedi")
         bilgi = KOK / "uretim/onayli" / f"{self.ad}.pet.json"
-        self.asimetrik = bilgi.exists() and json.loads(bilgi.read_text(encoding="utf-8")).get("asymmetric", False)
+        bilgi = json.loads(bilgi.read_text(encoding="utf-8")) if bilgi.exists() else {}
+        self.asimetrik = bilgi.get("asymmetric", False)
+        self.kusur = bilgi.get("bilinen_kusur", {})  # gözle bulunan, ölçüyle yakalanamayan kusurlar
         self._s, self._k = {}, {}
 
     def ham(self, klip, i):
@@ -139,6 +141,8 @@ def denetle(p, m):
             ekle("EKSIK", "yon-yok", a, "öteki yönü var, bu yönü yok")
         for a in var:
             klip_denetle(p, t, o, k, a, ekle)
+    for a, mesaj in p.kusur.items():
+        ekle("CIZIM", "gozle", a, mesaj)
     for a in sorted(set(p.klipler) - bilinen):
         ekle("BAK", "mufredatta-yok", a, "klip pakette var, müfredatta yok")
     # Ulaşılabilirlik: her poza köprüyle gidilip dönülebilmeli (köprüler ters de oynar).
