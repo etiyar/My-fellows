@@ -3,34 +3,9 @@
   "profile": "sakin_nazli",
   "asymmetric": true,
   "icon": {
-    "body": [
-      252,
-      248,
-      240
-    ],
-    "mark": [
-      112,
-      86,
-      72
-    ],
-    "marks": [
-      [
-        2,
-        2
-      ],
-      [
-        3,
-        2
-      ],
-      [
-        2,
-        3
-      ],
-      [
-        3,
-        3
-      ]
-    ]
+    "body": [252, 248, 240],
+    "mark": [112, 86, 72],
+    "marks": [[2, 2], [3, 2], [2, 3], [3, 3]]
   },
   "run": {
     "speed": 95.0,
@@ -38,117 +13,36 @@
   },
   "pad_walk_80_to_96": true,
   "canvas": {
-    "sit": [
-      80,
-      80
-    ],
-    "yawn": [
-      80,
-      80
-    ],
-    "turn": [
-      80,
-      80
-    ],
-    "stand": [
-      96,
-      96
-    ],
-    "stretch": [
-      96,
-      96
-    ],
-    "walk": [
-      [
-        80,
-        80
-      ],
-      [
-        96,
-        96
-      ]
-    ],
-    "roll": [
-      104,
-      80
-    ],
-    "lie": [
-      104,
-      80
-    ],
-    "sleepin": [
-      104,
-      80
-    ],
-    "sleep": [
-      104,
-      80
-    ],
-    "run": [
-      112,
-      96
-    ],
-    "ballhit": [
-      112,
-      96
-    ],
-    "sleepin_head": [
-      112,
-      96
-    ],
-    "sleep_head": [
-      112,
-      96
-    ],
-    "sleepin_flop": [
-      112,
-      80
-    ],
-    "sleep_flop": [
-      112,
-      80
-    ]
+    "sit": [80, 80],
+    "yawn": [80, 80],
+    "turn": [80, 80],
+    "stand": [96, 96],
+    "stretch": [96, 96],
+    "walk": [[80, 80], [96, 96]],
+    "roll": [104, 80],
+    "lie": [104, 80],
+    "sleepin": [104, 80],
+    "sleep": [104, 80],
+    "run": [112, 96],
+    "ballhit": [112, 96],
+    "sleepin_head": [112, 96],
+    "sleep_head": [112, 96],
+    "sleepin_flop": [112, 80],
+    "sleep_flop": [112, 80]
   },
   "duzeltme": {
     "yawn": {
-      "sira": [
-        1,
-        2,
-        3,
-        4,
-        4,
-        3,
-        2,
-        1
-      ]
+      "sira": [1, 2, 3, 4, 4, 3, 2, 1]
     },
     "stretch_right": {
-      "sira": [
-        1,
-        2,
-        3,
-        4,
-        5,
-        6,
-        7,
-        8,
-        1
-      ],
-      "kaydir": -7
+      "sira": [1, 2, 3, 4, 5, 6, 7, 8, 1],
+      "kaydir": -7,
+      "boy": 1.13
     },
     "stretch_left": {
-      "sira": [
-        1,
-        2,
-        3,
-        4,
-        5,
-        6,
-        7,
-        8,
-        1
-      ],
-      "kaydir": 7
+      "sira": [1, 2, 3, 4, 5, 6, 7, 8, 1],
+      "kaydir": 7,
+      "boy": 1.13
     },
     "reach_right": {
       "kaydir": 12
@@ -173,6 +67,75 @@
     },
     "shock_right": {
       "kaydir": 1
+    },
+    "stand": {
+      "boy": [1, 1, 1.1, 1.1]
+    },
+    "walk": {
+      "boy": 1.1
+    },
+    "run": {
+      "boy": 1.1
+    },
+    "pounce": {
+      "boy": 1.12
+    },
+    "lie": {
+      "boy": [1, 1.04, 1.08, 1.08]
+    },
+    "sleepin": {
+      "boy": 1.08
+    },
+    "sleep": {
+      "boy": 1.08
+    },
+    "sleepin_flop": {
+      "boy": 1.08
+    },
+    "sleep_flop": {
+      "boy": 1.08
+    },
+    "sleepin_head": {
+      "boy": 1.08
+    },
+    "sleep_head": {
+      "boy": 1.08
+    },
+    "roll": {
+      "boy": 1.08
+    },
+    "pair_greet_right": {
+      "boy": [1, 1, 1.08, 1.08, 1.08, 1.06, 1.06, 1]
+    },
+    "pair_greet_left": {
+      "boy": [1, 1, 1.08, 1.08, 1.08, 1.08, 1.05, 1]
+    },
+    "pair_play_right": {
+      "boy": [1.08, 1.1, 1.1, 1.1, 1.1, 1.08, 1.04, 1]
+    },
+    "stalk_right": {
+      "kaydir": [0, 3, -2, 2, 1, -4, -2, 2],
+      "boy": 1.33
+    },
+    "stalk_left": {
+      "kaydir": [0, -3, 2, -2, -1, 4, 2, -2],
+      "boy": 1.33
+    },
+    "eat_right": {
+      "kaydir": -4,
+      "boy": 1.1
+    },
+    "eat_left": {
+      "kaydir": 4,
+      "boy": 1.1
+    },
+    "drink_right": {
+      "kaydir": -4,
+      "boy": 1.1
+    },
+    "drink_left": {
+      "kaydir": 4,
+      "boy": 1.1
     }
   },
   "bilinen_kusur": {
@@ -187,5 +150,13 @@
     "roll_right": "kör göz açık: kare 8",
     "sleepin_right": "kör göz yarı açık: kare 2",
     "sleepin_head_right": "kör göz açık: kare 2, 3"
+  },
+  "boy": {
+    "aciklama": "Standart boy: oturan bas 1.00. kod/araclar/boy.py olcer.",
+    "olculer": {
+      "oturan": ["turn_right", 3, [46, 1, 76, 33]],
+      "ayakta": ["walk_right", 0, [54, 24, 89, 54]],
+      "pusu": ["stalk_right", 0, [100, 45, 132, 75]]
+    }
   }
 }

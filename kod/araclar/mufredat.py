@@ -35,6 +35,7 @@ class Paket:
         bilgi = KOK / "uretim/onayli" / f"{self.ad}.pet.json"
         bilgi = json.loads(bilgi.read_text(encoding="utf-8")) if bilgi.exists() else {}
         self.asimetrik = bilgi.get("asymmetric", False)
+        self.boy_karti = bilgi.get("boy")
         self.kusur = bilgi.get("bilinen_kusur", {})  # gözle bulunan, ölçüyle yakalanamayan kusurlar
         self._s, self._k = {}, {}
 
@@ -190,6 +191,18 @@ def denetle(p, m):
     return b
 
 
+def boy_denetle(p, kart):
+    """Baş her klipte standart boyda mı (kod/araclar/boy.py). Ölçülemeyen klip burada sayı almaz."""
+    if not kart:
+        return [dict(karakter=p.ad, tur="BAK", kod="boy-karti-yok", klip="-", ozet="-",
+                     mesaj="boy kartı yok: karakterin standart boyu tanımsız, boy denetlenemiyor (rehber/10-boy.md)")]
+    import boy
+    sapan, _, _ = boy.denetle(p, kart)
+    return [dict(karakter=p.ad, tur="KOD", kod="boy", klip=ad, ozet=p.ozet(ad),
+                 mesaj=f"baş standart boyun {s:.2f} katı (kare {', '.join(map(str, kareler))}); duzeltme > boy ile düzelir")
+            for ad, s, kareler in sapan]
+
+
 def klip_denetle(p, t, o, k, a, ekle):
     v = p.klipler[a]
     n, yon = v["frame_count"], "left" if a.endswith("_left") else "right"
@@ -230,6 +243,7 @@ def klip_denetle(p, t, o, k, a, ekle):
                 ekle("KOD", f"sicrama-{i + 1}", a, f"kare {i + 1} > {(i + 1) % n + 1}: gövde {-dx:+d} px sıçrıyor (eşleşme {yer:.2f} > {iyi:.2f})")
     for ad, sut in (("sol", np.s_[:, 0]), ("sag", np.s_[:, -1]), ("ust", np.s_[0])):
         kareler = [i + 1 for i in range(n) if int((p.ham(a, i)[..., 3][sut] > 30).sum()) >= o["kenar_px"]]
+        kareler = sorted(set(kareler) | set(v.get("kesik", {}).get(ad, [])))  # boylanmadan önce kesik olanlar
         if kareler:
             ekle("CIZIM", f"kesik-{ad}", a, f"çizim kare kenarında kesik: kare {', '.join(map(str, kareler))}")
     es = a[:-5] + "_right"
@@ -282,6 +296,37 @@ def gecis(paketler, yol, m):
     return sorted(r, key=lambda x: -x[1] * (1 - x[2])), sum(x[1] for x in r)
 
 
+def boy_gecisleri(paketler, yol, kartlar=None):
+    """Sanal oyunda GERÇEKTEN oynanan geçişlerde başın boyu sıçrıyor mu? (ölçülen, sıçrayan, ölçülemeyen, liste)"""
+    import boy
+    olcu, bellek, say, liste = {}, {}, [0, 0, 0], collections.Counter()
+
+    def b(p, x):
+        if (p.ad, x) not in bellek:
+            klip, i = x.split("#")
+            k = p.ham(klip, int(i))
+            s, e = olcu[p.ad].kare(k[:, ::-1] if klip.endswith("_left") else k)
+            bellek[(p.ad, x)] = s if e <= boy.GUVEN else None
+        return bellek[(p.ad, x)]
+    for l in Path(yol).read_text(encoding="utf-8").splitlines():
+        ad, x, y, n = [q for q in l.split("\t") if q != "GEC"]
+        p = paketler.get(ad)
+        kart = (kartlar or {}).get(ad) or (p and p.boy_karti)
+        if not p or not kart:
+            continue
+        if ad not in olcu:
+            olcu[ad] = kart if isinstance(kart, boy.Olcu) else boy.Olcu(p, kart)
+        sx, sy, n = b(p, x), b(p, y), int(n)
+        if sx is None or sy is None:
+            say[2] += n
+        else:
+            say[0] += n
+            if abs(sy / sx - 1) > boy.TOLERANS + boy.OLCUM_PAYI:
+                say[1] += n
+                liste[(ad, x, y, round(sy / sx, 2))] += n
+    return (*say, liste.most_common(20))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("komut", choices=["denetle", "sayfa", "gecis"])
@@ -300,12 +345,16 @@ def main(argv=None):
         print(f"{n} geçiş, {kotu} tanesi (%{100 * kotu / max(1, n):.1f}) eşiğin altında")
         for (k, x, y), c, yer, iyi, d in r[:40]:
             print(f"{c:7} {k:8} {x} > {y}: {yer:.2f}, kaydırınca {iyi:.2f} ({d:+d} px)")
-        return 0
+        olculen, sicrayan, olculemeyen, liste = boy_gecisleri(pk, a.hedef[0])
+        print(f"BOY: {olculen} geçiş ölçüldü, {sicrayan} tanesinde (%{100 * sicrayan / max(1, olculen):.1f}) baş yüzde 8'den çok boy değiştiriyor; {olculemeyen} geçiş ölçülemedi")
+        for (ad, x, y, s), c in liste:
+            print(f"  {c:7} {ad:8} {x} > {y}: {s:.2f} kat")
+        return 1 if sicrayan > 0.01 * max(1, olculen) else 0
     if a.komut == "sayfa":
         for h in a.hedef:
             sayfa(Paket(kok / h), m, Path(a.cikti) / f"{h}_ana_sayfa")
         return 0
-    hepsi = [x for h in a.hedef for x in denetle(Paket(kok / h), m)]
+    hepsi = [x for h in a.hedef for q in [Paket(kok / h)] for x in denetle(q, m) + boy_denetle(q, q.boy_karti)]
     if a.json:
         Path(a.json).write_text(json.dumps(hepsi, ensure_ascii=False, indent=1), encoding="utf-8")
     if a.borc and a.borc_yaz:

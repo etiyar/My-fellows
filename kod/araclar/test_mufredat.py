@@ -202,7 +202,7 @@ def test_tek_yonlu_klip_yakalanir(kopya):
 def test_kor_goz_aynasi_ve_gozle_bulunan_kusur_yakalanir(tmp_path):
     shutil.copytree(KEDILER / "hanim", tmp_path / "hanim")
     sag = np.array(Image.open(tmp_path / "hanim/paketler/temel/sheets/stalk_right.png").convert("RGBA"))
-    boz(tmp_path / "hanim", "stalk_left", lambda k: [sag[:, i * 112:(i + 1) * 112][:, ::-1] for i in range(8)])
+    boz(tmp_path / "hanim", "stalk_left", lambda k: [sag[:, i * (sag.shape[1] // 8):(i + 1) * (sag.shape[1] // 8)][:, ::-1] for i in range(8)])
     assert "ayna" in kodlar(tmp_path / "hanim", "stalk_left")
     assert "gozle" in kodlar(tmp_path / "hanim", "pounce_right")
 

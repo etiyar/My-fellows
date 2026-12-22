@@ -21,7 +21,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Python bagimliliklari
-        run: pip install pillow numpy scipy pytest
+        run: pip install pillow numpy scipy pytest opencv-python-headless
       - name: Python testleri
         run: python -m pytest -q kod/araclar
       - name: Testler depodaki paketleri degistirmedi

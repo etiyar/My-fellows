@@ -7,6 +7,8 @@ from pathlib import Path
 
 from PIL import Image
 
+import boy
+
 KOK = Path(__file__).resolve().parents[2]
 ONAYLI = KOK / "uretim" / "onayli"
 KEDILER = KOK / "kediler"
@@ -33,6 +35,7 @@ VARSAYILAN_TUVAL = {
     "drink": [112, 96],
     "scratch": [96, 128],
 }
+SINSI_HIZ = 35.0  # motordaki STALK_SPEED ile ayni
 VARSAYILAN_KOSU = {"speed": 110.0, "frame_ms": 85}
 
 
@@ -207,11 +210,12 @@ def duzelt(img, fw, kural):
       "sira": [1, 2, 3, 3, 2, 1]  kare sirasi (1'den baslar; kare atlanabilir ya da tekrar edebilir)
       "kaydir": -10  ya da kare basina [0, 0, -15]  yatay kaydirma (sira uygulandiktan sonra)
       "sure": [100, 180, 180, 90]  kare basina ms (sira uygulandiktan sonraki karelere)
+      "boy": 1.1 ya da kare basina [1, 1, 1.1, 1.1]  boylama (sira ve kaydirmadan sonra; boylandir() uygular)
     Kaydirma cizimi kesecekse kare iki yandan esit genisletilir. (goruntu, yeni kare genisligi) doner."""
-    bilinmeyen = set(kural) - {"sira", "kaydir", "sure"}
+    bilinmeyen = set(kural) - {"sira", "kaydir", "sure", "boy"}
     kare_sayisi = img.width // fw
     if bilinmeyen or not all(1 <= i <= kare_sayisi for i in kural.get("sira", [])):
-        raise SystemExit(f"duzeltme: gecersiz kural {kural} ({kare_sayisi} kare; bilinen alanlar: sira, kaydir, sure)")
+        raise SystemExit(f"duzeltme: gecersiz kural {kural} ({kare_sayisi} kare; bilinen alanlar: sira, kaydir, sure, boy)")
     a = np.array(img)
     kareler = [a[:, i * fw:(i + 1) * fw] for i in range(img.width // fw)]
     if "sira" in kural:
@@ -234,6 +238,27 @@ def duzelt(img, fw, kural):
         genis[:, x:x + fw] = k
         out[:, i * yeni:(i + 1) * yeni] = genis[:, abs(d):abs(d) + yeni]
     return Image.fromarray(out), yeni
+
+
+def kesikler(img, fw, esik=4):
+    """Cizimi kare kenarinda kesilmis kareler. Boylama kareyi buyutunce kesik yer kenardan uzaklasir ve
+    denetci goremez; bu yuzden boylamadan ONCE bulunup runtime.json'a yazilir (motor bu alani okumaz)."""
+    a = np.array(img)[..., 3] > 30
+    k = [a[:, i * fw:(i + 1) * fw] for i in range(img.width // fw)]
+    o = {ad: [i + 1 for i, x in enumerate(k) if x[sut].sum() >= esik]
+         for ad, sut in (("sol", np.s_[:, 0]), ("sag", np.s_[:, -1]), ("ust", np.s_[0]))}
+    return {ad: v for ad, v in o.items() if v}
+
+
+def boylandir(img, fw, ground_y, oran):
+    """(goruntu, kare genisligi, kare yuksekligi, ground_y, ortalama oran). Bas her klipte ayni boyda olsun diye."""
+    a = np.array(img)
+    kareler = [a[:, i * fw:(i + 1) * fw] for i in range(img.width // fw)]
+    oranlar = oran if isinstance(oran, list) else [oran] * len(kareler)
+    if len(oranlar) != len(kareler) or not all(0.6 <= s <= 1.6 for s in oranlar):
+        raise SystemExit(f"duzeltme boy: {oran}; {len(kareler)} kare var, her oran 0.6 ile 1.6 arasinda olmali")
+    k, w, h, g = boy.klip_boyla(kareler, oranlar, ground_y)
+    return Image.fromarray(np.concatenate(k, axis=1)), w, h, g, sum(oranlar) / len(oranlar)
 
 
 def paketle(kedi, rapor, klip_silinsin=False):
@@ -282,13 +307,19 @@ def paketle(kedi, rapor, klip_silinsin=False):
             img, fw = duzelt(img, fw, kural)
             n = img.width // fw
             notu += " (duzeltme)"
+        zemin, buyume, kesik = fh - 2, 1.0, {}
+        if kural and "boy" in kural:
+            kesik = kesikler(img, fw)
+            img, fw, fh, zemin, buyume = boylandir(img, fw, zemin, kural["boy"])
         ad = f"{klip}.png"
         img.save(hedef / "sheets" / ad)
         clips[klip] = {
             "sheet": f"sheets/{ad}", "frame_w": fw, "frame_h": fh,
-            "frame_count": n, "ground_y": fh - 2,
+            "frame_count": n, "ground_y": zemin,
             "frame_ms": ms, "loop": loop, "facing": facing,
         }
+        if kesik:
+            clips[klip]["kesik"] = kesik
         sure = SURELER.get(klip.rsplit("_", 1)[0], SURELER.get(klip))
         if kural and "sure" in kural:
             sure = kural["sure"]
@@ -297,9 +328,11 @@ def paketle(kedi, rapor, klip_silinsin=False):
         if sure and len(sure) == n:
             clips[klip]["frame_durations"] = list(sure)
         if klip.startswith("run_"):
-            clips[klip]["ground_speed_px_s"] = float(kosu["speed"])
+            clips[klip]["ground_speed_px_s"] = round(float(kosu["speed"]) * buyume, 1)  # buyuyen adim, buyuyen hiz
+        if klip.startswith("stalk_") and buyume != 1.0:
+            clips[klip]["ground_speed_px_s"] = round(SINSI_HIZ * buyume, 1)
         if klip.startswith("walk"):
-            hiz = zemin_hizi(img, fw, fh - 2, ms, facing)
+            hiz = zemin_hizi(img, fw, zemin, ms, facing)
             if hiz:
                 clips[klip]["ground_speed_px_s"] = hiz
         print(f"{kedi} {klip}: {fw}x{fh} x{n}{notu}")

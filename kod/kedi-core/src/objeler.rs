@@ -472,18 +472,79 @@ pub struct BallImage {
     pub h: i32,
 }
 
-/// Topun resmi: yumak sprite'ı, `scale` dünya ölçeği ve `size_pct` (50 ile 300) ile en yakın komşu büyütülmüş.
-pub fn ball_image(scale: u32, size_pct: u16) -> Option<BallImage> {
+/// Yumağın gövdesi kare içinde bu dairedir; dışında kalan her şey iptir.
+const YUMAK_MERKEZ: f32 = 15.0;
+const YUMAK_YARICAP: f32 = 15.4;
+/// Bir turda kaç ayrı dönme resmi var (her birinin pikselleri yerine oturur).
+pub const BALL_STEPS: u32 = 24;
+
+/// Çizilen yumağın yarıçapı (oyun pikseli).
+pub fn ball_radius(size_pct: u16) -> Option<f32> {
+    Some(YUMAK_MERKEZ * ball_def()?.scale * size_pct.clamp(50, 300) as f32 / 100.0)
+}
+
+/// Yumağın bir andaki görünüşü. Aynı değer aynı resimdir (önbellek anahtarı).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BallLook {
+    /// 0 ile BALL_STEPS arası dönme adımı.
+    pub step: u32,
+    /// İp solda mı (yumak sağa gidiyor).
+    pub tail_left: bool,
+    /// Yükseklik yüzdesi: 100 yuvarlak, düşünce azalır.
+    pub squash_pct: u32,
+}
+
+impl BallLook {
+    pub const DURGUN: BallLook = BallLook { step: 0, tail_left: false, squash_pct: 100 };
+
+    pub fn of(b: &crate::ball::Ball) -> BallLook {
+        BallLook {
+            step: (b.angle() / std::f32::consts::TAU * BALL_STEPS as f32).round() as u32 % BALL_STEPS,
+            tail_left: b.tail() < 0.0,
+            squash_pct: ((b.squash() * 25.0).round() as u32) * 4,
+        }
+    }
+}
+
+/// Yumağın resmi: `scale` dünya ölçeği ve `size_pct` (50 ile 300) ile en yakın komşu büyütülmüş.
+/// Gövde döner, ip dönmez: hep yerde ve gidişin arkasındadır. Gövde resmin yatay ortasındadır, ip yer
+/// değiştirince yumak zıplamaz.
+pub fn ball_image(scale: u32, size_pct: u16, look: BallLook) -> Option<BallImage> {
     let d = ball_def()?;
     let k = scale.max(1) as f32 * d.scale * size_pct.clamp(50, 300) as f32 / 100.0;
-    let w = ((d.frame_w as f32 * k).round() as i32).max(1);
+    let half = d.frame_w as f32 - YUMAK_MERKEZ;
+    let w = ((2.0 * half * k).round() as i32).max(1);
     let h = ((d.frame_h as f32 * k).round() as i32).max(1);
+    let (sin, cos) = (look.step as f32 * std::f32::consts::TAU / BALL_STEPS as f32).sin_cos();
+    let sq = look.squash_pct.clamp(50, 100) as f32 / 100.0;
+    let bottom = 2.0 * YUMAK_MERKEZ;
+    let govde = |x: f32, y: f32| (x * x + y * y).sqrt() <= YUMAK_YARICAP;
+    let oku = |x: f32, y: f32| -> [u8; 4] {
+        if x < 0.0 || y < 0.0 || x >= d.frame_w as f32 || y >= d.frame_h as f32 {
+            return [0; 4];
+        }
+        d.pixel(0, x as u32, y as u32)
+    };
     let mut bgra = vec![0u8; (w * h * 4) as usize];
     for y in 0..h {
-        let sy = (((y as f32 + 0.5) / k) as u32).min(d.frame_h - 1);
+        // Çizim pikseline oturt: dönen gövdenin pikselleri de ötekilerle aynı büyüklükte kalır.
+        let py = ((y as f32 + 0.5) / k).floor() + 0.5;
         for x in 0..w {
-            let sx = (((x as f32 + 0.5) / k) as u32).min(d.frame_w - 1);
-            let [r, g, b, a] = d.pixel(0, sx, sy);
+            let px = ((x as f32 + 0.5) / k).floor() + 0.5 - half;
+            // Ezilme: alt kenar sabit, boy kısalır, en genişler.
+            let (gx, gy) = (px * sq, bottom - (bottom - py) / sq - YUMAK_MERKEZ);
+            let mut c = [0; 4];
+            if govde(gx, gy) {
+                let (rx, ry) = (gx * cos + gy * sin, -gx * sin + gy * cos);
+                c = oku(rx + YUMAK_MERKEZ, ry + YUMAK_MERKEZ);
+            }
+            if c[3] == 0 {
+                let tx = if look.tail_left { -px } else { px };
+                if !govde(tx, py - YUMAK_MERKEZ) {
+                    c = oku(tx + YUMAK_MERKEZ, py);
+                }
+            }
+            let [r, g, b, a] = c;
             let o = ((y * w + x) * 4) as usize;
             bgra[o] = (b as u32 * a as u32 / 255) as u8;
             bgra[o + 1] = (g as u32 * a as u32 / 255) as u8;
