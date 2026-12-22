@@ -3,8 +3,8 @@ use kedi_core::settings::Settings;
 
 #[test]
 fn top_resmi_boyutla_buyur() {
-    let a = ball_image(3, 100).unwrap();
-    let b = ball_image(3, 200).unwrap();
+    let a = ball_image(3, 100, kedi_core::objeler::BallLook::DURGUN).unwrap();
+    let b = ball_image(3, 200, kedi_core::objeler::BallLook::DURGUN).unwrap();
     assert!(a.w > 0 && b.w >= a.w * 2 - 2);
     assert_eq!(a.bgra.len(), (a.w * a.h * 4) as usize);
     assert!(a.bgra.chunks(4).any(|p| p[3] == 255), "opak piksel olmali");

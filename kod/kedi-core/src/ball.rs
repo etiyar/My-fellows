@@ -1,17 +1,28 @@
-//! Oyun topu: yerçekimi, sekme ve yuvarlanma. Koordinatlar oyun pikselidir;
+//! Oyun yumağı: yerçekimi, yumuşak düşüş ve yuvarlanma. Yumak lastik top değildir: düşünce ezilir, bir kez
+//! hafifçe seker, dönerek yuvarlanır ve kısa yolda durur. Koordinatlar oyun pikselidir;
 //! `h` zeminden yüksekliktir (yukarı artı). Çizim ve fare tutma kabukta, fizik burada.
 
 /// Topun yarıçapı (oyun pikseli).
 pub const RADIUS: f32 = 6.0;
-const GRAVITY: f32 = 1400.0;
+/// Gerçek ölçek: oturan kedi yaklaşık 45 cm ve 77 px, yani 1 m 171 px; 9,81 m/sn² = 1680 px/sn².
+const GRAVITY: f32 = 1680.0;
 /// Yere çarpınca dikey hızın korunan oranı: sekme yüksekliği düşüş yüksekliğine göre değişir.
-const RESTITUTION: f32 = 0.55;
+const RESTITUTION: f32 = 0.22;
 /// Bu dikey hızın altındaki sekme olmaz, top yerde yuvarlanır.
-const MIN_BOUNCE_SPEED: f32 = 70.0;
+const MIN_BOUNCE_SPEED: f32 = 45.0;
 /// Yuvarlanırken saniyedeki yavaşlama (hızın oranı).
-const ROLL_DRAG: f32 = 1.6;
+const ROLL_DRAG: f32 = 1.2;
+/// Yün zemine tutunur: hızdan bağımsız sabit yavaşlama (px/sn²).
+const ROLL_FRICTION: f32 = 110.0;
+/// Yere değince yatay hızın korunan oranı.
+const LANDING_GRIP: f32 = 0.6;
+/// Kenara çarpınca korunan hız oranı.
+const WALL_KEEP: f32 = 0.25;
+/// Ezilme süresi ve ezilme yapan en düşük çarpma hızı.
+const SQUASH_MS: f32 = 130.0;
+const SQUASH_MIN_HIT: f32 = 180.0;
 const REST_SPEED: f32 = 18.0;
-const MAX_THROW: f32 = 900.0;
+const MAX_THROW: f32 = 650.0;
 const STEP_MS: f32 = 8.0;
 
 /// Kedilerin gördüğü top durumu.
@@ -38,6 +49,12 @@ pub struct Ball {
     held: bool,
     since_release_ms: i64,
     bounces: u32,
+    /// Dönme açısı (radyan, saat yönü artı): yuvarlandığı yolla orantılı.
+    angle: f32,
+    radius: f32,
+    squash_ms: f32,
+    /// İpin geldiği yan: -1 solda, 1 sağda (gidişin tersi).
+    tail: f32,
 }
 
 impl Ball {
@@ -51,7 +68,29 @@ impl Ball {
             held: false,
             since_release_ms: i64::MAX / 4,
             bounces: 0,
+            angle: 0.0,
+            radius: RADIUS,
+            squash_ms: 0.0,
+            tail: 1.0,
         }
+    }
+
+    /// Çizilen yarıçap (oyun pikseli): dönme, alınan yolla uyuşsun diye.
+    pub fn set_radius(&mut self, r: f32) {
+        self.radius = r.max(1.0);
+    }
+
+    pub fn angle(&self) -> f32 {
+        self.angle
+    }
+
+    /// 1.0 yuvarlak; düşünce kısa süre 0.84'e kadar basılır.
+    pub fn squash(&self) -> f32 {
+        1.0 - 0.16 * (self.squash_ms / SQUASH_MS).clamp(0.0, 1.0)
+    }
+
+    pub fn tail(&self) -> f32 {
+        self.tail
     }
 
     pub fn x(&self) -> f32 {
@@ -92,6 +131,7 @@ impl Ball {
             self.vx = 0.0;
             self.vh = 0.0;
         }
+        self.squash_ms = 0.0;
         self.x = x;
         self.h = h.max(0.0);
     }
@@ -114,7 +154,7 @@ impl Ball {
             return;
         }
         self.vx = dir.signum() * speed;
-        self.vh = 160.0;
+        self.vh = 70.0;
         self.h = self.h.max(0.5);
         self.since_release_ms = 0;
         self.bounces = 0;
@@ -152,25 +192,37 @@ impl Ball {
             if self.h <= 0.0 {
                 self.h = 0.0;
                 let hit = -self.vh;
+                if hit >= SQUASH_MIN_HIT {
+                    self.squash_ms = SQUASH_MS;
+                }
                 if hit * RESTITUTION >= MIN_BOUNCE_SPEED {
                     self.vh = hit * RESTITUTION;
-                    self.vx *= 0.9;
+                    self.vx *= LANDING_GRIP;
                     self.bounces += 1;
                 } else {
+                    if hit >= SQUASH_MIN_HIT {
+                        self.vx *= LANDING_GRIP;
+                    }
                     self.vh = 0.0;
                 }
             }
         }
+        self.squash_ms = (self.squash_ms - dt * 1000.0).max(0.0);
         self.x += self.vx * dt;
+        self.angle = (self.angle + self.vx * dt / self.radius).rem_euclid(std::f32::consts::TAU);
+        if self.vx.abs() >= REST_SPEED {
+            self.tail = -self.vx.signum();
+        }
         if self.x < min_x {
             self.x = min_x;
-            self.vx = self.vx.abs() * 0.6;
+            self.vx = self.vx.abs() * WALL_KEEP;
         } else if self.x > max_x {
             self.x = max_x;
-            self.vx = -self.vx.abs() * 0.6;
+            self.vx = -self.vx.abs() * WALL_KEEP;
         }
         if self.h <= 0.0 && self.vh == 0.0 {
-            self.vx *= (1.0 - ROLL_DRAG * dt).max(0.0);
+            let v = (self.vx.abs() * (1.0 - ROLL_DRAG * dt) - ROLL_FRICTION * dt).max(0.0);
+            self.vx = v * self.vx.signum();
             if self.vx.abs() < REST_SPEED {
                 self.vx = 0.0;
             }

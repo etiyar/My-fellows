@@ -290,7 +290,9 @@ pub fn render_scene_with(
             let s = draw_scale(c, scale);
             let lift = c.alt() * s;
             let fade = 1.0 / (1.0 + lift / (14.0 * ws));
-            let rx = (clip.frame_w as f32 * s * 0.30) * (0.6 + 0.4 * fade);
+            // Kare, kanat ya da kuyruk için geniş olabilir; gölge karakterin boyuna göre sınırlı kalır.
+            let en = clip.frame_w.min(c.sit_w() * 5 / 4).max(1);
+            let rx = (en as f32 * s * 0.30) * (0.6 + 0.4 * fade);
             let ry = (rx * 0.18).max(2.0 * ws * 0.5);
             soft_shadow(&mut out, width, height, (c.x * ws, ground_px as f32 - ry * 0.55), (rx, ry), base * fade);
         }

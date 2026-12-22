@@ -2,38 +2,9 @@
   "name": "Refik",
   "profile": "enerjik_deli",
   "icon": {
-    "body": [
-      150,
-      146,
-      142
-    ],
-    "mark": [
-      66,
-      64,
-      68
-    ],
-    "marks": [
-      [
-        4,
-        2
-      ],
-      [
-        6,
-        2
-      ],
-      [
-        5,
-        3
-      ],
-      [
-        4,
-        3
-      ],
-      [
-        6,
-        3
-      ]
-    ]
+    "body": [150, 146, 142],
+    "mark": [66, 64, 68],
+    "marks": [[4, 2], [6, 2], [5, 3], [4, 3], [6, 3]]
   },
   "run": {
     "speed": 120.0,
@@ -41,29 +12,11 @@
   },
   "duzeltme": {
     "yawn": {
-      "sira": [
-        1,
-        2,
-        3,
-        4,
-        4,
-        3,
-        2,
-        1
-      ]
+      "sira": [1, 2, 3, 4, 4, 3, 2, 1]
     },
     "stretch": {
-      "sira": [
-        1,
-        2,
-        3,
-        4,
-        5,
-        6,
-        7,
-        8,
-        1
-      ]
+      "sira": [1, 2, 3, 4, 5, 6, 7, 8, 1],
+      "boy": 1.04
     },
     "lick_right": {
       "kaydir": -7
@@ -78,15 +31,82 @@
       "kaydir": -8
     },
     "walk": {
-      "sira": [
-        1,
-        2,
-        3,
-        4,
-        5,
-        6,
-        7
-      ]
+      "sira": [1, 2, 3, 4, 5, 6, 7],
+      "boy": 1.1
+    },
+    "stand": {
+      "boy": [1, 1.04, 1.1, 1.1]
+    },
+    "run": {
+      "boy": 1.1
+    },
+    "pounce": {
+      "boy": 1.3
+    },
+    "lie": {
+      "boy": [1, 1.04, 1.1, 1.14]
+    },
+    "sleepin": {
+      "boy": 1.14
+    },
+    "sleep": {
+      "boy": 1.14
+    },
+    "sleepin_flop": {
+      "boy": 1.14
+    },
+    "sleep_flop": {
+      "boy": 1.14
+    },
+    "sleepin_head": {
+      "boy": 1.14
+    },
+    "sleep_head": {
+      "boy": 1.14
+    },
+    "roll": {
+      "boy": [1.14, 1.19, 1.19, 1.19, 1.19, 1.19, 1.19, 1.19, 1.19, 1.19, 1.19, 1.19, 1.19, 1.19]
+    },
+    "pair_greet_right": {
+      "boy": [1, 1, 1.08, 1.08, 1.08, 1, 1, 1]
+    },
+    "pair_greet_left": {
+      "boy": 1.1
+    },
+    "pair_play_right": {
+      "boy": 1.08
+    },
+    "stalk_right": {
+      "kaydir": [-4, -1, -2, 2, 2, 0, 4, -2],
+      "boy": 1.45
+    },
+    "stalk_left": {
+      "kaydir": [4, 1, 2, -2, -2, 0, -4, 2],
+      "boy": 1.45
+    },
+    "eat_right": {
+      "kaydir": -4,
+      "boy": 1.1
+    },
+    "eat_left": {
+      "kaydir": 4,
+      "boy": 1.1
+    },
+    "drink_right": {
+      "kaydir": -4,
+      "boy": 1.1
+    },
+    "drink_left": {
+      "kaydir": 4,
+      "boy": 1.1
+    }
+  },
+  "boy": {
+    "aciklama": "Standart boy: oturan bas 1.00. kod/araclar/boy.py olcer.",
+    "olculer": {
+      "oturan": ["turn_right", 3, [48, 11, 76, 41]],
+      "ayakta": ["walk_right", 0, [59, 20, 90, 50]],
+      "pusu": ["stalk_right", 0, [95, 53, 127, 83]]
     }
   }
 }

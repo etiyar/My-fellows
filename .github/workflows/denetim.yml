@@ -22,10 +22,28 @@ jobs:
         working-directory: kod
         env:
           DENETIM_TOHUM: ${{ inputs.tohum }}
+          GECIS_TSV: ${{ github.workspace }}/gecisler.tsv
         run: |
           cargo test --release -p kedi-android --test denetci -- --ignored --nocapture | tee ../denetim-raporu.txt
           { echo '## Denetim raporu'; echo '```'; grep -v '^running\|^$' ../denetim-raporu.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Gorsel denetim (oynanan gecislerde poz ve boy sicramasi)
+        shell: bash
+        run: |
+          set -o pipefail
+          pip install -q pillow numpy scipy opencv-python-headless
+          echo '## Gecisler ve boy' >> "$GITHUB_STEP_SUMMARY"; echo '```' >> "$GITHUB_STEP_SUMMARY"
+          sonuc=0
+          python kod/araclar/mufredat.py gecis gecisler.tsv | tee gorsel-denetim.txt || sonuc=1
+          python kod/araclar/boy.py olc hanim refik | tee -a gorsel-denetim.txt || sonuc=1
+          cat gorsel-denetim.txt >> "$GITHUB_STEP_SUMMARY"; echo '```' >> "$GITHUB_STEP_SUMMARY"
+          exit $sonuc
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: denetim-raporu
-          path: denetim-raporu.txt
+          path: |
+            denetim-raporu.txt
+            gorsel-denetim.txt

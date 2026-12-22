@@ -609,6 +609,11 @@ impl Cat {
     }
 
     /// Oturuş klibinin kare yüksekliği (yoksa en büyük klip).
+    /// Oturan karenin genişliği: gölge için standart boy.
+    pub fn sit_w(&self) -> u32 {
+        self.pack.get("sit_breath").or_else(|| self.current_clip()).map(|c| c.frame_w).unwrap_or(96)
+    }
+
     pub fn sit_h(&self) -> u32 {
         self.pack.get("sit_breath").map(|c| c.frame_h).unwrap_or_else(|| self.canvas_h())
     }
@@ -1292,13 +1297,8 @@ impl Cat {
                 // Ekran daralmış olabilir: ulaşılamayan hedefe sonsuza dek yürümesin.
                 let target = target.clamp(lo, hi.max(lo));
                 // Ayak kaymasın: klibin ölçülen zemin hızı varsa onu kullan.
-                let speed = if self.clip.starts_with("stalk") {
-                    STALK_SPEED
-                } else {
-                    self.current_clip()
-                        .and_then(|c| c.ground_speed)
-                        .unwrap_or(self.params.walk_px_s)
-                };
+                let varsayilan = if self.clip.starts_with("stalk") { STALK_SPEED } else { self.params.walk_px_s };
+                let speed = self.current_clip().and_then(|c| c.ground_speed).unwrap_or(varsayilan);
                 let step = speed * self.size_ratio * dt as f32 / 1000.0;
                 if let Some(t) = tail_left_ms {
                     // Hedefe varıldı; adım döngüsü bitene kadar aynı yönde yürü.

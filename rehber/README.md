@@ -23,6 +23,7 @@ Add more clips later, one at a time. The engine plays only the clips a pet has, 
 
 - The image generator is the unreliable part. Expect two or three tries per clip. Keep the prompts in `uretim/promptlar/` so you can repeat what worked.
 - Judge every sheet **by looking at the animation**, not at a single frame. Loops that jump are the most common fault.
+- The generator draws the animal at a different size on every sheet. Do not fight it in the prompt: measure the head and correct it while packaging ([10-boy.md](10-boy.md), Turkish).
 - Stay inside one canvas size per clip type. Every frame must stand on the same ground line.
 - Left-facing clips are made by mirroring the right-facing ones. If your animal is not symmetrical (a patch, a blind eye, a bent ear), generate the left-facing clip separately.
 

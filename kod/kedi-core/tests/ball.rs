@@ -45,7 +45,7 @@ fn held_ball_follows_and_does_not_fall() {
 }
 
 #[test]
-fn dropped_ball_falls_bounces_and_comes_to_rest() {
+fn dropped_yarn_lands_softly_and_comes_to_rest() {
     let mut b = drop_from(200.0);
     let mut max_after_first = 0.0f32;
     for i in 0..6000 {
@@ -59,8 +59,8 @@ fn dropped_ball_falls_bounces_and_comes_to_rest() {
         }
     }
     assert!(b.is_resting(), "top durmadı");
-    assert!(b.bounces() >= 2, "az sekti: {}", b.bounces());
-    assert!(max_after_first > 20.0);
+    assert!((1..=2).contains(&b.bounces()), "yumak lastik top gibi sekti: {}", b.bounces());
+    assert!(max_after_first > 2.0 && max_after_first < 20.0, "{max_after_first}");
     assert_eq!(b.h(), 0.0);
 }
 
@@ -68,9 +68,9 @@ fn dropped_ball_falls_bounces_and_comes_to_rest() {
 fn higher_drops_bounce_higher() {
     let low = first_apex(drop_from(40.0));
     let high = first_apex(drop_from(240.0));
-    assert!(high > low * 3.0, "alçak {low}, yüksek {high}");
-    // Sekme, düşüş yüksekliğinin yaklaşık 0,3 katı (0,55 karesi).
-    assert!((high / 240.0 - 0.3).abs() < 0.08, "oran {}", high / 240.0);
+    assert!(high > low * 2.0, "alçak {low}, yüksek {high}");
+    // Yumak yumuşaktır: 240 pikselden düşünce yüksekliğin onda birinden az seker.
+    assert!(high / 240.0 < 0.1, "oran {}", high / 240.0);
 }
 
 #[test]
@@ -112,7 +112,7 @@ fn rolling_ball_slows_down_and_stops() {
         }
     }
     assert!(stopped);
-    assert!(b.x() > 130.0 && b.x() < 600.0, "{}", b.x());
+    assert!(b.x() > 150.0 && b.x() < 260.0, "yumak kısa yolda durmalı: {}", b.x());
 }
 
 #[test]
@@ -147,4 +147,72 @@ fn sprite_is_a_filled_round_ball() {
     let opaque = px.chunks(4).filter(|p| p[3] == 255).count();
     assert!(opaque > 80 && opaque < 120, "{opaque}");
     assert_eq!(px[3], 0, "köşe saydam olmalı");
+}
+
+#[test]
+fn yarn_turns_exactly_as_far_as_it_rolls() {
+    let mut b = Ball::new(100.0);
+    b.set_radius(1000.0); // bir turu geçmesin: açı doğrudan yolla karşılaştırılabilsin
+    b.kick(1.0, 300.0);
+    for _ in 0..600 {
+        b.update(16, 0.0, 5000.0);
+    }
+    assert!(b.is_resting());
+    assert!((b.angle() * 1000.0 - (b.x() - 100.0)).abs() < 0.5, "açı {} yol {}", b.angle(), b.x() - 100.0);
+    let durdu = b.angle();
+    b.update(500, 0.0, 5000.0);
+    assert_eq!(b.angle(), durdu, "duran yumak dönmez");
+}
+
+#[test]
+fn thread_trails_behind_the_yarn() {
+    let mut b = Ball::new(400.0);
+    b.kick(1.0, 200.0);
+    b.update(100, 0.0, 800.0);
+    assert!(b.tail() < 0.0, "sağa giderken ip solda");
+    b.kick(-1.0, 200.0);
+    b.update(100, 0.0, 800.0);
+    assert!(b.tail() > 0.0, "sola giderken ip sağda");
+}
+
+#[test]
+fn yarn_squashes_only_on_a_real_landing() {
+    let mut b = drop_from(200.0);
+    let mut en_ezik = 1.0f32;
+    for _ in 0..200 {
+        b.update(16, 0.0, 800.0);
+        en_ezik = en_ezik.min(b.squash());
+    }
+    assert!(en_ezik < 0.9);
+    assert_eq!(b.squash(), 1.0, "sonunda yine yuvarlak");
+    let mut c = drop_from(4.0);
+    for _ in 0..60 {
+        c.update(16, 0.0, 800.0);
+        assert_eq!(c.squash(), 1.0);
+    }
+}
+
+#[test]
+fn every_look_has_the_same_size_and_a_full_body() {
+    use kedi_core::objeler::{ball_image, BallLook, BALL_STEPS};
+    let ilk = ball_image(3, 100, BallLook::DURGUN).unwrap();
+    let dolu = |v: &[u8]| v.chunks(4).filter(|p| p[3] > 0).count() as f32;
+    for step in 0..BALL_STEPS {
+        for tail_left in [false, true] {
+            let r = ball_image(3, 100, BallLook { step, tail_left, squash_pct: 100 }).unwrap();
+            assert_eq!((r.w, r.h), (ilk.w, ilk.h));
+            let oran = dolu(&r.bgra) / dolu(&ilk.bgra);
+            assert!((oran - 1.0).abs() < 0.04, "adım {step}: {oran}");
+        }
+    }
+}
+
+#[test]
+fn a_squashed_yarn_is_round_again_when_picked_up() {
+    let mut b = drop_from(200.0);
+    while b.squash() == 1.0 {
+        b.update(8, 0.0, 800.0);
+    }
+    b.hold(300.0, 50.0, 16);
+    assert_eq!(b.squash(), 1.0);
 }

@@ -167,8 +167,8 @@ fn ov_h(cats: &[Cat], settings: &Settings, eff: &Effective, world: &World, scale
 }
 
 /// Topun ekran resmi: yumak sprite'ı; bulunamazsa eski çizgi topu büyütür. (BGRA, genişlik, yükseklik)
-fn ball_picture(scale: u32, pct: u16) -> (Vec<u8>, i32, i32) {
-    if let Some(b) = objeler::ball_image(scale, pct) {
+fn ball_picture(scale: u32, pct: u16, look: objeler::BallLook) -> (Vec<u8>, i32, i32) {
+    if let Some(b) = objeler::ball_image(scale, pct, look) {
         return (b.bgra, b.w, b.h);
     }
     let (px, n) = ball::sprite();
@@ -344,6 +344,7 @@ pub fn run() {
     let ball_hwnd = window::create_overlay(1, 1, 0, 0);
     let mut ball: Option<Ball> = None;
     let mut ball_img: (u32, u16, Vec<u8>, i32, i32) = (0, 0, Vec::new(), 0, 0);
+    let mut ball_look = objeler::BallLook::DURGUN;
     let mut ball_was_down = false;
     let mut ball_shown = false;
     let mut ball_hittable = false;
@@ -894,7 +895,7 @@ pub fn run() {
             c.feed_cursor(Some(info));
         }
 
-        // Oyun topu: imleçle tutulur, bırakılınca düşer ve seker; en yakın kedi ona koşar.
+        // Oyun topu: imleçle tutulur, bırakılınca düşer ve yuvarlanır; en yakın kedi ona koşar.
         let ground_y = lay.y + lay.h - pad;
         let ball_on = eff.ball_play != Frequency::Off;
         if ball_on && ball.is_none() {
@@ -902,8 +903,13 @@ pub fn run() {
         } else if !ball_on {
             ball = None;
         }
-        if ball_img.0 != scale || ball_img.1 != settings.ball_size_pct {
-            let (px, w, h) = ball_picture(scale, settings.ball_size_pct);
+        if let (Some(b), Some(r)) = (ball.as_mut(), objeler::ball_radius(settings.ball_size_pct)) {
+            b.set_radius(r);
+        }
+        let look = ball.as_ref().map_or(objeler::BallLook::DURGUN, objeler::BallLook::of);
+        if ball_img.0 != scale || ball_img.1 != settings.ball_size_pct || ball_look != look {
+            ball_look = look;
+            let (px, w, h) = ball_picture(scale, settings.ball_size_pct, look);
             ball_img = (scale, settings.ball_size_pct, px, w, h);
         }
         let (bw, bh) = (ball_img.3, ball_img.4);

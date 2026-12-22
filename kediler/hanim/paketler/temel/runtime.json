@@ -34,7 +34,7 @@
       "frame_ms": 110,
       "loop": true,
       "facing": "right",
-      "ground_speed_px_s": 33.3
+      "ground_speed_px_s": 36.6
     },
     "walk_left": {
       "sheet": "sheets/walk_left.png",
@@ -45,29 +45,53 @@
       "frame_ms": 110,
       "loop": true,
       "facing": "left",
-      "ground_speed_px_s": 33.3
+      "ground_speed_px_s": 36.6
     },
     "run_right": {
       "sheet": "sheets/run_right.png",
-      "frame_w": 112,
+      "frame_w": 128,
       "frame_h": 96,
       "frame_count": 8,
       "ground_y": 94,
       "frame_ms": 90,
       "loop": true,
       "facing": "right",
-      "ground_speed_px_s": 95.0
+      "kesik": {
+        "sol": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ]
+      },
+      "ground_speed_px_s": 104.5
     },
     "run_left": {
       "sheet": "sheets/run_left.png",
-      "frame_w": 112,
+      "frame_w": 128,
       "frame_h": 96,
       "frame_count": 8,
       "ground_y": 94,
       "frame_ms": 90,
       "loop": true,
       "facing": "left",
-      "ground_speed_px_s": 95.0
+      "kesik": {
+        "sag": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ]
+      },
+      "ground_speed_px_s": 104.5
     },
     "swat_right": {
       "sheet": "sheets/swat_right.png",
@@ -111,30 +135,32 @@
     },
     "stalk_right": {
       "sheet": "sheets/stalk_right.png",
-      "frame_w": 112,
+      "frame_w": 136,
       "frame_h": 96,
       "frame_count": 8,
       "ground_y": 94,
       "frame_ms": 190,
       "loop": true,
-      "facing": "right"
+      "facing": "right",
+      "ground_speed_px_s": 46.6
     },
     "stalk_left": {
       "sheet": "sheets/stalk_left.png",
-      "frame_w": 112,
+      "frame_w": 136,
       "frame_h": 96,
       "frame_count": 8,
       "ground_y": 94,
       "frame_ms": 190,
       "loop": true,
-      "facing": "left"
+      "facing": "left",
+      "ground_speed_px_s": 46.6
     },
     "pounce_right": {
       "sheet": "sheets/pounce_right.png",
       "frame_w": 112,
-      "frame_h": 96,
+      "frame_h": 104,
       "frame_count": 8,
-      "ground_y": 94,
+      "ground_y": 102,
       "frame_ms": 130,
       "loop": false,
       "facing": "right"
@@ -142,9 +168,9 @@
     "pounce_left": {
       "sheet": "sheets/pounce_left.png",
       "frame_w": 112,
-      "frame_h": 96,
+      "frame_h": 104,
       "frame_count": 8,
-      "ground_y": 94,
+      "ground_y": 102,
       "frame_ms": 130,
       "loop": false,
       "facing": "left"
@@ -171,7 +197,7 @@
     },
     "stretch_right": {
       "sheet": "sheets/stretch_right.png",
-      "frame_w": 96,
+      "frame_w": 104,
       "frame_h": 96,
       "frame_count": 9,
       "ground_y": 94,
@@ -181,7 +207,7 @@
     },
     "stretch_left": {
       "sheet": "sheets/stretch_left.png",
-      "frame_w": 96,
+      "frame_w": 104,
       "frame_h": 96,
       "frame_count": 9,
       "ground_y": 94,
@@ -211,20 +237,20 @@
     },
     "roll_right": {
       "sheet": "sheets/roll_right.png",
-      "frame_w": 104,
-      "frame_h": 80,
+      "frame_w": 120,
+      "frame_h": 88,
       "frame_count": 14,
-      "ground_y": 78,
+      "ground_y": 86,
       "frame_ms": 220,
       "loop": true,
       "facing": "right"
     },
     "roll_left": {
       "sheet": "sheets/roll_left.png",
-      "frame_w": 104,
-      "frame_h": 80,
+      "frame_w": 120,
+      "frame_h": 88,
       "frame_count": 14,
-      "ground_y": 78,
+      "ground_y": 86,
       "frame_ms": 220,
       "loop": true,
       "facing": "left"
@@ -354,7 +380,7 @@
       "frame_w": 96,
       "frame_h": 96,
       "frame_count": 8,
-      "ground_y": 94,
+      "ground_y": 93,
       "frame_ms": 210,
       "loop": false,
       "facing": "right"
@@ -507,43 +533,67 @@
     },
     "sleepin_flop_right": {
       "sheet": "sheets/sleepin_flop_right.png",
-      "frame_w": 112,
+      "frame_w": 128,
       "frame_h": 80,
       "frame_count": 4,
       "ground_y": 78,
       "frame_ms": 200,
       "loop": false,
-      "facing": "right"
+      "facing": "right",
+      "kesik": {
+        "sol": [
+          3,
+          4
+        ]
+      }
     },
     "sleepin_flop_left": {
       "sheet": "sheets/sleepin_flop_left.png",
-      "frame_w": 112,
+      "frame_w": 128,
       "frame_h": 80,
       "frame_count": 4,
       "ground_y": 78,
       "frame_ms": 200,
       "loop": false,
-      "facing": "left"
+      "facing": "left",
+      "kesik": {
+        "sag": [
+          3,
+          4
+        ]
+      }
     },
     "sleep_flop_right": {
       "sheet": "sheets/sleep_flop_right.png",
-      "frame_w": 112,
+      "frame_w": 128,
       "frame_h": 80,
       "frame_count": 2,
       "ground_y": 78,
       "frame_ms": 1200,
       "loop": true,
-      "facing": "right"
+      "facing": "right",
+      "kesik": {
+        "sol": [
+          1,
+          2
+        ]
+      }
     },
     "sleep_flop_left": {
       "sheet": "sheets/sleep_flop_left.png",
-      "frame_w": 112,
+      "frame_w": 128,
       "frame_h": 80,
       "frame_count": 2,
       "ground_y": 78,
       "frame_ms": 1200,
       "loop": true,
-      "facing": "left"
+      "facing": "left",
+      "kesik": {
+        "sag": [
+          1,
+          2
+        ]
+      }
     },
     "sleepin_head_right": {
       "sheet": "sheets/sleepin_head_right.png",
