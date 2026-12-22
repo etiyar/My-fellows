@@ -1,6 +1,7 @@
 //! Ana döngü: iki kediyi yükler, 20 kare/sn simüle eder ve çizer.
 use crate::settings_win::{self, SettingsEvent};
-use crate::tray::{Tray, TrayCmd};
+use crate::klasor::Watcher;
+use crate::tray::{Tray, TrayCat, TrayCmd};
 use crate::{autostart, watch, window};
 use kedi_core::ball::{self, Ball};
 use kedi_core::behavior::{Cat, CursorInfo};
@@ -9,7 +10,7 @@ use kedi_core::etkilesim::{self, Taps};
 use kedi_core::ortam::Environment;
 use kedi_core::layout::HoverTimer;
 use kedi_core::modlar::{Context, Effective};
-use kedi_core::panel::CatInfo;
+use kedi_core::panel::{triggers_for, CatInfo};
 use kedi_core::pack::Pack;
 use kedi_core::pet::{seed_for, start_fraction, PetInfo};
 use kedi_core::rng::Rng;
@@ -240,13 +241,15 @@ fn build_cat(root: &Path, pet: &PetInfo, settings: &Settings, i: usize) -> Built
 fn cat_infos(cats: &[Cat], names: &[String]) -> Vec<CatInfo> {
     cats.iter()
         .enumerate()
-        .map(|(i, c)| CatInfo {
-            key: c.name.clone(),
-            name: names.get(i).cloned().unwrap_or_else(|| c.name.clone()),
-            can_fly: c.has_flight_clips(),
-            can_flap: c.can_flap(),
-            can_fire: c.can_fire(),
-        })
+        .map(|(i, c)| CatInfo::from_pack(&c.name, names.get(i).unwrap_or(&c.name), &c.pack))
+        .collect()
+}
+
+/// Tepsinin "Eylem başlat" menüsü için: (ad, o karakterin yapabildikleri).
+fn tray_cats(cats: &[Cat], names: &[String]) -> Vec<TrayCat> {
+    cats.iter()
+        .enumerate()
+        .map(|(i, c)| (names.get(i).unwrap_or(&c.name).clone(), triggers_for(&c.pack)))
         .collect()
 }
 
@@ -292,15 +295,9 @@ pub fn run() {
         log(&w);
     }
     // Yeni `.karakter` dosyaları varsa önce kur.
-    for r in kedi_core::karakter::import_dir(&characters_dir(), &root) {
-        match r.status {
-            kedi_core::karakter::ImportStatus::Imported => log(&format!("karakter kuruldu: {}", r.key)),
-            kedi_core::karakter::ImportStatus::AlreadyInstalled => {}
-            kedi_core::karakter::ImportStatus::Rejected(why) => {
-                log(&format!("karakter kurulamadı ({}): {why}", r.file.display()))
-            }
-        }
-    }
+    let mut watcher = Watcher::default();
+    watcher.scan_now(&characters_dir(), &root, &log);
+    let mut watch_dir_at = Instant::now();
     // Hayvanlar `kediler` klasöründen bulunur: her alt klasör bir hayvandır.
     let pets = PetInfo::discover(&root);
     if pets.is_empty() {
@@ -374,7 +371,7 @@ pub fn run() {
     let mut frame_no: u64 = 0;
     let mut away_since: Option<Instant> = None;
     for c in cats.iter_mut() {
-        c.set_features(true, true, settings.clock_behaviour);
+        c.set_features(settings.pair_play, settings.self_care, settings.clock_behaviour);
     }
     let mut edit_was_down = false;
 
@@ -383,9 +380,10 @@ pub fn run() {
     settings_win::with_panel(settings_hwnd, |p| {
         p.set_removed(kedi_core::karakter::list_removed(&removed_dir()));
         p.set_active_mode(&eff.mode);
+        p.set_add_status(&watcher.status());
     });
     let tray_modes: Vec<String> = settings.modes.iter().map(|m| m.name.clone()).collect();
-    let tray = match Tray::new(icon_rgba, iw, ih, &cat_names, &tray_modes) {
+    let tray = match Tray::new(icon_rgba, iw, ih, &tray_cats(&cats, &cat_names), &tray_modes) {
         Ok(t) => Some(t),
         Err(e) => {
             log(&format!("tepsi simgesi oluşturulamadı: {e}"));
@@ -490,6 +488,7 @@ pub fn run() {
                 }
             }
         }
+        let mut new_keys: Vec<String> = Vec::new();
         while let Some(ev) = settings_win::poll() {
             match ev {
                 SettingsEvent::Size(i, v) => {
@@ -611,7 +610,7 @@ pub fn run() {
                     x.set(&mut settings, on);
                     save_settings(&settings, &settings_path);
                     for c in cats.iter_mut() {
-                        c.set_features(true, true, settings.clock_behaviour);
+                        c.set_features(settings.pair_play, settings.self_care, settings.clock_behaviour);
                     }
                     if !settings.shock_effect {
                         shock_ms = 0;
@@ -656,6 +655,9 @@ pub fn run() {
                         }
                         save_settings(&settings, &settings_path);
                         push_panel(settings_hwnd, &cats, &cat_names, &cat_icons, &cat_thumbs);
+                        if let Some(t) = &tray {
+                            t.set_cats(&tray_cats(&cats, &cat_names));
+                        }
                         eff_dirty = true;
                         last_key = None;
                     }
@@ -663,38 +665,63 @@ pub fn run() {
                 SettingsEvent::Restore(name) => {
                     match kedi_core::karakter::restore(&removed_dir(), &name, &root) {
                         Ok(key) => {
-                            let pets_now = PetInfo::discover(&root);
-                            if let Some(pet) = pets_now.iter().find(|p| p.key == key) {
-                                settings.ensure_pets(std::slice::from_ref(pet));
-                                settings.cat_mut(&key).enabled = true;
-                                let idx = cats.len();
-                                let mut b = build_cat(&root, pet, &settings, idx);
-                                b.cat.x = lay.game_w * start_fraction(idx);
-                                cat_thumbs.push(b.thumb);
-                                cat_icons.push(pet.icon.clone());
-                                cat_names.push(pet.name.clone());
-                                cats.push(b.cat);
-                                test_last.push(String::new());
-                                save_settings(&settings, &settings_path);
-                                log(&format!("karakter geri alındı: {key}"));
-                            } else {
-                                log(&format!("geri alınan karakter okunamadı: {key}"));
-                            }
+                            log(&format!("karakter geri alındı: {key}"));
+                            new_keys.push(key);
                         }
-                        Err(e) => log(&format!("karakter geri alınamadı ({name}): {e}")),
+                        Err(e) => {
+                            log(&format!("karakter geri alınamadı ({name}): {e}"));
+                            push_panel(settings_hwnd, &cats, &cat_names, &cat_icons, &cat_thumbs);
+                        }
                     }
-                    push_panel(settings_hwnd, &cats, &cat_names, &cat_icons, &cat_thumbs);
-                    eff_dirty = true;
-                    last_key = None;
                 }
                 SettingsEvent::AddCharacter => {
-                    // `.karakter` dosyaları exe yanındaki `karakterler` klasörüne atılır; uygulama
-                    // bir sonraki açılışta onları kurar.
+                    // `.karakter` dosyaları exe yanındaki `karakterler` klasörüne atılır; klasör
+                    // izlendiği için uygulama kapanmadan kurulur.
                     let dir = characters_dir();
                     let _ = std::fs::create_dir_all(&dir);
                     window::open_folder(&dir);
                 }
             }
+        }
+        // `karakterler` klasörüne yeni dosya geldi mi: 2 saniyede bir ucuz bakış.
+        if watch_dir_at.elapsed() >= Duration::from_secs(2) {
+            watch_dir_at = Instant::now();
+            new_keys.extend(watcher.poll(&characters_dir(), &root, &log));
+            let status = watcher.status();
+            settings_win::with_panel(settings_hwnd, |p| p.set_add_status(&status));
+        }
+        // Yeni kurulan ya da geri alınan karakterler, yeniden başlatmadan eklenir.
+        if !new_keys.is_empty() {
+            let pets_now = PetInfo::discover(&root);
+            for key in new_keys.drain(..) {
+                if cats.iter().any(|c| c.name == key) {
+                    continue;
+                }
+                let Some(pet) = pets_now.iter().find(|p| p.key == key) else {
+                    log(&format!("eklenen karakter okunamadı: {key}"));
+                    continue;
+                };
+                settings.ensure_pets(std::slice::from_ref(pet));
+                settings.cat_mut(&key).enabled = true;
+                let idx = cats.len();
+                let mut b = build_cat(&root, pet, &settings, idx);
+                b.cat.x = lay.game_w * start_fraction(idx);
+                b.cat.set_features(settings.pair_play, settings.self_care, settings.clock_behaviour);
+                b.cat.set_test_mode(test_mode);
+                cat_thumbs.push(b.thumb);
+                cat_icons.push(pet.icon.clone());
+                cat_names.push(pet.name.clone());
+                cats.push(b.cat);
+                test_last.push(String::new());
+                env_at = None;
+            }
+            save_settings(&settings, &settings_path);
+            push_panel(settings_hwnd, &cats, &cat_names, &cat_icons, &cat_thumbs);
+            if let Some(t) = &tray {
+                t.set_cats(&tray_cats(&cats, &cat_names));
+            }
+            eff_dirty = true;
+            last_key = None;
         }
         // Etkin mod: ayar değişince hemen, aksi halde saniyede bir (saat ve öndeki uygulama).
         if eff_dirty || last_ctx.elapsed() >= Duration::from_secs(1) {
