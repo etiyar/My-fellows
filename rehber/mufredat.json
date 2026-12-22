@@ -713,6 +713,42 @@
      "ms": 200,
      "zorunlu": false,
      "yer_degistirir": true
+    },
+    {
+     "ad": "glide",
+     "dosya": "suzulme",
+     "ders": 8,
+     "tip": "eylem",
+     "bas": "asili",
+     "son": "asili",
+     "kare": 1,
+     "ms": 200,
+     "zorunlu": false,
+     "yer_degistirir": true
+    },
+    {
+     "ad": "brake",
+     "dosya": "frenleme",
+     "ders": 8,
+     "tip": "eylem",
+     "bas": "asili",
+     "son": "asili",
+     "kare": 1,
+     "ms": 200,
+     "zorunlu": false,
+     "yer_degistirir": true
+    },
+    {
+     "ad": "touch",
+     "dosya": "degme",
+     "ders": 8,
+     "tip": "eylem",
+     "bas": "asili",
+     "son": "asili",
+     "kare": 1,
+     "ms": 200,
+     "zorunlu": false,
+     "yer_degistirir": true
     }
    ]
   }

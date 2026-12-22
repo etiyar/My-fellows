@@ -137,3 +137,33 @@ fn rastgele_oyun_hic_takilmaz() {
         }
     }
 }
+
+#[test]
+fn birakinca_ve_yerden_kesilirken_bas_ziplamaz() {
+    // Başın ekrandaki yüksekliği: klip değişse de iki kare arasında birkaç pikselden çok oynamamalı.
+    let bas = |c: &Cat| {
+        let k = c.current_clip().unwrap();
+        c.alt() + (k.ground_y - k.top_row(c.frame_index())) as f32
+    };
+    for ad in ["hanim", "refik"] {
+        let mut c = kedi(ad, 9);
+        c.grab(600.0, 60.0);
+        for _ in 0..30 {
+            c.update(8, LO, HI);
+        }
+        let (mut once, mut klip) = (bas(&c), c.clip_name().to_string());
+        for i in 0..400 {
+            c.drag_to(600.0, (60.0 + i as f32).min(260.0));
+            c.update(8, LO, HI);
+            let simdi = bas(&c);
+            if c.clip_name() != klip {
+                assert!((simdi - once).abs() < 6.0, "{ad}: {klip} -> {}: {once} -> {simdi}", c.clip_name());
+            }
+            (once, klip) = (simdi, c.clip_name().to_string());
+        }
+        assert!(klip.starts_with("held"), "{klip}");
+        c.let_go();
+        c.update(8, LO, HI);
+        assert!(c.clip_name().starts_with("drop") && (bas(&c) - once).abs() < 8.0, "{ad}: {once} -> {}", bas(&c));
+    }
+}

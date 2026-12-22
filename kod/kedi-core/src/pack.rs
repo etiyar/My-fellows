@@ -23,6 +23,9 @@ pub struct Clip {
     pub facing: Facing,
     /// Yürüyüş kliplerinde ölçülen gerçek zemin hızı (oyun pikseli/sn). Ayak kaymasın diye kullanılır.
     pub ground_speed: Option<f32>,
+    /// Elde tutulan noktanın (göğüs) karenin ortasından sağa uzaklığı ve `ground_y` üstündeki yüksekliği.
+    /// Yoksa motor boydan tahmin eder.
+    pub grip: Option<[f32; 2]>,
     /// Kare başına süre (ms). Boşsa her kare `frame_ms` sürer. Doluysa uzunluğu `frame_count` kadardır.
     pub frame_durations: Vec<u32>,
     /// Tüm kareler yan yana, RGBA8, genişlik = frame_w * frame_count.
@@ -78,6 +81,8 @@ struct RawClip {
     facing: Facing,
     #[serde(default, rename = "ground_speed_px_s")]
     ground_speed: Option<f32>,
+    #[serde(default, rename = "grip_px")]
+    grip: Option<[f32; 2]>,
     #[serde(default)]
     frame_durations: Vec<u32>,
 }
@@ -151,6 +156,7 @@ impl Pack {
             looped: rc.looped,
             facing: rc.facing,
             ground_speed: rc.ground_speed,
+            grip: rc.grip.filter(|[x, h]| x.abs() < rc.frame_w as f32 / 2.0 && *h >= 1.0 && *h < rc.frame_h as f32),
             frame_durations: rc.frame_durations.clone(),
             rgba: img.into_raw(),
         })

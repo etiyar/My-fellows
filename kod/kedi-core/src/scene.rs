@@ -70,10 +70,10 @@ fn blit_tilted(
     scale: u32,
     ground_px: i32,
     aci: f32,
-    gogus: f32,
+    [dx, gogus]: [f32; 2],
 ) {
     let s = draw_scale(c, scale);
-    let (px, py) = (clip.frame_w as f32 / 2.0, clip.ground_y as f32 - gogus);
+    let (px, py) = (clip.frame_w as f32 / 2.0 + dx, clip.ground_y as f32 - gogus);
     // Dönen karenin sığdığı yarıçap.
     let r = [(0.0, 0.0), (clip.frame_w as f32, 0.0), (0.0, clip.frame_h as f32), (clip.frame_w as f32, clip.frame_h as f32)]
         .iter()
@@ -81,7 +81,7 @@ fn blit_tilted(
         .fold(0.0, f32::max)
         .ceil();
     let (x0, y0) = (
-        (c.x * scale.max(1) as f32 - r * s).round() as i32,
+        (c.x * scale.max(1) as f32 + (dx - r) * s).round() as i32,
         ground_px - ((c.alt() + gogus + r) * s).round() as i32,
     );
     // Artı açı: göğsün altındaki ayaklar sağa savrulur (ekranda saat yönünün tersi).
@@ -132,7 +132,7 @@ pub fn render_key_scene(
         c.frame_index().hash(&mut h);
         placement(c, scale.max(1), ground_px).map(|(x, y, s)| (x, y, s.to_bits())).hash(&mut h);
         bed_rise(c, world, scale.max(1)).hash(&mut h);
-        c.tilt().map(|(a, g)| (a.to_bits(), g.to_bits())).hash(&mut h);
+        c.tilt().map(|(a, g)| (a.to_bits(), g.map(f32::to_bits))).hash(&mut h);
     }
     h.finish()
 }

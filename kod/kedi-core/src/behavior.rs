@@ -223,6 +223,10 @@ const FLY_ACC: f32 = 520.0;
 /// Konunca hızı harcama ivmesi (ayak sürtünmesi, yaklaşık 0,35 g) ve durmuş sayılan hız.
 const SKID_DEC: f32 = 600.0;
 const SKID_MIN: f32 = 60.0;
+/// Kanatlı inişte frenleme ve ayak uzatma yüksekliği (sprite pikseli), süzülme için en az yatay hız (px/sn).
+const BRAKE_FROM: f32 = 46.0;
+const BRAKE_TOUCH: f32 = 5.0;
+const GLIDE_MIN: f32 = 110.0;
 /// Çarpma hızına göre konma: altında yalnız basar, üstünde derin çömelir (px/sn).
 const LAND_SOFT: f32 = 225.0;
 const LAND_HARD: f32 = 660.0;
@@ -321,6 +325,12 @@ pub struct Cat {
     kick_out: Option<f32>,
     /// Fareyle tutma ve bırakma fiziği (yalnız o sırada dolu).
     tasima: Option<Tutus>,
+    /// Tutulurken başın tepesinden göğse uzaklık (sprite pikseli).
+    carry_top: f32,
+    /// Asılı duruşta göğsün ayaktan yüksekliği (oyun pikseli): altına inince ayaklar yere değer.
+    hang_h: f32,
+    /// Göğsün karenin ortasından sağa uzaklığı (sprite pikseli).
+    grip_dx: f32,
     /// Uçuşta yatay hız (işaretli, oyun pikseli/sn) ve kanat çırpışının gövdeyi oynatması (sprite pikseli).
     fly_v: f32,
     /// Uçuş klibinin her karesinde kanat ucunun satırı (klip seçilince bir kez hesaplanır).
@@ -439,6 +449,9 @@ impl Cat {
             kick_armed: false,
             kick_out: None,
             tasima: None,
+            carry_top: 0.0,
+            hang_h: 0.0,
+            grip_dx: 0.0,
             fly_v: 0.0,
             wing_tops: Vec::new(),
             bob: (0.0, 0.0),
@@ -680,13 +693,13 @@ impl Cat {
         matches!(self.state, State::Held | State::Dropped { .. } | State::Landing { .. } | State::Skid { .. })
     }
 
-    /// Gövdenin yatıklığı (radyan) ve döndüğü noktanın ayaktan yüksekliği (sprite pikseli). Açı 3 derecelik
+    /// Gövdenin yatıklığı (radyan) ve döndüğü noktanın karenin ortasından uzaklığı ile ayaktan yüksekliği (sprite pikseli). Açı 3 derecelik
     /// adımlara oturur.
-    pub fn tilt(&self) -> Option<(f32, f32)> {
+    pub fn tilt(&self) -> Option<(f32, [f32; 2])> {
         let t = self.tasima.as_ref()?;
         const ADIM: f32 = std::f32::consts::PI / 60.0;
         let a = (t.aci / ADIM).round() * ADIM;
-        (a != 0.0).then(|| (a, t.beden.gogus / self.size_ratio.max(0.1)))
+        (a != 0.0).then(|| (a, [self.grip_dx, t.beden.gogus / self.size_ratio.max(0.1)]))
     }
 
     /// Tutulan karakterin klibi ve donacağı kare: gövdesi dik olan bir kare aranır.
@@ -701,6 +714,37 @@ impl Cat {
             }
         }
         ("sit_breath".into(), 0)
+    }
+
+    /// Göğsün yerinden karenin yerini bulur.
+    fn place_carried(&mut self) {
+        let r = self.size_ratio.max(0.1);
+        if let Some(t) = &self.tasima {
+            self.x = t.x - self.grip_dx * r;
+            self.alt = (t.ayak() / r).max(0.0);
+        }
+    }
+
+    /// Oynayan klibin verilen karesinde çizimin zeminden boyu (sprite pikseli).
+    fn clip_height(&self, kare: u32) -> f32 {
+        self.current_clip().map_or(60.0, |c| c.ground_y.saturating_sub(c.top_row(kare.min(c.frame_count - 1))) as f32)
+    }
+
+    /// Havada klip değiştirir; göğüs yerinde kalır, ayağın yüksekliği yeni çizime göre değişir. Yoksa gövde
+    /// asılı duruştan düşüşe geçerken zıplar.
+    fn set_carry_clip(&mut self, clip: &str, kare: u32) {
+        if self.clip == clip || !self.pack.has(clip) {
+            return;
+        }
+        self.set_clip(clip);
+        self.player.seek(kare);
+        // Göğsü yazılı olmayan karede baş ile göğüs arası, asılı duruştaki kadardır.
+        let tahmin = self.clip_height(kare) - self.carry_top;
+        let [dx, g] = self.current_clip().and_then(|c| c.grip).unwrap_or([0.0, tahmin]);
+        self.grip_dx = dx;
+        if let Some(t) = self.tasima.as_mut() {
+            t.beden.gogus = g.max(4.0) * self.size_ratio.max(0.1);
+        }
     }
 
     /// İmleç (oyun pikseli: `cx` yatay, `ch` zeminden yükseklik) karakteri tutar.
@@ -719,22 +763,36 @@ impl Cat {
         self.fly_v = 0.0;
         self.bob = (0.0, 0.0);
         self.pose = Pose::Side;
+        let eski_kavrama = self.current_clip().and_then(|c| c.grip);
         let (klip, kare) = self.held_clip();
         self.set_clip(&klip);
         self.player.seek(kare);
         let ejder = self.has_flight_clips();
-        let boy = self.current_clip().map_or(60.0, |c| c.ground_y.saturating_sub(c.top_row(kare.min(c.frame_count - 1))) as f32);
+        let boy = self.clip_height(kare);
         // Asılı çizimde koltuk altı, tepeden boyun üçte biri kadar aşağıdadır; yedek karelerde biraz daha.
-        let gogus = (boy * if klip.starts_with("held") { 0.68 } else { 0.6 }).max(4.0) * r;
+        let tahmin = (boy * if klip.starts_with("held") { 0.68 } else { 0.6 }).max(4.0);
+        let [dx, g] = self.current_clip().and_then(|c| c.grip).unwrap_or([0.0, tahmin]);
+        let gogus = g * r;
+        (self.grip_dx, self.hang_h) = (dx, gogus);
+        self.carry_top = (boy - gogus / r).max(0.0);
         let beden = Beden { gogus, sarkac: gogus * 0.6, gecikme: if ejder { 0.09 } else { 0.05 } };
-        // Havadayken yeniden tutulursa hızı da taşınır.
+        // Havadayken yeniden tutulursa yeri ve hızı taşınır; yerdeyken ayaklar yerden kopmadan kaldırılır.
         let eski = self.tasima.take();
-        let mut t = Tutus::new(beden, self.x, self.alt * r + gogus, cx, ch);
+        self.tasima = Some(Tutus::new(beden, 0.0, 0.0, cx, ch));
+        let kalkis = self.clip_for("lift", side(self.facing));
+        if eski.is_none() && self.alt < 3.0 {
+            self.set_carry_clip(&kalkis, 0);
+        }
+        let beden = self.tasima.as_ref().map_or(beden, |t| t.beden);
+        let [kx, kh] = eski_kavrama.unwrap_or([self.grip_dx, beden.gogus / r]);
+        let mut t = Tutus::new(beden, self.x + kx * r, self.alt * r + kh * r, cx, ch);
         if let Some(e) = eski {
+            t = Tutus::new(beden, e.x, e.h, cx, ch);
             (t.vx, t.vh, t.aci, t.acisal) = (e.vx, e.vh, e.aci, e.acisal);
         }
         self.tasima = Some(t);
         self.state = State::Held;
+        self.place_carried();
     }
 
     /// Tutarken her karede: imlecin yeri.
@@ -768,8 +826,7 @@ impl Cat {
         };
         if ayak > 1.0 && self.pack.has(&c) {
             let n = self.pack.get(&c).map_or(1, |c| c.frame_count);
-            self.set_clip(&c);
-            self.player.seek(if n > 5 { 5 } else { 0 });
+            self.set_carry_clip(&c, if n > 5 { 5 } else { 0 });
         }
         self.state = State::Dropped { ms: 0, kanat };
     }
@@ -781,15 +838,13 @@ impl Cat {
         if !self.pack.has(&asili) {
             return;
         }
-        if self.alt < 3.0 && self.pack.has(&kalkis) {
-            if self.clip != kalkis {
-                self.set_clip(&kalkis);
-            }
+        // Göğüs asılı boydan alçaktayken ayaklar hâlâ yere uzanır.
+        let pay = if self.clip == kalkis { 6.0 } else { 2.0 };
+        if self.tasima.as_ref().is_some_and(|t| t.h < self.hang_h + pay) && self.pack.has(&kalkis) {
+            self.set_carry_clip(&kalkis, 0);
             return;
         }
-        if self.clip != asili {
-            self.set_clip(&asili);
-        }
+        self.set_carry_clip(&asili, 0);
         // Eşiğin iki yanında titremesin: girişi çıkışından yüksektir.
         let simdi = self.player.frame();
         let (gir, cik) = (0.20, 0.11);
@@ -818,31 +873,29 @@ impl Cat {
                     t.x = t.x.clamp(lo, hi);
                     t.vx = 0.0;
                 }
-                self.x = t.x;
-                self.alt = (t.ayak() / r).max(0.0);
                 let ayak_aci = t.ayak_aci;
                 self.pick_held_frame(ayak_aci);
+                self.place_carried();
             }
             State::Dropped { ms, kanat } => {
                 let ms = ms + dt;
                 let mut itis = 0.0;
                 if kanat && ms >= tasima::KANAT_ACMA_MS {
-                    let ucus = self.clip_for("fly", side(self.facing));
-                    if self.clip != ucus && self.pack.has(&ucus) {
-                        self.set_clip(&ucus);
-                    }
+                    let klip = self.wing_clip();
+                    self.set_carry_clip(&klip, 0);
                     let vh = self.tasima.as_ref().map_or(0.0, |t| t.vh);
                     // Düşerken ve frenlerken sık, süzülürken seyrek çırpar.
                     let hiz = (0.75 + vh.abs() / 220.0).min(1.7);
                     self.player.tick((dt_ms as f32 * hiz) as u32);
-                    itis = self.wing_push();
+                    if klip.starts_with("fly") {
+                        itis = self.wing_push();
+                    }
                 }
                 let Some(t) = self.tasima.as_mut() else { return self.go_sit() };
                 let (ax, ah) = if kanat { (-1.4 * t.vx, tasima::kanat_ivmesi(ms, t.ayak(), t.vh, itis)) } else { (0.0, 0.0) };
                 let carpma = t.havada(dt_ms, ax, ah, lo, hi);
-                self.x = t.x;
-                self.alt = (t.ayak() / r).max(0.0);
                 let vx = t.vx;
+                self.place_carried();
                 self.state = State::Dropped { ms, kanat };
                 if let Some(v) = carpma {
                     self.touch_down(v, vx);
@@ -877,15 +930,43 @@ impl Cat {
         }
     }
 
+    /// Kanatlı inişin klibi: hızla yana giderken süzülür, yere yaklaşınca frenler, sonra ayağını uzatır.
+    /// Çizimi olmayan aşama uçuş klibiyle geçer.
+    fn wing_clip(&self) -> String {
+        let s = side(self.facing);
+        let Some(t) = &self.tasima else { return self.clip.clone() };
+        let r = self.size_ratio.max(0.1);
+        let [suzul, frenle, deg] = ["glide", "brake", "touch"].map(|a| self.clip_for(a, s));
+        // Frenleme geri dönmez: klip değişince ayak yüksekliği de değişir, aşamalar gidip gelmesin.
+        if self.clip == deg || (self.clip == frenle && t.ayak() < BRAKE_TOUCH * r && self.pack.has(&deg)) {
+            return deg;
+        }
+        if self.clip == frenle || (t.vh < 0.0 && t.ayak() < BRAKE_FROM * r && self.pack.has(&frenle)) {
+            return frenle;
+        }
+        let hizli = if self.clip == suzul { GLIDE_MIN * 0.6 } else { GLIDE_MIN };
+        if t.vx.abs() > hizli && t.vh.abs() < 200.0 && self.pack.has(&suzul) {
+            return suzul;
+        }
+        self.clip_for("fly", s)
+    }
+
     /// Kanadın bu karedeki itişi (-1..1).
     fn wing_push(&self) -> f32 {
         tasima::kanat_itisi(&self.wing_tops, self.player.frame() as usize)
+    }
+
+    /// Yerdeki klibe geçerken göğüs yatayda kaymaz.
+    fn keep_chest(&mut self, eski_dx: f32) {
+        self.grip_dx = self.current_clip().and_then(|c| c.grip).map_or(0.0, |g| g[0]);
+        self.x += (eski_dx - self.grip_dx) * self.size_ratio.max(0.1);
     }
 
     fn touch_down(&mut self, carpma: f32, vx: f32) {
         self.tasima = None;
         self.alt = 0.0;
         self.pose = Pose::Side;
+        let eski_dx = self.grip_dx;
         let derin = carpma > LAND_HARD;
         let s = side(self.facing);
         if vx.abs() > SKID_MIN * 1.5 {
@@ -895,6 +976,7 @@ impl Cat {
             let c = if vx.abs() > esik && self.pack.has(&kos) { kos } else { yuru };
             if self.pack.has(&c) {
                 self.set_clip(&c);
+                self.keep_chest(eski_dx);
                 self.state = State::Skid { v: vx, derin };
                 return;
             }
@@ -902,6 +984,7 @@ impl Cat {
         let c = self.clip_for(if self.has_flight_clips() { "land" } else { "pounce" }, s);
         if self.pack.has(&c) {
             self.set_clip(&c);
+            self.keep_chest(eski_dx);
         }
         let ms = if carpma < LAND_SOFT { 90 } else if derin { 420 } else { 220 };
         self.state = State::Landing { left_ms: ms, total_ms: ms, derin };
