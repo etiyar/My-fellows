@@ -97,6 +97,19 @@ impl Player {
         !self.looped && self.elapsed_ms >= self.cycle_ms()
     }
 
+    /// Verilen karenin başına gider (klibi donmuş tutmak için).
+    pub fn seek(&mut self, frame: u32) {
+        let f = frame.min(self.frame_count - 1) as usize;
+        let k = if self.reversed { self.frame_count as usize - 1 - f } else { f };
+        self.elapsed_ms = if self.durations.is_empty() {
+            k as u64 * self.frame_ms as u64
+        } else if self.reversed {
+            self.durations.iter().rev().take(k).map(|d| *d as u64).sum()
+        } else {
+            self.durations.iter().take(k).map(|d| *d as u64).sum()
+        };
+    }
+
     pub fn reset(&mut self) {
         self.elapsed_ms = 0;
     }

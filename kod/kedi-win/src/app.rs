@@ -29,6 +29,9 @@ use std::time::{Duration, Instant};
 
 const FRAME_MS: u64 = 50; // 20 kare/sn
 const PET_HOLD_MS: u32 = 1200;
+/// Basılı tutarken bu kadar çekilirse (ekran pikseli) ya da bu kadar beklenirse karakter tutulur.
+const GRAB_MOVE_PX: i32 = 6;
+const GRAB_HOLD_MS: u32 = 250;
 /// Bu kadar süre görünmedikten sonra dönünce karşılama.
 const AWAY_FOR_GREETING: Duration = Duration::from_secs(10 * 60);
 const BOTTOM_PAD: i32 = 4; // zemin çizgisi pencere altından bu kadar yukarıda
@@ -160,6 +163,10 @@ fn walk_range(game_w: f32) -> (f32, f32) {
 
 /// Üst pencere yüksekliği: kediler ve görünür objeler (16 pikselin katına yuvarlanır, sık boyut değişmesin).
 fn ov_h(cats: &[Cat], settings: &Settings, eff: &Effective, world: &World, scale: u32) -> i32 {
+    // Elde ya da düşerken karakter ekranın her yerinde olabilir.
+    if cats.iter().any(|c| c.is_active() && c.is_carried()) {
+        return work_height().max(64);
+    }
     let base = uygula::overlay_h(cats, settings, eff, work_height());
     let top = world.top_px(scale);
     let need = if top > 0 { (top + 8 + (-settings.ground_offset).max(0) + 15) / 16 * 16 } else { 0 };
@@ -345,6 +352,11 @@ pub fn run() {
     let mut ball: Option<Ball> = None;
     let mut ball_img: (u32, u16, Vec<u8>, i32, i32) = (0, 0, Vec::new(), 0, 0);
     let mut ball_look = objeler::BallLook::DURGUN;
+    // Fareyle taşıma: basılan karakter, basış yeri ve süresi; tutulan karakter.
+    let mut press: Option<(usize, i32, i32, u32)> = None;
+    let mut held: Option<usize> = None;
+    let mut last_hit: Option<usize> = None;
+    let mut carry_layout = false;
     let mut ball_was_down = false;
     let mut ball_shown = false;
     let mut ball_hittable = false;
@@ -974,6 +986,44 @@ pub fn run() {
         for c in cats.iter_mut() {
             c.feed_objects(&infos);
         }
+        // Fareyle taşıma: karakterin üstünde basılı tutup çekince ya da beklerken tutulur, tuş kalkınca bırakılır.
+        let (gx, gh) = ((mx - lay.x) as f32 / sc, (ground_y - my) as f32 / sc);
+        if held.is_some_and(|i| i >= cats.len() || !cats[i].is_held()) {
+            held = None;
+        }
+        if down && !click_was_down && !ball_over && !world.edit && settings.gestures {
+            press = last_hit.filter(|i| *i < cats.len()).map(|i| (i, mx, my, 0));
+        }
+        if let Some((i, px, py, ms)) = press {
+            let ms = ms + dt;
+            if !down || i >= cats.len() {
+                // Çekmeden bırakıldı: tıklama sayılır.
+                if i < cats.len() {
+                    let g = taps.tap(app_start.elapsed().as_millis() as i64);
+                    etkilesim::apply(&mut cats[i], g);
+                }
+                press = None;
+            } else if (mx - px).abs().max((my - py).abs()) >= GRAB_MOVE_PX || ms >= GRAB_HOLD_MS {
+                cats[i].grab((px - lay.x) as f32 / sc, (ground_y - py) as f32 / sc);
+                held = Some(i);
+                press = None;
+            } else {
+                press = Some((i, px, py, ms));
+            }
+        }
+        if let Some(i) = held {
+            if down && !hidden && !suspended_hidden && !eff.hidden {
+                cats[i].drag_to(gx, gh);
+            } else {
+                cats[i].let_go();
+                held = None;
+            }
+        }
+        let carried = cats.iter().any(|c| c.is_active() && c.is_carried());
+        if carried != carry_layout {
+            carry_layout = carried;
+            window::LAYOUT_DIRTY.store(true, Ordering::Relaxed); // pencere ekran boyuna çıkar ya da geri iner
+        }
         kedi_core::behavior::update_all(&mut cats, dt, 56.0, (lay.game_w - 56.0).max(57.0));
         for c in cats.iter_mut() {
             for ev in c.take_object_events() {
@@ -1053,7 +1103,8 @@ pub fn run() {
             }
         }
         edit_was_down = down;
-        let want_hit = hit.is_some() || obj_hit.is_some() || drag.is_some();
+        last_hit = hit;
+        let want_hit = hit.is_some() || obj_hit.is_some() || drag.is_some() || held.is_some() || press.is_some();
         if want_hit != hittable {
             hittable = want_hit;
             window::set_hittable(hwnd, hittable);
@@ -1074,7 +1125,7 @@ pub fn run() {
                 window::set_hittable(ball_hwnd, want);
             }
         }
-        let pet = hover.update(dt, hit.is_some(), PET_HOLD_MS);
+        let pet = hover.update(dt, hit.is_some() && !down, PET_HOLD_MS);
         let key = render_key_scene(&refs, Some(&world), lay.w as u32, lay.h as u32, scale, ground, eff.opacity);
         if shock_ms > 0 || last_key != Some(key) {
             let mut buf = render_scene_with(&refs, Some(&world), lay.w as u32, lay.h as u32, scale, ground, eff.opacity, settings.shadow_pct);
@@ -1085,12 +1136,6 @@ pub fn run() {
             window::present(hwnd, &buf, lay.w, lay.h);
             // Efekt biter bitmez temiz kare çizilsin.
             last_key = if shock_ms > 0 { None } else { Some(key) };
-        }
-        if down && !click_was_down && settings.gestures && !world.edit && !ball_over {
-            if let Some(i) = hit {
-                let g = taps.tap(app_start.elapsed().as_millis() as i64);
-                etkilesim::apply(&mut cats[i], g);
-            }
         }
         click_was_down = down;
         if pet {

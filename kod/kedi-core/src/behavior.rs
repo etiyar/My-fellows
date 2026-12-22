@@ -1,5 +1,6 @@
 use crate::anim::Player;
 use crate::ball::BallInfo;
+use crate::tasima::{self, Beden, Tutus};
 use crate::objeler::{ObjEvent, ObjInfo, Role};
 use crate::pack::{Clip, Facing, Pack};
 use crate::rng::Rng;
@@ -58,6 +59,14 @@ enum State {
         bob_ms: i64,
         land: bool,
     },
+    /// Fareyle tutuluyor: yeri ve yatıklığı `tasima` belirler.
+    Held,
+    /// Elden bırakıldı, havada. `kanat`: süzülebilir (ejderha).
+    Dropped { ms: i64, kanat: bool },
+    /// Yere değdi: bacaklar enerjiyi yutar. `derin`: yüksekten düştü.
+    Landing { left_ms: i64, total_ms: i64, derin: bool },
+    /// Yatay hızını adımlayarak harcıyor (işaretli px/sn).
+    Skid { v: f32, derin: bool },
     /// İniş: klip oynarken yükseklik `from_alt`'tan sıfıra iner.
     Fall {
         left_ms: i64,
@@ -209,8 +218,14 @@ const FLY_SPEED_MUL: f32 = 2.4;
 const ALT_RISE_PX_S: f32 = 70.0;
 /// İnişte yükseklik, hedefe kalan yolun bu oranını geçemez (sprite pikseli / sprite pikseli).
 const DESCENT_SLOPE: f32 = 0.5;
-const BOB_PX: f32 = 2.5;
-const BOB_PERIOD_MS: f32 = 1600.0;
+/// Uçarken yatay ivme sınırı (oyun pikseli/sn²): hız birden başlamaz, birden bitmez.
+const FLY_ACC: f32 = 520.0;
+/// Konunca hızı harcama ivmesi (ayak sürtünmesi, yaklaşık 0,35 g) ve durmuş sayılan hız.
+const SKID_DEC: f32 = 600.0;
+const SKID_MIN: f32 = 60.0;
+/// Çarpma hızına göre konma: altında yalnız basar, üstünde derin çömelir (px/sn).
+const LAND_SOFT: f32 = 225.0;
+const LAND_HARD: f32 = 660.0;
 
 /// İmlecin kediye göre durumu (oyun pikseli). Platform kabuğu her karede bildirir.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -304,6 +319,13 @@ pub struct Cat {
     ball_roll_done: bool,
     kick_armed: bool,
     kick_out: Option<f32>,
+    /// Fareyle tutma ve bırakma fiziği (yalnız o sırada dolu).
+    tasima: Option<Tutus>,
+    /// Uçuşta yatay hız (işaretli, oyun pikseli/sn) ve kanat çırpışının gövdeyi oynatması (sprite pikseli).
+    fly_v: f32,
+    /// Uçuş klibinin her karesinde kanat ucunun satırı (klip seçilince bir kez hesaplanır).
+    wing_tops: Vec<u32>,
+    bob: (f32, f32),
     /// Çizim ölçeğinin dünya ölçeğine oranı (hız ve boyut tutarlılığı için).
     size_ratio: f32,
     /// Zeminden yükseklik, bu karakterin sprite pikseli.
@@ -416,6 +438,10 @@ impl Cat {
             ball_roll_done: true,
             kick_armed: false,
             kick_out: None,
+            tasima: None,
+            fly_v: 0.0,
+            wing_tops: Vec::new(),
+            bob: (0.0, 0.0),
             size_ratio: 1.0,
             alt: 0.0,
             max_alt: 0.0,
@@ -443,6 +469,9 @@ impl Cat {
         match self.pack.get(name) {
             Some(cl) => {
                 self.player = Player::new(cl.frame_count, cl.frame_ms, cl.looped).with_durations(&cl.frame_durations).reversed(reverse);
+                if name.starts_with("fly") && self.clip != name {
+                    self.wing_tops = (0..cl.frame_count).map(|i| cl.top_row(i)).collect();
+                }
                 self.clip = name.to_string();
             }
             None => {
@@ -469,7 +498,7 @@ impl Cat {
 
     pub fn pet(&mut self) {
         // Havadaki, uyku modundaki ya da dokunmaktan bıkmış karakter okşanmaz.
-        if self.is_airborne() || self.force_sleep || self.annoyed_ms > 0 {
+        if self.is_airborne() || self.is_carried() || self.force_sleep || self.annoyed_ms > 0 {
             return;
         }
         if matches!(self.state, State::Pet { .. }) {
@@ -608,12 +637,12 @@ impl Cat {
         self.pack.clips.values().map(|c| c.frame_h).max().unwrap_or(0)
     }
 
-    /// Oturuş klibinin kare yüksekliği (yoksa en büyük klip).
     /// Oturan karenin genişliği: gölge için standart boy.
     pub fn sit_w(&self) -> u32 {
         self.pack.get("sit_breath").or_else(|| self.current_clip()).map(|c| c.frame_w).unwrap_or(96)
     }
 
+    /// Oturuş klibinin kare yüksekliği (yoksa en büyük klip).
     pub fn sit_h(&self) -> u32 {
         self.pack.get("sit_breath").map(|c| c.frame_h).unwrap_or_else(|| self.canvas_h())
     }
@@ -639,6 +668,225 @@ impl Cat {
 
     pub fn is_airborne(&self) -> bool {
         self.alt > 0.5
+    }
+
+    /// Fareyle tutuluyor mu.
+    pub fn is_held(&self) -> bool {
+        matches!(self.state, State::Held)
+    }
+
+    /// Elde, havada ya da yeni konmuş: fizik bitene kadar başka karar verilmez.
+    pub fn is_carried(&self) -> bool {
+        matches!(self.state, State::Held | State::Dropped { .. } | State::Landing { .. } | State::Skid { .. })
+    }
+
+    /// Gövdenin yatıklığı (radyan) ve döndüğü noktanın ayaktan yüksekliği (sprite pikseli). Açı 3 derecelik
+    /// adımlara oturur.
+    pub fn tilt(&self) -> Option<(f32, f32)> {
+        let t = self.tasima.as_ref()?;
+        const ADIM: f32 = std::f32::consts::PI / 60.0;
+        let a = (t.aci / ADIM).round() * ADIM;
+        (a != 0.0).then(|| (a, t.beden.gogus / self.size_ratio.max(0.1)))
+    }
+
+    /// Tutulan karakterin klibi ve donacağı kare: gövdesi dik olan bir kare aranır.
+    fn held_clip(&self) -> (String, u32) {
+        let s = side(self.facing);
+        for (ad, kare) in [("held", 0), ("swat", 3), ("takeoff", 2)] {
+            for y in [s, "right", "left"] {
+                let c = format!("{ad}_{y}");
+                if self.pack.has(&c) {
+                    return (c, kare);
+                }
+            }
+        }
+        ("sit_breath".into(), 0)
+    }
+
+    /// İmleç (oyun pikseli: `cx` yatay, `ch` zeminden yükseklik) karakteri tutar.
+    pub fn grab(&mut self, cx: f32, ch: f32) {
+        if self.is_held() {
+            return;
+        }
+        let r = self.size_ratio.max(0.1);
+        self.queue.clear();
+        self.forced = None;
+        self.mouse_req = None;
+        self.pending_pet = false;
+        self.kick_armed = false;
+        self.drift_px_s = 0.0;
+        self.asleep = false;
+        self.fly_v = 0.0;
+        self.bob = (0.0, 0.0);
+        self.pose = Pose::Side;
+        let (klip, kare) = self.held_clip();
+        self.set_clip(&klip);
+        self.player.seek(kare);
+        let ejder = self.has_flight_clips();
+        let boy = self.current_clip().map_or(60.0, |c| c.ground_y.saturating_sub(c.top_row(kare.min(c.frame_count - 1))) as f32);
+        let gogus = (boy * 0.6).max(4.0) * r;
+        let beden = Beden { gogus, sarkac: gogus * 0.6, gecikme: if ejder { 0.09 } else { 0.05 } };
+        // Havadayken yeniden tutulursa hızı da taşınır.
+        let eski = self.tasima.take();
+        let mut t = Tutus::new(beden, self.x, self.alt * r + gogus, cx, ch);
+        if let Some(e) = eski {
+            (t.vx, t.vh, t.aci, t.acisal) = (e.vx, e.vh, e.aci, e.acisal);
+        }
+        self.tasima = Some(t);
+        self.state = State::Held;
+    }
+
+    /// Tutarken her karede: imlecin yeri.
+    pub fn drag_to(&mut self, cx: f32, ch: f32) {
+        if let (State::Held, Some(t)) = (&self.state, self.tasima.as_mut()) {
+            t.hedefle(cx, ch);
+        }
+    }
+
+    /// Elden bırakır: karakter o anki hızıyla düşer; kanatlıysa ve yer yeterince uzaksa süzülür.
+    pub fn let_go(&mut self) {
+        if !self.is_held() {
+            return;
+        }
+        let Some(t) = self.tasima.as_mut() else {
+            self.go_sit();
+            return;
+        };
+        t.birak();
+        let (vx, ayak) = (t.vx, t.ayak());
+        if vx.abs() > 40.0 {
+            self.facing = if vx > 0.0 { Facing::Right } else { Facing::Left };
+        }
+        let kanat = self.has_flight_clips() && ayak > tasima::KANAT_ICIN_YUKSEKLIK;
+        let s = side(self.facing);
+        let c = self.clip_for(if kanat || self.has_flight_clips() { "land" } else { "pounce" }, s);
+        if ayak > 1.0 && self.pack.has(&c) {
+            let n = self.pack.get(&c).map_or(1, |c| c.frame_count);
+            self.set_clip(&c);
+            self.player.seek(if n > 5 { 5 } else { 0 });
+        }
+        self.state = State::Dropped { ms: 0, kanat };
+    }
+
+    /// Fizik aşamaları. Yerini ve hızını yalnız `tasima` belirler.
+    fn update_carry(&mut self, dt_ms: u32, lo: f32, hi: f32) {
+        let dt = dt_ms as i64;
+        let r = self.size_ratio.max(0.1);
+        self.last_moved_ms = self.now_ms;
+        match self.state.clone() {
+            State::Held => {
+                let Some(t) = self.tasima.as_mut() else { return self.go_sit() };
+                t.elde(dt_ms);
+                if t.x < lo || t.x > hi {
+                    t.x = t.x.clamp(lo, hi);
+                    t.vx = 0.0;
+                }
+                self.x = t.x;
+                self.alt = (t.ayak() / r).max(0.0);
+            }
+            State::Dropped { ms, kanat } => {
+                let ms = ms + dt;
+                let mut itis = 0.0;
+                if kanat && ms >= tasima::KANAT_ACMA_MS {
+                    let ucus = self.clip_for("fly", side(self.facing));
+                    if self.clip != ucus && self.pack.has(&ucus) {
+                        self.set_clip(&ucus);
+                    }
+                    let vh = self.tasima.as_ref().map_or(0.0, |t| t.vh);
+                    // Düşerken ve frenlerken sık, süzülürken seyrek çırpar.
+                    let hiz = (0.75 + vh.abs() / 220.0).min(1.7);
+                    self.player.tick((dt_ms as f32 * hiz) as u32);
+                    itis = self.wing_push();
+                }
+                let Some(t) = self.tasima.as_mut() else { return self.go_sit() };
+                let (ax, ah) = if kanat { (-1.4 * t.vx, tasima::kanat_ivmesi(ms, t.ayak(), t.vh, itis)) } else { (0.0, 0.0) };
+                let carpma = t.havada(dt_ms, ax, ah, lo, hi);
+                self.x = t.x;
+                self.alt = (t.ayak() / r).max(0.0);
+                let vx = t.vx;
+                self.state = State::Dropped { ms, kanat };
+                if let Some(v) = carpma {
+                    self.touch_down(v, vx);
+                }
+            }
+            State::Landing { left_ms, total_ms, derin } => {
+                let left = left_ms - dt;
+                // Önce değer (sondan bir önceki kare), sonra çömelir ve doğrulur (son kare).
+                let n = self.current_clip().map_or(1, |c| c.frame_count);
+                self.player.seek(if left * 3 > total_ms * 2 { n.saturating_sub(2) } else { n - 1 });
+                if left > 0 {
+                    self.state = State::Landing { left_ms: left, total_ms, derin };
+                } else {
+                    self.settle_after_drop(derin, lo, hi);
+                }
+            }
+            State::Skid { v, derin } => {
+                let s = dt_ms as f32 / 1000.0;
+                let yeni = (v.abs() - SKID_DEC * s).max(0.0) * v.signum();
+                let yol = 0.5 * (v + yeni) * s;
+                self.x = (self.x + yol).clamp(lo, hi);
+                // Ayak kaymasın: klip, alınan yol kadar ilerler.
+                let zemin = self.current_clip().and_then(|c| c.ground_speed).unwrap_or(self.params.walk_px_s).max(1.0) * r;
+                self.player.tick((yol.abs() / zemin * 1000.0).round() as u32);
+                if yeni.abs() < SKID_MIN || self.x <= lo || self.x >= hi {
+                    self.settle_after_drop(derin, lo, hi);
+                } else {
+                    self.state = State::Skid { v: yeni, derin };
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Kanadın bu karedeki itişi (-1..1).
+    fn wing_push(&self) -> f32 {
+        tasima::kanat_itisi(&self.wing_tops, self.player.frame() as usize)
+    }
+
+    fn touch_down(&mut self, carpma: f32, vx: f32) {
+        self.tasima = None;
+        self.alt = 0.0;
+        self.pose = Pose::Side;
+        let derin = carpma > LAND_HARD;
+        let s = side(self.facing);
+        if vx.abs() > SKID_MIN * 1.5 {
+            let kos = self.clip_for("run", s);
+            let yuru = self.clip_for("walk", s);
+            let esik = 1.3 * self.pack.get(&yuru).and_then(|c| c.ground_speed).unwrap_or(self.params.walk_px_s);
+            let c = if vx.abs() > esik && self.pack.has(&kos) { kos } else { yuru };
+            if self.pack.has(&c) {
+                self.set_clip(&c);
+                self.state = State::Skid { v: vx, derin };
+                return;
+            }
+        }
+        let c = self.clip_for(if self.has_flight_clips() { "land" } else { "pounce" }, s);
+        if self.pack.has(&c) {
+            self.set_clip(&c);
+        }
+        let ms = if carpma < LAND_SOFT { 90 } else if derin { 420 } else { 220 };
+        self.state = State::Landing { left_ms: ms, total_ms: ms, derin };
+    }
+
+    /// Konduktan sonra ayaktan yan oturuşa, oradan olağan yaşama döner. Yüksekten düşen önce kendini toparlar.
+    fn settle_after_drop(&mut self, derin: bool, lo: f32, hi: f32) {
+        self.tasima = None;
+        self.alt = 0.0;
+        self.pose = Pose::Side;
+        self.queue.clear();
+        let s = side(self.facing);
+        let kalk = self.clip_for("stand", s);
+        if self.pack.has(&kalk) {
+            self.queue.push_back(Step::Play { clip: kalk, reverse: true, hold: false });
+        }
+        if derin {
+            let ad = if self.rng.next_f32() < 0.5 { "lick" } else { "ear" };
+            let c = self.clip_for(ad, s);
+            if self.pack.has(&c) {
+                self.queue.push_back(Step::Play { clip: c, reverse: false, hold: false });
+            }
+        }
+        self.next_step(lo, hi);
     }
 
     /// Fare yaklaşınca kaçsın mı (iş odağı modu).
@@ -1203,6 +1451,11 @@ impl Cat {
         self.track_cursor(dt_ms as i64);
         self.ball_cd_ms = (self.ball_cd_ms - dt).max(0);
         self.ball_rest_ms = if self.ball.is_some_and(|b| b.resting) { self.ball_rest_ms + dt } else { 0 };
+        if self.is_carried() {
+            let (lo, hi) = if min_x <= max_x { (min_x, max_x) } else { (max_x, min_x) };
+            self.update_carry(dt_ms, lo, hi);
+            return;
+        }
         // Doruk karesinde tutma: oynatıcı durur, süre geri sayılır.
         let frozen = match &self.state {
             State::OneShot {
@@ -1456,17 +1709,23 @@ impl Cat {
             State::Fly { target, goal, base_alt, bob_ms, land } => {
                 let target = target.clamp(lo, hi.max(lo));
                 let speed = self.params.walk_px_s.max(30.0) * FLY_SPEED_MUL * self.size_ratio;
-                let step = speed * dt as f32 / 1000.0;
                 let dist = target - self.x;
-                // Kanat çırpışı ortasında kesilmesin: son döngü hedefte bitecek hıza ayarlanır, kalan süre hedefte süzülür.
+                // Hız ivmeyle artar; hedefe yaklaşırken durabileceği hızı aşmaz.
+                let sn = dt as f32 / 1000.0;
+                let istenen = speed.min((2.0 * FLY_ACC * 0.8 * dist.abs()).sqrt()) * dist.signum();
+                self.fly_v += (istenen - self.fly_v).clamp(-FLY_ACC * sn, FLY_ACC * sn);
+                let step = if self.fly_v * dist > 0.0 { self.fly_v.abs() * sn } else { 0.0 };
+                // Kanat çırpışı ortasında kesilmesin: hedefe varınca döngü bitene kadar havada asılı kalır.
                 let rem = self.player.cycle_remaining_ms() as f32;
-                let step = if rem > dt as f32 && dist.abs() > step && dist.abs() < step * rem / dt.max(1) as f32 {
-                    dist.abs() * dt as f32 / rem
-                } else {
-                    step
-                };
                 let arrived = dist.abs() <= step.max(0.5) && rem <= dt as f32;
-                self.x = if dist.abs() <= step { target.clamp(lo, hi) } else { (self.x + step * dist.signum()).clamp(lo, hi) };
+                self.x = if dist.abs() <= step.max(0.5) {
+                    self.fly_v = 0.0;
+                    target.clamp(lo, hi)
+                } else if self.fly_v * dist < 0.0 {
+                    (self.x + self.fly_v * sn).clamp(lo, hi) // ters yöndeki hızını harcıyor
+                } else {
+                    (self.x + step * dist.signum()).clamp(lo, hi)
+                };
                 self.last_moved_ms = self.now_ms;
                 // İnişe yaklaşırken alçalma yükselmeden hızlıdır.
                 let rate = if land { ALT_RISE_PX_S * 2.0 } else { ALT_RISE_PX_S };
@@ -1476,7 +1735,16 @@ impl Cat {
                 let goal_now = goal.min(ceiling);
                 let base = if (goal_now - base_alt).abs() <= climb { goal_now } else { base_alt + climb * (goal_now - base_alt).signum() };
                 let bob = bob_ms + dt;
-                let wobble = BOB_PX * (bob as f32 * std::f32::consts::TAU / BOB_PERIOD_MS).sin();
+                // Gövde kanatla birlikte oynar: aşağı vuruş iter, kanat kalkarken gövde alçalır.
+                let itis = self.wing_push() * tasima::CIRPMA_G * tasima::YERCEKIMI;
+                let mut kalan = sn;
+                while kalan > 0.0 {
+                    let h = kalan.min(0.004);
+                    kalan -= h;
+                    self.bob.1 += (itis - 9.0 * self.bob.0 - 4.0 * self.bob.1) * h;
+                    self.bob.0 += self.bob.1 * h;
+                }
+                let wobble = self.bob.0;
                 let floor = if land && ceiling < 8.0 { 0.0 } else { 1.0 };
                 self.alt = (base + wobble * (ceiling / 8.0).clamp(0.0, 1.0)).clamp(floor, self.max_alt.max(1.0));
                 if arrived {
@@ -1497,6 +1765,7 @@ impl Cat {
                     self.state = State::Fall { left_ms: left, total_ms, from_alt };
                 }
             }
+            State::Held | State::Dropped { .. } | State::Landing { .. } | State::Skid { .. } => {}
             State::Pet { left_ms } => {
                 let left = left_ms - dt;
                 if left <= 0 {
@@ -1811,6 +2080,8 @@ impl Cat {
                     let clip = self.clip_for("takeoff", side(self.facing));
                     let Some(c) = self.pack.get(&clip) else { continue };
                     let dur = c.total_ms() as i64;
+                    self.fly_v = 0.0;
+                    self.bob = (0.0, 0.0);
                     self.state = State::Rise { left_ms: dur, total_ms: dur, to_alt };
                     self.set_clip(&clip);
                     return;

@@ -39,6 +39,13 @@ impl Clip {
         }
     }
 
+    /// Karenin en üst dolu satırı (boşsa zemin): asılı tutma noktası ve kanat ucu için.
+    pub fn top_row(&self, frame: u32) -> u32 {
+        (0..self.frame_h)
+            .find(|y| (0..self.frame_w).any(|x| self.pixel(frame, x, *y)[3] > 30))
+            .unwrap_or(self.ground_y)
+    }
+
     /// Kare `i` içindeki (x, y) pikselinin RGBA değeri.
     pub fn pixel(&self, frame: u32, x: u32, y: u32) -> [u8; 4] {
         let stride = self.frame_w * self.frame_count;

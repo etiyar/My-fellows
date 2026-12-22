@@ -58,6 +58,45 @@ fn src_index(d: i32, s: f32, max: u32) -> u32 {
     (((d as f32 + 0.5) / s).floor() as i64).clamp(0, max as i64 - 1) as u32
 }
 
+/// Tutulan karakter: göğsünden yatık çizilir. Kareler sprite pikseline oturur, piksel boyu değişmez.
+#[allow(clippy::too_many_arguments)]
+fn blit_tilted(
+    out: &mut [u8],
+    width: u32,
+    height: u32,
+    c: &Cat,
+    clip: &crate::pack::Clip,
+    frame: u32,
+    scale: u32,
+    ground_px: i32,
+    aci: f32,
+    gogus: f32,
+) {
+    let s = draw_scale(c, scale);
+    let (px, py) = (clip.frame_w as f32 / 2.0, clip.ground_y as f32 - gogus);
+    // Dönen karenin sığdığı yarıçap.
+    let r = [(0.0, 0.0), (clip.frame_w as f32, 0.0), (0.0, clip.frame_h as f32), (clip.frame_w as f32, clip.frame_h as f32)]
+        .iter()
+        .map(|(x, y): &(f32, f32)| ((x - px).powi(2) + (y - py).powi(2)).sqrt())
+        .fold(0.0, f32::max)
+        .ceil();
+    let (x0, y0) = (
+        (c.x * scale.max(1) as f32 - r * s).round() as i32,
+        ground_px - ((c.alt() + gogus + r) * s).round() as i32,
+    );
+    // Artı açı: göğsün altındaki ayaklar sağa savrulur (ekranda saat yönünün tersi).
+    let (sin, cos) = aci.sin_cos();
+    let n = 2 * r as u32;
+    blit(out, width, height, (x0, y0), s, (n, n), (0, n), 100, &|x, y| {
+        let (dx, dy) = (x as f32 + 0.5 - r, y as f32 + 0.5 - r);
+        let (sx, sy) = (dx * cos - dy * sin + px, dx * sin + dy * cos + py);
+        if sx < 0.0 || sy < 0.0 || sx >= clip.frame_w as f32 || sy >= clip.frame_h as f32 {
+            return [0; 4];
+        }
+        clip.pixel(frame, sx as u32, sy as u32)
+    });
+}
+
 /// BGRA, önceden çarpılmış alfa, `width * height * 4` bayt.
 /// Sahnenin görüntüsünü belirleyen her şeyin özeti: iki çağrıda aynı çıkarsa `render` aynı
 /// pikselleri üretir, kabuk çizimi ve ekrana vermeyi atlayabilir.
@@ -93,6 +132,7 @@ pub fn render_key_scene(
         c.frame_index().hash(&mut h);
         placement(c, scale.max(1), ground_px).map(|(x, y, s)| (x, y, s.to_bits())).hash(&mut h);
         bed_rise(c, world, scale.max(1)).hash(&mut h);
+        c.tilt().map(|(a, g)| (a.to_bits(), g.to_bits())).hash(&mut h);
     }
     h.finish()
 }
@@ -315,6 +355,10 @@ pub fn render_scene_with(
         };
         let y0 = y0 - bed_rise(c, world, scale);
         let frame = c.frame_index().min(clip.frame_count - 1);
+        if let Some((aci, gogus)) = c.tilt() {
+            blit_tilted(&mut out, width, height, c, clip, frame, scale, ground_px, aci, gogus);
+            continue;
+        }
         blit(
             &mut out,
             width,
