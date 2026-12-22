@@ -1,74 +1,124 @@
-# My Fellows
+<h1 align="center">My Fellows</h1>
 
-*Kedi Masaüstü: masaüstü evcil hayvanları*
+<p align="center"><b>Masaüstünde yaşayan piksel evcil hayvanlar.</b><br>Hanım ve Refik ile tanış, ikisi de gerçek kedi. Sonra kendi hayvanını yap.</p>
 
-> **Kendi evcil hayvanını** masaüstüne piksel sanatı olarak koy. Hanım ve Refik, benim iki kedim, çalışan örnek.
+<p align="center"><a href="README.md">English</a> &nbsp;|&nbsp; <b>Türkçe</b></p>
 
-*English: [README.md](README.md)*
+<p align="center"><img src="docs/img/vitrin_tasima.gif" width="100%" alt="Bir kedi fareyle tutulup sallanıyor, fırlatılıyor ve ayaklarının üstüne düşüyor"></p>
 
-<p>
-<img src="docs/img/Hanim_oturma_onizleme_acik.gif" width="192" alt="Hanım oturuyor">
-<img src="docs/img/Refik_oturma_onizleme_acik.gif" width="192" alt="Refik oturuyor">
+<p align="center">
+<a href="https://github.com/etiyar/My-fellows/releases/latest/download/MyFellows-windows-x64.zip"><img src="docs/img/dugme_windows_tr.svg" height="56" alt="Windows için indir"></a>
+&nbsp;
+<a href="https://github.com/etiyar/My-fellows/releases?q=android&expanded=true"><img src="docs/img/dugme_android_tr.svg" height="56" alt="Android canlı duvar kağıdı"></a>
 </p>
 
-Küçük bir masaüstü evcil hayvan uygulaması ve kendininkini yapman için bir rehber. **Kendi** hayvanının (kedi, köpek, tavşan, dört ayaklı ve biraz sabırlı her şey) fotoğraflarından bir görsel üreticiyle piksel animasyon şeritleri üretirsin, bir paketleme betiği çalıştırırsın, hayvan ekranın altında yürür, oturur, uyur, imlecinle ve oyun topuyla oynar. Motor genel: bulduğu her hayvan klasörünü oynatır ve her hayvanın yalnızca sahip olduğu klipleri kullanır, ilk hayvan için iki klip yeter.
+Sen çalışırken görev çubuğunda gezerler, oturur, gerinir, uyur ve kendi işlerine bakarlar. Birini fareyle tutup kaldırınca gerçek ağırlığıyla asılır, sallanır ve ayaklarının üstüne düşer. Dikkatini dağıtırlarsa her davranışı azaltabilir ya da kapatabilirsin.
 
-Hanım ve Refik tam örnek olarak duruyor: tüm komutlar, araçlar ve kararlarla birlikte, bitmiş bir hayvanın neye benzediğini görebilirsin.
+## Neler yaparlar
 
-**Buradan başla: [rehber/](rehber/README.md), kendi hayvanını yapma rehberi (İngilizce).**
+<table>
+<tr>
+<td width="50%" align="center" valign="top"><img src="docs/img/vitrin_av.gif" width="100%" alt="Bir kedi imlece sinsice yaklaşıp atlıyor"><br><b>İmlecini avlarlar</b><br>Refik onu fark eder, sinsice yaklaşır ve atlar.</td>
+<td width="50%" align="center" valign="top"><img src="docs/img/vitrin_yumak.gif" width="100%" alt="Bir kedi yumağa pati atıyor"><br><b>Yumakla oynarlar</b><br>Bir yumak bırak, biri hemen gelir.</td>
+</tr>
+<tr>
+<td width="50%" align="center" valign="top"><img src="docs/img/vitrin_ev.gif" width="100%" alt="Bir kedi yatağında uyurken öteki mama yiyor"><br><b>Yer ve uyurlar</b><br>Yatak, mama kabı ya da tırmalama direği ver, istediğin yere koy.</td>
+<td width="50%" align="center" valign="top"><img src="docs/img/vitrin_dost.gif" width="100%" alt="İki kedi selamlaşıp birbirini yalıyor"><br><b>Birbirlerine arkadaşlık ederler</b><br>Selamlaşır, birbirlerini yalar ve yan yana uyurlar.</td>
+</tr>
+</table>
 
-## İndir ve çalıştır (Windows 10/11, 64 bit)
+Dahası da var: karton kutu, güneş lekesi, kelebek, uyku saati, fareden kaçtıkları iş odağı modu ve her karaktere ayrı boy.
 
-1. [Releases](https://github.com/etiyar/My-fellows/releases/latest) sayfasından son `KediMasaustu-...-windows-x64.zip` dosyasını indir.
-2. Önce zip'i çıkar (sağ tık, Tümünü ayıkla).
-3. `KediMasaustu.exe` dosyasına çift tıkla. Hanım ve Refik görev çubuğunda gezer, ayarlar tepsideki simgede.
+<details>
+<summary><b>Başka hareketler</b></summary>
+<br>
+<table>
+<tr>
+<td width="25%" align="center"><img src="docs/img/hareket_yurume.gif" width="100%" alt="Yürüme"><br>Yürüme</td>
+<td width="25%" align="center"><img src="docs/img/hareket_kosma.gif" width="100%" alt="Koşma"><br>Koşma</td>
+<td width="25%" align="center"><img src="docs/img/hareket_atlama.gif" width="100%" alt="Atlama"><br>Atlama</td>
+<td width="25%" align="center"><img src="docs/img/hareket_gerinme.gif" width="100%" alt="Gerinme"><br>Gerinme</td>
+</tr>
+<tr>
+<td width="25%" align="center"><img src="docs/img/hareket_esneme.gif" width="100%" alt="Esneme"><br>Esneme</td>
+<td width="25%" align="center"><img src="docs/img/hareket_yalanma.gif" width="100%" alt="Yalanma"><br>Yalanma</td>
+<td width="25%" align="center"><img src="docs/img/hareket_yuvarlanma.gif" width="100%" alt="Yuvarlanma"><br>Yuvarlanma</td>
+<td width="25%" align="center"><img src="docs/img/hareket_uyku.gif" width="100%" alt="Uyku"><br>Uyku</td>
+</tr>
+</table>
+</details>
 
-Kurulum ve ek program gerekmez. Exe imzalı değil: Windows "Bilgisayarınızı korudu" derse Ek bilgi, sonra Yine de çalıştır.
+## Kurulum
 
-## Çalışırken
+1. [Zip dosyasını indir](https://github.com/etiyar/My-fellows/releases/latest/download/MyFellows-windows-x64.zip) ve çıkar (sağ tık, **Tümünü ayıkla**).
+2. `MyFellows.exe` dosyasına çift tıkla.
+3. Hanım ve Refik görev çubuğunda belirir. Ayarlar saatin yanındaki tepsi simgesinde.
 
-Gerçek uygulamadan, Windows masaüstünde kaydedildi. Kediler görev çubuğunun üstünde gezer.
+Kurulum programı yok. Kaldırmak için "Windows ile başlat" açıksa önce onu kapat, sonra klasörü sil.
 
-| Sinsi yaklaşma ve atlama | Top oyunu |
-|:--:|:--:|
-| <img src="docs/img/demo_stalk_pounce.gif" width="420"> | <img src="docs/img/demo_ball.gif" width="320"> |
-| Refik imleci fark eder, sinsice yaklaşır ve atlar. | Bırakılan topu fark eder, yürüyüp ona vurur. |
-
-| Birlikte | Gerinme |
-|:--:|:--:|
-| <img src="docs/img/demo_together.gif" width="350"> | <img src="docs/img/demo_stretch.gif" width="350"> |
-| Hanım yuvarlanır, Refik selam vermeye gelir. | Hanım güzelce gerinir. |
-
-> **Hanım hakkında bir not.** Gerçek Hanım'ın sol gözü görmüyor. Bu bilerek böyle, çizim hatası değil: önden pozlarda o göz kapalı çizili, sağa bakarken de uzak tarafta kaldığı için görünmez.
-
-Diğer klipler için [İngilizce README](README.md) sayfasındaki tablolara bak.
-
-## Özellikler
-
-- İstediğin sayıda hayvan. Her birinin kendi görünümü, mizacı ve ayar sayfası var. Yeni bir hayvan klasörü ekle, görünsün. Panelden tek tek kapatıp açabilirsin.
-- Boşta davranışlar: yürüme, oturma, göz kırpma, gerinme, esneme, yuvarlanma, farklı pozlarda uyuma.
-- Fareyle oyun, hepsi isteğe bağlı: okşama, imlece pati atma, sinsi yaklaşıp atlama.
-- Sol tuşla tutup kaldırma, sallama, fırlatma ve yere bırakma. Ağırlık, salınım ve düşüş gerçek fiziğe uyar.
-- İmleçle tutup bırakabildiğin oyun topu. En yakın kedi koşup topa vurur.
-- Ayar paneli ve tepsi menüsü. Her davranış kapatılabilir ya da azaltılabilir, bıktırmaz.
-- Geliştiriciler için süreleri kısaltan ve günlük yazan test modu.
-
-## Durum
-
-Erken alfa, geliştirilmeye devam ediyor. Windows kabuğu çalışıyor. Avcılık ve oyun topu yeni eklendi ve ayarlanıyor. Sola bakan klipler şimdilik sağa bakanların aynalaması, bu yüzden Hanım'ın kör gözü yanlış tarafta görünebiliyor. Çekirdek platformdan bağımsız Rust, KDE Plasma kabuğu planlı. Şimdilik yalnızca Windows.
+**Android:** APK dosyasını [Releases](https://github.com/etiyar/My-fellows/releases?q=android&expanded=true) sayfasından indir, aç ve canlı duvar kağıdı olarak ayarla.
 
 ## Kendi hayvanını yap
 
-Kısaca: `pamuk.pet.json` yaz (ad, mizaç, simge renkleri), bir kimlik sayfası ve birkaç klip üret, her sayfaya `python3 kod/araclar/sheet_cikar.py` çalıştır, sonra `python3 kod/araclar/paketle.py`, sonra uygulamayı başlat. Bölümler [rehber/](rehber/README.md) içinde; [pet.json şablonu](rehber/sablon/pet.json) ve boşlukları doldurulan [komutlar](rehber/sablon/prompt-klip.md) de var. Rehberin her adımını henüz ikinci biri denemedi, çalışmayan bir adım olursa issue aç.
+Senin kedin, köpeğin ya da tavşanın da burada yaşayabilir.
 
-## Çalıştırma (Windows)
+1. **Tarif et.** Fotoğraflardan yola çık, tek bir piksel görünümde karar kıl.
+2. **Birkaç hareket çizdir.** Rehberde görsel üreticiler için hazır komutlar var. Başlamak için iki klip yeter.
+3. **Paketle.** Tek bir betik kareleri keser ve denetler, hayvanın masaüstüne çıkar.
 
-Rust ve Visual Studio C++ Build Tools kur, `kod\build.bat` dosyasını çalıştır, `kod\dagitim\KediMasaustu.exe` ile başlat. Ayrıntı: [kod/OKU_BENI.md](kod/OKU_BENI.md).
+**[Rehberi aç](rehber/README.md)** (İngilizce). Bir adım sende çalışmazsa issue aç: şimdiye kadar az kişi denedi.
 
-## Teşekkür
+## Sorular
 
-**Teşekkürler DeskLoaf.** Bu proje, freakme83'ün [DeskLoaf](https://github.com/freakme83/deskloaf) projesinden ilham aldı: macOS için bir masaüstü hayvanı ve kendi hayvanını yapman için yol gösteren bir skill. Hayvanın fotoğraflarını masaüstü arkadaşına çevirme fikri ve bunu her adımda onayla yürütme düzeni, [SKILL.md](SKILL.md) dosyasını ve `kod/araclar/dogrula.py` denetimlerini şekillendirdi. Mac kullanıyorsan mutlaka dene. Buraya DeskLoaf'tan kod, metin ya da görsel alınmadı.
+**Windows "Bilgisayarınızı korudu" diyor. Normal mi?**<br>
+Evet. Uygulama imzalı değil, çünkü sertifika paralı. **Ek bilgi**, sonra **Yine de çalıştır** de. Kodun tamamı burada, her sürümde sağlama kodu da var.
 
-## Lisanslar
+**İnternete bağlanıyor mu?**<br>
+Açılışta bir kez GitHub'a yeni sürüm var mı diye sorar. Senden habersiz bir şey kurmaz, bu denetimi kapatabilirsin.
 
-Kod MIT, kedi görselleri CC BY-NC 4.0. Ayrıntı için [LICENSE](LICENSE), [LICENSE-ART.md](LICENSE-ART.md) ve [NOTICE.md](NOTICE.md).
+**Hanım'ın bir gözü neden kapalı?**<br>
+Gerçek Hanım'ın sol gözü görmüyor. Onu olduğu gibi çizdik.
+
+**Menüler hangi dilde?**<br>
+Şimdilik yalnız Türkçe. İngilizce menü planlı.
+
+**Mac sürümü var mı?**<br>
+Henüz yok. Motor bütün platformlarda ortak, bu yüzden ileride yapılacaklar arasında.
+
+**Bitti mi?**<br>
+Erken bir sürüm ve sık değişiyor. Orada burada pürüz çıkabilir.
+
+<details>
+<summary><b>Geliştiriciler için</b></summary>
+<br>
+
+Motor platformdan bağımsız Rust. Her platform onun çevresinde ince bir kabuk:
+
+| Klasör | İçinde ne var |
+|---|---|
+| `kod/kedi-core` | Motor: davranış, fizik, çizim, ayarlar |
+| `kod/kedi-win` | Windows kabuğu: pencere, tepsi, fare |
+| `kod/kedi-android`, `kod/android` | Android canlı duvar kağıdı |
+| `kod/araclar` | Kareleri kesen, denetleyen ve paketleyen Python araçları |
+| `kediler` | Paketlenmiş karakterler |
+| `rehber` | Karakter yapma rehberi |
+| `uretim` | Komutlar ve onaylı çizim sayfaları |
+| `docs` | Tasarım notları ve kararlar |
+
+**Windows'ta derleme:** Rust (`winget install Rustlang.Rustup`) ve Visual Studio C++ Build Tools kur, `kod\build.bat` çalıştır, `kod\dagitim\MyFellows.exe` ile başlat. Ayrıntı: [kod/OKU_BENI.md](kod/OKU_BENI.md).
+
+**Test:** `kod` içinde `cargo test -p kedi-core`, kökte `python3 -m pytest kod/araclar`.
+
+**Bu sayfadaki görseller** motorun kendisinden kaydedilir: `python3 kod/araclar/vitrin.py`.
+
+Yapay zeka yardımcısıyla mı çalışıyorsun? [SKILL.md](SKILL.md) seninle birlikte karakter yapmasını adım adım anlatır, [AGENTS.md](AGENTS.md) bu deponun kurallarıdır.
+
+</details>
+
+## Teşekkür ve lisanslar
+
+**Teşekkürler [DeskLoaf](https://github.com/freakme83/deskloaf)** (freakme83). Gerçek bir hayvanı adım adım masaüstü arkadaşına çevirme fikrini bu macOS uygulamasından aldık. Klip biçimi de oradan başladı. Buraya DeskLoaf görseli alınmadı. Bkz. [NOTICE.md](NOTICE.md).
+
+Kod: [MIT](LICENSE). Kedi çizimleri: [CC BY-NC 4.0](LICENSE-ART.md).
+
+Çizim sayfaları kendi referans görsellerimden Google Gemini ile üretildi. Kodun ve belgelerin bir kısmı bir yapay zeka yardımcısıyla (Claude) yazıldı. Tasarımı ben yönetiyor, sonuçları ben gözden geçiriyorum.

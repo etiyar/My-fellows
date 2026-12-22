@@ -76,11 +76,11 @@ jobs:
           SURUM: ${{ needs.karar.outputs.surum }}
         run: |
           $surum = $env:SURUM
-          $klasor = "KediMasaustu"
+          $klasor = "MyFellows"
           New-Item -ItemType Directory -Path $klasor | Out-Null
-          Copy-Item kod/target/release/kedi-win.exe "$klasor/KediMasaustu.exe"
+          Copy-Item kod/target/release/kedi-win.exe "$klasor/MyFellows.exe"
           Copy-Item README.md, README.tr.md, LICENSE, LICENSE-ART.md, NOTICE.md $klasor
-          $zip = "KediMasaustu-$surum-windows-x64.zip"
+          $zip = "MyFellows-windows-x64.zip"
           Compress-Archive -Path $klasor -DestinationPath $zip
           (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower() + "  " + $zip | Out-File SHA256SUMS.txt -Encoding ascii
           "ZIP=$zip" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
@@ -94,8 +94,8 @@ jobs:
           $adlar = $z.Entries | ForEach-Object { $_.FullName }
           $z.Dispose()
           "Zip icerigi:"; $adlar
-          $izinli = 'KediMasaustu/KediMasaustu.exe','KediMasaustu/README.md','KediMasaustu/README.tr.md','KediMasaustu/LICENSE','KediMasaustu/LICENSE-ART.md','KediMasaustu/NOTICE.md'
-          $fazla = $adlar | Where-Object { $_.TrimEnd('/') -notin $izinli -and $_ -ne 'KediMasaustu/' }
+          $izinli = 'MyFellows/MyFellows.exe','MyFellows/README.md','MyFellows/README.tr.md','MyFellows/LICENSE','MyFellows/LICENSE-ART.md','MyFellows/NOTICE.md'
+          $fazla = $adlar | Where-Object { $_.TrimEnd('/') -notin $izinli -and $_ -ne 'MyFellows/' }
           if ($fazla) { throw "Zip'te beklenmeyen dosya var: $fazla" }
           $foto = $adlar | Where-Object { $_ -match '\.(jpe?g|png|gif|heic|webp|bmp)$' }
           if ($foto) { throw "Zip'te gorsel dosya var: $foto" }
@@ -113,10 +113,10 @@ jobs:
           $t = Join-Path $env:RUNNER_TEMP "temiz"
           if (Test-Path $t) { Remove-Item $t -Recurse -Force }
           Expand-Archive -Path $env:ZIP -DestinationPath $t
-          $dizin = Join-Path $t "KediMasaustu"
+          $dizin = Join-Path $t "MyFellows"
           $once = Get-ChildItem $dizin -Name
           "Acilista: $($once -join ', ')"
-          $p = Start-Process -FilePath (Join-Path $dizin "KediMasaustu.exe") -WorkingDirectory $dizin -PassThru
+          $p = Start-Process -FilePath (Join-Path $dizin "MyFellows.exe") -WorkingDirectory $dizin -PassThru
           Start-Sleep -Seconds 10
           try {
             Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -167,7 +167,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SURUM: ${{ needs.karar.outputs.surum }}
         run: |
-          gh release create "$SURUM" paket/KediMasaustu-*.zip paket/SHA256SUMS.txt \
+          gh release create "$SURUM" paket/MyFellows-*.zip paket/SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "My Fellows $SURUM" \

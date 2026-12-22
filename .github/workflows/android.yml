@@ -67,7 +67,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: KediDuvarKagidi-apk
+          name: MyFellows-apk
           path: kod/android/app/build/outputs/apk/release/*.apk
           retention-days: 30
 
@@ -78,7 +78,7 @@ jobs:
         run: |
           VER=$(grep -oP 'versionName = "\K[^"]+' kod/android/app/build.gradle.kts)
           if [ "${GITHUB_REF_TYPE}" = "tag" ]; then ETIKET="$GITHUB_REF_NAME"; else ETIKET="android-v${VER}"; fi
-          DOSYA="KediDuvarKagidi-${ETIKET}.apk"
+          DOSYA="MyFellows-${ETIKET}.apk"
           cp kod/android/app/build/outputs/apk/release/*.apk "$DOSYA"
           if gh release view "$ETIKET" >/dev/null 2>&1; then
             if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
@@ -88,7 +88,7 @@ jobs:
             fi
           else
             gh release create "$ETIKET" "$DOSYA" --target "$GITHUB_SHA" \
-              --title "Kedi Duvar Kagidi (Android) ${ETIKET#android-v}" \
+              --title "My Fellows (Android) ${ETIKET#android-v}" \
               --notes "Android canli duvar kagidi: Hanim ve Refik. APK'yi indirip yukleyin (bilinmeyen kaynaklara izin gerekir)." \
               --prerelease
           fi

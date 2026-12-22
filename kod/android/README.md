@@ -1,13 +1,13 @@
-# Kedi Duvar Kağıdı (Android)
+# My Fellows (Android)
 
-Kedi Masaüstü'nün Android canlı duvar kağıdı kabuğu. Rust motoru
+My Fellows'un Android canlı duvar kağıdı kabuğu. Rust motoru
 (`kod/kedi-android`) şeridi çizer, bu klasördeki Kotlin kodu onu ana ekrana basar.
 
 ## Derleme
 
 Yalnızca CI'da derlenir (`.github/workflows/android.yml`): Rust testleri, cargo-ndk ile
 `libkedi_android.so` (arm64-v8a), sonra `gradle assembleRelease`. APK, Actions sayfasında
-`KediDuvarKagidi-apk` adlı artifact olarak 30 gün saklanır. Yerelde derleme beklenmez.
+`MyFellows-apk` adlı artifact olarak 30 gün saklanır. Yerelde derleme beklenmez.
 
 Gradle sarmalayıcısı (wrapper) yok, CI'daki sistem `gradle` komutu kullanılır.
 
@@ -17,9 +17,9 @@ Gradle bu aralığın altına düşerse build.gradle.kts içindeki sürümler bi
 
 ## Yükleme
 
-1. GitHub Actions çalışmasından `KediDuvarKagidi-apk` artifact'ini indirip zipten çıkar.
+1. GitHub Actions çalışmasından `MyFellows-apk` artifact'ini indirip zipten çıkar.
 2. APK'yı telefona aktar, "bilinmeyen kaynaklardan yükle" iznini ver ve yükle.
-3. "Kedi Duvar Kağıdı" uygulamasını aç, "Duvar kağıdı olarak ayarla" düğmesine bas.
+3. "My Fellows" uygulamasını aç, "Duvar kağıdı olarak ayarla" düğmesine bas.
 
 ## İmza anahtarı
 

@@ -348,6 +348,10 @@ pub struct Cat {
     force_sleep: bool,
     /// Kabuğun bildirdiği masaüstü objeleri (her karede yenilenir).
     objects: Vec<ObjInfo>,
+    /// Gidilen ya da kullanılan obje: (eylem, kimlik, karar anındaki yeri).
+    obj_use: Option<(&'static str, String, f32)>,
+    /// Obje elden kaçtı: geri görününce yeniden denenecek eylem ve obje.
+    obj_retry: Option<(&'static str, String)>,
     /// Üretilen, kabuğun henüz almadığı obje olayları.
     obj_events: Vec<ObjEvent>,
     /// Yürüyüş hedefe varınca adım döngüsü ilerlemeden biter (obje eylemleri).
@@ -462,6 +466,8 @@ impl Cat {
             flee_cd_ms: 0,
             force_sleep: false,
             objects: Vec::new(),
+            obj_use: None,
+            obj_retry: None,
             obj_events: Vec::new(),
             walk_exact: false,
         };
@@ -760,6 +766,7 @@ impl Cat {
         self.kick_armed = false;
         self.drift_px_s = 0.0;
         self.asleep = false;
+        (self.obj_use, self.obj_retry) = (None, None);
         self.fly_v = 0.0;
         self.bob = (0.0, 0.0);
         self.pose = Pose::Side;
@@ -1073,6 +1080,48 @@ impl Cat {
         if self.objects.as_slice() != objs {
             self.objects.clear();
             self.objects.extend_from_slice(objs);
+            self.follow_object();
+        }
+    }
+
+    /// Gidilen obje taşındıysa ya da kalktıysa eski yerinden vazgeçer: kedi oturur, obje görünürse yeni yerine
+    /// gider. Yoksa eski yere yürüyüp boşluktan yer.
+    fn follow_object(&mut self) {
+        if let Some((eylem, id)) = &self.obj_retry {
+            if self.objects.iter().any(|o| o.id == *id && o.on_ground()) {
+                let eylem = *eylem;
+                self.obj_retry = None;
+                self.request_action(eylem);
+            }
+        }
+        let Some((eylem, id, x0)) = &self.obj_use else { return };
+        let simdi = self.objects.iter().find(|o| o.id == *id && o.on_ground());
+        if simdi.is_some_and(|o| (o.x - x0).abs() <= 4.0) {
+            return;
+        }
+        let (eylem, id, var) = (*eylem, id.clone(), simdi.is_some());
+        self.obj_use = None;
+        let yolda = self.queue.iter().any(|a| matches!(a, Step::WalkTo { .. }));
+        let yuruyor = matches!(self.state, State::Walk { .. });
+        let basinda = ["eat_", "drink_", "scratch_"].iter().any(|k| self.clip.starts_with(k));
+        if !(yolda || yuruyor || basinda) {
+            return; // işi bitmiş ya da çoktan yatmış
+        }
+        self.queue.clear();
+        self.asleep = false;
+        self.pose = Pose::Side;
+        if yuruyor || basinda || self.clip.starts_with("stand_") {
+            let kalk = self.clip_for("stand", side(self.facing));
+            self.queue.push_back(Step::Play { clip: kalk, reverse: true, hold: false });
+        }
+        if yuruyor {
+            // Olduğu yerde durur, adım döngüsü biter.
+            self.state = State::Walk { target: self.x, tail_left_ms: None };
+        }
+        if var {
+            self.forced = Some(eylem);
+        } else {
+            self.obj_retry = Some((eylem, id));
         }
     }
 
@@ -1291,6 +1340,10 @@ impl Cat {
             }
             _ => return,
         };
+        // İmlece yönelen eylem istenince hedef, imlecin şimdiki yeridir (eski hedef ekranın ucu olabilir).
+        if let (Some(c), "hunt" | "chase" | "swat" | "watch") = (self.cursor, a) {
+            self.mouse_target = c.x;
+        }
         self.forced = Some(a);
         match &mut self.state {
             State::Sit { idle_left_ms, blinking, .. } if !*blinking => *idle_left_ms = 0,
@@ -2713,6 +2766,7 @@ impl Cat {
             walk_target = Some(t);
         }
         // Obje eylemleri: hedef ve yön. Obje kümesi karar anında yeniden bakılır.
+        self.obj_use = None;
         let mut obj_id: Option<String> = None;
         if matches!(chosen, "eat" | "drink" | "scratch" | "bed" | "sun" | "box") {
             let (role, fill0) = match chosen {
@@ -2738,6 +2792,8 @@ impl Cat {
             };
             self.turn_to(f, &mut steps);
             walk_target = Some(t);
+            self.obj_use = Some((chosen, o.id.clone(), o.x));
+            self.obj_retry = None;
             obj_id = Some(o.id);
         }
         let is_bat = chosen == "bat";

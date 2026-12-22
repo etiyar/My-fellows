@@ -49,13 +49,13 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
 pub fn create_overlay(w: i32, h: i32, x: i32, y: i32) -> HWND {
     unsafe {
         let hinst = GetModuleHandleW(null());
-        let class = wide("KediMasaustuOverlay");
+        let class = wide("MyFellowsOverlay");
         let mut wc: WNDCLASSW = std::mem::zeroed();
         wc.lpfnWndProc = Some(wndproc);
         wc.hInstance = hinst;
         wc.lpszClassName = class.as_ptr();
         RegisterClassW(&wc);
-        let title = wide("Kedi Masaüstü");
+        let title = wide("My Fellows");
         let ex =
             WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT;
         let hwnd = CreateWindowExW(

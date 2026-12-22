@@ -290,3 +290,48 @@ fn uzak_kelebege_tepki_verilmez() {
     run(&mut c, &[butterfly], 20_000, |c, _| stalk |= c.clip_name().starts_with("stalk"));
     assert!(!stalk);
 }
+
+/// Kabı taşınan kedi yeni yerinden yer; eski yerde boşluktan yemez. `gizli`: düzenleme kipinde objeler
+/// bir süre görünmez.
+fn tasinan_kap(rol: Role, eylem: &str, an: &str, yeni_x: f32, gizli: bool) {
+    for seed in 0..6 {
+        let mut c = cat(seed);
+        c.request_action(eylem);
+        let mut kap = obj("kap", rol, 900.0);
+        let (mut tasindi, mut bosta, mut yedi, mut gorunmez) = (false, 0u32, false, 0u32);
+        for _ in 0..3000 {
+            let liste = if gorunmez > 0 { vec![] } else { vec![kap.clone()] };
+            gorunmez = gorunmez.saturating_sub(1);
+            c.feed_objects(&liste);
+            c.update(40, LO, HI);
+            let yiyor = c.clip_name().starts_with(eylem);
+            if !tasindi && c.clip_name().starts_with(an) && (an != "walk" || c.x > 700.0) {
+                tasindi = true;
+                kap.x = yeni_x;
+                gorunmez = if gizli { 50 } else { 0 };
+            } else if tasindi && yiyor {
+                if (c.x - yeni_x).abs() < 45.0 {
+                    yedi = true;
+                    break;
+                }
+                bosta += 1;
+            }
+        }
+        assert!(tasindi && yedi, "{eylem}/{an}/{yeni_x}/{gizli} seed {seed}: yeni yerden yemedi");
+        // Lokmanın ortasında çekilirse yalnız o lokma biter.
+        assert!(bosta <= if an == eylem { 50 } else { 0 }, "{eylem}/{an} seed {seed}: {bosta} kare boşluktan yedi");
+    }
+}
+
+#[test]
+fn yolda_kabi_tasinan_kedi_yeni_yerine_gider() {
+    for (rol, eylem) in [(Role::Food, "eat"), (Role::Water, "drink"), (Role::Scratch, "scratch")] {
+        for yeni in [300.0, 1050.0] {
+            for gizli in [false, true] {
+                tasinan_kap(rol, eylem, "walk", yeni, gizli);
+                tasinan_kap(rol, eylem, "stand", yeni, gizli);
+                tasinan_kap(rol, eylem, eylem, yeni, gizli);
+            }
+        }
+    }
+}

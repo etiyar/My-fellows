@@ -1,4 +1,4 @@
-//! Kedi Masaüstü çekirdeği: platformdan bağımsız.
+//! My Fellows çekirdeği: platformdan bağımsız.
 pub mod anim;
 pub mod balon;
 pub mod ball;
