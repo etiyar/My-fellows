@@ -4,7 +4,8 @@
 
 /// Topun yarıçapı (oyun pikseli).
 pub const RADIUS: f32 = 6.0;
-const GRAVITY: f32 = 1400.0;
+/// Gerçek ölçek: oturan kedi yaklaşık 45 cm ve 77 px, yani 1 m 171 px; 9,81 m/sn² = 1680 px/sn².
+const GRAVITY: f32 = 1680.0;
 /// Yere çarpınca dikey hızın korunan oranı: sekme yüksekliği düşüş yüksekliğine göre değişir.
 const RESTITUTION: f32 = 0.22;
 /// Bu dikey hızın altındaki sekme olmaz, top yerde yuvarlanır.
