@@ -25,7 +25,7 @@ def kopya(tmp_path):
 
 
 def kodlar(klasor, klip):
-    return {x["kod"] for x in mufredat.denetle(mufredat.Paket(klasor), M) if x["klip"] == klip}
+    return {x["kod"] for x in mufredat.denetle(mufredat.Paket(klasor), M, yalniz=klip) if x["klip"] == klip}
 
 
 def boz(klasor, klip, islem):

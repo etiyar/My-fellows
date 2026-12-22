@@ -113,5 +113,5 @@ def test_kesik_cizim_boylaninca_gizlenmez():
     """Kare büyüyünce kesik kuyruk kenardan uzaklaşır; bilgi pakette taşınmalı ve denetçi görmeli."""
     r = json.loads((mufredat.KOK / "kediler/hanim/paketler/temel/runtime.json").read_text(encoding="utf-8"))["clips"]
     assert r["run_right"]["kesik"]["sol"]
-    b = mufredat.denetle(paket("hanim"), mufredat.mufredat_oku())
+    b = mufredat.denetle(paket("hanim"), mufredat.mufredat_oku(), yalniz="run_right")
     assert any(x["klip"] == "run_right" and x["kod"] == "kesik-sol" for x in b)

@@ -137,7 +137,8 @@ def poz_karesi(p, tur, poz, yon):
     return None
 
 
-def denetle(p, m):
+def denetle(p, m, yalniz=None):
+    """Bütün bulgular. `yalniz`: yalnız bu klibin karelerine bak (testler için hızlı yol)."""
     t, o, b = m["turler"][p.tur], m["olcu"], []
 
     def ekle(tur, kod, klip, mesaj):
@@ -153,7 +154,8 @@ def denetle(p, m):
         for a in set(adlar(k)) - set(var):
             ekle("EKSIK", "yon-yok", a, "öteki yönü var, bu yönü yok")
         for a in var:
-            klip_denetle(p, t, o, k, a, ekle)
+            if yalniz in (None, a):
+                klip_denetle(p, t, o, k, a, ekle)
     for a, mesaj in p.kusur.items():
         ekle("CIZIM", "gozle", a, mesaj)
     for a in sorted(set(p.klipler) - bilinen):
