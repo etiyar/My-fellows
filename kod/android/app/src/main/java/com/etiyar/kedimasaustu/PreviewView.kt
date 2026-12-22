@@ -9,6 +9,7 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import android.view.MotionEvent
 import android.view.View
@@ -34,8 +35,9 @@ class PreviewView(context: Context, private val prefs: Prefs, private val radius
 
     private val tick = object : Runnable {
         override fun run() {
+            val bas = SystemClock.uptimeMillis()
             frame()
-            handler.postDelayed(this, FRAME_MS)
+            handler.postDelayed(this, max(1L, bas + FRAME_MS - SystemClock.uptimeMillis()))
         }
     }
 

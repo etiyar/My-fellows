@@ -158,7 +158,10 @@ class KediWallpaperService : WallpaperService() {
                 val dt = min(max(now - lastTick, 0L), 250L).toInt()
                 lastTick = now
                 frame(dt)
-                if (visible && keepRunning(SystemClock.uptimeMillis())) handler.postDelayed(this, nextDelay())
+                if (visible && keepRunning(SystemClock.uptimeMillis())) {
+                    // Hedef "kare baslangici + adim": cizim suresi araya eklenmez.
+                    handler.postDelayed(this, max(1L, now + nextDelay() - SystemClock.uptimeMillis()))
+                }
             }
         }
 

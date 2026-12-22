@@ -49,6 +49,11 @@ class AyarActivity : Activity() {
     private val navEtiketleri = mutableListOf<TextView>()
     private val handler = Handler(Looper.getMainLooper())
     private var karakterKapsayici: LinearLayout? = null
+    private var altYazi: TextView? = null
+    private var testSatiri: View? = null
+    private var surumDokunma = 0
+    /** Anahtar ve kutucuklari kayitli ayara gore yeniden boyayanlar (ayar disaridan degisebilir). */
+    private val tazeleyiciler = mutableListOf<() -> Unit>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -63,7 +68,7 @@ class AyarActivity : Activity() {
             eski?.uncaughtException(th, ex)
         }
         try {
-            t = Tema(this, prefs.theme != "pastel")
+            t = Tema(temaKoyuMu(this, prefs.theme))
             title = getString(R.string.app_name)
             kur()
         } catch (e: Throwable) {
@@ -106,13 +111,14 @@ class AyarActivity : Activity() {
             background = yuvarlak(t.altCubuk, dp(28)).also { it.setStroke(dp(1), t.kartCizgi) }
             setPadding(dp(8), dp(6), dp(8), dp(6))
         }
-        val adlar = listOf("🏠" to "Ana", "🐱" to "Kediler", "⚙️" to "Ayarlar")
+        val adlar = listOf("🏠" to "Ana", "🐱" to "Karakterler", "⚙️" to "Ayarlar")
         for ((i, a) in adlar.withIndex()) {
             val tv = TextView(this).apply {
                 text = "${a.first}\n${a.second}"
                 gravity = Gravity.CENTER
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                 setPadding(dp(8), dp(6), dp(8), dp(6))
+                minHeight = dp(48)
                 isClickable = true
                 setOnClickListener { sekmeSec(i) }
             }
@@ -143,6 +149,21 @@ class AyarActivity : Activity() {
         handler.postDelayed({ karakterleriDoldur() }, 1200)
     }
 
+    override fun onResume() {
+        super.onResume()
+        tazele()
+    }
+
+    /** Bildirim panelindeki kutucuk onResume cagirmadan ayari degistirebilir. */
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) tazele()
+    }
+
+    private fun tazele() {
+        for (f in tazeleyiciler) f()
+    }
+
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
         super.onDestroy()
@@ -153,7 +174,9 @@ class AyarActivity : Activity() {
     private fun anaSayfa(): View {
         val kok = sayfaKok()
         kok.addView(yazi("Kedi Duvar Kağıdı", 26f, t.yazi, true).apply { setPadding(dp(4), dp(8), 0, 0) })
-        kok.addView(yazi("Ana ekranında Hanım ve Refik yaşasın", 14f, t.yaziSoluk, false).apply { setPadding(dp(4), dp(2), 0, dp(14)) })
+        val alt2 = yazi(altYaziMetni(emptyList()), 14f, t.yaziSoluk, false).apply { setPadding(dp(4), dp(2), 0, dp(14)) }
+        altYazi = alt2
+        kok.addView(alt2)
 
         // Hero: canli onizleme + baslik + buyuk dugme
         val heroKolon = LinearLayout(this).apply {
@@ -167,22 +190,12 @@ class AyarActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(8), dp(14), dp(8), 0)
         }
-        alt.addView(yazi("Kedilerini yaşat", 22f, t.yazi, true))
+        alt.addView(yazi("Karakterlerini yaşat", 22f, t.yazi, true))
         alt.addView(yazi("Dokununca tepki verirler. Yukarıya dokun, tüy düşsün.", 13f, t.yaziSoluk, false).apply { setPadding(0, dp(2), 0, dp(12)) })
         alt.addView(anaDugme("Duvar kağıdı yap  →") { duvarKagidiOlarakAyarla() },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)))
         heroKolon.addView(alt)
         kok.addView(heroKolon, ust(dp(0)))
-
-        // Hizli ayarlar kutucuklari
-        kok.addView(baslik("Hızlı ayarlar"), ust(dp(22)))
-        val hizli = listOf(
-            kutucuk("✨", "Canlı", { prefs.liveMode }, { prefs.liveMode = it }),
-            kutucuk("💞", "Birlikte", { prefs.featPair }, { prefs.featPair = it }),
-            kutucuk("⚡", "Şok", { prefs.featShock }, { prefs.featShock = it }),
-            kutucuk("👆", "Dokunma", { prefs.featGestures }, { prefs.featGestures = it }),
-        )
-        kok.addView(izgara(hizli, 4), ust(dp(8)))
 
         // Karakterler
         kok.addView(baslik("Karakterler"), ust(dp(22)))
@@ -191,13 +204,17 @@ class AyarActivity : Activity() {
         kaydir.addView(kap)
         karakterKapsayici = kap
         kok.addView(kaydir, ust(dp(8)))
+
+        kok.addView(baslik("Karakter ekle"), ust(dp(22)))
+        kok.addView(yazi("Bir .karakter dosyası seç. Eklediğin karakteri kartındaki Kaldır düğmesiyle kaldırabilirsin.", 13f, t.yaziSoluk, false).apply { setPadding(dp(4), 0, 0, dp(6)) })
+        kok.addView(hap("Dosya seç", true) { karakterSec() }, ust(dp(4)))
         kok.addView(View(this), LinearLayout.LayoutParams(1, dp(16)))
         return kok
     }
 
     private fun kedilerSayfasi(): View {
         val kok = sayfaKok()
-        kok.addView(yazi("Kediler", 26f, t.yazi, true).apply { setPadding(dp(4), dp(8), 0, dp(4)) })
+        kok.addView(yazi("Karakterler", 26f, t.yazi, true).apply { setPadding(dp(4), dp(8), 0, dp(4)) })
 
         kok.addView(baslik("Objeler"), ust(dp(10)))
         kok.addView(yazi("Eşyaları seç, yerlerini önizlemede sürükle", 13f, t.yaziSoluk, false).apply { setPadding(dp(4), 0, 0, 0) })
@@ -214,10 +231,6 @@ class AyarActivity : Activity() {
 
         kok.addView(hap("Obje yerlerini sıfırla", false) { prefs.resetObjectPos() }, ust(dp(8)))
 
-        kok.addView(baslik("Karakter ekle"), ust(dp(22)))
-        kok.addView(yazi("Bir .karakter dosyası seç. Eklediklerini kartına uzun basarak kaldırırsın.", 13f, t.yaziSoluk, false).apply { setPadding(dp(4), 0, 0, dp(6)) })
-        kok.addView(hap("Dosya seç", true) { karakterSec() }, ust(dp(4)))
-
         kok.addView(baslik("Davranışlar"), ust(dp(22)))
         val k = cam(LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }, dp(24))
         anahtar(k, "Birlikte oynasınlar", "Selamlaşma, birbirini yalama ve oyun kavgası", { prefs.featPair }, { prefs.featPair = it })
@@ -229,14 +242,16 @@ class AyarActivity : Activity() {
         anahtar(k, "Dönünce karşılasınlar", "Yarım saatten uzun aradan sonra gerinir ya da selamlaşırlar", { prefs.featGreet }, { prefs.featGreet = it })
         anahtar(k, "Okşayınca mırlasınlar", "Telefon hafifçe titrer", { prefs.featPurr }, { prefs.featPurr = it })
         anahtar(k, "Mama ve suyu sen doldur", "Boş kaba dokununca dolar. Kapalıyken kendiliğinden dolar", { prefs.manualRefill }, { prefs.manualRefill = it })
-        anahtar(k, "Hızlı test modu", "Bütün objeler açılır, hareketler 6 saniyede bir sırayla oynar", { prefs.testMode }, { prefs.testMode = it })
+        val test = anahtar(k, "Hızlı test modu", "Bütün objeler açılır, hareketler 6 saniyede bir sırayla oynar", { prefs.testMode }, { prefs.testMode = it })
+        test.visibility = if (prefs.testMode) View.VISIBLE else View.GONE
+        testSatiri = test
         kok.addView(k, ust(dp(8)))
 
         kok.addView(baslik("Efektler"), ust(dp(22)))
         val fx = cam(LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }, dp(24))
         anahtar(fx, "Çiçek", "Boş zemine dokununca orada bir çiçek büyür", { prefs.fxFlower }, { prefs.fxFlower = it })
         anahtar(fx, "Havai fişek", "Saat başı (gündüz) ve şarj dolunca gökyüzünde patlar", { prefs.fxFirework }, { prefs.fxFirework = it })
-        anahtar(fx, "Büyü halkası", "Uzun aradan dönünce kedilerin altında belirir", { prefs.fxRing }, { prefs.fxRing = it })
+        anahtar(fx, "Büyü halkası", "Uzun aradan dönünce karakterlerin altında belirir", { prefs.fxRing }, { prefs.fxRing = it })
         kok.addView(fx, ust(dp(8)))
         kok.addView(View(this), LinearLayout.LayoutParams(1, dp(16)))
         return kok
@@ -253,7 +268,8 @@ class AyarActivity : Activity() {
         val renkler = FlowLayout(this).apply { gap = dp(10) }
         for (renk in RENKLER) {
             val v = View(this)
-            v.layoutParams = ViewGroup.MarginLayoutParams(dp(42), dp(42))
+            v.layoutParams = ViewGroup.MarginLayoutParams(dp(48), dp(48))
+            v.contentDescription = "Arka plan rengi: " + RENK_ADLARI[renkDugmeleri.size]
             v.setOnClickListener { prefs.bgColor = renk; renkVurgula() }
             renkDugmeleri.add(Pair(v, renk))
             renkler.addView(v)
@@ -268,29 +284,29 @@ class AyarActivity : Activity() {
         gorselSatiri.addView(hap("Görseli kaldır", false) { gorseliKaldir() })
         g.addView(gorselSatiri, ust(dp(6)))
         gorselDurumuYenile()
-        g.addView(altBaslik("Kedi boyutu"))
+        g.addView(altBaslik("Karakter boyutu"))
         olcekEtiket = yazi("", 13f, t.yaziSoluk, false)
         g.addView(olcekEtiket)
         val olcekBar = renkliBar(5, if (prefs.scaleOverride == 0) 0 else prefs.scaleOverride - 1,
             { p -> olcekEtiketiniYaz(p) }, { p -> prefs.scaleOverride = if (p == 0) 0 else p + 1 })
-        g.addView(olcekBar)
+        g.addView(olcekBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
         olcekEtiketiniYaz(olcekBar.progress)
         g.addView(altBaslik("Alt boşluk"))
         boslukEtiket = yazi("", 13f, t.yaziSoluk, false)
         g.addView(boslukEtiket)
         val boslukBar = renkliBar(200, prefs.bottomMarginDp.coerceIn(0, 200),
             { p -> boslukEtiket.text = "Dock'un üstünden: $p dp" }, { p -> prefs.bottomMarginDp = p })
-        g.addView(boslukBar)
+        g.addView(boslukBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
         boslukEtiket.text = "Dock'un üstünden: ${boslukBar.progress} dp"
-        anahtar(g, "Zemin gölgesi", "Kedilerin ve objelerin altında yumuşak gölge", { prefs.shadowPct > 0 }, { prefs.shadowPct = if (it) 35 else 0 })
+        anahtar(g, "Zemin gölgesi", "Karakterlerin ve objelerin altında yumuşak gölge", { prefs.shadowPct > 0 }, { prefs.shadowPct = if (it) 35 else 0 })
         kok.addView(g, ust(dp(8)))
 
         // Canli mod ve pil
         kok.addView(baslik("Canlı mod ve pil"), ust(dp(22)))
         val c = cam(LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }, dp(24))
-        anahtar(c, "Canlı duvar kağıdı", "Kapatınca kediler tek kare durur, pil harcamaz", { prefs.liveMode }, { prefs.liveMode = it })
+        anahtar(c, "Canlı duvar kağıdı", "Kapatınca karakterler tek kare durur, pil harcamaz", { prefs.liveMode }, { prefs.liveMode = it })
         anahtar(c, "Dokununca canlansın", "Durağan modda dokunursan 10 saniye hareket eder", { prefs.tapWake }, { prefs.tapWake = it })
-        anahtar(c, "Akıllı kare hızı", "Kediler sakinken ve pil tasarrufunda daha seyrek çizer", { prefs.smartFps }, { prefs.smartFps = it })
+        anahtar(c, "Akıllı kare hızı", "Karakterler sakinken ve pil tasarrufunda daha seyrek çizer", { prefs.smartFps }, { prefs.smartFps = it })
         anahtar(c, "Pil azalınca dursun", "Yüzde 15'in altında ve şarjda değilken durağan olur", { prefs.lowBatteryPause }, { prefs.lowBatteryPause = it })
         kok.addView(c, ust(dp(8)))
 
@@ -298,15 +314,38 @@ class AyarActivity : Activity() {
         kok.addView(baslik("Tema"), ust(dp(22)))
         val tm = cam(LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }, dp(24))
         val sat = FlowLayout(this).apply { gap = dp(8) }
-        sat.addView(hap("🌿 Koyu yeşil", prefs.theme != "pastel") { if (prefs.theme == "pastel") { prefs.theme = "koyu"; recreate() } })
-        sat.addView(hap("🌸 Pastel", prefs.theme == "pastel") { if (prefs.theme != "pastel") { prefs.theme = "pastel"; recreate() } })
+        val secili = prefs.theme.let { if (it == "pastel" || it == "sistem") it else "koyu" }
+        for ((id, ad) in listOf("koyu" to "🌿 Koyu yeşil", "pastel" to "🌸 Pastel", "sistem" to "📱 Sistem")) {
+            sat.addView(hap(ad, secili == id) { if (secili != id) { prefs.theme = id; recreate() } })
+        }
         tm.addView(sat)
         kok.addView(tm, ust(dp(8)))
+        kok.addView(yazi("Sürüm ${surum()}", 12f, t.yaziSoluk, false).apply {
+            gravity = Gravity.CENTER
+            minHeight = dp(48)
+            isClickable = true
+            setOnClickListener { surumaDokunuldu() }
+        }, ust(dp(14)))
         kok.addView(View(this), LinearLayout.LayoutParams(1, dp(16)))
         return kok
     }
 
     // ---- Eylemler ----
+
+    private fun surum(): String = try {
+        packageManager.getPackageInfo(packageName, 0).versionName ?: ""
+    } catch (e: Exception) {
+        ""
+    }
+
+    /** Surum yazisina 5 kez dokununca test anahtari gorunur. */
+    private fun surumaDokunuldu() {
+        val satir = testSatiri ?: return
+        if (satir.visibility == View.VISIBLE) return
+        if (++surumDokunma < 5) return
+        satir.visibility = View.VISIBLE
+        Toast.makeText(this, "Hızlı test modu Karakterler sekmesinde göründü", Toast.LENGTH_SHORT).show()
+    }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
@@ -450,6 +489,7 @@ class AyarActivity : Activity() {
     private fun renkVurgula() {
         val secili = prefs.bgColor
         for ((v, renk) in renkDugmeleri) {
+            v.isSelected = renk == secili
             v.background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(renk)
@@ -459,6 +499,7 @@ class AyarActivity : Activity() {
     }
 
     private fun sekmeSec(i: Int) {
+        tazele()
         for ((k, s) in sayfalar.withIndex()) s.visibility = if (k == i) View.VISIBLE else View.GONE
         for ((k, tv) in navEtiketleri.withIndex()) {
             val secili = k == i
@@ -475,7 +516,8 @@ class AyarActivity : Activity() {
         kap.removeAllViews()
         val kok = File(filesDir, "kediler")
         val adlar = kok.listFiles()?.filter { File(it, "paketler/temel/runtime.json").exists() }?.map { it.name }?.sorted().orEmpty()
-        val liste = if (adlar.isEmpty()) listOf("hanim", "refik") else adlar
+        val liste = if (adlar.isEmpty()) GOMULU else adlar
+        altYazi?.text = altYaziMetni(adlar.map { karakterAdi(it) })
         for (pet in liste) {
             val kart = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -495,8 +537,24 @@ class AyarActivity : Activity() {
             kart.setOnLongClickListener { karakterKaldirSor(pet, ad); true }
             kart.addView(yazi(ad, 16f, t.yazi, true).apply { gravity = Gravity.CENTER; setPadding(0, dp(8), 0, 0) })
             kart.addView(yazi("Karakter", 12f, t.yaziSoluk, false).apply { gravity = Gravity.CENTER })
+            if (pet !in GOMULU) {
+                val kaldir = hap("Kaldır", false) { karakterKaldirSor(pet, ad) }
+                kaldir.contentDescription = "$ad karakterini kaldır"
+                kart.addView(kaldir, ust(dp(8)))
+            }
             kap.addView(kart, LinearLayout.LayoutParams(dp(150), ViewGroup.LayoutParams.WRAP_CONTENT).apply { rightMargin = dp(12) })
         }
+    }
+
+    /** Ana sayfanin alt yazisi, kurulu karakter adlarindan. */
+    private fun altYaziMetni(adlar: List<String>): String {
+        val kim = when {
+            adlar.isEmpty() -> "karakterlerin"
+            adlar.size == 1 -> adlar[0]
+            adlar.size <= 3 -> adlar.dropLast(1).joinToString(", ") + " ve " + adlar.last()
+            else -> adlar.take(2).joinToString(", ") + " ve diğerleri"
+        }
+        return "Ana ekranında $kim yaşasın"
     }
 
     private fun sprite(pet: String): Bitmap? {
@@ -598,6 +656,7 @@ class AyarActivity : Activity() {
             }
         }
         setPadding(dp(18), dp(10), dp(18), dp(10))
+        minHeight = dp(48)
         isClickable = true
         setOnClickListener { tikla() }
     }
@@ -632,6 +691,10 @@ class AyarActivity : Activity() {
             yaz(durum)
         }
         boya()
+        tazeleyiciler.add {
+            durum = oku()
+            boya()
+        }
         return k
     }
 
@@ -653,7 +716,7 @@ class AyarActivity : Activity() {
         return kap
     }
 
-    private fun anahtar(ana: LinearLayout, baslik: String, aciklama: String, oku: () -> Boolean, yaz: (Boolean) -> Unit) {
+    private fun anahtar(ana: LinearLayout, baslik: String, aciklama: String, oku: () -> Boolean, yaz: (Boolean) -> Unit): View {
         val satir = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -669,9 +732,19 @@ class AyarActivity : Activity() {
             thumbTintList = ColorStateList(durumlar, intArrayOf(t.vurgu, t.yaziSoluk))
             trackTintList = ColorStateList(durumlar, intArrayOf(t.vurguAcik, t.cizgi))
             setOnCheckedChangeListener { _, c -> yaz(c) }
+            minWidth = dp(48)
+            minHeight = dp(48)
+            contentDescription = baslik
+        }
+        tazeleyiciler.add {
+            // Dinleyici kapaliyken guncelle: tazeleme ayara geri yazmasin.
+            sw.setOnCheckedChangeListener(null)
+            sw.isChecked = oku()
+            sw.setOnCheckedChangeListener { _, c -> yaz(c) }
         }
         satir.addView(sw)
         ana.addView(satir)
+        return satir
     }
 
     private fun renkliBar(en: Int, ilk: Int, degisince: (Int) -> Unit, birakinca: (Int) -> Unit): SeekBar =
@@ -701,6 +774,8 @@ class AyarActivity : Activity() {
         private const val ISTEK_KARAKTER = 1002
         private const val EN_BUYUK_PAKET = 32L * 1024 * 1024
         private const val K_COKME = "sonCokme"
+        /** Uygulamayla gelen, kaldirilamayan karakterler (kedi-android/build.rs ile ayni). */
+        private val GOMULU = listOf("hanim", "refik")
         private val RENKLER = intArrayOf(
             0xFFF3E9D8.toInt(), // krem
             0xFFF2D4DA.toInt(), // pembe
@@ -710,5 +785,7 @@ class AyarActivity : Activity() {
             0xFFE6E6E6.toInt(), // acik gri
             0xFF1E2230.toInt(), // gece
         )
+        /** RENKLER ile ayni sirada. */
+        private val RENK_ADLARI = arrayOf("krem", "pembe", "lavanta", "gök mavisi", "nane yeşili", "açık gri", "gece mavisi")
     }
 }

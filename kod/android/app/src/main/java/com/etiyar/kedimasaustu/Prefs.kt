@@ -61,7 +61,7 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putBoolean(K_PIL_AZ, v).apply()
 
     /** Cift ve uc dokunma, objeye dokunma, sallama, sayfa kaydirma tepkileri. */
-    /** Tema: "koyu" (varsayilan) ya da "pastel". */
+    /** Tema: "koyu" (varsayilan), "pastel" ya da "sistem". */
     var theme: String
         get() = sp.getString(K_TEMA, "koyu") ?: "koyu"
         set(v) = sp.edit().putString(K_TEMA, v).apply()
