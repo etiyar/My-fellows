@@ -42,7 +42,7 @@ jobs:
 
       - name: Rust testleri
         working-directory: kod
-        run: cargo test -p kedi-android
+        run: cargo test -p kedi-core -p kedi-android
 
       - name: Native kutuphane (arm64-v8a)
         working-directory: kod

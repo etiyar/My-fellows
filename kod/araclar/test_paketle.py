@@ -20,9 +20,62 @@ def test_zemin_hizi_synthetic():
     assert paketle.zemin_hizi(img, fw, g, 100, "right") == 30.0
 
 
+GERCEK = paketle.KEDILER  # depodaki paketler: testler burayi YALNIZ okur
+
+
 @pytest.fixture(scope="module", autouse=True)
-def uret():
-    paketle.main()
+def uret(tmp_path_factory):
+    """Paketler gecici klasore uretilir. Eskiden gercek kediler/ klasorune yaziyor ve 12 klip siliyordu."""
+    paketle.KEDILER = tmp_path_factory.mktemp("kediler")
+    assert paketle.main() == 0
+    yield
+    paketle.KEDILER = GERCEK
+
+
+@pytest.mark.parametrize("kedi", ("hanim", "refik"))
+def test_depodaki_paket_kaynaktan_aynen_uretilir(kedi):
+    """Elle yamalanmis ya da eski kalmis paket burada yakalanir."""
+    p, yeni = runtime(kedi)
+    q = GERCEK / kedi / "paketler" / "temel"
+    eski = json.loads((q / "runtime.json").read_text(encoding="utf-8"))["clips"]
+    assert eski == yeni
+    for ad, c in yeni.items():
+        a, b = (Image.open(k / c["sheet"]).convert("RGBA") for k in (p, q))
+        assert a.size == b.size and a.tobytes() == b.tobytes(), ad
+
+
+def test_paketle_var_olan_klibi_sessizce_silmez(tmp_path, monkeypatch):
+    onayli, hedef = tmp_path / "onayli", tmp_path / "kediler"
+    onayli.mkdir()
+    monkeypatch.setattr(paketle, "ONAYLI", onayli)
+    monkeypatch.setattr(paketle, "KEDILER", hedef)
+    sahte_sheet(onayli / "pamuk_oturma_nefes_sheet.png", 192, 96)
+    sahte_sheet(onayli / "pamuk_yurume_sag_sheet.png", 768, 96)
+    assert paketle.main(["pamuk"]) == 0
+    (onayli / "pamuk_yurume_sag_sheet.png").unlink()
+    assert paketle.main(["pamuk"]) == 1
+    rt = hedef / "pamuk/paketler/temel/runtime.json"
+    assert "walk_right" in json.loads(rt.read_text(encoding="utf-8"))["clips"]
+    assert paketle.main(["pamuk", "--klip-silinsin"]) == 0
+    assert "walk_right" not in json.loads(rt.read_text(encoding="utf-8"))["clips"]
+
+
+def test_paketle_bos_karakter_yazmaz(tmp_path, monkeypatch):
+    monkeypatch.setattr(paketle, "ONAYLI", tmp_path)
+    monkeypatch.setattr(paketle, "KEDILER", tmp_path / "kediler")
+    (tmp_path / "pamuk.pet.json").write_text('{"name": "Pamuk"}', encoding="utf-8")
+    assert paketle.main() == 1
+    assert not (tmp_path / "kediler/pamuk/paketler/temel").exists()
+
+
+def test_duzelt_kaydirir_siralar_ve_kesmez():
+    img = Image.new("RGBA", (32, 4), (0, 0, 0, 0))
+    img.putpixel((1, 0), (9, 9, 9, 255))  # kare 1, x=1
+    img.putpixel((16 + 8, 0), (7, 7, 7, 255))  # kare 2, x=8
+    out, fw = paketle.duzelt(img, 16, {"sira": [2, 1, 2], "kaydir": -3})
+    assert out.width == fw * 3 and fw == 32  # 1-3 < 0: kare genisledi, cizim kesilmedi
+    orta = lambda i: [x - fw // 2 for x in range(fw) if out.getpixel((i * fw + x, 0))[3]]
+    assert [orta(i) for i in range(3)] == [[-3], [-10], [-3]]  # 8-8-3, 1-8-3, 8-8-3
 
 
 def runtime(kedi):
@@ -48,6 +101,7 @@ def test_all_clips_present(kedi):
     ejderha = paketle.meta_oku(kedi).get("tur") == "ejderha"
     # Ejderha klipleri yalniz ejderha turunde beklenir; yoksa eksik sayilmaz.
     beklenen = {k for k in paketle.KLIPLER if not k.startswith(paketle.EJDERHA_ONEKLERI)}
+    beklenen -= {"sit_breath_left", "sit_blink_left"}  # yalniz oturusu yana bakan karakterlerde
     assert beklenen <= set(clips)
     # gaze_*: reach klibinin ilk karesinden turetilir.
     assert set(clips) <= set(paketle.KLIPLER) | {"gaze_left", "gaze_right"}

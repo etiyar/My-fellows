@@ -6,6 +6,7 @@ fn main() {
 }
 
 mod gomulu;
+mod klasor;
 
 #[cfg(windows)]
 mod autostart;

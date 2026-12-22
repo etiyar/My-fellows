@@ -435,9 +435,14 @@ impl Cat {
     }
 
     fn set_clip_dir(&mut self, name: &str, reverse: bool) {
+        // Oturuşu yana bakan karakterlerde (ör. ejderha) sola bakan oturuş ayrı klip olabilir: `sit_breath_left`.
+        let sola = (name.starts_with("sit_") && self.facing == Facing::Left)
+            .then(|| format!("{name}_left"))
+            .filter(|n| self.pack.has(n));
+        let name = sola.as_deref().unwrap_or(name);
         match self.pack.get(name) {
             Some(cl) => {
-                self.player = Player::new(cl.frame_count, cl.frame_ms, cl.looped).reversed(reverse);
+                self.player = Player::new(cl.frame_count, cl.frame_ms, cl.looped).with_durations(&cl.frame_durations).reversed(reverse);
                 self.clip = name.to_string();
             }
             None => {
@@ -482,6 +487,47 @@ impl Cat {
             }
             return;
         }
+        if self.pending_pet {
+            return; // zaten okşanmak için oturuyor
+        }
+        // Ayakta, yatık ya da yan duruyorsa önce köprü klipleriyle oturur, sonra okşanır: bir karede oturuşa zıplamaz.
+        let kok = self.clip.split('_').next().unwrap_or("");
+        // Zaten bir köprü klibi oynuyorsa yarıda kesilmez: biter, gerekiyorsa geri döner, sonra okşanır.
+        if matches!(kok, "stand" | "turn" | "lie") && matches!(self.state, State::OneShot { .. }) {
+            let ters = self.player.is_reversed();
+            let klip = self.clip.clone();
+            self.queue.clear();
+            if !ters && kok != "turn" {
+                self.queue.push_back(Step::Play { clip: klip, reverse: true, hold: false });
+            }
+            self.pose = if ters && kok == "turn" { Pose::Front } else { Pose::Side };
+            self.pending_pet = true;
+            return;
+        }
+        let kopru = match kok {
+            "walk" | "run" | "stalk" | "stretch" | "eat" | "drink" | "scratch" | "pounce" => "stand",
+            "lie" | "roll" => "lie",
+            _ => "",
+        };
+        let yon = side(self.facing);
+        let klip = format!("{kopru}_{yon}");
+        let kopru_var = !kopru.is_empty() && self.pack.has(&klip);
+        if self.pack.has(&format!("turn_{yon}")) && (kopru_var || (kopru.is_empty() && self.pose == Pose::Side)) {
+            self.queue.clear();
+            if kopru_var {
+                self.queue.push_back(Step::Play { clip: klip, reverse: true, hold: false });
+            }
+            self.pose = Pose::Side;
+            self.pending_pet = true;
+            self.drift_px_s = 0.0;
+            self.state = State::OneShot { left_ms: 0, hold_left_ms: 0, peak: None };
+            return;
+        }
+        self.pet_now();
+    }
+
+    /// Köprüler bitti (ya da gerek yok): kedi önden oturuşta okşanır.
+    fn pet_now(&mut self) {
         // Okşama her şeyi keser: sıra boşalır, kedi önden oturuşa döner.
         self.queue.clear();
         self.pose = Pose::Front;
@@ -1025,7 +1071,7 @@ impl Cat {
         let Some(c) = self.pack.get(&clip) else {
             return false;
         };
-        let dur = (c.frame_count * c.frame_ms) as i64;
+        let dur = c.total_ms() as i64;
         self.queue.clear();
         self.facing = f;
         self.pose = Pose::Side;
@@ -1243,6 +1289,8 @@ impl Cat {
                 };
             }
             State::Walk { target, tail_left_ms } => {
+                // Ekran daralmış olabilir: ulaşılamayan hedefe sonsuza dek yürümesin.
+                let target = target.clamp(lo, hi.max(lo));
                 // Ayak kaymasın: klibin ölçülen zemin hızı varsa onu kullan.
                 let speed = if self.clip.starts_with("stalk") {
                     STALK_SPEED
@@ -1406,11 +1454,19 @@ impl Cat {
                 }
             }
             State::Fly { target, goal, base_alt, bob_ms, land } => {
+                let target = target.clamp(lo, hi.max(lo));
                 let speed = self.params.walk_px_s.max(30.0) * FLY_SPEED_MUL * self.size_ratio;
                 let step = speed * dt as f32 / 1000.0;
                 let dist = target - self.x;
-                let arrived = dist.abs() <= step;
-                self.x = if arrived { target.clamp(lo, hi) } else { (self.x + step * dist.signum()).clamp(lo, hi) };
+                // Kanat çırpışı ortasında kesilmesin: son döngü hedefte bitecek hıza ayarlanır, kalan süre hedefte süzülür.
+                let rem = self.player.cycle_remaining_ms() as f32;
+                let step = if rem > dt as f32 && dist.abs() > step && dist.abs() < step * rem / dt.max(1) as f32 {
+                    dist.abs() * dt as f32 / rem
+                } else {
+                    step
+                };
+                let arrived = dist.abs() <= step.max(0.5) && rem <= dt as f32;
+                self.x = if dist.abs() <= step { target.clamp(lo, hi) } else { (self.x + step * dist.signum()).clamp(lo, hi) };
                 self.last_moved_ms = self.now_ms;
                 // İnişe yaklaşırken alçalma yükselmeden hızlıdır.
                 let rate = if land { ALT_RISE_PX_S * 2.0 } else { ALT_RISE_PX_S };
@@ -1578,7 +1634,7 @@ impl Cat {
                     let Some(c) = self.pack.get(&clip) else {
                         continue;
                     };
-                    let dur = (c.frame_count * c.frame_ms) as i64;
+                    let dur = c.total_ms() as i64;
                     let frames = c.frame_count;
                     let (hold_ms, peak) = if hold && frames >= 3 {
                         let h = self.rng.range_u32(PEAK_HOLD_MS.0, PEAK_HOLD_MS.1) as i64;
@@ -1618,7 +1674,7 @@ impl Cat {
                     if !ok {
                         continue;
                     }
-                    let dur = (c.frame_count * c.frame_ms) as i64;
+                    let dur = c.total_ms() as i64;
                     self.facing = toward;
                     self.pose = Pose::Side;
                     self.state = State::OneShot { left_ms: dur, hold_left_ms: 0, peak: None };
@@ -1630,7 +1686,7 @@ impl Cat {
                     // Dönüş klibinin son karesinde (yan oturuş) donarak imlece bakar.
                     let clip = self.clip_for("turn", side(self.facing));
                     if let Some(c) = self.pack.get(&clip) {
-                        let total = (c.frame_count * c.frame_ms) as u32;
+                        let total = c.total_ms() as u32;
                         self.state = State::SideIdle { left_ms: ms };
                         self.set_clip(&clip);
                         self.player.tick(total);
@@ -1744,7 +1800,7 @@ impl Cat {
                     let Some(c) = self.pack.get(&clip) else {
                         continue;
                     };
-                    let dur = (c.frame_count * c.frame_ms) as i64;
+                    let dur = c.total_ms() as i64;
                     let jump_ms = (4 * c.frame_ms) as f32;
                     self.drift_px_s = dir * POUNCE_DRIFT_PX * 1000.0 / jump_ms;
                     self.state = State::OneShot { left_ms: dur, hold_left_ms: 0, peak: None };
@@ -1754,7 +1810,7 @@ impl Cat {
                 Some(Step::Takeoff { to_alt }) => {
                     let clip = self.clip_for("takeoff", side(self.facing));
                     let Some(c) = self.pack.get(&clip) else { continue };
-                    let dur = (c.frame_count * c.frame_ms) as i64;
+                    let dur = c.total_ms() as i64;
                     self.state = State::Rise { left_ms: dur, total_ms: dur, to_alt };
                     self.set_clip(&clip);
                     return;
@@ -1775,7 +1831,7 @@ impl Cat {
                         self.alt = 0.0;
                         continue;
                     };
-                    let dur = (c.frame_count * c.frame_ms) as i64;
+                    let dur = c.total_ms() as i64;
                     self.state = State::Fall { left_ms: dur, total_ms: dur, from_alt: self.alt };
                     self.set_clip(&clip);
                     return;
@@ -1807,7 +1863,7 @@ impl Cat {
                 return;
             }
             self.pending_pet = false;
-            self.pet();
+            self.pet_now();
             return;
         }
         if self.pose == Pose::Side && self.forced.is_some() {

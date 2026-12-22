@@ -274,6 +274,10 @@ pub struct Settings {
     pub gestures: bool,
     /// Kilit ya da uzun gizlemeden dönünce karşılama.
     pub greet: bool,
+    /// Birlikte oynasınlar (selam, yalama, oyun, yan yana oturma).
+    pub pair_play: bool,
+    /// Kendi bakımları (yalanma, kuyruk, kulak).
+    pub self_care: bool,
     /// Açılışta GitHub'da yeni sürüm var mı diye bak.
     pub update_check: bool,
     /// En son bildirimi yapılan sürüm (aynı sürüm için tekrar balon çıkmasın).
@@ -301,6 +305,8 @@ impl Default for Settings {
             clock_behaviour: true,
             gestures: true,
             greet: true,
+            pair_play: true,
+            self_care: true,
             update_check: true,
             update_notified: None,
         }

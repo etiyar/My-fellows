@@ -40,13 +40,15 @@ fn main() {
         }
     }
     s.ball_size_pct = 150;
+    let ground = CatInfo { can_walk: true, can_run: true, can_stretch: true, can_yawn: true, can_roll: true, can_sleep: true, ..Default::default() };
     let cats = vec![
-        CatInfo { key: "hanim".into(), name: "Hanım".into(), ..Default::default() },
-        CatInfo { key: "ejderya".into(), name: "Ejderya".into(), can_fly: true, can_flap: true, can_fire: true },
+        CatInfo { key: "hanim".into(), name: "Hanım".into(), ..ground },
+        CatInfo { key: "ejderya".into(), name: "Ejderya".into(), can_fly: true, can_flap: true, can_fire: true, can_walk: true, can_stretch: true, can_yawn: true, ..Default::default() },
     ];
     let mut p = Panel::new(&s, &cats, true);
     p.set_active_mode("İş odağı");
     p.set_removed(vec!["Refik".into()]);
+    p.set_add_status("ejderya (1).karakter: dosya adı yalnız küçük harf, rakam, _ ve - içermeli");
     p.set_running_apps(vec!["chrome.exe".into(), "Code.exe".into(), "WindowsTerminal.exe".into()]);
     let click = |p: &mut Panel, id: &str| {
         let c = p.controls().into_iter().find(|c| c.id == id).expect(id);
@@ -81,4 +83,21 @@ fn main() {
             p.scroll(-10_000);
         }
     }
+    // Ayrıntı bölümleri açıkken.
+    for (t, id, name) in [
+        (Tab::Davranis, "Details(\"kedi:hanim\")", "davranis_ayrinti"),
+        (Tab::Objeler, "Details(\"obje:yatak\")", "objeler_ayrinti"),
+        (Tab::Modlar, "Details(\"mod\")", "modlar_ayrinti"),
+    ] {
+        p.set_tab(t);
+        click(&mut p, id);
+        save(&mut p, &dir.join(format!("{name}.png")));
+    }
+    // Özel mizaç etiketi.
+    p.set_tab(Tab::Davranis);
+    let c = p.controls().into_iter().find(|c| c.id == "Slider(0, 0)").expect("sürgü");
+    p.mouse_down(c.x + 10, c.y + 5);
+    p.mouse_up(c.x + 10, c.y + 5);
+    p.sync(&p.settings().clone(), true);
+    save(&mut p, &dir.join("davranis_ozel.png"));
 }

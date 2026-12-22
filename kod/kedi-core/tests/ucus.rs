@@ -18,6 +18,7 @@ fn clip(name: &str, w: u32, h: u32, count: u32, ms: u32, looped: bool, facing: F
         looped,
         facing,
         ground_speed: None,
+        frame_durations: Vec::new(),
         rgba: vec![255; (w * count * h * 4) as usize],
     }
 }
@@ -403,4 +404,42 @@ fn inis_klibi_yere_yakin_baslar_ve_yukselme_kademelidir() {
         assert!(l <= 10.0, "iniş klibi yere yakın başlamalı: {l} (seed {seed})");
         assert!(max_step < 8.0, "alt tek karede sıçramamalı: {max_step}");
     }
+}
+
+#[test]
+fn ucus_kanat_dongusu_bitmeden_inmez() {
+    let mut inis = 0;
+    for seed in 0..12 {
+        let mut c = dragon(seed);
+        c.request_action("fly");
+        let mut onceki = (c.clip_name().to_string(), c.frame_index());
+        for _ in 0..1200 {
+            c.update(50, 56.0, 1200.0);
+            if onceki.0.starts_with("fly") && c.clip_name().starts_with("land") {
+                inis += 1;
+                assert_eq!(onceki.1, 3, "kanat cirpisi ortasinda indi (tohum {seed})");
+            }
+            onceki = (c.clip_name().to_string(), c.frame_index());
+        }
+    }
+    assert!(inis >= 8, "{inis}");
+}
+
+#[test]
+fn sola_bakan_oturus_varsa_kullanilir() {
+    let mut adlar = DRAGON.to_vec();
+    adlar.push("sit_breath_left");
+    let mut c = Cat::new("e", pack(&adlar), Params::from_temperament(&Temperament::dengeli()), Rng::new(4), 600.0);
+    let mut once = c.clip_name().to_string();
+    let (mut sol, mut sag) = (0, 0);
+    for _ in 0..40_000 {
+        c.update(50, 56.0, 1200.0);
+        let k = c.clip_name().to_string();
+        if k.starts_with("sit_breath") && once.starts_with("walk_") {
+            assert_eq!(k == "sit_breath_left", once == "walk_left", "{once} > {k}");
+            if k.ends_with("left") { sol += 1 } else { sag += 1 }
+        }
+        once = k;
+    }
+    assert!(sol > 3 && sag > 3, "{sol} {sag}");
 }

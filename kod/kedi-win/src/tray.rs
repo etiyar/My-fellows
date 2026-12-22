@@ -1,4 +1,5 @@
 //! Sistem tepsisi simgesi ve menüsü. Ayarlar ayrı bir pencerede (settings_win.rs).
+use std::cell::RefCell;
 use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu, CheckMenuItem};
 use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
 
@@ -20,6 +21,25 @@ pub enum TrayCmd {
     Quit,
 }
 
+/// "Eylem başlat" alt menüsü için: (görünen ad, (etiket, eylem) listesi).
+pub type TrayCat = (String, Vec<(&'static str, &'static str)>);
+
+/// Alt menüyü karakter listesine göre baştan kurar.
+fn fill_triggers(menu: &Submenu, cats: &[TrayCat]) -> Result<Vec<(MenuItem, usize, &'static str)>, String> {
+    while menu.remove_at(0).is_some() {}
+    let mut triggers = Vec::new();
+    for (i, (name, actions)) in cats.iter().enumerate() {
+        let sub = Submenu::new(name, true);
+        for (label, action) in actions {
+            let item = MenuItem::new(*label, true, None);
+            sub.append(&item).map_err(|e| e.to_string())?;
+            triggers.push((item, i, *action));
+        }
+        menu.append(&sub).map_err(|e| e.to_string())?;
+    }
+    Ok(triggers)
+}
+
 pub struct Tray {
     _icon: TrayIcon,
     pause: MenuItem,
@@ -30,14 +50,15 @@ pub struct Tray {
     update: MenuItem,
     /// Otomatik + her mod: (öğe, mod sırası).
     modes: Vec<(CheckMenuItem, Option<usize>)>,
-    triggers: Vec<(MenuItem, usize, &'static str)>,
+    test_menu: Submenu,
+    triggers: RefCell<Vec<(MenuItem, usize, &'static str)>>,
     quit: MenuItem,
 }
 
 impl Tray {
     /// `rgba`: simge görüntüsü (genişlik x yükseklik x 4 bayt).
-    /// `cat_names`: Test menüsünde görünen adlar ("Hanım").
-    pub fn new(rgba: Vec<u8>, w: u32, h: u32, cat_names: &[String], mode_names: &[String]) -> Result<Tray, String> {
+    /// `cats`: Test menüsünde görünen adlar ve eylemler.
+    pub fn new(rgba: Vec<u8>, w: u32, h: u32, cats: &[TrayCat], mode_names: &[String]) -> Result<Tray, String> {
         let icon = Icon::from_rgba(rgba, w, h).map_err(|e| e.to_string())?;
         let pause = MenuItem::new("Duraklat", true, None);
         let hide = MenuItem::new("Gizle", true, None);
@@ -46,35 +67,7 @@ impl Tray {
         // Test: geliştirme araçları.
         let test = CheckMenuItem::new("Test modu", true, false, None);
         let test_menu = Submenu::new("Eylem başlat", true);
-        let mut triggers: Vec<(MenuItem, usize, &'static str)> = Vec::new();
-        for (i, name) in cat_names.iter().enumerate() {
-            let sub = Submenu::new(name, true);
-            for (label, action) in [
-                ("Yürü", "walk"),
-                ("Koş", "run"),
-                ("Pati vur", "swat"),
-                ("Gerin", "stretch"),
-                ("Esne", "yawn"),
-                ("Yuvarlan", "roll"),
-                ("Uyu", "sleep"),
-                ("Uyandır / okşa", "wake"),
-                ("Uç", "fly"),
-                ("Ateş püskürt", "fire"),
-                ("Kanat çırp", "flap"),
-                ("Ye", "eat"),
-                ("İç", "drink"),
-                ("Tırmala", "scratch"),
-                ("Yatakta uyu", "bed"),
-                ("Kutuya gir", "box"),
-                ("Güneşlen", "sun"),
-                ("Kelebeği izle", "butterfly"),
-            ] {
-                let item = MenuItem::new(label, true, None);
-                sub.append(&item).map_err(|e| e.to_string())?;
-                triggers.push((item, i, action));
-            }
-            test_menu.append(&sub).map_err(|e| e.to_string())?;
-        }
+        let triggers = RefCell::new(fill_triggers(&test_menu, cats)?);
 
         // Mod: Otomatik (kurallara göre) ya da elle seçilen mod.
         let mode_menu = Submenu::new("Mod", true);
@@ -122,9 +115,16 @@ impl Tray {
             edit_objects,
             update,
             modes,
+            test_menu,
             triggers,
             quit,
         })
+    }
+
+    /// Karakter eklenip kaldırılınca "Eylem başlat" menüsü yenilenir (sıra numaraları da).
+    pub fn set_cats(&self, cats: &[TrayCat]) {
+        // Ekleme başarısızsa eski tıklamalar yanlış karaktere gitmesin diye liste boşalır.
+        *self.triggers.borrow_mut() = fill_triggers(&self.test_menu, cats).unwrap_or_default();
     }
 
     pub fn set_paused_label(&self, paused: bool) {
@@ -170,7 +170,7 @@ impl Tray {
             Some(TrayCmd::ToggleTest)
         } else if let Some((_, idx)) = self.modes.iter().find(|(m, _)| id == *m.id()) {
             Some(TrayCmd::Mode(*idx))
-        } else if let Some((_, i, a)) = self.triggers.iter().find(|(m, _, _)| id == *m.id()) {
+        } else if let Some((_, i, a)) = self.triggers.borrow().iter().find(|(m, _, _)| id == *m.id()) {
             Some(TrayCmd::Trigger(*i, *a))
         } else if id == *self.edit_objects.id() {
             Some(TrayCmd::ToggleEditObjects)

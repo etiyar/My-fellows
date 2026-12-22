@@ -233,6 +233,16 @@ def toplu(key, paket_adi=None, kok=None, cikar=()):
     return yazilan
 
 
+def govde_hizasi_gerekir(dosya, tur):
+    """Yalniz gidis dongulerinde ve havadaki kliplerde: digerleri poza basip bittigi icin kaydirilmaz."""
+    import mufredat
+    t = mufredat.mufredat_oku()["turler"]
+    for k in t.get(tur, t["kedi"])["klipler"]:
+        if k["dosya"] == dosya:
+            return k["tip"] == "gidis" or "havada" in (k["bas"], k["son"])
+    return False
+
+
 def ham_dosyalar(key, kok=None):
     """uretim/ham icinde <anahtar>_<klip>.(jpeg|jpg|png) dosyalari: {klip: yol}."""
     ham = yollar(kok)["ham"]
@@ -273,7 +283,12 @@ def isle(key, kok=None, paketle_calistir=True, aralik=(3.0, 12.0)):
         if buyuk[0] > w or buyuk[1] > h:
             atlanan.append(f"{etiket}: kare {buyuk[0]}x{buyuk[1]} tuvale ({w}x{h}) sigmiyor (periyot {P:.2f}); komutu ya da --periyot'u gozden gecir")
             return
-        sheet_cikar.yaz(sheet_cikar.tuvale_oturt(kareler, altlar, w, h, k["havada"]), key, k["ad"], k["ms"], tek_yon=not k["yonlu"])
+        oturan = sheet_cikar.tuvale_oturt(kareler, altlar, w, h, k["havada"])
+        if govde_hizasi_gerekir(k["ad"], meta.get("tur")):
+            oturan, kay = sheet_cikar.govdeye_hizala(oturan)
+            if any(kay):
+                atlanan.append(f"BILGI {etiket}: govde hizalandi, kare kaydirmalari {kay}")
+        sheet_cikar.yaz(oturan, key, k["ad"], k["ms"], tek_yon=not k["yonlu"])
         islenen.append(k["ad"])
 
     paketler = tur.get("paketler", {})

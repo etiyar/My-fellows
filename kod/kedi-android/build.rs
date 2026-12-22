@@ -46,6 +46,14 @@ fn gomulu_zip_uret() {
     let opt = zip::write::SimpleFileOptions::default()
         .compression_method(zip::CompressionMethod::Deflated)
         .last_modified_time(zip::DateTime::default());
+    // Paket özeti (FNV-1a, 64 bit): kurulu telefonda paketlerin yenilenip yenilenmeyeceğini belirler.
+    let mut ozet: u64 = 0xcbf2_9ce4_8422_2325;
+    for (ad, yol) in &dosyalar {
+        for b in ad.bytes().chain(fs::read(yol).unwrap()) {
+            ozet = (ozet ^ b as u64).wrapping_mul(0x0100_0000_01b3);
+        }
+    }
+    println!("cargo:rustc-env=PAKET_OZETI={ozet:016x}");
     for (ad, yol) in &dosyalar {
         z.start_file(ad.as_str(), opt).unwrap();
         z.write_all(&fs::read(yol).unwrap()).unwrap();

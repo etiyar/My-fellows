@@ -309,14 +309,17 @@ fn iki_tuy_birden_ve_kediler_gecikmeyle_fark_eder() {
 
 #[test]
 fn test_modu_eylemleri_sirayla_oynatir() {
-    let (_d, mut e) = yeni(true);
-    e.set_demo(true);
+    // Motorun tohumu saate bağlı: tek kısa oyunda bir eylem %4-6 olasılıkla denk gelmiyordu. Dört oyunun toplamına bakılır.
     let mut klipler = std::collections::HashSet::new();
-    for _ in 0..(150_000 / 80) {
-        e.step(80);
-        for p in e.durum().split(' ') {
-            let klip = p.split_once(':').unwrap().1.split_once('@').unwrap().0;
-            klipler.insert(klip.split('_').next().unwrap().to_string());
+    for _ in 0..4 {
+        let (_d, mut e) = yeni(true);
+        e.set_demo(true);
+        for _ in 0..(150_000 / 80) {
+            e.step(80);
+            for p in e.durum().split(' ') {
+                let klip = p.split_once(':').unwrap().1.split_once('@').unwrap().0;
+                klipler.insert(klip.split('_').next().unwrap().to_string());
+            }
         }
     }
     for k in ["walk", "eat", "drink", "sleep"] {

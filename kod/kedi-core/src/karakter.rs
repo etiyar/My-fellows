@@ -35,7 +35,10 @@ pub fn key_from_name(stem: &str) -> Option<String> {
     let ok = !k.is_empty()
         && k.len() <= 40
         && k.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '-')
-        && !k.starts_with('-');
+        && !k.starts_with('-')
+        // Windows'un ayrılmış aygıt adları klasör olamaz.
+        && !matches!(k.as_str(), "con" | "prn" | "aux" | "nul")
+        && !(k.len() == 4 && (k.starts_with("com") || k.starts_with("lpt")) && k.as_bytes()[3].is_ascii_digit());
     ok.then_some(k)
 }
 
@@ -69,13 +72,27 @@ fn read_limited<R: Read>(r: R, limit: u64) -> Result<Vec<u8>, String> {
     Ok(buf)
 }
 
+/// Paketin kimliği: içindeki `karakter.json` "anahtar" alanı, yoksa dosya adı. İndirirken adı değişen
+/// dosya ("ejderya (1).karakter") aynı karakter olarak tanınır.
+pub fn package_key(file: &Path) -> Option<String> {
+    let icten = || {
+        if fs::metadata(file).ok()?.len() > MAX_TOTAL {
+            return None;
+        }
+        let mut zip = zip::ZipArchive::new(fs::File::open(file).ok()?).ok()?;
+        if zip.len() > MAX_ENTRIES {
+            return None;
+        }
+        let data = read_limited(zip.by_name("karakter.json").ok()?, 64 * 1024).ok()?;
+        let v: serde_json::Value = serde_json::from_slice(&data).ok()?;
+        key_from_name(v.get("anahtar")?.as_str()?)
+    };
+    icten().or_else(|| file.file_stem().and_then(|s| s.to_str()).and_then(key_from_name))
+}
+
 /// Tek bir `.karakter` dosyasını `kediler_root/<anahtar>/` altına açar.
 pub fn import_file(file: &Path, kediler_root: &Path) -> ImportReport {
-    let key = file
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .and_then(key_from_name)
-        .unwrap_or_default();
+    let key = package_key(file).unwrap_or_default();
     let reject = |why: &str| ImportReport {
         file: file.to_path_buf(),
         key: key.clone(),
@@ -85,7 +102,9 @@ pub fn import_file(file: &Path, kediler_root: &Path) -> ImportReport {
         return reject("dosya adı yalnız küçük harf, rakam, _ ve - içermeli");
     }
     let target = kediler_root.join(&key);
-    if target.exists() {
+    // Eski sürüm karakteri dosya adıyla kurmuş olabilir: aynı dosyayı ikinci kez, başka adla kurma.
+    let dosya_adiyla = file.file_stem().and_then(|s| s.to_str()).and_then(key_from_name);
+    if target.exists() || dosya_adiyla.is_some_and(|a| kediler_root.join(a).exists()) {
         return ImportReport { file: file.to_path_buf(), key, status: ImportStatus::AlreadyInstalled };
     }
     let Ok(f) = fs::File::open(file) else { return reject("dosya açılamadı") };
@@ -129,6 +148,10 @@ pub fn import_file(file: &Path, kediler_root: &Path) -> ImportReport {
     let rt: serde_json::Value = serde_json::from_slice(rt).unwrap_or_default();
     if !rt.get("clips").map_or(false, |c| c.is_object()) {
         return reject("runtime.json içinde clips yok");
+    }
+    // Oturuş her karakterin temelidir: yoksa karakter görünmez olur ya da oturacakken yürür.
+    if rt["clips"].get("sit_breath").is_none() {
+        return reject("oturma klibi (sit_breath) yok");
     }
     // Önce geçici klasöre yaz, sonra yerine taşı: yarım karakter kalmasın.
     let tmp = kediler_root.join(format!(".{key}.yeni"));
@@ -232,19 +255,31 @@ pub fn move_export_aside(dir: &Path, key: &str, removed_root: &Path) -> Option<P
     if key_from_name(key).as_deref() != Some(key) {
         return None;
     }
-    let from = dir.join(format!("{key}.karakter"));
-    if !from.is_file() {
-        return None;
+    // Aynı kimlikte birden çok dosya olabilir ("ejderya (1).karakter"): hepsi taşınır, yoksa açılışta yeniden kurulurdu.
+    let mut dosyalar: Vec<PathBuf> = fs::read_dir(dir)
+        .ok()?
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .filter(|p| p.is_file() && p.extension().map_or(false, |e| e.eq_ignore_ascii_case("karakter")))
+        .filter(|p| {
+            package_key(p).as_deref() == Some(key)
+                || p.file_stem().and_then(|s| s.to_str()).and_then(key_from_name).as_deref() == Some(key)
+        })
+        .collect();
+    dosyalar.sort();
+    let mut ilk = None;
+    for from in dosyalar {
+        fs::create_dir_all(removed_root).ok()?;
+        let mut to = removed_root.join(format!("{key}.karakter"));
+        let mut n = 2;
+        while to.exists() {
+            to = removed_root.join(format!("{key}-{n}.karakter"));
+            n += 1;
+        }
+        if fs::rename(&from, &to).is_ok() {
+            ilk.get_or_insert(to);
+        }
     }
-    fs::create_dir_all(removed_root).ok()?;
-    let mut to = removed_root.join(format!("{key}.karakter"));
-    let mut n = 2;
-    while to.exists() {
-        to = removed_root.join(format!("{key}-{n}.karakter"));
-        n += 1;
-    }
-    fs::rename(&from, &to).ok()?;
-    Some(to)
+    ilk
 }
 
 /// Kaldırılmış karakterlerin klasör adları (sıralı). Yalnız geçerli karakter klasörleri sayılır.
