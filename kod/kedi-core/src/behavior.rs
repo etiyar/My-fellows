@@ -492,6 +492,18 @@ impl Cat {
         }
         // Ayakta, yatık ya da yan duruyorsa önce köprü klipleriyle oturur, sonra okşanır: bir karede oturuşa zıplamaz.
         let kok = self.clip.split('_').next().unwrap_or("");
+        // Zaten bir köprü klibi oynuyorsa yarıda kesilmez: biter, gerekiyorsa geri döner, sonra okşanır.
+        if matches!(kok, "stand" | "turn" | "lie") && matches!(self.state, State::OneShot { .. }) {
+            let ters = self.player.is_reversed();
+            let klip = self.clip.clone();
+            self.queue.clear();
+            if !ters && kok != "turn" {
+                self.queue.push_back(Step::Play { clip: klip, reverse: true, hold: false });
+            }
+            self.pose = if ters && kok == "turn" { Pose::Front } else { Pose::Side };
+            self.pending_pet = true;
+            return;
+        }
         let kopru = match kok {
             "walk" | "run" | "stalk" | "stretch" | "eat" | "drink" | "scratch" | "pounce" => "stand",
             "lie" | "roll" => "lie",
@@ -511,6 +523,11 @@ impl Cat {
             self.state = State::OneShot { left_ms: 0, hold_left_ms: 0, peak: None };
             return;
         }
+        self.pet_now();
+    }
+
+    /// Köprüler bitti (ya da gerek yok): kedi önden oturuşta okşanır.
+    fn pet_now(&mut self) {
         // Okşama her şeyi keser: sıra boşalır, kedi önden oturuşa döner.
         self.queue.clear();
         self.pose = Pose::Front;
@@ -1272,6 +1289,8 @@ impl Cat {
                 };
             }
             State::Walk { target, tail_left_ms } => {
+                // Ekran daralmış olabilir: ulaşılamayan hedefe sonsuza dek yürümesin.
+                let target = target.clamp(lo, hi.max(lo));
                 // Ayak kaymasın: klibin ölçülen zemin hızı varsa onu kullan.
                 let speed = if self.clip.starts_with("stalk") {
                     STALK_SPEED
@@ -1435,6 +1454,7 @@ impl Cat {
                 }
             }
             State::Fly { target, goal, base_alt, bob_ms, land } => {
+                let target = target.clamp(lo, hi.max(lo));
                 let speed = self.params.walk_px_s.max(30.0) * FLY_SPEED_MUL * self.size_ratio;
                 let step = speed * dt as f32 / 1000.0;
                 let dist = target - self.x;
@@ -1843,7 +1863,7 @@ impl Cat {
                 return;
             }
             self.pending_pet = false;
-            self.pet();
+            self.pet_now();
             return;
         }
         if self.pose == Pose::Side && self.forced.is_some() {

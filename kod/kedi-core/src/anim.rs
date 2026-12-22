@@ -36,6 +36,10 @@ impl Player {
         self
     }
 
+    pub fn is_reversed(&self) -> bool {
+        self.reversed
+    }
+
     /// Döngülü klipte bir sonraki döngü başına kalan süre (ms). Tam başta 0.
     /// Bir döngünün süresi (ms).
     pub fn cycle_ms(&self) -> u64 {

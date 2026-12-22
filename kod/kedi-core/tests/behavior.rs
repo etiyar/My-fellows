@@ -1586,3 +1586,47 @@ fn yururken_oksanan_kedi_kopruyle_oturur() {
     }
     assert!(denendi > 5);
 }
+
+#[test]
+fn ayaga_kalkarken_oksanan_kedi_kare_atlamaz() {
+    let mut adlar = ALL.to_vec();
+    adlar.extend(["stand_right", "stand_left", "turn_right", "turn_left"]);
+    let mut denendi = 0;
+    for seed in 0..40 {
+        let mut c = Cat::new("t", pack_with(&adlar), Params::from_temperament(&Temperament::enerjik_deli()), Rng::new(seed), 300.0);
+        c.request_action("walk");
+        for _ in 0..200 {
+            c.update(50, 100.0, 800.0);
+            if c.clip_name().starts_with("stand") && c.frame_index() == 1 { break; }
+        }
+        if !c.clip_name().starts_with("stand") { continue; }
+        denendi += 1;
+        c.pet();
+        let mut once = (c.clip_name().to_string(), c.frame_index() as i32);
+        for _ in 0..80 {
+            c.update(50, 100.0, 800.0);
+            let k = (c.clip_name().to_string(), c.frame_index() as i32);
+            if k.0 == once.0 { assert!((k.1 - once.1).abs() <= 1, "{once:?} > {k:?}"); }
+            if once.0.starts_with("stand") && k.0.starts_with("turn") { assert_eq!(once.1, 0, "oturmadan döndü"); }
+            if k.0 == "sit_blink" { break; }
+            once = k;
+        }
+        assert_eq!(c.clip_name(), "sit_blink");
+    }
+    assert!(denendi > 5, "{denendi}");
+}
+
+#[test]
+fn ekran_daralinca_yuruyus_biter() {
+    for seed in 0..20 {
+        let mut c = Cat::new("t", pack_with(&ALL), Params::from_temperament(&Temperament::enerjik_deli()), Rng::new(seed), 700.0);
+        c.request_action("walk");
+        for _ in 0..40 { c.update(50, 0.0, 900.0); }
+        let mut yuruyen = 0;
+        for _ in 0..1200 {
+            c.update(50, 0.0, 150.0);
+            yuruyen = if c.clip_name().starts_with("walk") { yuruyen + 1 } else { 0 };
+            assert!(yuruyen < 400, "20 sn'den uzun aralıksız yürüyor (tohum {seed}, x={})", c.x);
+        }
+    }
+}

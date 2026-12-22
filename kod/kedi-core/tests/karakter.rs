@@ -250,3 +250,30 @@ fn oturma_klibi_olmayan_paket_reddedilir() {
     assert!(matches!(import_file(&f, &kediler).status, ImportStatus::Rejected(_)));
     assert_eq!(std::fs::read_dir(&kediler).unwrap().count(), 0);
 }
+
+#[test]
+fn ayni_karakterin_butun_kurulum_dosyalari_kenara_alinir() {
+    let d = tempfile::tempdir().unwrap();
+    let (dir, kediler, kenar) = (d.path().join("karakterler"), d.path().join("kediler"), d.path().join("kaldirilan"));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::create_dir_all(&kediler).unwrap();
+    kimlikli(&dir.join("ejderya.karakter"));
+    kimlikli(&dir.join("ejderya (1).karakter"));
+    import_dir(&dir, &kediler);
+    kedi_core::karakter::remove(&kediler, "ejderya", &kenar).unwrap();
+    kedi_core::karakter::move_export_aside(&dir, "ejderya", &kenar).unwrap();
+    assert!(import_dir(&dir, &kediler).is_empty(), "kaldırılan karakter geri geldi");
+}
+
+#[test]
+fn eski_surumde_dosya_adiyla_kurulan_ikinci_kez_kurulmaz() {
+    let d = tempfile::tempdir().unwrap();
+    let kediler = d.path().join("kediler");
+    std::fs::create_dir_all(kediler.join("boncuk")).unwrap();
+    let f = d.path().join("boncuk.karakter");
+    kimlikli(&f);
+    assert_eq!(import_file(&f, &kediler).status, ImportStatus::AlreadyInstalled);
+    assert_eq!(key_from_name("con"), None);
+    assert_eq!(key_from_name("com1"), None);
+    assert!(key_from_name("coma").is_some());
+}
