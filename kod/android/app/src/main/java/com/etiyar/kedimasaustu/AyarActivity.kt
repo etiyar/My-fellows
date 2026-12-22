@@ -111,7 +111,7 @@ class AyarActivity : Activity() {
             background = yuvarlak(t.altCubuk, dp(28)).also { it.setStroke(dp(1), t.kartCizgi) }
             setPadding(dp(8), dp(6), dp(8), dp(6))
         }
-        val adlar = listOf("🏠" to "Ana", "🐱" to "Karakterler", "⚙️" to "Ayarlar")
+        val adlar = listOf("🏠" to "Ana", "🐱" to "Davranışlar", "⚙️" to "Ayarlar")
         for ((i, a) in adlar.withIndex()) {
             val tv = TextView(this).apply {
                 text = "${a.first}\n${a.second}"
@@ -214,7 +214,7 @@ class AyarActivity : Activity() {
 
     private fun kedilerSayfasi(): View {
         val kok = sayfaKok()
-        kok.addView(yazi("Karakterler", 26f, t.yazi, true).apply { setPadding(dp(4), dp(8), 0, dp(4)) })
+        kok.addView(yazi("Davranışlar", 26f, t.yazi, true).apply { setPadding(dp(4), dp(8), 0, dp(4)) })
 
         kok.addView(baslik("Objeler"), ust(dp(10)))
         kok.addView(yazi("Eşyaları seç, yerlerini önizlemede sürükle", 13f, t.yaziSoluk, false).apply { setPadding(dp(4), 0, 0, 0) })
@@ -231,7 +231,7 @@ class AyarActivity : Activity() {
 
         kok.addView(hap("Obje yerlerini sıfırla", false) { prefs.resetObjectPos() }, ust(dp(8)))
 
-        kok.addView(baslik("Davranışlar"), ust(dp(22)))
+        kok.addView(baslik("Ne yapsınlar"), ust(dp(22)))
         val k = cam(LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }, dp(24))
         anahtar(k, "Birlikte oynasınlar", "Selamlaşma, birbirini yalama ve oyun kavgası", { prefs.featPair }, { prefs.featPair = it })
         anahtar(k, "Kendi bakımları", "Tüy yalama, kuyruk sallama, kulak oynatma", { prefs.featCare }, { prefs.featCare = it })
@@ -344,7 +344,7 @@ class AyarActivity : Activity() {
         if (satir.visibility == View.VISIBLE) return
         if (++surumDokunma < 5) return
         satir.visibility = View.VISIBLE
-        Toast.makeText(this, "Hızlı test modu Karakterler sekmesinde göründü", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "Hızlı test modu Davranışlar sekmesinde göründü", Toast.LENGTH_SHORT).show()
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
