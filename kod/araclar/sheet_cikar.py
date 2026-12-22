@@ -166,6 +166,26 @@ def tuvale_oturt(kareler, altlar, W, H, havada=False):
     return cikti
 
 
+def govdeye_hizala(kareler, esik=5):
+    """Ayak hizasi yanildiginda duzeltir: en altta kanat ucu, kuyruk ya da tek ayak varken govde yana firlar.
+    Her kare, renk eslesmesiyle bir oncekine oturtulur. Yalniz sicrama buyukse (>= esik px) ve eslesme belirgin
+    artiyorsa kaydirilir; cizimi kesecek kaydirma yapilmaz. (kareler, kaydirmalar) doner."""
+    import mufredat
+    cikti, kay = [kareler[0]], [0]
+    for k in kareler[1:]:
+        yer, iyi, dx = mufredat.en_iyi_kayma(cikti[-1], k, 40)
+        xs = np.where((k[..., 3] > 0).any(0))[0]
+        if abs(dx) >= esik and iyi >= 0.30 and iyi - yer >= 0.08 and xs[0] + dx >= 0 and xs[-1] + dx < k.shape[1]:
+            yeni = np.zeros_like(k)
+            yeni[:, xs[0] + dx:xs[-1] + dx + 1] = k[:, xs[0]:xs[-1] + 1]
+            k = yeni
+        else:
+            dx = 0
+        cikti.append(k)
+        kay.append(dx)
+    return cikti, kay
+
+
 def yaz(kareler, kedi, ek, ms, tek_yon=False):
     ONAYLI.mkdir(parents=True, exist_ok=True)
     TASLAK.mkdir(parents=True, exist_ok=True)
@@ -203,6 +223,8 @@ def main(argv=None):
     ap.add_argument("--periyot", type=float, help="piksel buyuklugu (otomatik bulunamazsa elle)")
     ap.add_argument("--aralik", default="3,12", help="otomatik periyot arama araligi, ornek 3,12")
     ap.add_argument("--havada", action="store_true", help="havadaki kareler zeminden kalkik kalsin (atlama)")
+    ap.add_argument("--hiza", choices=["govde", "ayak"], default="govde",
+                    help="govde: kareler arasi yan sicramayi giderir (varsayilan); ayak: eski davranis (saha kalkma gibi kliplerde)")
     ap.add_argument("--yonsuz", action="store_true", help="oturma gibi yonsuz klip: tek dosya yaz, aynalama yok")
     ap.add_argument("--ms", type=int, default=130, help="onizleme GIF kare suresi")
     a = ap.parse_args(argv)
@@ -218,7 +240,12 @@ def main(argv=None):
     if kb > H or kg > W:
         print(f"UYARI: en buyuk kare {kg}x{kb}, tuval {W}x{H}: tasar. --tuval degerini buyut ya da --periyot kontrol et.",
               file=sys.stderr)
-    for yol in yaz(tuvale_oturt(kareler, altlar, W, H, a.havada), a.hayvan, a.ek, a.ms, a.yonsuz):
+    oturan = tuvale_oturt(kareler, altlar, W, H, a.havada)
+    if a.hiza == "govde":
+        oturan, kay = govdeye_hizala(oturan)
+        if any(kay):
+            print(f"govde hizasi: kare kaydirmalari {kay} (istemezsen --hiza ayak)")
+    for yol in yaz(oturan, a.hayvan, a.ek, a.ms, a.yonsuz):
         print("yazildi:", yol)
     return 0
 

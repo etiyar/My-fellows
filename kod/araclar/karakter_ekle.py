@@ -273,7 +273,12 @@ def isle(key, kok=None, paketle_calistir=True, aralik=(3.0, 12.0)):
         if buyuk[0] > w or buyuk[1] > h:
             atlanan.append(f"{etiket}: kare {buyuk[0]}x{buyuk[1]} tuvale ({w}x{h}) sigmiyor (periyot {P:.2f}); komutu ya da --periyot'u gozden gecir")
             return
-        sheet_cikar.yaz(sheet_cikar.tuvale_oturt(kareler, altlar, w, h, k["havada"]), key, k["ad"], k["ms"], tek_yon=not k["yonlu"])
+        oturan = sheet_cikar.tuvale_oturt(kareler, altlar, w, h, k["havada"])
+        if k.get("hiza", "govde") == "govde":
+            oturan, kay = sheet_cikar.govdeye_hizala(oturan)
+            if any(kay):
+                atlanan.append(f"BILGI {etiket}: govde hizalandi, kare kaydirmalari {kay}")
+        sheet_cikar.yaz(oturan, key, k["ad"], k["ms"], tek_yon=not k["yonlu"])
         islenen.append(k["ad"])
 
     paketler = tur.get("paketler", {})

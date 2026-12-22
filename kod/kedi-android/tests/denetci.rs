@@ -22,6 +22,10 @@ fn hizli_denetim_esikleri_asilmaz() {
     assert_eq!(r.isinlanma, 0, "kediler isinlandi");
     assert_eq!(r.takili, 0, "bir hareket takildi");
     assert_eq!(r.cift_tuy, 0, "tek dokunusta iki tuy");
+    assert_eq!(r.geri, 0, "kedi yuzunun ters yonune kaydi");
+    assert_eq!(r.donussuz, 0, "kedi donus klibi olmadan yon degistirdi");
+    // Olculen: 40 saatte 488 (saatte 12). Artarsa kirilir, sifira indirmek acik is.
+    assert!(r.yerinde <= 3 * 25, "yerinde yuruyen cok: {}", r.yerinde);
     assert!(r.ic_ice_yuzde < 8.0, "kediler cok ic ice: %{:.2}", r.ic_ice_yuzde);
 }
 
@@ -32,7 +36,7 @@ fn denetle() {
     kos(n, 2);
 }
 
-struct Rapor { isinlanma: u32, takili: u32, cift_tuy: u32, ic_ice_yuzde: f64, yerinde: u32, geri: u32 }
+struct Rapor { isinlanma: u32, takili: u32, cift_tuy: u32, ic_ice_yuzde: f64, yerinde: u32, geri: u32, donussuz: u32 }
 
 fn kos(tohum_sayisi: u32, saat: u32) -> Rapor {
     let mut sayac: HashMap<&str, u32> = HashMap::new();
@@ -41,6 +45,7 @@ fn kos(tohum_sayisi: u32, saat: u32) -> Rapor {
     let mut ikili: HashMap<String, u32> = HashMap::new();
     let mut kova: HashMap<i32, u32> = HashMap::new();
     let mut toplam = 0u64;
+    let mut kareli: HashMap<String, u32> = HashMap::new(); // GECIS_TSV: klip#kare > klip#kare
     let mut tuy_tek = (0u32, 0u32); // dokunuş, iki tüy görülen
     for tohum in 0..tohum_sayisi {
         let d = tempfile::tempdir().unwrap();
@@ -48,6 +53,7 @@ fn kos(tohum_sayisi: u32, saat: u32) -> Rapor {
         let (_, sh) = e.strip_size();
         let ust = 2608 - sh - 120;
         let mut onceki: Vec<(String, f32)> = Vec::new();
+        let mut onceki_kare: Vec<String> = Vec::new();
         let mut ayni_ms = vec![0i64; 2];
         let mut yerinde_ms = vec![0i64; 2];
         for i in 0..(saat * 3600 * 1000 / 80) as u32 {
@@ -64,6 +70,12 @@ fn kos(tohum_sayisi: u32, saat: u32) -> Rapor {
             }
             e.step(80);
             toplam += 1;
+            let simdi: Vec<String> = e.durum_ayrinti().split(' ').map(|p| p.split('@').next().unwrap().to_string()).collect();
+            for (a, b) in onceki_kare.iter().zip(&simdi) {
+                let ((ad, a), (_, b)) = (a.split_once(':').unwrap(), b.split_once(':').unwrap());
+                if a.split('#').next() != b.split('#').next() { *kareli.entry(format!("{ad}\t{a}\t{b}")).or_default() += 1; }
+            }
+            onceki_kare = simdi;
             let v = ayir(&e.durum());
             let mut bayrak = |k: &'static str, s: String| {
                 *sayac.entry(k).or_default() += 1;
@@ -105,6 +117,10 @@ fn kos(tohum_sayisi: u32, saat: u32) -> Rapor {
             onceki = v;
         }
     }
+    if let Ok(yol) = std::env::var("GECIS_TSV") {
+        let mut g: Vec<String> = kareli.iter().map(|(k, n)| format!("{k}\t{n}")).collect(); g.sort();
+        std::fs::write(yol, g.join("\n")).unwrap();
+    }
     println!("\n=== DENETIM RAPORU ({:.1} saat simulasyon) ===", toplam as f32 * 0.08 / 3600.0);
     println!("dokunus basina iki tuy: {} / {}", tuy_tek.1, tuy_tek.0);
     let mut k: Vec<_> = sayac.iter().collect(); k.sort();
@@ -118,7 +134,7 @@ fn kos(tohum_sayisi: u32, saat: u32) -> Rapor {
     println!("--- en sik gecisler");
     for (a, n) in g.iter().take(25) { println!("{n:6} {a}"); }
     let n = |k: &str| sayac.get(k).copied().unwrap_or(0);
-    Rapor { isinlanma: n("isinlanma"), takili: n("takili"), cift_tuy: tuy_tek.1, ic_ice_yuzde: n("ic_ice_duran") as f64 * 100.0 / toplam as f64, yerinde: n("yerinde_yuruyen"), geri: n("geri_kayan") }
+    Rapor { isinlanma: n("isinlanma"), takili: n("takili"), cift_tuy: tuy_tek.1, ic_ice_yuzde: n("ic_ice_duran") as f64 * 100.0 / toplam as f64, yerinde: n("yerinde_yuruyen"), geri: n("geri_kayan"), donussuz: n("yon_degisimi_donussuz") }
 }
 
 

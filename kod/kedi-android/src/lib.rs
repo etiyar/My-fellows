@@ -44,13 +44,13 @@ pub fn remove_character(files_dir: &Path, key: &str) -> Result<(), String> {
 }
 
 static VARSAYILAN: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/varsayilan_karakterler.zip"));
-/// Gömülü paketlerin damgası. Telefonda eski kurulum paketleri yalnız bu değer değişince yenilenir: paketler (klipler) her değiştiğinde artır.
 /// Aynı anda havada olabilecek tüy sayısı.
 /// Test modunda her kediye sırayla istenen eylemler ve aralığı.
 const DEMO_SIRASI: [&str; 17] = ["walk", "eat", "run", "drink", "stretch", "scratch", "butterfly", "yawn", "bed", "roll", "box", "lick", "sun", "tail", "swat", "ear", "sleep"];
 const DEMO_ARA_MS: i32 = 6000;
 const TUY_EN_COK: usize = 2;
-const SURUM: &str = "android-0.4.0";
+/// Damga paketlerin özetidir (build.rs üretir): klip değişince kendiliğinden değişir, elle artırmak gerekmez.
+const SURUM: &str = concat!("android-", env!("PAKET_OZETI"));
 
 /// Zemin çizgisi şeridin altından bu kadar ekran pikseli yukarıda.
 const ALT_PAY: i32 = 4;
@@ -703,6 +703,11 @@ impl Engine {
             Some(20..=22) | Some(5..=6) => 90,
             _ => 100,
         }
+    }
+
+    /// Geçiş denetimi: `ad:klip#kare@x`. Ters oynatma dahil ekrandaki gerçek kareyi verir.
+    pub fn durum_ayrinti(&self) -> String {
+        self.cats.iter().map(|c| format!("{}:{}#{}@{:.2}", c.name, c.clip_name(), c.frame_index(), c.x)).collect::<Vec<_>>().join(" ")
     }
 
     /// Hata ayıklama: kedilerin o anki klipleri.

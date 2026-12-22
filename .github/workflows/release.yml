@@ -30,6 +30,10 @@ jobs:
             throw "Etiket v$etiket ama kod/kedi-win/Cargo.toml surumu $cargo. Once Cargo.toml surumunu guncelle."
           }
 
+      - name: Testler (kirmiziysa yayin yok)
+        working-directory: kod
+        run: cargo test --locked -p kedi-core -p kedi-win
+
       - name: Derle (statik CRT, karakterler exe icinde)
         working-directory: kod
         run: cargo build --release --locked -p kedi-win
