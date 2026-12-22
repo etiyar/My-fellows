@@ -637,7 +637,7 @@
     },
     "held_right": {
       "sheet": "sheets/held_right.png",
-      "frame_w": 104,
+      "frame_w": 120,
       "frame_h": 136,
       "frame_count": 4,
       "ground_y": 134,
@@ -647,7 +647,7 @@
     },
     "held_left": {
       "sheet": "sheets/held_left.png",
-      "frame_w": 104,
+      "frame_w": 120,
       "frame_h": 136,
       "frame_count": 4,
       "ground_y": 134,
