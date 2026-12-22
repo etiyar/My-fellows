@@ -6,3 +6,6 @@
 4. Çıkan görseli indir, Claude'a yükle. Claude dosya adını ve yerini kendisi ayarlar.
 
 Izgaralar karakterden bağımsızdır ve `uretim/promptlar/_izgaralar/` içinde durur. Aynı kare düzenine sahip sayfalar aynı ızgarayı kullanır (ad: satırlardaki kare sayıları, örnek `izgara_8-6-6.png`).
+
+## Mankenli sayfalar (`tasima/`)
+Sıra: `<karakter>_poz.png`, `_izgaralar/manken_tasima.png`, `<karakter>_tasima.md`. Mesaj aynıdır. Referanslar `kod/araclar/manken_tasima.py` ile üretilir; manken ve poz sayfası aynı ölçektedir.
