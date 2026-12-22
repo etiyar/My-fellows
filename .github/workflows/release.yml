@@ -10,6 +10,11 @@ on:
     paths: ["kod/**", "kediler/**", ".github/workflows/release.yml", ".github/surum-notu.md"]
   workflow_dispatch:
 
+# Ayni PR'a yeni commit gelince eski calistirma durur; ana dal ve etiket hic kesilmez.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   derle:
     runs-on: windows-latest
