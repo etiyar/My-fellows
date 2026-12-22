@@ -724,7 +724,8 @@ impl Cat {
         self.player.seek(kare);
         let ejder = self.has_flight_clips();
         let boy = self.current_clip().map_or(60.0, |c| c.ground_y.saturating_sub(c.top_row(kare.min(c.frame_count - 1))) as f32);
-        let gogus = (boy * 0.6).max(4.0) * r;
+        // Asılı çizimde koltuk altı, tepeden boyun üçte biri kadar aşağıdadır; yedek karelerde biraz daha.
+        let gogus = (boy * if klip.starts_with("held") { 0.68 } else { 0.6 }).max(4.0) * r;
         let beden = Beden { gogus, sarkac: gogus * 0.6, gecikme: if ejder { 0.09 } else { 0.05 } };
         // Havadayken yeniden tutulursa hızı da taşınır.
         let eski = self.tasima.take();
@@ -759,13 +760,49 @@ impl Cat {
         }
         let kanat = self.has_flight_clips() && ayak > tasima::KANAT_ICIN_YUKSEKLIK;
         let s = side(self.facing);
-        let c = self.clip_for(if kanat || self.has_flight_clips() { "land" } else { "pounce" }, s);
+        let dusus = self.clip_for("drop", s);
+        let c = if self.pack.has(&dusus) {
+            dusus
+        } else {
+            self.clip_for(if self.has_flight_clips() { "land" } else { "pounce" }, s)
+        };
         if ayak > 1.0 && self.pack.has(&c) {
             let n = self.pack.get(&c).map_or(1, |c| c.frame_count);
             self.set_clip(&c);
             self.player.seek(if n > 5 { 5 } else { 0 });
         }
         self.state = State::Dropped { ms: 0, kanat };
+    }
+
+    /// Asılı kareyi fizik seçer: 0 düz, 1 ayaklar solda, 2 sağda, 3 göz kırpma. Ayaklar yerdeyken kaldırılma karesi.
+    fn pick_held_frame(&mut self, ayak_aci: f32) {
+        let s = side(self.facing);
+        let (asili, kalkis) = (self.clip_for("held", s), self.clip_for("lift", s));
+        if !self.pack.has(&asili) {
+            return;
+        }
+        if self.alt < 3.0 && self.pack.has(&kalkis) {
+            if self.clip != kalkis {
+                self.set_clip(&kalkis);
+            }
+            return;
+        }
+        if self.clip != asili {
+            self.set_clip(&asili);
+        }
+        // Eşiğin iki yanında titremesin: girişi çıkışından yüksektir.
+        let simdi = self.player.frame();
+        let (gir, cik) = (0.20, 0.11);
+        let kare = if ayak_aci < -gir || (simdi == 1 && ayak_aci < -cik) {
+            1
+        } else if ayak_aci > gir || (simdi == 2 && ayak_aci > cik) {
+            2
+        } else if self.now_ms % 3700 < 170 {
+            3
+        } else {
+            0
+        };
+        self.player.seek(kare);
     }
 
     /// Fizik aşamaları. Yerini ve hızını yalnız `tasima` belirler.
@@ -783,6 +820,8 @@ impl Cat {
                 }
                 self.x = t.x;
                 self.alt = (t.ayak() / r).max(0.0);
+                let ayak_aci = t.ayak_aci;
+                self.pick_held_frame(ayak_aci);
             }
             State::Dropped { ms, kanat } => {
                 let ms = ms + dt;

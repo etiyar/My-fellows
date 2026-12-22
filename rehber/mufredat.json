@@ -9,7 +9,8 @@
   "4": "Hareket ve oyun",
   "5": "Objeler",
   "6": "Eşli",
-  "7": "Türe özel"
+  "7": "Türe özel",
+  "8": "Kucak: fareyle taşıma"
  },
  "pozlar": {
   "on_oturma": "Önden oturma",
@@ -23,8 +24,10 @@
   "arka_ayak": "Arka ayak üstünde",
   "kosu": "Koşu",
   "yeme": "Baş aşağı yeme",
-  "havada": "Havada, kanat açık"
+  "havada": "Havada, kanat açık",
+  "asili": "Elde asılı"
  },
+ "elle_pozlar": ["asili"],
  "olcu": {
   "aciklama": "Renk eşleşmesi. Hanım ve Refik üzerinde ayarlandı: aynı poz 0,65 üstü, farklı poz 0,50 altı.",
   "ayni": 0.65,
@@ -434,6 +437,42 @@
      "kare": 8,
      "ms": 210,
      "zorunlu": false
+    },
+    {
+     "ad": "held",
+     "dosya": "tutulma",
+     "ders": 8,
+     "tip": "eylem",
+     "bas": "asili",
+     "son": "asili",
+     "kare": 4,
+     "ms": 1000,
+     "zorunlu": false,
+     "yer_degistirir": true
+    },
+    {
+     "ad": "lift",
+     "dosya": "kaldirma",
+     "ders": 8,
+     "tip": "eylem",
+     "bas": "asili",
+     "son": "asili",
+     "kare": 1,
+     "ms": 200,
+     "zorunlu": false,
+     "yer_degistirir": true
+    },
+    {
+     "ad": "drop",
+     "dosya": "dusus",
+     "ders": 8,
+     "tip": "eylem",
+     "bas": "asili",
+     "son": "asili",
+     "kare": 1,
+     "ms": 200,
+     "zorunlu": false,
+     "yer_degistirir": true
     }
    ]
   },
@@ -638,6 +677,42 @@
      "kare": 3,
      "ms": 150,
      "zorunlu": true
+    },
+    {
+     "ad": "held",
+     "dosya": "tutulma",
+     "ders": 8,
+     "tip": "eylem",
+     "bas": "asili",
+     "son": "asili",
+     "kare": 4,
+     "ms": 1000,
+     "zorunlu": false,
+     "yer_degistirir": true
+    },
+    {
+     "ad": "lift",
+     "dosya": "kaldirma",
+     "ders": 8,
+     "tip": "eylem",
+     "bas": "asili",
+     "son": "asili",
+     "kare": 1,
+     "ms": 200,
+     "zorunlu": false,
+     "yer_degistirir": true
+    },
+    {
+     "ad": "drop",
+     "dosya": "dusus",
+     "ders": 8,
+     "tip": "eylem",
+     "bas": "asili",
+     "son": "asili",
+     "kare": 1,
+     "ms": 200,
+     "zorunlu": false,
+     "yer_degistirir": true
     }
    ]
   }

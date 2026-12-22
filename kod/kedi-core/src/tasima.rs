@@ -41,6 +41,9 @@ pub struct Tutus {
     /// Gövdenin yatıklığı (radyan): artı ise ayaklar sağa savrulmuş.
     pub aci: f32,
     pub acisal: f32,
+    /// Arka ayak ve kuyruğun yatıklığı: gövdeye bağlı ikinci, daha kısa ve gevşek sarkaç.
+    pub ayak_aci: f32,
+    ayak_hiz: f32,
     hedef: (f32, f32),
     /// Kavrama anında imleç ile göğüs arasındaki fark; kısa sürede sıfıra iner, karakter zıplamaz.
     fark: (f32, f32),
@@ -58,6 +61,8 @@ impl Tutus {
             vh: 0.0,
             aci: 0.0,
             acisal: 0.0,
+            ayak_aci: 0.0,
+            ayak_hiz: 0.0,
             hedef: (cx, ch),
             fark: (x - cx, h - ch),
             kavrama_s: 0.0,
@@ -102,6 +107,10 @@ impl Tutus {
         let a = -(YERCEKIMI + ah) / l * self.aci.sin() - ax / l * self.aci.cos() - 2.0 * SONUM * w0 * self.acisal;
         self.acisal += a * dt;
         self.aci += self.acisal * dt;
+        // Ayaklar gövdeyi biraz geç izler ve daha geç durulur.
+        let wa = w0 * 1.15;
+        self.ayak_hiz += (-wa * wa * (self.ayak_aci - self.aci) - 2.0 * 0.3 * wa * self.ayak_hiz) * dt;
+        self.ayak_aci = (self.ayak_aci + self.ayak_hiz * dt).clamp(-1.3, 1.3);
         if self.aci.abs() > EN_YATIK {
             self.aci = self.aci.clamp(-EN_YATIK, EN_YATIK);
             if self.acisal * self.aci > 0.0 {
