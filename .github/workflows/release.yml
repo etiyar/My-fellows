@@ -1,9 +1,12 @@
 name: Release
 
-# Etiket (v0.1.0 gibi) itildiginde Windows zip'i derlenir, temiz klasorde denenir ve Release olarak yayinlanir.
-# Pull request ve elle calistirmada ayni derleme ve deneme yapilir, ama hicbir sey yayinlanmaz.
+# Ana dalda kod/kedi-win/Cargo.toml surumu yeni bir numara olunca Windows zip'i derlenir, temiz klasorde denenir,
+# etiketi (v0.5.0 gibi) kendisi konur ve Release olarak yayinlanir. Surum zaten yayindaysa hicbir sey yapilmaz.
+# Elle itilen v* etiketi de calisir. Pull request ve elle calistirmada derlenir ve denenir, yayinlanmaz.
 on:
   push:
+    branches: [main]
+    paths: ["kod/kedi-win/Cargo.toml", ".github/workflows/release.yml"]
     tags: ["v*"]
   pull_request:
     branches: [main]
@@ -12,11 +15,45 @@ on:
 
 # Ayni PR'a yeni commit gelince eski calistirma durur; ana dal ve etiket hic kesilmez.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || 'yayin' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  karar:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      surum: ${{ steps.k.outputs.surum }}
+      yayin: ${{ steps.k.outputs.yayin }}
+      derle: ${{ steps.k.outputs.derle }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: k
+        name: Yeni surum mu
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          CARGO=$(grep -m1 -oP '^version = "\K[^"]+' kod/kedi-win/Cargo.toml)
+          YAYIN=hayir; DERLE=evet; SURUM="onizleme-${GITHUB_SHA:0:7}"
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            [ "$GITHUB_REF_NAME" = "v$CARGO" ] || { echo "Etiket $GITHUB_REF_NAME ama Cargo.toml surumu $CARGO."; exit 1; }
+          fi
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            SURUM="v$CARGO"
+            # Liste alinamazsa adim durur: "yayinda yok" sanip ikinci kez yayinlamasin.
+            ETIKETLER=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name')
+            if grep -qxF "$SURUM" <<< "$ETIKETLER"; then
+              DERLE=hayir; echo "$SURUM zaten yayinda, atlandi."
+            else
+              YAYIN=evet
+            fi
+          fi
+          printf 'surum=%s\nyayin=%s\nderle=%s\n' "$SURUM" "$YAYIN" "$DERLE" | tee -a "$GITHUB_OUTPUT"
+
   derle:
+    needs: karar
+    if: needs.karar.outputs.derle == 'evet'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -24,16 +61,6 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: kod
-
-      - name: Etiket Cargo surumuyle ayni mi
-        if: startsWith(github.ref, 'refs/tags/v')
-        shell: pwsh
-        run: |
-          $cargo = (Select-String -Path kod/kedi-win/Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
-          $etiket = $env:GITHUB_REF_NAME.TrimStart('v')
-          if ($cargo -ne $etiket) {
-            throw "Etiket v$etiket ama kod/kedi-win/Cargo.toml surumu $cargo. Once Cargo.toml surumunu guncelle."
-          }
 
       - name: Testler (kirmiziysa yayin yok)
         working-directory: kod
@@ -45,8 +72,10 @@ jobs:
 
       - name: Paketle
         shell: pwsh
+        env:
+          SURUM: ${{ needs.karar.outputs.surum }}
         run: |
-          if ($env:GITHUB_REF -like 'refs/tags/*') { $surum = $env:GITHUB_REF_NAME } else { $surum = "onizleme-" + $env:GITHUB_SHA.Substring(0, 7) }
+          $surum = $env:SURUM
           $klasor = "KediMasaustu"
           New-Item -ItemType Directory -Path $klasor | Out-Null
           Copy-Item kod/target/release/kedi-win.exe "$klasor/KediMasaustu.exe"
@@ -122,8 +151,8 @@ jobs:
           if-no-files-found: ignore
 
   yayinla:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: derle
+    needs: [karar, derle]
+    if: needs.karar.outputs.yayin == 'evet'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -136,9 +165,11 @@ jobs:
       - name: Release olustur
         env:
           GH_TOKEN: ${{ github.token }}
+          SURUM: ${{ needs.karar.outputs.surum }}
         run: |
-          gh release create "$GITHUB_REF_NAME" paket/KediMasaustu-*.zip paket/SHA256SUMS.txt \
+          gh release create "$SURUM" paket/KediMasaustu-*.zip paket/SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" \
-            --title "My Fellows $GITHUB_REF_NAME" \
+            --target "$GITHUB_SHA" \
+            --title "My Fellows $SURUM" \
             --notes-file .github/surum-notu.md \
             --generate-notes
