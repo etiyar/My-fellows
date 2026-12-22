@@ -29,6 +29,9 @@ VARSAYILAN_TUVAL = {
     "lie": [112, 88],  # yatis ve uyku, yuvarlanmayla ayni tuval
     "sleepin": [112, 88],
     "sleep": [112, 88],
+    "eat": [112, 96],
+    "drink": [112, 96],
+    "scratch": [96, 128],
 }
 VARSAYILAN_KOSU = {"speed": 110.0, "frame_ms": 85}
 
@@ -124,6 +127,13 @@ KLIPLER = {
     "sleepin_head_left": ("uyku_head_kopru_sol_sheet", 200, False, "left"),
     "sleep_head_right": ("uyku_head_nefes_sag_sheet", 1200, True, "right"),
     "sleep_head_left": ("uyku_head_nefes_sol_sheet", 1200, True, "left"),
+    # Objeler: mama ve su kabi, tirmalama diregi.
+    "eat_right": ("mama_yeme_sag_sheet", 220, True, "right"),
+    "eat_left": ("mama_yeme_sol_sheet", 220, True, "left"),
+    "drink_right": ("su_yeme_sag_sheet", 200, True, "right"),
+    "drink_left": ("su_yeme_sol_sheet", 200, True, "left"),
+    "scratch_right": ("tirmalama_sag_sheet", 140, True, "right"),
+    "scratch_left": ("tirmalama_sol_sheet", 140, True, "left"),
 }
 
 # Yalniz ejderha turunde beklenen kliplar; kedilerde eksik sayilmaz.
@@ -180,7 +190,36 @@ def pad_96(img, frame_w):
     return out
 
 
-def paketle(kedi, rapor):
+def duzelt(img, fw, kural):
+    """Onayli cizime dokunmadan paketleme sirasinda duzeltme. <ad>.pet.json icindeki "duzeltme" bolumunden:
+      "sira": [1, 2, 3, 3, 2, 1]  kare sirasi (1'den baslar; kare atlanabilir ya da tekrar edebilir)
+      "kaydir": -10  ya da kare basina [0, 0, -15]  yatay kaydirma (sira uygulandiktan sonra)
+    Kaydirma cizimi kesecekse kare iki yandan esit genisletilir. (goruntu, yeni kare genisligi) doner."""
+    a = np.array(img)
+    kareler = [a[:, i * fw:(i + 1) * fw] for i in range(img.width // fw)]
+    if "sira" in kural:
+        kareler = [kareler[i - 1] for i in kural["sira"]]
+    kay = kural.get("kaydir", 0)
+    kay = kay if isinstance(kay, list) else [kay] * len(kareler)
+    if len(kay) != len(kareler):
+        raise SystemExit(f"duzeltme: {len(kareler)} kare var, {len(kay)} kaydirma verildi")
+    pay = 0
+    for k, d in zip(kareler, kay):
+        xs = np.where((k[..., 3] > 0).any(0))[0]
+        if d and len(xs):
+            pay = max(pay, -(xs[0] + d), xs[-1] + d - (fw - 1))
+    pay = (int(pay) + 7) // 8 * 8
+    yeni = fw + 2 * pay
+    out = np.zeros((a.shape[0], yeni * len(kareler), 4), np.uint8)
+    for i, (k, d) in enumerate(zip(kareler, kay)):
+        genis = np.zeros((a.shape[0], yeni + 2 * abs(d), 4), np.uint8)
+        x = abs(d) + pay + d
+        genis[:, x:x + fw] = k
+        out[:, i * yeni:(i + 1) * yeni] = genis[:, abs(d):abs(d) + yeni]
+    return Image.fromarray(out), yeni
+
+
+def paketle(kedi, rapor, klip_silinsin=False):
     meta = meta_oku(kedi)
     kosu = {**VARSAYILAN_KOSU, **meta.get("run", {})}
     son = KEDILER / kedi / "paketler" / "temel"
@@ -196,7 +235,7 @@ def paketle(kedi, rapor):
             if klip.startswith(EJDERHA_ONEKLERI):
                 if meta.get("tur") == "ejderha":
                     rapor.append(f"{kedi}/{klip}: henuz uretilmedi ({ek})")
-            elif klip.startswith(("run_", "swat_", "reach_", "stalk_", "pounce_", "ballhit_", "pair_", "lick_", "tail_", "ear_", "shock_")):
+            elif klip.startswith(("run_", "swat_", "reach_", "stalk_", "pounce_", "ballhit_", "pair_", "lick_", "tail_", "ear_", "shock_", "eat_", "drink_", "scratch_")):
                 rapor.append(f"{kedi}/{klip}: henuz uretilmedi ({ek})")
             elif not klip.startswith(("sleepin_", "sleep_")) or "_flop_" not in klip and "_head_" not in klip:
                 rapor.append(f"{kedi}/{klip}: EKSIK ({ek})")
@@ -215,6 +254,12 @@ def paketle(kedi, rapor):
             notu = " (80->96 padded)"
         if klip.startswith("run_"):
             ms = kosu["frame_ms"]
+        duzeltme = meta.get("duzeltme", {})
+        kural = duzeltme.get(klip) or duzeltme.get(klip.rsplit("_", 1)[0])
+        if kural:
+            img, fw = duzelt(img, fw, kural)
+            n = img.width // fw
+            notu += " (duzeltme)"
         ad = f"{klip}.png"
         img.save(hedef / "sheets" / ad)
         clips[klip] = {
@@ -247,21 +292,35 @@ def paketle(kedi, rapor):
         kc = {a: dogrula.kareleri_oku(hedef / k["sheet"], k["frame_w"], k["frame_count"]) for a, k in clips.items()}
         for _, ad, _, msg in dogrula.asimetri_bulgulari(clips, kc):
             rapor.append(f"{kedi}/{ad}: ASIMETRI: {msg}")
+    # Emniyet: bos paket yazilmaz, var olan bir klip sessizce silinmez.
+    eski = set()
+    if (son / "runtime.json").exists():
+        eski = set(json.loads((son / "runtime.json").read_text(encoding="utf-8"))["clips"])
+    kayip = sorted(eski - set(clips))
+    if not clips or (kayip and not klip_silinsin):
+        shutil.rmtree(hedef)
+        neden = f"su klipler silinecekti: {', '.join(kayip)}. Bilerek siliyorsan --klip-silinsin" if clips else "hic klip yok"
+        rapor.append(f"{kedi}: PAKETLENMEDI, eski paket duruyor ({neden})")
+        return False
     if son.exists():
         shutil.rmtree(son)
     hedef.rename(son)
     (KEDILER / kedi / "kedi.json").write_text(
         json.dumps(bilgi, ensure_ascii=False), encoding="utf-8")
+    return True
 
 
-def main():
+def main(argv=()):
+    """Arguman yoksa hepsi; ad verilirse yalniz o karakterler: paketle.py hanim refik [--klip-silinsin]"""
+    argv = list(argv)
+    silinsin = "--klip-silinsin" in argv
+    adlar = [a for a in argv if not a.startswith("--")] or kediler()
     rapor = []
-    for kedi in kediler():
-        paketle(kedi, rapor)
+    tamam = [paketle(kedi, rapor, silinsin) for kedi in adlar]
     for r in rapor:
         print(r)
-    return 0
+    return 0 if all(tamam) else 1
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))
