@@ -84,7 +84,7 @@
      "bas": "on_oturma",
      "son": "on_oturma",
      "kare": 2,
-     "ms": 500,
+     "ms": 1000,
      "zorunlu": true,
      "yonsuz": true
     },
@@ -466,9 +466,10 @@
      "bas": "yan_oturma",
      "son": "yan_oturma",
      "kare": 2,
-     "ms": 500,
+     "ms": 1000,
      "zorunlu": true,
-     "yonsuz": true
+     "yonsuz": true,
+     "sol_ek": true
     },
     {
      "ad": "sit_blink",
@@ -480,7 +481,8 @@
      "kare": 3,
      "ms": 150,
      "zorunlu": true,
-     "yonsuz": true
+     "yonsuz": true,
+     "sol_ek": true
     },
     {
      "ad": "turn",

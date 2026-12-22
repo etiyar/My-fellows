@@ -101,6 +101,7 @@ def test_all_clips_present(kedi):
     ejderha = paketle.meta_oku(kedi).get("tur") == "ejderha"
     # Ejderha klipleri yalniz ejderha turunde beklenir; yoksa eksik sayilmaz.
     beklenen = {k for k in paketle.KLIPLER if not k.startswith(paketle.EJDERHA_ONEKLERI)}
+    beklenen -= {"sit_breath_left", "sit_blink_left"}  # yalniz oturusu yana bakan karakterlerde
     assert beklenen <= set(clips)
     # gaze_*: reach klibinin ilk karesinden turetilir.
     assert set(clips) <= set(paketle.KLIPLER) | {"gaze_left", "gaze_right"}

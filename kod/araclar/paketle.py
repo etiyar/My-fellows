@@ -52,8 +52,11 @@ def kediler():
 
 # klip -> (dosya eki, kare ms, loop, facing)
 KLIPLER = {
-    "sit_breath": ("oturma_nefes_sheet", 500, True, "none"),
+    "sit_breath": ("oturma_nefes_sheet", 1000, True, "none"),
     "sit_blink": ("oturma_goz_kirpma_sheet", 150, False, "none"),
+    # Oturusu yana bakan karakterlerde (ejderha) sola bakan oturus: varsa motor kendiliginden kullanir.
+    "sit_breath_left": ("oturma_nefes_sol_sheet", 1000, True, "left"),
+    "sit_blink_left": ("oturma_goz_kirpma_sol_sheet", 150, False, "left"),
     "walk_right": ("yurume_sag_sheet", 110, True, "right"),
     "walk_left": ("yurume_sol_sheet", 110, True, "left"),
     # Kosma: 6 karelik dongu, govde yerinde; hiz motorda sabit (ayak kaymasi olculemez, havada kare var).
@@ -136,6 +139,15 @@ KLIPLER = {
     "scratch_left": ("tirmalama_sol_sheet", 140, True, "left"),
 }
 
+# Kare basina sure (ms): hareket yavas girer ve cikar, ortasi hizli gecer. Yazilmayan klipte her kare esit surer.
+# Kare sayisi tutmayan karakterde yok sayilir (o zaman <ad>.pet.json "duzeltme" > "sure" kullan).
+SURELER = {
+    "turn": [100, 180, 180, 90],
+    "stand": [120, 180, 140, 100],
+    "lie": [120, 180, 140, 160],
+    "sit_blink": [60, 100, 90],
+}
+
 # Yalniz ejderha turunde beklenen kliplar; kedilerde eksik sayilmaz.
 EJDERHA_ONEKLERI = ("flap_", "breath_", "takeoff_", "fly_", "land_")
 
@@ -194,11 +206,12 @@ def duzelt(img, fw, kural):
     """Onayli cizime dokunmadan paketleme sirasinda duzeltme. <ad>.pet.json icindeki "duzeltme" bolumunden:
       "sira": [1, 2, 3, 3, 2, 1]  kare sirasi (1'den baslar; kare atlanabilir ya da tekrar edebilir)
       "kaydir": -10  ya da kare basina [0, 0, -15]  yatay kaydirma (sira uygulandiktan sonra)
+      "sure": [100, 180, 180, 90]  kare basina ms (sira uygulandiktan sonraki karelere)
     Kaydirma cizimi kesecekse kare iki yandan esit genisletilir. (goruntu, yeni kare genisligi) doner."""
-    bilinmeyen = set(kural) - {"sira", "kaydir"}
+    bilinmeyen = set(kural) - {"sira", "kaydir", "sure"}
     kare_sayisi = img.width // fw
     if bilinmeyen or not all(1 <= i <= kare_sayisi for i in kural.get("sira", [])):
-        raise SystemExit(f"duzeltme: gecersiz kural {kural} ({kare_sayisi} kare; bilinen alanlar: sira, kaydir)")
+        raise SystemExit(f"duzeltme: gecersiz kural {kural} ({kare_sayisi} kare; bilinen alanlar: sira, kaydir, sure)")
     a = np.array(img)
     kareler = [a[:, i * fw:(i + 1) * fw] for i in range(img.width // fw)]
     if "sira" in kural:
@@ -238,6 +251,8 @@ def paketle(kedi, rapor, klip_silinsin=False):
         raise SystemExit(f"{kedi}.pet.json duzeltme: boyle klip yok: {', '.join(sorted(tanimsiz))}")
     for klip, (ek, ms, loop, facing) in KLIPLER.items():
         src = dosya_bul(kedi, ek)
+        if src is None and klip in ("sit_breath_left", "sit_blink_left"):
+            continue
         if src is None:
             if klip.startswith(EJDERHA_ONEKLERI):
                 if meta.get("tur") == "ejderha":
@@ -274,6 +289,13 @@ def paketle(kedi, rapor, klip_silinsin=False):
             "frame_count": n, "ground_y": fh - 2,
             "frame_ms": ms, "loop": loop, "facing": facing,
         }
+        sure = SURELER.get(klip.rsplit("_", 1)[0], SURELER.get(klip))
+        if kural and "sure" in kural:
+            sure = kural["sure"]
+            if len(sure) != n or not all(1 <= s <= 60000 for s in sure):
+                raise SystemExit(f"{klip}: sure {sure}, kare sayisi {n}")
+        if sure and len(sure) == n:
+            clips[klip]["frame_durations"] = list(sure)
         if klip.startswith("run_"):
             clips[klip]["ground_speed_px_s"] = float(kosu["speed"])
         if klip.startswith("walk"):

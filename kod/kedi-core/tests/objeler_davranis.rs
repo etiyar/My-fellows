@@ -21,6 +21,7 @@ fn clip(name: &str, count: u32, looped: bool, facing: Facing) -> Clip {
         looped,
         facing,
         ground_speed: None,
+        frame_durations: Vec::new(),
         rgba: vec![255; (16 * count * 16 * 4) as usize],
     }
 }

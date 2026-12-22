@@ -69,13 +69,21 @@ fn read_limited<R: Read>(r: R, limit: u64) -> Result<Vec<u8>, String> {
     Ok(buf)
 }
 
+/// Paketin kimliği: içindeki `karakter.json` "anahtar" alanı, yoksa dosya adı. İndirirken adı değişen
+/// dosya ("ejderya (1).karakter") aynı karakter olarak tanınır.
+pub fn package_key(file: &Path) -> Option<String> {
+    let icten = || {
+        let mut zip = zip::ZipArchive::new(fs::File::open(file).ok()?).ok()?;
+        let data = read_limited(zip.by_name("karakter.json").ok()?, 64 * 1024).ok()?;
+        let v: serde_json::Value = serde_json::from_slice(&data).ok()?;
+        key_from_name(v.get("anahtar")?.as_str()?)
+    };
+    icten().or_else(|| file.file_stem().and_then(|s| s.to_str()).and_then(key_from_name))
+}
+
 /// Tek bir `.karakter` dosyasını `kediler_root/<anahtar>/` altına açar.
 pub fn import_file(file: &Path, kediler_root: &Path) -> ImportReport {
-    let key = file
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .and_then(key_from_name)
-        .unwrap_or_default();
+    let key = package_key(file).unwrap_or_default();
     let reject = |why: &str| ImportReport {
         file: file.to_path_buf(),
         key: key.clone(),
@@ -129,6 +137,10 @@ pub fn import_file(file: &Path, kediler_root: &Path) -> ImportReport {
     let rt: serde_json::Value = serde_json::from_slice(rt).unwrap_or_default();
     if !rt.get("clips").map_or(false, |c| c.is_object()) {
         return reject("runtime.json içinde clips yok");
+    }
+    // Oturuş her karakterin temelidir: yoksa karakter görünmez olur ya da oturacakken yürür.
+    if rt["clips"].get("sit_breath").is_none() {
+        return reject("oturma klibi (sit_breath) yok");
     }
     // Önce geçici klasöre yaz, sonra yerine taşı: yarım karakter kalmasın.
     let tmp = kediler_root.join(format!(".{key}.yeni"));
@@ -232,10 +244,16 @@ pub fn move_export_aside(dir: &Path, key: &str, removed_root: &Path) -> Option<P
     if key_from_name(key).as_deref() != Some(key) {
         return None;
     }
-    let from = dir.join(format!("{key}.karakter"));
-    if !from.is_file() {
-        return None;
-    }
+    // Dosyanın adı değişmiş olabilir: aynı kimlikteki paketi bul, yoksa açılışta yeniden kurulurdu.
+    let ad = dir.join(format!("{key}.karakter"));
+    let from = if ad.is_file() {
+        ad
+    } else {
+        fs::read_dir(dir)
+            .ok()?
+            .filter_map(|e| e.ok().map(|e| e.path()))
+            .find(|p| p.extension().map_or(false, |e| e.eq_ignore_ascii_case("karakter")) && package_key(p).as_deref() == Some(key))?
+    };
     fs::create_dir_all(removed_root).ok()?;
     let mut to = removed_root.join(format!("{key}.karakter"));
     let mut n = 2;

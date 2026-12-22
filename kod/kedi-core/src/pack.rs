@@ -23,11 +23,22 @@ pub struct Clip {
     pub facing: Facing,
     /// Yürüyüş kliplerinde ölçülen gerçek zemin hızı (oyun pikseli/sn). Ayak kaymasın diye kullanılır.
     pub ground_speed: Option<f32>,
+    /// Kare başına süre (ms). Boşsa her kare `frame_ms` sürer. Doluysa uzunluğu `frame_count` kadardır.
+    pub frame_durations: Vec<u32>,
     /// Tüm kareler yan yana, RGBA8, genişlik = frame_w * frame_count.
     pub rgba: Vec<u8>,
 }
 
 impl Clip {
+    /// Klibin bir kez oynama süresi (ms).
+    pub fn total_ms(&self) -> u32 {
+        if self.frame_durations.is_empty() {
+            self.frame_count * self.frame_ms
+        } else {
+            self.frame_durations.iter().sum()
+        }
+    }
+
     /// Kare `i` içindeki (x, y) pikselinin RGBA değeri.
     pub fn pixel(&self, frame: u32, x: u32, y: u32) -> [u8; 4] {
         let stride = self.frame_w * self.frame_count;
@@ -60,6 +71,8 @@ struct RawClip {
     facing: Facing,
     #[serde(default, rename = "ground_speed_px_s")]
     ground_speed: Option<f32>,
+    #[serde(default)]
+    frame_durations: Vec<u32>,
 }
 
 #[derive(Deserialize)]
@@ -104,6 +117,11 @@ impl Pack {
         if rc.ground_y >= rc.frame_h {
             return Err("ground_y tuval dışında".into());
         }
+        if !rc.frame_durations.is_empty()
+            && (rc.frame_durations.len() != rc.frame_count as usize || rc.frame_durations.iter().any(|d| !(1..=60_000).contains(d)))
+        {
+            return Err("frame_durations kare sayısına uymuyor".into());
+        }
         let img = image::open(dir.join(&rc.sheet))
             .map_err(|e| format!("{}: {e}", rc.sheet))?
             .to_rgba8();
@@ -126,6 +144,7 @@ impl Pack {
             looped: rc.looped,
             facing: rc.facing,
             ground_speed: rc.ground_speed,
+            frame_durations: rc.frame_durations.clone(),
             rgba: img.into_raw(),
         })
     }

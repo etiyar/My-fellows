@@ -24,6 +24,7 @@ pub fn fake_clip(
         looped,
         facing,
         ground_speed: None,
+        frame_durations: Vec::new(),
         rgba: vec![255; (w * count * h * 4) as usize],
     }
 }
@@ -1554,4 +1555,34 @@ fn pair_off_never_starts_pair_or_visit() {
         update_all(&mut cats, 50, 100.0, 800.0);
         assert!(!cats[0].clip_name().starts_with("pair_") && !cats[1].clip_name().starts_with("pair_"));
     }
+}
+
+#[test]
+fn yururken_oksanan_kedi_kopruyle_oturur() {
+    let mut adlar = ALL.to_vec();
+    adlar.extend(["stand_right", "stand_left", "turn_right", "turn_left"]);
+    let mut denendi = 0;
+    for seed in 0..20 {
+        let mut c = Cat::new("t", pack_with(&adlar), Params::from_temperament(&Temperament::enerjik_deli()), Rng::new(seed), 300.0);
+        c.request_action("walk");
+        for _ in 0..200 {
+            c.update(50, 100.0, 800.0);
+            if c.clip_name().starts_with("walk") { break; }
+        }
+        if !c.clip_name().starts_with("walk") { continue; }
+        denendi += 1;
+        c.pet();
+        c.pet(); // art arda dokunma köprüyü bozmaz
+        let x = c.x;
+        let mut sira = vec![c.clip_name().split('_').next().unwrap().to_string()];
+        for _ in 0..60 {
+            c.update(50, 100.0, 800.0);
+            let k = if c.clip_name() == "sit_blink" { "blink".into() } else { c.clip_name().split('_').next().unwrap().to_string() };
+            if sira.last() != Some(&k) { sira.push(k); }
+            if sira.last().unwrap() == "blink" { break; }
+        }
+        assert_eq!(sira, ["walk", "stand", "turn", "blink"], "tohum {seed}");
+        assert_eq!(c.x, x, "otururken kaydı");
+    }
+    assert!(denendi > 5);
 }

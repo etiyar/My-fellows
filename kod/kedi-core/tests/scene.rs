@@ -20,6 +20,7 @@ fn one_pixel_clip(w: u32, h: u32, ground_y: u32, px: u32, py: u32, rgb: [u8; 3])
         looped: true,
         facing: Facing::None,
         ground_speed: None,
+        frame_durations: Vec::new(),
         rgba,
     }
 }

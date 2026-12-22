@@ -51,7 +51,7 @@ class Paket:
             return "-"
         v = self.klipler[klip]
         self.ham(klip, 0)
-        h = hashlib.sha256(json.dumps([v[x] for x in ("frame_w", "frame_h", "frame_count", "ground_y", "frame_ms", "loop")]).encode())
+        h = hashlib.sha256(json.dumps([v[x] for x in ("frame_w", "frame_h", "frame_count", "ground_y", "frame_ms", "loop")] + v.get("frame_durations", [])).encode())
         h.update(self._s[klip].tobytes())
         return h.hexdigest()[:10]
 
@@ -119,6 +119,8 @@ def olcek_bul(a, b):
 
 
 def adlar(k):
+    if k.get("sol_ek"):  # yana bakan oturuş: sağ yönsüz adla, sol ayrı klip
+        return [k["ad"], f"{k['ad']}_left"]
     return [k["ad"]] if k.get("yonsuz") else [f"{k['ad']}_right", f"{k['ad']}_left"]
 
 
@@ -196,6 +198,8 @@ def klip_denetle(p, t, o, k, a, ekle):
         ekle("CIZIM", "bos-kare", a, f"boş kare: {', '.join(map(str, bos))} (karakter bir an kaybolur)")
         return
     for uc, i in (("bas", 0), ("son", n - 1)):
+        if uc == "son" and k["tip"] == "gidis":
+            continue  # gidiş döngüsünde son kare ilk kareye bağlanır; poz karesine değil döngüye bakılır
         r = poz_karesi(p, t, k[uc], yon)
         if not r or r == (a, i):
             continue
@@ -233,7 +237,7 @@ def klip_denetle(p, t, o, k, a, ekle):
             and all(np.array_equal(p.ham(a, i), p.ham(es, i)[:, ::-1]) for i in range(n)):
         ekle("CIZIM", "ayna", a, "sağ klibin birebir aynası: tek taraflı işaret (kör göz) yanlış tarafta")
     if k["tip"] == "dongu" and n == 2:
-        d, (x, y) = v["frame_ms"] * n, o["nefes_dongu_ms"]
+        d, (x, y) = sum(v.get("frame_durations") or [v["frame_ms"] * n]), o["nefes_dongu_ms"]
         if not x <= d <= y:
             ekle("BAK", "nefes-hizi", a, f"nefes döngüsü {d} ms, beklenen {x} ile {y}")
 
@@ -256,7 +260,7 @@ def sayfa(p, m, cikti):
         for i in range(v["frame_count"]):
             y, x = r * H + g - v["ground_y"], i * W + (W - v["frame_w"]) // 2
             s[y:y + v["frame_h"], x:x + v["frame_w"]] = p.ham(a, i)
-        atlas[a] = dict(satir=r, kare=v["frame_count"], ms=v["frame_ms"], loop=v["loop"])
+        atlas[a] = dict(satir=r, kare=v["frame_count"], ms=v.get("frame_durations") or v["frame_ms"], loop=v["loop"])
     cikti = Path(cikti)
     Image.fromarray(s).save(cikti.with_suffix(".png"))
     cikti.with_suffix(".json").write_text(json.dumps(dict(karakter=p.ad, hucre=[W, H], zemin=g, klipler=atlas), ensure_ascii=False, indent=1), encoding="utf-8")

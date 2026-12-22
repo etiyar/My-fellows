@@ -6,7 +6,7 @@
       "frame_h": 96,
       "frame_count": 2,
       "ground_y": 94,
-      "frame_ms": 500,
+      "frame_ms": 1000,
       "loop": true,
       "facing": "none"
     },
@@ -18,13 +18,18 @@
       "ground_y": 94,
       "frame_ms": 150,
       "loop": false,
-      "facing": "none"
+      "facing": "none",
+      "frame_durations": [
+        60,
+        100,
+        90
+      ]
     },
     "walk_right": {
       "sheet": "sheets/walk_right.png",
       "frame_w": 96,
       "frame_h": 96,
-      "frame_count": 8,
+      "frame_count": 7,
       "ground_y": 94,
       "frame_ms": 110,
       "loop": true,
@@ -35,7 +40,7 @@
       "sheet": "sheets/walk_left.png",
       "frame_w": 96,
       "frame_h": 96,
-      "frame_count": 8,
+      "frame_count": 7,
       "ground_y": 94,
       "frame_ms": 110,
       "loop": true,
@@ -372,7 +377,13 @@
       "ground_y": 94,
       "frame_ms": 150,
       "loop": false,
-      "facing": "right"
+      "facing": "right",
+      "frame_durations": [
+        100,
+        180,
+        180,
+        90
+      ]
     },
     "turn_left": {
       "sheet": "sheets/turn_left.png",
@@ -382,7 +393,13 @@
       "ground_y": 94,
       "frame_ms": 150,
       "loop": false,
-      "facing": "left"
+      "facing": "left",
+      "frame_durations": [
+        100,
+        180,
+        180,
+        90
+      ]
     },
     "stand_right": {
       "sheet": "sheets/stand_right.png",
@@ -392,7 +409,13 @@
       "ground_y": 94,
       "frame_ms": 150,
       "loop": false,
-      "facing": "right"
+      "facing": "right",
+      "frame_durations": [
+        120,
+        180,
+        140,
+        100
+      ]
     },
     "stand_left": {
       "sheet": "sheets/stand_left.png",
@@ -402,7 +425,13 @@
       "ground_y": 94,
       "frame_ms": 150,
       "loop": false,
-      "facing": "left"
+      "facing": "left",
+      "frame_durations": [
+        120,
+        180,
+        140,
+        100
+      ]
     },
     "lie_right": {
       "sheet": "sheets/lie_right.png",
@@ -412,7 +441,13 @@
       "ground_y": 86,
       "frame_ms": 150,
       "loop": false,
-      "facing": "right"
+      "facing": "right",
+      "frame_durations": [
+        120,
+        180,
+        140,
+        160
+      ]
     },
     "lie_left": {
       "sheet": "sheets/lie_left.png",
@@ -422,7 +457,13 @@
       "ground_y": 86,
       "frame_ms": 150,
       "loop": false,
-      "facing": "left"
+      "facing": "left",
+      "frame_durations": [
+        120,
+        180,
+        140,
+        160
+      ]
     },
     "sleepin_right": {
       "sheet": "sheets/sleepin_right.png",

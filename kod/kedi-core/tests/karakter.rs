@@ -20,7 +20,7 @@ fn good(path: &Path) {
         path,
         &[
             ("kedi.json", br#"{"name":"Pamuk"}"#),
-            ("paketler/temel/runtime.json", br#"{"clips":{}}"#),
+            ("paketler/temel/runtime.json", br#"{"clips":{"sit_breath":{}}}"#),
             ("paketler/temel/sheets/sit_breath.png", &PNG),
         ],
     );
@@ -142,7 +142,7 @@ fn export_then_import_round_trips_and_leaves_private_files_out() {
     std::fs::create_dir_all(c.join("ozel")).unwrap();
     std::fs::create_dir_all(&b).unwrap();
     std::fs::write(c.join("kedi.json"), br#"{"name":"Pamuk"}"#).unwrap();
-    std::fs::write(c.join("paketler/temel/runtime.json"), br#"{"clips":{}}"#).unwrap();
+    std::fs::write(c.join("paketler/temel/runtime.json"), br#"{"clips":{"sit_breath":{}}}"#).unwrap();
     std::fs::write(c.join("paketler/temel/sheets/sit_breath.png"), PNG).unwrap();
     std::fs::write(c.join("ozel/foto.jpg"), b"gizli").unwrap();
     let out = d.path().join("pamuk.karakter");
@@ -210,4 +210,43 @@ fn restore_refuses_bad_names_and_installed_keys() {
     assert!(kedi_core::karakter::restore(&r, "..", &k).is_err());
     assert!(kedi_core::karakter::restore(&r, "yok", &k).is_err());
     assert!(r.join("pamuk").exists(), "başarısız geri alma klasörü bozmaz");
+}
+
+fn kimlikli(path: &Path) {
+    make_zip(
+        path,
+        &[
+            ("karakter.json", br#"{"ad":"Ejderya","anahtar":"ejderya","bicim":1}"#),
+            ("paketler/temel/runtime.json", br#"{"clips":{"sit_breath":{}}}"#),
+        ],
+    );
+}
+
+#[test]
+fn adi_degisen_dosya_kendi_kimligiyle_kurulur_ve_kaldirilinca_kenara_alinir() {
+    let d = tempfile::tempdir().unwrap();
+    let kediler = d.path().join("kediler");
+    std::fs::create_dir(&kediler).unwrap();
+    let f = d.path().join("ejderya (1).karakter");
+    kimlikli(&f);
+    let r = import_file(&f, &kediler);
+    assert_eq!((r.key.as_str(), r.status), ("ejderya", ImportStatus::Imported));
+    let g = d.path().join("baska.karakter");
+    kimlikli(&g);
+    assert_eq!(import_file(&g, &kediler).status, ImportStatus::AlreadyInstalled);
+    std::fs::remove_file(&g).unwrap();
+    let kenar = d.path().join("kaldirilan");
+    assert!(kedi_core::karakter::move_export_aside(d.path(), "ejderya", &kenar).is_some());
+    assert!(!f.exists());
+}
+
+#[test]
+fn oturma_klibi_olmayan_paket_reddedilir() {
+    let d = tempfile::tempdir().unwrap();
+    let kediler = d.path().join("kediler");
+    std::fs::create_dir(&kediler).unwrap();
+    let f = d.path().join("bos.karakter");
+    make_zip(&f, &[("paketler/temel/runtime.json", br#"{"clips":{"walk_left":{}}}"#)]);
+    assert!(matches!(import_file(&f, &kediler).status, ImportStatus::Rejected(_)));
+    assert_eq!(std::fs::read_dir(&kediler).unwrap().count(), 0);
 }
