@@ -102,9 +102,16 @@ mod tests {
 
     /// Gerçek bir `.karakter` dosyasının baytları (depodaki Hanım'dan).
     fn pack_bytes(d: &Path) -> Vec<u8> {
-        let kediler = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../kediler");
+        // Kimlik paketin içindedir: `pamuk` olarak dışa aktarmak için Hanım `pamuk` klasörüne kopyalanır.
+        let kaynak = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../kediler/hanim");
+        let kediler = d.join("kaynak");
+        let sheets = "paketler/temel/sheets";
+        std::fs::create_dir_all(kediler.join("pamuk").join(sheets)).unwrap();
+        for f in ["kedi.json", "paketler/temel/runtime.json", "paketler/temel/sheets/sit_breath.png"] {
+            std::fs::copy(kaynak.join(f), kediler.join("pamuk").join(f)).unwrap();
+        }
         let out = d.join("ornek.zip");
-        kedi_core::karakter::export(&kediler, "hanim", &out).unwrap();
+        kedi_core::karakter::export(&kediler, "pamuk", &out).unwrap();
         std::fs::read(out).unwrap()
     }
 
@@ -145,7 +152,7 @@ mod tests {
         // Düzeltilen dosya yeniden denenir; silinen dosyanın yazısı kalkar.
         std::fs::write(&f, pack_bytes(d.path())).unwrap();
         w.poll(&dir, &root, &log);
-        assert_eq!(w.poll(&dir, &root, &log), vec!["bozuk"]);
+        assert_eq!(w.poll(&dir, &root, &log), vec!["pamuk"], "kimlik paketin içinden gelir");
         assert!(w.status().is_empty());
         std::fs::write(dir.join("x.karakter"), b"abc").unwrap();
         w.poll(&dir, &root, &log);
