@@ -10,10 +10,11 @@
 use crate::font::{draw_text, text_width};
 use crate::modlar::{Mode, Rule, When, ALL_DAYS, NORMAL};
 use crate::objeler::{self, ObjectSettings};
+use crate::pack::Pack;
 use crate::settings::{snap_size, FlightArea, Frequency, Profile, Settings, SIZE_STEPS};
 use crate::temperament::Temperament;
 
-/// Eylem şalterleri: (etiket, eylem adı). Her karakterde görünür.
+/// Eylem şalterleri: (etiket, eylem adı). Yalnız ilgili klibi olan karakterlerde görünür.
 pub const ACTION_LIST: [(&str, &str); 6] = [
     ("Yürüyüş", "walk"),
     ("Koşma", "run"),
@@ -25,6 +26,56 @@ pub const ACTION_LIST: [(&str, &str); 6] = [
 
 /// Yalnız ilgili klibi olan karakterlerde görünen eylemler.
 pub const ACTION_EXTRA: [(&str, &str); 3] = [("Uçuş", "fly"), ("Kanat çırpma", "flap"), ("Ateş", "fire")];
+
+/// Tepsideki "Eylem başlat" öğeleri: (etiket, eylem adı).
+pub const TRIGGER_LIST: [(&str, &str); 18] = [
+    ("Yürü", "walk"),
+    ("Koş", "run"),
+    ("Pati vur", "swat"),
+    ("Gerin", "stretch"),
+    ("Esne", "yawn"),
+    ("Yuvarlan", "roll"),
+    ("Uyu", "sleep"),
+    ("Uyandır / okşa", "wake"),
+    ("Uç", "fly"),
+    ("Ateş püskürt", "fire"),
+    ("Kanat çırp", "flap"),
+    ("Ye", "eat"),
+    ("İç", "drink"),
+    ("Tırmala", "scratch"),
+    ("Yatakta uyu", "bed"),
+    ("Kutuya gir", "box"),
+    ("Güneşlen", "sun"),
+    ("Kelebeği izle", "butterfly"),
+];
+
+/// Paketteki klipler bu eylemi oynatmaya yetiyor mu? (Motorun eylem seçme koşullarıyla aynı.)
+pub fn can_do(pack: &Pack, action: &str) -> bool {
+    const SIDES: [&str; 2] = ["left", "right"];
+    let has = |base: &str| SIDES.iter().any(|s| pack.has(&format!("{base}_{s}")));
+    let can_sleep = || {
+        SIDES.iter().any(|s| {
+            pack.has(&format!("lie_{s}"))
+                && ["", "_flop", "_head"]
+                    .iter()
+                    .any(|st| pack.has(&format!("sleepin{st}_{s}")) && pack.has(&format!("sleep{st}_{s}")))
+        })
+    };
+    match action {
+        "sleep" | "bed" | "sun" => can_sleep(),
+        "fly" => has("takeoff") && has("fly") && has("land"),
+        "fire" => has("breath"),
+        "box" => pack.has("sit_breath"),
+        "butterfly" => has("turn") || (has("stalk") && has("pounce")),
+        "wake" => true,
+        a => has(a),
+    }
+}
+
+/// Bir karakterin tepsiden başlatılabilecek eylemleri.
+pub fn triggers_for(pack: &Pack) -> Vec<(&'static str, &'static str)> {
+    TRIGGER_LIST.iter().copied().filter(|(_, a)| can_do(pack, a)).collect()
+}
 
 const FREQ_LIST: [(&str, Frequency); 4] = [
     ("Kapalı", Frequency::Off),
@@ -45,9 +96,49 @@ const STEP_X: i32 = 72;
 pub struct CatInfo {
     pub key: String,
     pub name: String,
+    pub can_walk: bool,
+    pub can_run: bool,
+    pub can_stretch: bool,
+    pub can_yawn: bool,
+    pub can_roll: bool,
+    pub can_sleep: bool,
     pub can_fly: bool,
     pub can_flap: bool,
     pub can_fire: bool,
+}
+
+impl CatInfo {
+    /// Yetenekler paketteki kliplerden okunur.
+    pub fn from_pack(key: &str, name: &str, pack: &Pack) -> CatInfo {
+        CatInfo {
+            key: key.to_string(),
+            name: name.to_string(),
+            can_walk: can_do(pack, "walk"),
+            can_run: can_do(pack, "run"),
+            can_stretch: can_do(pack, "stretch"),
+            can_yawn: can_do(pack, "yawn"),
+            can_roll: can_do(pack, "roll"),
+            can_sleep: can_do(pack, "sleep"),
+            can_fly: can_do(pack, "fly"),
+            can_flap: can_do(pack, "flap"),
+            can_fire: can_do(pack, "fire"),
+        }
+    }
+
+    fn can(&self, action: &str) -> bool {
+        match action {
+            "walk" => self.can_walk,
+            "run" => self.can_run,
+            "stretch" => self.can_stretch,
+            "yawn" => self.can_yawn,
+            "roll" => self.can_roll,
+            "sleep" => self.can_sleep,
+            "fly" => self.can_fly,
+            "flap" => self.can_flap,
+            "fire" => self.can_fire,
+            _ => false,
+        }
+    }
 }
 
 /// Panelden çıkan, kabuğun uygulayıp kaydedeceği değişiklikler.
@@ -94,7 +185,7 @@ pub enum PanelEvent {
     ObjectEnabled(String, bool),
     /// (obje kimliği, boyut yüzdesi 30 ile 300)
     ObjectSize(String, u16),
-    /// (obje kimliği, saydamlık yüzdesi 20 ile 100)
+    /// (obje kimliği, görünürlük yüzdesi 20 ile 100; 100 tam görünür)
     ObjectOpacity(String, u8),
     /// Objeyi varsayılan konuma döndür (obje kimliği). Panel kendi kopyasında x ve lift'i sıfırlar;
     /// kabuk dünyayı ayrıca senkronlar.
@@ -118,15 +209,19 @@ pub enum Extra {
     Clock,
     Gestures,
     Greet,
+    Pairs,
+    Care,
 }
 
 impl Extra {
-    pub const ALL: [(Extra, &'static str); 5] = [
+    pub const ALL: [(Extra, &'static str); 7] = [
         (Extra::Shadow, "Zemin gölgesi"),
         (Extra::Shock, "Şarja takınca elektrik çarpsın"),
         (Extra::Clock, "Saate ve pile uysunlar"),
         (Extra::Gestures, "İki ve üç tıkla oynasınlar"),
         (Extra::Greet, "Dönünce karşılasınlar"),
+        (Extra::Pairs, "Birlikte oynasınlar"),
+        (Extra::Care, "Kendi bakımları"),
     ];
 
     pub fn get(self, s: &Settings) -> bool {
@@ -136,6 +231,8 @@ impl Extra {
             Extra::Clock => s.clock_behaviour,
             Extra::Gestures => s.gestures,
             Extra::Greet => s.greet,
+            Extra::Pairs => s.pair_play,
+            Extra::Care => s.self_care,
         }
     }
 
@@ -146,6 +243,8 @@ impl Extra {
             Extra::Clock => s.clock_behaviour = on,
             Extra::Gestures => s.gestures = on,
             Extra::Greet => s.greet = on,
+            Extra::Pairs => s.pair_play = on,
+            Extra::Care => s.self_care = on,
         }
     }
 }
@@ -196,8 +295,9 @@ const INK_SOFT: Rgb = (128, 104, 88);
 const CHIP: Rgb = (230, 210, 172);
 const CHIP_SHADE: Rgb = (200, 176, 136);
 const HOVER: Rgb = (255, 247, 226);
-const ACCENT: Rgb = (214, 112, 74);
-const ACCENT_DARK: Rgb = (150, 66, 40);
+// ACCENT üstünde CREAM yazı en az 4,5 karşıtlık verir (ölçüm: tests/panel.rs).
+const ACCENT: Rgb = (176, 82, 50);
+const ACCENT_DARK: Rgb = (120, 50, 30);
 const ACCENT_LIGHT: Rgb = (240, 170, 130);
 const TRACK: Rgb = (214, 194, 158);
 const CREAM: Rgb = (252, 246, 232);
@@ -212,13 +312,12 @@ const CARD_W: i32 = RIGHT - PAD;
 const CHIP_H: i32 = 14;
 const TAB_H: i32 = 16;
 /// Etiketli satırlarda düğmelerin başladığı sütun (kart içi).
-const LABEL_W: i32 = 56;
+const LABEL_W: i32 = 64;
 
 #[derive(Clone, Debug, PartialEq)]
 enum Kind {
     Tab(Tab),
     QuickMode(Option<String>),
-    ModeChoose(Option<String>),
     ModeEdit(String),
     /// 0 gizli, 1 uyku, 2 kaçış.
     ModeFlag(u8),
@@ -265,6 +364,8 @@ enum Kind {
     UpdateCheck,
     UpdateNow,
     Extra(Extra),
+    /// "Ayrıntı" aç/kapa; anahtar "kedi:<anahtar>", "obje:<kimlik>" ya da "mod".
+    Details(String),
 }
 
 #[derive(Clone, Debug)]
@@ -338,6 +439,10 @@ pub struct Panel {
     app_list_open: bool,
     /// Güncelleme denetimi durum metni (Genel sekmesi).
     update_status: String,
+    /// Karakter ekleme sonucu (Karakterler sekmesi); satırlar '\n' ile ayrılır.
+    add_status: String,
+    /// Açık "Ayrıntı" bölümleri.
+    open_details: Vec<String>,
     dirty: bool,
     buf: Vec<u8>,
 }
@@ -370,6 +475,8 @@ impl Panel {
             sel_rule: None,
             app_list_open: false,
             update_status: String::new(),
+            add_status: String::new(),
+            open_details: Vec::new(),
             dirty: true,
             buf: vec![0; (W * H * 4) as usize],
         };
@@ -445,6 +552,17 @@ impl Panel {
     pub fn set_update_status(&mut self, s: &str) {
         if self.update_status != s {
             self.update_status = s.to_string();
+            self.relayout();
+        }
+    }
+
+    /// Karakter ekleme sonucu (ör. dosyanın neden reddedildiği). Boş metin yazıyı kaldırır.
+    pub fn set_add_status(&mut self, s: &str) {
+        // Panel yazı tipinde alt çizgi yok; "?" çıkmasın.
+        let s = s.replace(" _ ve - ", " alt çizgi ve tire ").replace('_', " ");
+        let s = s.as_str();
+        if self.add_status != s {
+            self.add_status = s.to_string();
             self.relayout();
         }
     }
@@ -637,6 +755,18 @@ impl Panel {
         self.text(PAD + 8 + 16, y + 8, &name, ACCENT_DARK);
     }
 
+    fn details_open(&self, key: &str) -> bool {
+        self.open_details.iter().any(|k| k == key)
+    }
+
+    /// "Ayrıntı" düğmesi; bölüm açıksa `true` döner.
+    fn details_chip(&mut self, x: i32, y: i32, key: String) -> bool {
+        let open = self.details_open(&key);
+        let l = if open { "Ayrıntı -" } else { "Ayrıntı +" };
+        self.add(x, y, Self::chip_w(l), CHIP_H, Kind::Details(key), l);
+        open
+    }
+
     fn layout_characters(&mut self) -> i32 {
         let mut y = 0;
         if self.cats.is_empty() {
@@ -669,7 +799,16 @@ impl Panel {
         // Karakter ekle ve kaldırılanlar.
         let bw = Self::chip_w("Karakter ekle");
         self.add(PAD, y, bw, CHIP_H, Kind::AddCharacter, "Karakter ekle");
-        y += CHIP_H + 10;
+        y += CHIP_H + 6;
+        self.text(PAD, y, ADD_HINT, INK_SOFT);
+        y += 12;
+        for part in self.add_status.clone().lines() {
+            for l in wrap(part, ((RIGHT - PAD) / 6) as usize) {
+                self.text(PAD, y, &l, ACCENT_DARK);
+                y += 10;
+            }
+        }
+        y += 6;
         self.text(PAD, y, "Kaldırılanlar", INK_SOFT);
         y += 14;
         if self.removed.is_empty() {
@@ -702,32 +841,31 @@ impl Panel {
             let c = self.card_start(y, CardKind::Icon(ci));
             self.cat_card_header(ci, y);
             let mut ry = y + 24;
-            let items: Vec<_> = Profile::PRESETS.iter().map(|p| (Kind::Profile(ci, *p), p.label().to_string())).collect();
+            let mut items: Vec<_> = Profile::PRESETS.iter().map(|p| (Kind::Profile(ci, *p), p.label().to_string())).collect();
+            // Sürgü oynatılınca mizaç "Özel" olur; seçim görünür kalsın.
+            if self.cat_settings(ci).profile == Profile::Ozel {
+                items.push((Kind::Profile(ci, Profile::Ozel), Profile::Ozel.label().to_string()));
+            }
             ry = self.labeled_chips(ix, ry, "Mizaç", &items);
-            for k in 0..Temperament::TRAIT_COUNT {
-                self.text(ix, ry + 3, Temperament::TRAIT_LABELS[k], INK);
-                self.add(ix + 72, ry, 170, 12, Kind::Slider(ci, k), "");
-                ry += 13;
-            }
-            ry += 4;
-            let mut acts: Vec<(&str, &'static str)> = ACTION_LIST.to_vec();
-            for (l, a) in ACTION_EXTRA {
-                let ok = match a {
-                    "fly" => cat.can_fly,
-                    "flap" => cat.can_flap,
-                    _ => cat.can_fire,
-                };
-                if ok {
-                    acts.push((l, a));
+            let open = self.details_chip(ix, ry, format!("kedi:{}", cat.key));
+            ry += CHIP_H + 4;
+            if open {
+                for k in 0..Temperament::TRAIT_COUNT {
+                    self.text(ix, ry + 3, Temperament::TRAIT_LABELS[k], INK);
+                    self.add(ix + 72, ry, 170, 12, Kind::Slider(ci, k), "");
+                    ry += 13;
                 }
+                ry += 4;
+                let acts: Vec<(&str, &'static str)> =
+                    ACTION_LIST.iter().chain(ACTION_EXTRA.iter()).copied().filter(|(_, a)| cat.can(a)).collect();
+                for (k, (label, a)) in acts.iter().enumerate() {
+                    let (col, row) = ((k % 3) as i32, (k / 3) as i32);
+                    let w = 13 + text_width(label);
+                    self.add(ix + col * 100, ry + row * 13, w, 11, Kind::Action(ci, a), label);
+                }
+                ry += ((acts.len() as i32 + 2) / 3) * 13;
             }
-            for (k, (label, a)) in acts.iter().enumerate() {
-                let (col, row) = ((k % 3) as i32, (k / 3) as i32);
-                let w = 13 + text_width(label);
-                self.add(ix + col * 100, ry + row * 13, w, 11, Kind::Action(ci, a), label);
-            }
-            ry += ((acts.len() as i32 + 2) / 3) * 13;
-            y = self.card_end(c, ry);
+            y = self.card_end(c, ry - 4);
         }
         y
     }
@@ -736,10 +874,10 @@ impl Panel {
         let ix = PAD + 8;
         let mut y = 0;
         let c = self.card_start(y, CardKind::Plain);
-        self.text(ix, y + 8, "Saydamlık ve zemin", ACCENT_DARK);
+        self.text(ix, y + 8, "Görünürlük ve zemin", ACCENT_DARK);
         let mut ry = y + 24;
         let items: Vec<_> = (2..=10).map(|i| (Kind::Opacity(i * 10), format!("{}%", i * 10))).collect();
-        ry = self.labeled_chips(ix, ry, "Opaklık", &items);
+        ry = self.labeled_chips(ix, ry, "Görünürlük", &items);
         self.text(ix, ry + 4, "Zemin", INK_SOFT);
         let bx = ix + LABEL_W;
         self.add(bx, ry, 17, CHIP_H, Kind::GroundStep(-5), "-");
@@ -814,7 +952,10 @@ impl Panel {
             let mut ry = y + 26;
             self.stepper(ix, ry, "Boyut", Kind::ObjSizeStep(d.id.clone(), -1), Kind::ObjSizeStep(d.id.clone(), 1), &format!("{}%", o.size_pct));
             ry += CHIP_H + 3;
-            self.stepper(ix, ry, "Saydamlık", Kind::ObjOpacityStep(d.id.clone(), -1), Kind::ObjOpacityStep(d.id.clone(), 1), &format!("{}%", o.opacity));
+            if self.details_chip(ix, ry, format!("obje:{}", d.id)) {
+                ry += CHIP_H + 3;
+                self.stepper(ix, ry, "Görünürlük", Kind::ObjOpacityStep(d.id.clone(), -1), Kind::ObjOpacityStep(d.id.clone(), 1), &format!("{}%", o.opacity));
+            }
             y = self.card_end(c, ry + CHIP_H);
         }
         y
@@ -836,16 +977,6 @@ impl Panel {
         let mut y = 0;
         let mode_names: Vec<String> = self.settings.modes.iter().map(|m| m.name.clone()).collect();
 
-        // (a) Mod seçimi.
-        let c = self.card_start(y, CardKind::Plain);
-        self.text(ix, y + 8, "Etkin mod", ACCENT_DARK);
-        let mut items = vec![(Kind::ModeChoose(None), "Otomatik".to_string())];
-        items.extend(mode_names.iter().map(|n| (Kind::ModeChoose(Some(n.clone())), n.clone())));
-        let mut ry = self.chips(ix, y + 22, RIGHT - 8, &items) + 5;
-        self.text(ix, ry, "Otomatikte kurallar karar verir.", INK_SOFT);
-        ry += 10;
-        y = self.card_end(c, ry);
-
         // (b) Seçilen modu düzenle.
         let c = self.card_start(y, CardKind::Plain);
         self.text(ix, y + 8, "Modu düzenle", ACCENT_DARK);
@@ -860,9 +991,11 @@ impl Panel {
         let ol = "Objeler görünsün";
         self.add(ix, ry, 13 + text_width(ol), 11, Kind::ModeObjects, ol);
         ry += 17;
+        if self.details_chip(ix, ry, "mod".to_string()) {
+        ry += CHIP_H + 5;
         let mut items = vec![(Kind::ModeOpacity(None), "Genel".to_string())];
         items.extend((2..=10).map(|i| (Kind::ModeOpacity(Some(i * 10)), format!("{}%", i * 10))));
-        ry = self.labeled_chips(ix, ry, "Opaklık", &items);
+        ry = self.labeled_chips(ix, ry, "Görünürlük", &items);
         let items: Vec<_> = SIZE_PCT.iter().map(|p| (Kind::ModeSize(*p), format!("{p}%"))).collect();
         ry = self.labeled_chips(ix, ry, "Boyut", &items);
         for (label, is_mouse) in [("Fare", true), ("Top", false)] {
@@ -872,6 +1005,9 @@ impl Panel {
                 items.push((if is_mouse { Kind::ModeMouse(Some(f)) } else { Kind::ModeBall(Some(f)) }, l.to_string()));
             }
             ry = self.labeled_chips(ix, ry, label, &items);
+        }
+        } else {
+            ry += CHIP_H + 5;
         }
         let _ = m;
         let nw = Self::chip_w("Yeni mod");
@@ -889,7 +1025,8 @@ impl Panel {
         // (c) Kurallar.
         let c = self.card_start(y, CardKind::Plain);
         self.text(ix, y + 8, "Kurallar", ACCENT_DARK);
-        let mut ry = y + 22;
+        self.text(ix, y + 20, "Otomatikte kurallar karar verir.", INK_SOFT);
+        let mut ry = y + 34;
         if self.settings.rules.is_empty() {
             self.text(ix, ry + 2, "Kural yok.", INK_SOFT);
             ry += 14;
@@ -964,7 +1101,7 @@ impl Panel {
     fn is_on(&self, k: &Kind) -> bool {
         match k {
             Kind::Tab(t) => self.tab == *t,
-            Kind::QuickMode(m) | Kind::ModeChoose(m) => self.settings.mode == *m,
+            Kind::QuickMode(m) => self.settings.mode == *m,
             Kind::ModeEdit(n) => self.edit_mode == *n,
             Kind::ModeFlag(f) => {
                 let m = self.settings.mode_named(&self.edit_mode);
@@ -997,6 +1134,7 @@ impl Panel {
             Kind::ObjEnabled(id) => self.obj_settings(id).enabled,
             Kind::UpdateCheck => self.settings.update_check,
             Kind::Extra(x) => x.get(&self.settings),
+            Kind::Details(k) => self.details_open(k),
             Kind::AddAppRule => self.app_list_open,
             _ => false,
         }
@@ -1282,7 +1420,10 @@ impl Panel {
 
     pub fn mouse_up(&mut self, x: i32, y: i32) -> Vec<PanelEvent> {
         let mut out = Vec::new();
-        self.drag = None;
+        // Sürgü bırakılınca yerleşim yenilenir ("Özel" etiketi belirsin).
+        if self.drag.take().is_some() {
+            self.relayout();
+        }
         self.scroll_drag = false;
         let pressed = self.pressed.take();
         self.dirty = true;
@@ -1315,7 +1456,7 @@ impl Panel {
                     self.hover = None;
                 }
             }
-            Kind::QuickMode(m) | Kind::ModeChoose(m) => out.push(PanelEvent::ModeSelect(m)),
+            Kind::QuickMode(m) => out.push(PanelEvent::ModeSelect(m)),
             Kind::ModeEdit(n) => {
                 self.edit_mode = n;
                 self.confirm = None;
@@ -1506,6 +1647,13 @@ impl Panel {
             Kind::UpdateCheck => out.push(PanelEvent::UpdateCheck(!self.settings.update_check)),
             Kind::UpdateNow => out.push(PanelEvent::UpdateNow),
             Kind::Extra(x) => out.push(PanelEvent::Extra(x, !x.get(&self.settings))),
+            Kind::Details(k) => {
+                if self.details_open(&k) {
+                    self.open_details.retain(|x| x != &k);
+                } else {
+                    self.open_details.push(k);
+                }
+            }
         }
     }
 
@@ -1752,6 +1900,32 @@ impl Panel {
         }
         &self.buf
     }
+}
+
+/// "Karakter ekle" düğmesinin altındaki yönerge.
+pub const ADD_HINT: &str = "Klasöre .karakter dosyasını at, kendiliğinden kurulur.";
+
+/// Kelime kelime satırlara böler; sığmayan tek kelime parçalanır.
+fn wrap(s: &str, max: usize) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut line = String::new();
+    for word in s.split_whitespace() {
+        let mut w: Vec<char> = word.chars().collect();
+        if !line.is_empty() && line.chars().count() + 1 + w.len() > max {
+            out.push(std::mem::take(&mut line));
+        }
+        while w.len() > max {
+            out.push(w.drain(..max).collect());
+        }
+        if !line.is_empty() {
+            line.push(' ');
+        }
+        line.extend(w);
+    }
+    if !line.is_empty() {
+        out.push(line);
+    }
+    out
 }
 
 fn size_label(tenths: u8) -> String {
