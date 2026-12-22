@@ -1,34 +1,32 @@
-Create one pixel-art sprite sheet, aspect ratio 4:3, of the cat Refik.
+Create one pixel-art sprite sheet, aspect ratio 4:3, of the cat Refik, with realistic cat anatomy.
 
-IMAGE 1 shows Refik in four approved poses. It defines his exact look, colours, pixel size and body size. Refik is a grey-brown mackerel tabby cat with a white chest, white paws, small orange-brown spots on the hind legs and a dark ringed tail.
-IMAGE 2 is a pose guide: a grid of 4 columns and 3 rows with 12 grey mannequin cats. It defines the layout, the pose, the position and the size in every cell.
+IMAGE 1 shows nine approved sprites of Refik. They define his exact look, colours, pixel size, head size and level of realism. Refik is a slim adult grey-brown mackerel tabby cat with a white chest, white paws, small orange-brown spots on the hind legs and a dark ringed tail. Study how the shoulders, elbows, wrists, thighs, knees, hocks, paws and belly are drawn there and use the same natural anatomy.
+IMAGE 2 is an empty grid: 3 columns and 2 rows. It only defines the layout. Draw one cat in the middle of each of the 6 cells.
 
-TASK: redraw IMAGE 2 with Refik in place of every grey mannequin. Same grid, same 12 cells, one cat per cell, same pose, same position inside the cell, same size. The mannequin is only a guide: do not copy its grey colour, its thick outline or its simple shapes. Draw a real, natural cat with fur shading like IMAGE 1.
+SCENE: a person gently picks up Refik under the front legs, the cat hangs in the air, then is let go. The person is NOT drawn: no hands, no arms, no person, no shadow.
 
-SIZE RULE, most important: the head of Refik has the SAME size in all 12 cells, equal to the head size in IMAGE 1. The cat never grows or shrinks between cells. Only the pose changes.
+ANATOMY, very important. This must look like a real cat observed from life, not like a toy, a plush animal, a doll or a human:
+- The body is soft and heavy. Gravity pulls it down: the ribcage is narrow at the top, the loose belly is the widest part, then the hips. The outline is a long soft pear shape with small curves, never a straight tube or a rectangle.
+- The hold under the armpits pushes the shoulders up beside the cheeks, so the neck almost disappears.
+- Front legs: short visible upper arm, bent elbow, forearm pointing forward and slightly down, limp wrists with the paws drooping. They are NOT stretched out sideways like human arms.
+- Hind legs: thick furry thighs, bent knees, visible hocks, long narrow hind feet. They dangle loosely, slightly apart, toes pointing down, the two legs not perfectly symmetrical. They are NOT two straight pillars.
+- The tail starts behind the hips and hangs in a natural S-curve.
+- Fur: small tufts at the chest, belly and thighs, soft shading under the chin, in the armpits, on the belly and between the legs.
 
-ROW 1, front view. He is held up by an invisible hand under the front legs and hangs relaxed and calm in the air. The front legs rest forward and slightly outward, the body is long and stretched by its own weight, the hind legs and the tail hang down loosely. Do not draw any hand, person, rope or shadow.
- 1. Hangs straight down.
- 2. Swinging: the hind legs and tail trail to the viewer's LEFT.
- 3. Swinging: the hind legs and tail trail to the viewer's RIGHT.
- 4. Same as cell 1, but with a slow blink: eyes closed.
-In cells 1 to 4 the head, chest and front legs are identical and in the same place. Only the lower body, hind legs, tail and eyelids change.
+ROW 1, seen from the front.
+ 1. Hanging still and relaxed.
+ 2. Swinging: the hips, hind legs and tail swing to the viewer's LEFT, the spine bends in a smooth curve, the far leg trails behind the near leg.
+ 3. Swinging: the same to the viewer's RIGHT.
+ROW 2.
+ 4. From the front: the same as cell 1, but with a slow relaxed blink, both eyes closed.
+ 5. Side view, facing RIGHT: just being lifted. The chest is pulled up, the back is long and stretched, the front paws hang limp, the hind legs are extended and only the toes still touch the ground.
+ 6. Side view, facing RIGHT: falling, just before landing. The back is rounded, the front legs reach down and forward with spread toes, the hind legs are bent under the belly and reach down, the head looks at the ground, the tail is raised in a curve for balance.
+In cells 1 to 4 the head, chest and front legs stay in the same place. Only the lower body, hind legs, tail and eyelids change.
 
-ROW 2, side view, facing RIGHT.
- 5. Being lifted: the chest and head are pulled up, the hind paws still touch the ground.
- 6. Just released, in the air: the body turns level, the legs start to reach down.
- 7. Falling: the body is level, the back slightly arched, all four legs reach down, the tail is up for balance.
- 8. About to land: the front legs stretch down and forward, the hind legs are tucked, the tail is up.
-
-ROW 3, side view, facing RIGHT. All paws that touch the ground stand on one common ground line.
- 9. The front paws touch the ground, the hind legs are still in the air.
- 10. All four paws are on the ground, deep crouch: the legs fold and absorb the landing.
- 11. Rising halfway, the legs are still bent.
- 12. Sitting calmly: exactly the second pose of IMAGE 1.
-
-FACE: calm and trusting in every cell. No fear, no pain, no open mouth.
+FACE: calm and trusting. No fear, no pain, mouth closed.
 EYES: both eyes are open and yellow-amber, exactly like in IMAGE 1.
 
-STYLE: the same pixel art as IMAGE 1. Hard square pixels of one constant size in the whole sheet, a 1-pixel dark outline, flat shading, no anti-aliasing, no blur, no gradients.
-BACKGROUND: one flat colour, pure magenta #FF00FF, everywhere, also between the legs. No grid lines, no text, no numbers, no shadows, no extra objects.
-Nothing may touch or cross the edge of its cell. Ears, paws, whiskers and tail tips are complete in every cell.
+SIZE RULE: the head of Refik has the same size in all 6 cells, equal to his head in IMAGE 1. The hanging body is longer than the sitting body because it is stretched. The cat never grows or shrinks between cells.
+STYLE: exactly the pixel art of IMAGE 1. Hard square pixels of one constant size in the whole sheet, a 1-pixel dark outline, a few flat shades, no anti-aliasing, no blur, no gradients.
+BACKGROUND: one flat colour, pure magenta #FF00FF, everywhere, also between the legs. No grid lines, no text, no numbers, no extra objects.
+Nothing touches the edge of its cell. Ears, paws, whiskers and tail tips are complete.

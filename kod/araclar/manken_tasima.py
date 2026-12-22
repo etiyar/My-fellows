@@ -154,5 +154,41 @@ def poz(ad, yol, klipler=(("sit_breath", 0), ("turn_right", -1), ("stand_right",
     Image.fromarray(a).resize((a.shape[1] * OLCEK, a.shape[0] * OLCEK), Image.NEAREST).save(yol)
 
 
+DOGAL = (("sit_breath", 0), ("turn_right", -1), ("walk_right", 2), ("pounce_right", 3), ("pounce_right", 5),
+         ("pounce_right", 6), ("stretch_right", 3), ("roll_right", 6), ("swat_right", 3))
+
+
+def dogal(ad, yol, sutun=3, gen=128, yuk=124, olcek=5):
+    """Onaylı ve doğal duran kareler: Gemini anatomiyi (diz, dirsek, omuz, karın) buradan öğrenir."""
+    p = mufredat.Paket(mufredat.KOK / "kediler" / ad)
+    sat = -(-len(DOGAL) // sutun)
+    a = np.full((yuk * sat, gen * sutun, 3), MACENTA, np.uint8)
+    for i, (k, f) in enumerate(DOGAL):
+        kare = p.ham(k, f % p.klipler[k]["frame_count"])
+        ys, xs = np.where(kare[..., 3] > 0)
+        kare = kare[ys.min():ys.max() + 1, xs.min():xs.max() + 1][:yuk - 6]
+        h, w = kare.shape[:2]
+        y, x = (i // sutun + 1) * yuk - 4 - h, (i % sutun) * gen + (gen - w) // 2
+        m = kare[..., 3] > 0
+        a[y:y + h, x:x + w][m] = kare[..., :3][m]
+    Image.fromarray(a).resize((a.shape[1] * olcek, a.shape[0] * olcek), Image.NEAREST).save(yol)
+
+
+def izgara(yol, sutun=3, satir=2, gen=128, yuk=144, olcek=5):
+    im = Image.new("RGB", (sutun * gen * olcek, satir * yuk * olcek), MACENTA)
+    d = ImageDraw.Draw(im)
+    for i in range(1, sutun):
+        d.line([(i * gen * olcek, 0), (i * gen * olcek, im.height)], fill=CIZGI, width=3)
+    for j in range(1, satir):
+        d.line([(0, j * yuk * olcek), (im.width, j * yuk * olcek)], fill=CIZGI, width=3)
+    im.save(yol)
+
+
 if __name__ == "__main__":
-    manken(sys.argv[2]) if sys.argv[1] == "manken" else poz(sys.argv[2], sys.argv[3])
+    k = sys.argv[1]
+    if k == "manken":
+        manken(sys.argv[2])
+    elif k == "izgara":
+        izgara(sys.argv[2])
+    else:
+        {"poz": poz, "dogal": dogal}[k](sys.argv[2], sys.argv[3])
