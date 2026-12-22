@@ -10,7 +10,7 @@
 Yalnız okur: paketlere dokunmaz. Düzeltme ayrı adımdır.
 Türler: KOD (kaydırma ya da ölçekle düzelir), CIZIM (yeni kare ister), BAK (göz ister), EKSIK (klip yok).
 """
-import argparse, collections, json, sys
+import argparse, collections, hashlib, json, sys
 from pathlib import Path
 
 import numpy as np
@@ -44,6 +44,16 @@ class Paket:
             self._s[klip] = np.array(Image.open(self.dip / v["sheet"]).convert("RGBA"))
         i %= v["frame_count"]
         return self._s[klip][: v["frame_h"], i * v["frame_w"]:(i + 1) * v["frame_w"]]
+
+    def ozet(self, klip):
+        """Klibin görüntüsünün ve zamanlamasının özeti: borçtaki klip değişirse borç geçersiz olur."""
+        if klip not in self.klipler:
+            return "-"
+        v = self.klipler[klip]
+        self.ham(klip, 0)
+        h = hashlib.sha256(json.dumps([v[x] for x in ("frame_w", "frame_h", "frame_count", "ground_y", "frame_ms", "loop")]).encode())
+        h.update(self._s[klip].tobytes())
+        return h.hexdigest()[:10]
 
     def kare(self, klip, i):
         """Kare, motorun koyduğu yerde: yatayda kare ortası, dikeyde ground_y."""
@@ -128,7 +138,7 @@ def denetle(p, m):
     t, o, b = m["turler"][p.tur], m["olcu"], []
 
     def ekle(tur, kod, klip, mesaj):
-        b.append(dict(karakter=p.ad, tur=tur, kod=kod, klip=klip, mesaj=mesaj))
+        b.append(dict(karakter=p.ad, tur=tur, kod=kod, klip=klip, mesaj=mesaj, ozet=p.ozet(klip)))
 
     bilinen = set()
     for k in t["klipler"]:
@@ -181,12 +191,21 @@ def denetle(p, m):
 def klip_denetle(p, t, o, k, a, ekle):
     v = p.klipler[a]
     n, yon = v["frame_count"], "left" if a.endswith("_left") else "right"
+    bos = [i + 1 for i in range(n) if not (p.ham(a, i)[..., 3] > 30).any()]
+    if bos:
+        ekle("CIZIM", "bos-kare", a, f"boş kare: {', '.join(map(str, bos))} (karakter bir an kaybolur)")
+        return
     for uc, i in (("bas", 0), ("son", n - 1)):
         r = poz_karesi(p, t, k[uc], yon)
         if not r or r == (a, i):
             continue
         ref, kare = p.kare(*r), p.kare(a, i)
         yer, iyi, dx = en_iyi_kayma(ref, kare)
+        dikey = max((en_iyi_kayma(ref, np.roll(kare, dy, 0), 4)[1] if abs(dx) <= 4 else
+                     en_iyi_kayma(ref, np.roll(np.roll(kare, dy, 0), dx, 1), 4)[1], -abs(dy), dy) for dy in range(-12, 13, 2))
+        if abs(dikey[2]) >= 4 and dikey[0] >= o["farkli"] and dikey[0] - iyi >= 0.10:
+            ekle("KOD", f"dikey-{uc}", a, f"{k[uc]} karesine göre yaklaşık {dikey[2]:+d} px dikey kaydırılmalı (eşleşme {iyi:.2f} > {dikey[0]:.2f})")
+            continue
         if iyi < o["ayni"]:
             s, si = olcek_bul(ref, kare)
             if abs(s - 1) > o["olcek_tolerans"] and si - iyi >= 0.10:
@@ -220,7 +239,8 @@ def klip_denetle(p, t, o, k, a, ekle):
 
 
 def anahtar(x):
-    return f"{x['karakter']}/{x['klip']}/{x['kod']}"
+    """Özet anahtarın parçasıdır: borçtaki klip herhangi biçimde değişirse 'yeni' sayılır ve yeniden karar ister."""
+    return f"{x['karakter']}/{x['klip']}/{x['kod']}/{x['tur']}@{x['ozet']}"
 
 
 def sayfa(p, m, cikti):
@@ -285,7 +305,9 @@ def main(argv=None):
     if a.json:
         Path(a.json).write_text(json.dumps(hepsi, ensure_ascii=False, indent=1), encoding="utf-8")
     if a.borc and a.borc_yaz:
-        Path(a.borc).write_text(json.dumps(sorted(map(anahtar, hepsi)), ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        eski = json.loads(Path(a.borc).read_text(encoding="utf-8")) if Path(a.borc).exists() else []
+        kalan = [x for x in eski if x.split("/")[0] not in a.hedef]  # öteki karakterlerin borcuna dokunma
+        Path(a.borc).write_text(json.dumps(sorted(kalan + list(map(anahtar, hepsi))), ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
         print(f"borç dosyası yazıldı: {len(hepsi)} bulgu")
         return 0
     borc = set(json.loads(Path(a.borc).read_text(encoding="utf-8"))) if a.borc else set()
@@ -296,7 +318,7 @@ def main(argv=None):
     print(f"toplam {len(hepsi)} ({', '.join(f'{k} {v}' for k, v in sorted(say.items()))}); yeni {len(yeni)}")
     kapanan = {x for x in borc if x.split("/")[0] in a.hedef} - {anahtar(x) for x in hepsi}
     if kapanan:
-        print("DÜZELMİŞ, borç dosyasından çıkarılmalı:", *sorted(kapanan), sep="\n  ")
+        print("DÜZELMİŞ ya da DEĞİŞMİŞ, borç dosyası yenilenmeli:", *sorted(kapanan), sep="\n  ")
     return 1 if yeni or kapanan else 0
 
 

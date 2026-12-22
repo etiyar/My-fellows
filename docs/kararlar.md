@@ -224,3 +224,9 @@ Her hayvanın ayar panelinde "Masaüstünde" şalteri var (`CatSettings.enabled`
 - Neden: saat ve pil bilgisi 30 saniyede bir okunuyordu, şarja takmak en fazla 30 saniye geç fark ediliyordu (şok, takılmayı gören kenar tespitine bağlı). Ayrıca duvar kağıdı görünmezken hiç okunmuyordu.
 - Çözüm: `ACTION_POWER_CONNECTED` ve `POWER_DISCONNECTED` yayınları dinlenir ve durum beklemeden motora verilir (yapışık pil yayını birkaç saniye geç güncellenebildiği için takıldı bilgisi yayının kendisinden alınır). Normal okuma 5 saniyeye indi, duvar kağıdı görünür olunca hemen okunur.
 - Pil ayarları (0.3.1): "Canlı duvar kağıdı" kapatılınca tek kare çizilip döngü durur, "Dokununca canlansın" açıkken dokunuş 10 saniye canlandırır. "Akıllı kare hızı": kediler sakinken (12 karedir görünür değişiklik yok) ya da pil tasarrufu modunda 12 yerine 6 kare/sn. "Pil azalınca dursun": yüzde 15 altında ve şarjda değilken durağan mod. Hepsi ayarlarda "Canlı mod ve pil" kartında, varsayılan açık (canlı mod açık).
+
+## 22 Aralık 2026: genel denetim
+- Hareket müfredatı tek klip listesi oldu (`rehber/mufredat.json`, `rehber/09-mufredat.md`).
+- Onaylı çizimde piksel onarımı (kör göz): `hanim_sinsi_yuruyus_sol`, `hanim_atlama_sol`, `hanim_top_vurus_sol` sağ sayfadan `goz_kapat.py` ile üretildi. Top vuruşunun 1, 7 ve 8. kareleri `don_sol` son karesinden alındı (aynı poz).
+- `hanim_mama_yeme_sol` ve `hanim_su_yeme_sol` kaynağı, yayındaki paketteki göz kapalı sürümle değiştirildi. `*_sol_kapali.png` dosyaları gerçek kaynak oldu, Refik'in `rmama`/`rsu` adları düzeltildi.
+- Kaydırma ve kare sırası düzeltmeleri `hanim.pet.json` ve `refik.pet.json` içindeki `duzeltme` bölümünde. Çizimler değişmedi.

@@ -223,8 +223,8 @@ def main(argv=None):
     ap.add_argument("--periyot", type=float, help="piksel buyuklugu (otomatik bulunamazsa elle)")
     ap.add_argument("--aralik", default="3,12", help="otomatik periyot arama araligi, ornek 3,12")
     ap.add_argument("--havada", action="store_true", help="havadaki kareler zeminden kalkik kalsin (atlama)")
-    ap.add_argument("--hiza", choices=["govde", "ayak"], default="govde",
-                    help="govde: kareler arasi yan sicramayi giderir (varsayilan); ayak: eski davranis (saha kalkma gibi kliplerde)")
+    ap.add_argument("--hiza", choices=["govde", "ayak"], default="ayak",
+                    help="govde: kareler arasi yan sicramayi giderir (ucus, inis, yurume); ayak: varsayilan. Pozda baslayip biten kliplerde govde KULLANMA")
     ap.add_argument("--yonsuz", action="store_true", help="oturma gibi yonsuz klip: tek dosya yaz, aynalama yok")
     ap.add_argument("--ms", type=int, default=130, help="onizleme GIF kare suresi")
     a = ap.parse_args(argv)
@@ -244,7 +244,7 @@ def main(argv=None):
     if a.hiza == "govde":
         oturan, kay = govdeye_hizala(oturan)
         if any(kay):
-            print(f"govde hizasi: kare kaydirmalari {kay} (istemezsen --hiza ayak)")
+            print(f"govde hizasi: kare kaydirmalari {kay}")
     for yol in yaz(oturan, a.hayvan, a.ek, a.ms, a.yonsuz):
         print("yazildi:", yol)
     return 0

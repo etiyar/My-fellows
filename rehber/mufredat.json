@@ -31,7 +31,7 @@
   "farkli": 0.55,
   "kayma_px": 2,
   "olcek_tolerans": 0.06,
-  "sicrama_px": 8,
+  "sicrama_px": 6,
   "kenar_px": 4,
   "nefes_dongu_ms": [
    1600,

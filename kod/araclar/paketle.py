@@ -195,6 +195,10 @@ def duzelt(img, fw, kural):
       "sira": [1, 2, 3, 3, 2, 1]  kare sirasi (1'den baslar; kare atlanabilir ya da tekrar edebilir)
       "kaydir": -10  ya da kare basina [0, 0, -15]  yatay kaydirma (sira uygulandiktan sonra)
     Kaydirma cizimi kesecekse kare iki yandan esit genisletilir. (goruntu, yeni kare genisligi) doner."""
+    bilinmeyen = set(kural) - {"sira", "kaydir"}
+    kare_sayisi = img.width // fw
+    if bilinmeyen or not all(1 <= i <= kare_sayisi for i in kural.get("sira", [])):
+        raise SystemExit(f"duzeltme: gecersiz kural {kural} ({kare_sayisi} kare; bilinen alanlar: sira, kaydir)")
     a = np.array(img)
     kareler = [a[:, i * fw:(i + 1) * fw] for i in range(img.width // fw)]
     if "sira" in kural:
@@ -229,6 +233,9 @@ def paketle(kedi, rapor, klip_silinsin=False):
         shutil.rmtree(hedef)
     (hedef / "sheets").mkdir(parents=True)
     clips = {}
+    tanimsiz = {k for k in meta.get("duzeltme", {}) if k not in KLIPLER and f"{k}_right" not in KLIPLER}
+    if tanimsiz:
+        raise SystemExit(f"{kedi}.pet.json duzeltme: boyle klip yok: {', '.join(sorted(tanimsiz))}")
     for klip, (ek, ms, loop, facing) in KLIPLER.items():
         src = dosya_bul(kedi, ek)
         if src is None:

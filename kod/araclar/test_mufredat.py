@@ -163,3 +163,83 @@ def test_ana_sayfa_butun_kareleri_ayni_pikselle_tasir(tmp_path):
         for i in range(k["kare"]):
             h = s[k["satir"] * H:(k["satir"] + 1) * H, i * W:(i + 1) * W]
             assert (h[..., 3] > 0).sum() == (p.ham(ad, i)[..., 3] > 0).sum()
+
+
+def test_bos_kare_yakalanir(kopya):
+    boz(kopya, "yawn_right", lambda k: [np.zeros_like(f) if i == 3 else f for i, f in enumerate(k)])
+    assert "bos-kare" in kodlar(kopya, "yawn_right")
+
+
+def test_yedi_piksel_sicrama_yakalanir(kopya):
+    boz(kopya, "yawn_right", lambda k: [np.roll(f, 7, 1) if i == 3 else f for i, f in enumerate(k)])
+    assert "sicrama-3" in kodlar(kopya, "yawn_right")
+
+
+def test_dikey_kayma_olcek_sanilmaz(kopya):
+    boz(kopya, "ballhit_right", lambda k: [np.roll(f, -8, 0) for f in k])
+    b = kodlar(kopya, "ballhit_right")
+    assert "dikey-bas" in b and not any(x.startswith("olcek") for x in b)
+
+
+def test_nefes_ve_olu_kare_yakalanir(kopya):
+    rt = kopya / "paketler/temel/runtime.json"
+    d = json.loads(rt.read_text(encoding="utf-8"))
+    d["clips"]["sleep_right"]["frame_ms"] = 200
+    rt.write_text(json.dumps(d), encoding="utf-8")
+    assert "nefes-hizi" in kodlar(kopya, "sleep_right")
+    boz(kopya, "stalk_right", lambda k: [k[0], k[0]] + k[2:])
+    assert "olu-kare-1" in kodlar(kopya, "stalk_right")
+
+
+def test_tek_yonlu_klip_yakalanir(kopya):
+    rt = kopya / "paketler/temel/runtime.json"
+    d = json.loads(rt.read_text(encoding="utf-8"))
+    d["clips"].pop("walk_left")
+    rt.write_text(json.dumps(d), encoding="utf-8")
+    assert "yon-yok" in kodlar(kopya, "walk_left")
+
+
+def test_kor_goz_aynasi_ve_gozle_bulunan_kusur_yakalanir(tmp_path):
+    shutil.copytree(KEDILER / "hanim", tmp_path / "hanim")
+    sag = np.array(Image.open(tmp_path / "hanim/paketler/temel/sheets/stalk_right.png").convert("RGBA"))
+    boz(tmp_path / "hanim", "stalk_left", lambda k: [sag[:, i * 112:(i + 1) * 112][:, ::-1] for i in range(8)])
+    assert "ayna" in kodlar(tmp_path / "hanim", "stalk_left")
+    assert "gozle" in kodlar(tmp_path / "hanim", "pounce_right")
+
+
+def test_yana_bakan_tek_oturus_yakalanir(tmp_path):
+    d = tmp_path / "ejder"
+    shutil.copytree(KEDILER / "refik", d)
+    k = json.loads((d / "kedi.json").read_text(encoding="utf-8"))
+    (d / "kedi.json").write_text(json.dumps({**k, "tur": "ejderha"}), encoding="utf-8")
+    b = {x["kod"] for x in mufredat.denetle(mufredat.Paket(d), M)}
+    assert "yonlu-oturma" in b
+
+
+def test_borctaki_klip_kotulesirse_kapi_kirilir(kopya, tmp_path):
+    """Son denetçinin bulduğu açık: borçlu klip aynalanınca alarm çalmıyordu."""
+    borc = tmp_path / "b.json"
+    arg = ["denetle", "refik", "--kok", str(tmp_path), "--borc", str(borc)]
+    mufredat.main(arg + ["--borc-yaz"])
+    boz(kopya, "tail_left", lambda k: [f[:, ::-1] for f in k])
+    assert mufredat.main(arg) == 1
+
+
+def test_borc_yazmak_oteki_karakteri_silmez(kopya, tmp_path):
+    borc = tmp_path / "b.json"
+    borc.write_text('["hanim/x/y/KOD@1"]')
+    mufredat.main(["denetle", "refik", "--kok", str(tmp_path), "--borc", str(borc), "--borc-yaz"])
+    assert "hanim/x/y/KOD@1" in json.loads(borc.read_text())
+
+
+def test_govde_hizasi_yalniz_gidis_ve_havadaki_kliplerde():
+    import karakter_ekle
+    g = karakter_ekle.govde_hizasi_gerekir
+    assert g("ucus", "ejderha") and g("inis", "ejderha") and g("yurume", "dort_ayak")
+    assert not g("pati_vurma", "dort_ayak") and not g("don", "dort_ayak")
+
+
+@pytest.mark.parametrize("kural", ({"kayma": 3}, {"sira": [0, 1]}, {"sira": [9]}))
+def test_gecersiz_duzeltme_reddedilir(kural):
+    with pytest.raises(SystemExit):
+        paketle.duzelt(Image.new("RGBA", (32, 4)), 16, kural)
