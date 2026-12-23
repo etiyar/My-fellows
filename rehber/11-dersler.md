@@ -2,6 +2,16 @@
 
 Each line here cost us a round of work. Read it before you start, and add your own.
 
+## Where a lesson goes
+
+A lesson that only lives in a note gets forgotten. Put it in the strongest place it fits:
+
+1. **A tool or a test**, if a machine can apply it.
+2. **A ready message** in the curriculum or `uretim/promptlar/`, if it is about how to ask for art.
+3. **One line in this chapter**, only if a person has to judge it.
+
+Do this at the end of every release or stage. Ask: what took us two rounds? Then delete lines here that a tool now covers.
+
 ## Asking an image generator for art
 
 - **Show natural frames, not a mannequin.** We gave the generator a simple grey dummy to show the poses. It copied the dummy: the cat came back with a tube for a body and no joints. Use the character's own approved frames as the picture, and describe the anatomy in words.
@@ -10,6 +20,11 @@ Each line here cost us a round of work. Read it before you start, and add your o
 - **Say what must not change.** "Head, neck and chest are identical in all four cells. Only the lower back, hind legs and tail move." Without that line, everything drifts.
 - **Say what must not be drawn.** No hand, no shadow, no ground, no text.
 - **Expect one odd detail per page.** A tail tip in one frame only, a fleck of a wrong colour. Compare the frames with each other before you package them.
+- **Give angles in degrees.** "Turns head first, then chest" gave a jump from front view to side view. "Frame 2 is turned 30 degrees, frame 3 is turned 60 degrees" gave an even turn.
+- **Say what the body does not do.** The dog stood up on the way to lying down until the message said "the rump stays on the ground and the dog never stands up".
+- **Hand back the approved poses.** Boxes that already hold an approved frame fix the scale and make the clips join.
+- **Redraw only the bad clips.** A two row page repaired the turn and the lie down. The rest stayed.
+- **A smooth painting is fine.** Some pages come back without hard pixels. `isle --duz-cizim` turns them into pixels; do not ask again only for that.
 - **Size is never right.** The same character comes back larger or smaller on every page. Cut first, then measure and correct ([Chapter 10](10-boy.md)).
 
 ## Movement
@@ -18,6 +33,13 @@ Each line here cost us a round of work. Read it before you start, and add your o
 - **Keep one point still.** While a pet is carried, its chest stays where it is when the drawing changes and the feet move. We first kept the feet still, and the body dropped 30 to 40 pixels at the moment of release.
 - **Physics chooses the frame.** For swinging and falling, do not play a clip on a timer. Let speed and angle pick the frame.
 - **Do not pick a target once and forget it.** A cat on its way to its bowl kept walking to the old place after the bowl was moved, and ate from the empty floor. Check the target again whenever the world changes.
+
+## Cutting
+
+- **The scale can change from row to row on one page.** Measure each row from its own first sitting frame, and a turn frame by frame.
+- **Do not center a walk on the feet.** The feet move, so the body jumps. Center the walk on the body.
+- **A long animal needs a wide canvas.** A dog from the side, with its tail, did not fit a cat box.
+- **The background bleeds into the outline.** Pink edges count as background, and pink colours leave the palette.
 
 ## Objects
 
@@ -34,6 +56,11 @@ Each line here cost us a round of work. Read it before you start, and add your o
 - **An open problem belongs in a test, not in a note.** The size problem stood in our notes for two weeks.
 - **A slow test is a fault too.** Nobody runs it. Write down how long a new check takes.
 - **Let somebody else try to prove you wrong.** With all tests green, an independent reviewer still found four real errors.
+
+## Releasing
+
+- **Test what the build machine sees.** Private files on your computer can hide a failing test, or cause one. Move them aside and run the tests again.
+- **A new built-in character appears for everyone who updates.** Say so in the release note.
 
 ## Keeping things safe
 

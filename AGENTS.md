@@ -15,7 +15,7 @@ Rules that matter:
 - New behaviour goes into `kedi-core`. Shells hold only what a platform forces on them (window, mouse, tray), because a macOS shell is planned.
 - `README.md` and `README.tr.md` have the same layout. Change both; `test_sayfa.py` compares them. Images on that page come from `kod/araclar/vitrin.py`. Record them again when a character or a movement changes.
 - Raising the version in `kod/kedi-win/Cargo.toml` or `versionName` in `kod/android/app/build.gradle.kts` publishes a release as soon as it reaches `main`.
-- `rehber/11-dersler.md` holds the lessons. Add one when something cost a round of work.
+- Lessons: at the end of every release or stage, without being asked, record what took two rounds of work. Order of preference: a tool or test, then a ready message, then one line in `rehber/11-dersler.md`.
 - `rehber/mufredat.json` is the single list of clips: order, start pose, end pose, frames, timing. Add a clip there first. Check with `kod/araclar/mufredat.py denetle hanim refik --borc rehber/mufredat_borc.json`. Never add to the debt file just to make CI green; that needs an explicit decision by the owner.
 - Never patch `kediler/` by hand. Corrections go into `duzeltme` in `<pet>.pet.json`; a test rebuilds the packs and compares every pixel.
 - UI text is Turkish in the source and goes through `dil::t` / `dil::tf` (Rust) or `Dil.t` (Kotlin). The English lives in one file for all platforms: `kod/kedi-core/data/dil/en.json`. `tests/dil.rs` fails when a text is missing or does not fit.

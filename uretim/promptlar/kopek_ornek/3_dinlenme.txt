@@ -1,0 +1,18 @@
+Create one pixel-art sprite sheet of Bal, a wide landscape image. Bal: an adult golden retriever with a light golden coat, cream chest and feathering, drooping ears, dark brown eyes, a black nose, a long feathered tail and a pink tongue.
+The attached image has two parts.
+TOP PART, above the white line: the approved look of Bal. It defines the design, the colours, the markings, the proportions and the level of realism. Do not draw this part again.
+BOTTOM PART, below the white line: an empty layout with 4 rows. Every box is one animation frame.
+Your result is ONLY the bottom part, filled in: 4 rows, from top to bottom, left to right, with exactly this number of frames:
+Row 1: 4 frames. Lying down, side view, facing right. Frame 1 sits in side view. Frames 2 and 3 walk the front legs forward and lower the chest. Frame 4 lies on the belly, front legs stretched forward, head up, eyes open.
+Row 2: 4 frames. Falling asleep, side view, facing right. Frame 1 lies on the belly with the head up. Frames 2 and 3 roll the hips to the side, bring the tail in and lower the head. Frame 4 is curled up in a loose ball, chin on the paws, eyes closed.
+Row 3: 2 frames. Curled up asleep, exactly the last pose of the falling asleep row. Frame 1 and frame 2 differ only by the back rising one pixel. Eyes closed.
+Row 4: 8 frames. Sitting in side view, facing right. The mouth opens into a wide yawn in the middle frames with the eyes squeezed shut, then closes again. First and last frame are the same resting side sitting pose with the mouth closed.
+Some boxes already hold an approved sprite (row 1 box 1, row 4 box 1). Copy these exactly: same pose, same pixels, same size. They set the scale of the whole sheet, and the other frames of the row connect to them.
+Rules:
+- The same character in every frame: same design, colours and markings, natural anatomy.
+- The head of Bal has the same size in every frame of every row. The character never grows or shrinks.
+- In each row the character stays in the middle of its box and all feet stand on the same ground line, unless the row says it is in the air.
+- Nothing touches the edge of its box. Ears, paws and tail tips are complete.
+- The box lines are only a guide: do not draw them.
+Style: hard square pixels of one constant size, a 1 pixel dark outline, a few flat shades, no anti-aliasing, no blur, no gradient, no shadow.
+Background: one flat colour, pure magenta #FF00FF, also between the legs. No text, no numbers, no lines, no extra objects. Nothing touches the edge of the image.
