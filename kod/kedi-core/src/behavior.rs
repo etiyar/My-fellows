@@ -283,6 +283,9 @@ pub struct Cat {
     dests: Vec<f32>,
     /// Diğer kedilerin (x, uyuyor mu) bilgisi: ziyaret ve yanında yatma için.
     buddies: Vec<(f32, bool)>,
+    /// Kediden büyük karakterin kenar payı (kedide 0) ve komşularınki (`neighbors` sırasıyla).
+    pay: f32,
+    komsu_pay: Vec<f32>,
     /// Komşuların eşli eylem yetenekleri (`PAIR_ACTIONS` sırasıyla bit maskesi), `buddies` ile aynı sırada.
     buddy_masks: Vec<u8>,
     /// Ortam girdisi (saat, pil) ve şarj takılınca kısa süreli mama iştahı.
@@ -388,6 +391,10 @@ const BAT_RUN_DIST: f32 = 70.0;
 const PREY_LOW: f32 = 30.0;
 /// Bundan yakın duran iki kedi üst üste görünür (eşli eylem mesafesi `PAIR_GAP` altında kalmalı).
 const STACK_GAP: f32 = 44.0;
+/// Oturuşu bundan uzun karakter (büyük köpek) kedi boyundaki yatağa ve kutuya sığmaz.
+const BUYUK_OTURUS: u32 = 110;
+/// Kedinin yarı eni: büyük karakter bundan fazlası kadar daha geniş yer tutar.
+const KEDI_YARI_EN: f32 = 40.0;
 /// Uyumak için komşuya en az bu kadar uzak olmak gerekir.
 const SLEEP_CLEAR: f32 = 56.0;
 /// Koşan kedi için daha geniş mesafe (koşu klibi daha geniş, yanında geçmek üst üste biner).
@@ -437,6 +444,8 @@ impl Cat {
             neighbors: Vec::new(),
             dests: Vec::new(),
             buddies: Vec::new(),
+            pay: 0.0,
+            komsu_pay: Vec::new(),
             buddy_masks: Vec::new(),
             env: Environment::default(),
             treat_ms: 0,
@@ -499,6 +508,9 @@ impl Cat {
             walk_exact: false,
         };
         c.set_clip("sit_breath");
+        if c.buyuk() {
+            c.pay = (c.cizim_olcusu().1 as f32 / 2.0 - KEDI_YARI_EN).max(0.0);
+        }
         c
     }
 
@@ -1564,8 +1576,32 @@ impl Cat {
     }
 
     /// Yanına gidilecek komşu: yatan (`sleeping`) ya da uyanık en yakın kedi; duruş noktası ve bakış yönü.
+    /// Kedi boyundaki yatağa ve kutuya sığmayacak kadar büyük mü.
+    pub fn buyuk(&self) -> bool {
+        self.cizim_olcusu().0 > BUYUK_OTURUS
+    }
+
+    /// (oturuş boyu, en geniş yatış/uyku karesinin eni), çizim pikseli.
+    fn cizim_olcusu(&self) -> (u32, u32) {
+        let olc = |ad: &str| {
+            let Some(c) = self.pack.get(ad) else { return (0, 0) };
+            let (w, h) = (c.frame_w as usize, c.frame_h as usize);
+            let sayfa = w * c.frame_count as usize;
+            let (mut ust, mut alt, mut sol, mut sag) = (h, 0, w, 0);
+            for y in 0..h {
+                for x in 0..w {
+                    if c.rgba.get((y * sayfa + x) * 4 + 3).is_some_and(|a| *a > 0) {
+                        (ust, alt, sol, sag) = (ust.min(y), alt.max(y + 1), sol.min(x), sag.max(x + 1));
+                    }
+                }
+            }
+            (alt.saturating_sub(ust) as u32, sag.saturating_sub(sol) as u32)
+        };
+        (olc("sit_breath").0, olc("sleep_right").1)
+    }
+
     fn buddy_target(&self, sleeping: bool, lo: f32, hi: f32) -> Option<(f32, Facing)> {
-        let gap = if sleeping { BUDDY_SLEEP_GAP } else { BUDDY_GAP };
+        let gap = if sleeping { BUDDY_SLEEP_GAP } else { BUDDY_GAP } + self.pay;
         let b = self
             .buddies
             .iter()
@@ -1654,7 +1690,8 @@ impl Cat {
 
     /// Hedef konum tüm komşulardan (uyuyanlar dahil) en az `gap` uzakta mı?
     fn clear_of(&self, x: f32, gap: f32) -> bool {
-        self.neighbors.iter().all(|n| (x - n).abs() >= gap) && self.dests.iter().all(|n| (x - n).abs() >= gap)
+        let uzak = |(i, n): (usize, &f32)| (x - n).abs() >= gap + self.pay + self.komsu_pay.get(i).copied().unwrap_or(0.0);
+        self.neighbors.iter().enumerate().all(uzak) && self.dests.iter().enumerate().all(uzak)
     }
 
     /// Hareketsiz kalma süresi: iki zarın ortalaması, uçlara az düşer.
@@ -2485,6 +2522,9 @@ impl Cat {
 
     /// Yatak ya da güneş lekesine gidip yatılabilir mi (yürüyüş aralığında, klipler tamam).
     fn lie_target(&self, role: Role, lo: f32, hi: f32) -> Option<&ObjInfo> {
+        if role == Role::Bed && self.buyuk() {
+            return None;
+        }
         let o = self.nearest_obj(role, false)?;
         if o.x < lo || o.x > hi {
             return None;
@@ -2573,7 +2613,7 @@ impl Cat {
         }
         if let Some(o) = self.nearest_obj(Role::Box, false) {
             let f = self.obj_face(o.x);
-            if o.x >= lo && o.x <= hi && self.pack.has("sit_breath") && self.can_walk_to(o.x - self.x, f) {
+            if !self.buyuk() && o.x >= lo && o.x <= hi && self.pack.has("sit_breath") && self.can_walk_to(o.x - self.x, f) {
                 out.push(("box", wt("box", w_walk * 0.3)));
             }
         }
@@ -3224,6 +3264,8 @@ pub fn update_all(cats: &mut [Cat], dt_ms: u32, min_x: f32, max_x: f32) {
         cats[i].set_neighbors(&others);
         let dests: Vec<f32> = (0..cats.len()).filter(|j| *j != i && cats[*j].active).map(|j| cats[j].dest_x()).collect();
         cats[i].set_dests(&dests);
+        let paylar: Vec<f32> = (0..cats.len()).filter(|j| *j != i && cats[*j].active).map(|j| cats[j].pay).collect();
+        cats[i].komsu_pay = paylar;
         cats[i].set_buddies(&buddies);
         cats[i].set_buddy_masks(&masks);
         if yawning {

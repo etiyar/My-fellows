@@ -453,6 +453,33 @@ def _duz_satir(satir, k, hedef, sayfa_olcegi):
     return cikti
 
 
+YATMA_ZINCIRI = ("yat", "uyku_kivrik_kopru", "uyku_kivrik_nefes")
+
+
+def yatma_zincirini_hizala(zincir, boylar=None):
+    """Yatan ve kivrilan hayvanin ayak noktasi yoktur: ayaktan hizalanirsa govde her karede saga sola kayar.
+    Saga bakan karelerde arka uc (soldaki en uc piksel) yatmanin ilk karesindeki yerde sabit kalir.
+    `boylar`: paketlerken uygulanacak boy katsayilari; boylama tuval ortasina gore oldugu icin onceden telafi edilir."""
+    import numpy as np
+
+    def sol(f):
+        return int(np.nonzero(f[..., 3].any(0))[0][0])
+    ilk = zincir["yat"][0]
+    kayma = sol(ilk) - ilk.shape[1] // 2  # tuval ortasina gore: kliplerin tuval eni farkli olabilir
+    cikti = {}
+    for ad, kareler in zincir.items():
+        cikti[ad] = []
+        hedef_kayma = round(kayma / (boylar or {}).get(ad, 1))
+        for f in kareler:
+            xs = np.nonzero(f[..., 3].any(0))[0]
+            govde = f[:, xs[0]:xs[-1] + 1]
+            x0 = max(0, min(f.shape[1] - govde.shape[1], f.shape[1] // 2 + hedef_kayma))
+            yeni = np.zeros_like(f)
+            yeni[:, x0:x0 + govde.shape[1]] = govde
+            cikti[ad].append(yeni)
+    return cikti
+
+
 def isle(key, kok=None, paketle_calistir=True, aralik=(3.0, 12.0), duz_cizim=False, olcek=None):
     import numpy as np
 
@@ -471,6 +498,7 @@ def isle(key, kok=None, paketle_calistir=True, aralik=(3.0, 12.0), duz_cizim=Fal
     if "kimlik" in ham:
         palet = sheet_cikar.palet_oku(str(ham["kimlik"]))
     islenen, atlanan = [], []
+    zincir = {}  # duz cizimde yatma zinciri: {klip: (kareler, klip tanimi)}
 
     def klip_isle(k, kareler, altlar, P, etiket):
         if palet is not None:
@@ -504,6 +532,8 @@ def isle(key, kok=None, paketle_calistir=True, aralik=(3.0, 12.0), duz_cizim=Fal
             boy, hedef = ys[-1] - ys[0] + 1, round(meta["oturus_cm"] * KEDI_PX / KEDI_CM)
             if abs(boy - hedef) > 0.08 * hedef:
                 atlanan.append(f"UYARI boy: oturus {boy} piksel, hedef {hedef}. duzeltme > boy katsayisi {hedef / boy:.2f} (rehber/10-boy.md)")
+        if duz_cizim and k["ad"] in YATMA_ZINCIRI:
+            zincir[k["ad"]] = (oturan, k)
         sheet_cikar.yaz(oturan, key, k["ad"], k["ms"], tek_yon=not k["yonlu"])
         islenen.append(k["ad"])
 
@@ -572,6 +602,12 @@ def isle(key, kok=None, paketle_calistir=True, aralik=(3.0, 12.0), duz_cizim=Fal
             continue
         kareler, altlar, P = sheet_cikar.kareleri_cikar(str(yol), k["kare"], aralik[0], aralik[1], periyot)
         klip_isle(k, kareler, altlar, P, yol.name)
+    if "yat" in zincir:
+        duz = meta.get("duzeltme", {})
+        boylar = {a: b for a in zincir if isinstance(b := duz.get(EYLEM.get(a, a), {}).get("boy"), (int, float))}
+        for ad, kareler in yatma_zincirini_hizala({a: v[0] for a, v in zincir.items()}, boylar).items():
+            k = zincir[ad][1]
+            sheet_cikar.yaz(kareler, key, ad, k["ms"], tek_yon=not k["yonlu"])
     rapor = []
     if paketle_calistir and islenen:
         paketle.paketle(key, rapor)
