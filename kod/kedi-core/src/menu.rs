@@ -12,13 +12,14 @@ pub enum Satir {
     Secim(Vec<(String, bool)>),
 }
 
-const ZEMIN: (u8, u8, u8) = (0x1b, 0x1e, 0x25);
-const KENAR: (u8, u8, u8) = (0x3d, 0x44, 0x50);
-const UZERINDE: (u8, u8, u8) = (0x3d, 0x44, 0x50);
-const SECILI: (u8, u8, u8) = (0x1a, 0x6f, 0xb4);
-const YAZI: (u8, u8, u8) = (0xc6, 0xcb, 0xd1);
+const ZEMIN: (u8, u8, u8) = (0x1f, 0x1d, 0x1b);
+const KENAR: (u8, u8, u8) = (0x4a, 0x44, 0x3e);
+const UZERINDE: (u8, u8, u8) = (0x4a, 0x44, 0x3e);
+const SECILI: (u8, u8, u8) = (0xf2, 0x8c, 0x28);
+const SECILI_YAZI: (u8, u8, u8) = (0x1c, 0x14, 0x0c);
+const YAZI: (u8, u8, u8) = (0xd0, 0xcc, 0xc6);
 const PARLAK: (u8, u8, u8) = (0xff, 0xff, 0xff);
-const SOLUK: (u8, u8, u8) = (0x6b, 0x73, 0x80);
+const SOLUK: (u8, u8, u8) = (0x80, 0x78, 0x70);
 
 const BASLIK_H: i32 = 20;
 const OGE_H: i32 = 17;
@@ -149,7 +150,7 @@ pub fn ciz(satirlar: &[Satir], uzerinde: Option<(usize, usize)>, olcek: i32) -> 
                             }
                         }
                     }
-                    let renk = if *secili || ust_mu { PARLAK } else { SOLUK };
+                    let renk = if *secili { SECILI_YAZI } else if ust_mu { PARLAK } else { SOLUK };
                     font::draw_text(yazi, bx + 5, ust + by + (DUGME_H - font::TEXT_H) / 2, |x, y| put(x, y, renk));
                 }
             }

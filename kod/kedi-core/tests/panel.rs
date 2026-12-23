@@ -702,8 +702,8 @@ fn selected_chip_contrast_is_at_least_4_5() {
     let o = (((c.y + 2) * w + c.x + 2) * 4) as usize;
     let buf = p.render();
     let fill = lum(buf[o + 2], buf[o + 1], buf[o]);
-    let cream = lum(252, 246, 232);
-    let ratio = (cream + 0.05) / (fill + 0.05);
+    let text = lum(28, 20, 12);
+    let ratio = (fill + 0.05) / (text + 0.05);
     assert!(ratio >= 4.5, "{ratio:.2}");
 }
 

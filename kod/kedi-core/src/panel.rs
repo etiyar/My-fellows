@@ -317,19 +317,25 @@ pub struct Control {
 }
 
 type Rgb = (u8, u8, u8);
-const BG: Rgb = (236, 222, 192);
-const CARD: Rgb = (249, 241, 222);
-const INK: Rgb = (62, 44, 40);
-const INK_SOFT: Rgb = (128, 104, 88);
-const CHIP: Rgb = (230, 210, 172);
-const CHIP_SHADE: Rgb = (200, 176, 136);
-const HOVER: Rgb = (255, 247, 226);
-// ACCENT üstünde CREAM yazı en az 4,5 karşıtlık verir (ölçüm: tests/panel.rs).
-const ACCENT: Rgb = (176, 82, 50);
-const ACCENT_DARK: Rgb = (120, 50, 30);
-const ACCENT_LIGHT: Rgb = (240, 170, 130);
-const TRACK: Rgb = (214, 194, 158);
-const CREAM: Rgb = (252, 246, 232);
+const BG: Rgb = (26, 25, 24);
+const CARD: Rgb = (37, 35, 33);
+const INK: Rgb = (208, 204, 198);
+const INK_SOFT: Rgb = (152, 146, 138);
+const CHIP: Rgb = (56, 52, 48);
+const CHIP_SHADE: Rgb = (18, 17, 16);
+const HOVER: Rgb = (86, 78, 70);
+// ACCENT üstünde ON_ACCENT yazı en az 4,5 karşıtlık verir (ölçüm: tests/panel.rs).
+const ACCENT: Rgb = (242, 140, 40);
+const ACCENT_DARK: Rgb = (255, 166, 77);
+const ACCENT_LIGHT: Rgb = (255, 190, 120);
+const TRACK: Rgb = (18, 17, 16);
+const CREAM: Rgb = (255, 255, 255);
+/// Kutu kenarları.
+const EDGE: Rgb = (74, 68, 62);
+/// Turuncu dolgu üstündeki yazı (beyaz okunmaz).
+const ON_ACCENT: Rgb = (28, 20, 12);
+/// Çizim dış çizgisi (karakter simgeleri).
+const OUTLINE: Rgb = (62, 44, 40);
 
 const W: i32 = 340;
 const H: i32 = 344;
@@ -1907,9 +1913,9 @@ impl Panel {
         for (r, row) in ROWS.iter().enumerate() {
             for (c, ch) in row.chars().enumerate() {
                 let col = match ch {
-                    'O' => Some(INK),
+                    'O' => Some(OUTLINE),
                     'b' => Some(body),
-                    'e' => Some(INK),
+                    'e' => Some(OUTLINE),
                     'n' => Some((226, 140, 150)),
                     _ => None,
                 };
@@ -1953,7 +1959,7 @@ impl Panel {
         } else {
             CHIP
         };
-        let border = if on { ACCENT_DARK } else { INK };
+        let border = if on { ACCENT_DARK } else { EDGE };
         self.pixel_box(clip, w.x, w.y, w.w, w.h, border, fill);
         if !on && !pressed {
             self.fill(clip, w.x + 1, w.y + w.h - 2, w.w - 2, 1, CHIP_SHADE);
@@ -1961,13 +1967,13 @@ impl Panel {
         let tw = text_width(&w.label);
         let tx = w.x + (w.w - tw) / 2;
         let ty = w.y + (w.h - 7) / 2 + pressed as i32;
-        let col = if on { CREAM } else { INK };
+        let col = if on { ON_ACCENT } else { INK };
         self.text_at(clip, tx, ty, &w.label, col);
     }
 
     fn draw_check(&mut self, clip: (i32, i32), w: &Widget, on: bool, hover: bool) {
-        let fill = if hover { HOVER } else { CREAM };
-        self.pixel_box(clip, w.x, w.y, 9, 9, INK, fill);
+        let fill = if hover { HOVER } else { CHIP };
+        self.pixel_box(clip, w.x, w.y, 9, 9, INK_SOFT, fill);
         if on {
             for &(dx, dy) in &[(2, 4), (3, 5), (4, 6), (5, 5), (6, 4), (7, 3), (2, 3), (3, 4), (4, 5), (5, 4), (6, 3)] {
                 self.put(clip, w.x + dx, w.y + dy, ACCENT_DARK);
@@ -1979,7 +1985,7 @@ impl Panel {
     fn draw_slider(&mut self, clip: (i32, i32), w: &Widget, value: u8, hover: bool, dragging: bool) {
         let (tx, tw) = Self::slider_geometry(w);
         let ty = w.y + 4;
-        self.pixel_box(clip, tx, ty, tw, 5, INK, TRACK);
+        self.pixel_box(clip, tx, ty, tw, 5, EDGE, TRACK);
         let span = tw - 5;
         let hx = tx + (span * value as i32 + 50) / 100;
         if hx > tx + 1 {
@@ -2009,10 +2015,10 @@ impl Panel {
         } else {
             CHIP
         };
-        let border = if on { ACCENT_DARK } else { INK };
+        let border = if on { ACCENT_DARK } else { EDGE };
         self.pixel_box(clip, w.x, w.y, w.w, w.h, border, fill);
         let tx = w.x + (w.w - text_width(&w.label)) / 2;
-        self.text_at(clip, tx, w.y + 4, &w.label, if on { CREAM } else { INK });
+        self.text_at(clip, tx, w.y + 4, &w.label, if on { ON_ACCENT } else { INK });
     }
 
     fn draw_widget(&mut self, clip: (i32, i32), w: &Widget) {
@@ -2056,7 +2062,7 @@ impl Panel {
         let off = self.vy0 - self.scroll;
         for c in self.cards.clone() {
             let y = c.y + off;
-            self.pixel_box(content, c.x, y, c.w, c.h, INK, CARD);
+            self.pixel_box(content, c.x, y, c.w, c.h, EDGE, CARD);
             match c.kind {
                 CardKind::Thumb(ci) => {
                     self.cat_icon(content, c.x + 8, y + 8, ci);

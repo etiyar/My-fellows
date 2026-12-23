@@ -300,9 +300,9 @@ fn theme_title_bar(hwnd: HWND) {
     use windows_sys::Win32::Graphics::Dwm::DwmSetWindowAttribute;
     // COLORREF = 0x00BBGGRR
     let rgb = |r: u32, g: u32, b: u32| (b << 16) | (g << 8) | r;
-    let caption = rgb(236, 222, 192); // panel zemini
-    let text = rgb(62, 44, 40); // koyu kahve
-    let border = rgb(200, 176, 136);
+    let caption = rgb(26, 25, 24); // panel zemini
+    let text = rgb(208, 204, 198); // yazı
+    let border = rgb(74, 68, 62);
     unsafe {
         for (attr, value) in [(34u32, border), (35u32, caption), (36u32, text)] {
             DwmSetWindowAttribute(hwnd, attr as _, &value as *const u32 as *const _, 4);
