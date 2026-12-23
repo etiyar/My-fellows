@@ -172,6 +172,18 @@ def test_duz_cizim_gercek_boya_iner():
     assert np.abs(on - (220, 170, 100)).max() < 40
 
 
+def test_duz_cizim_donuste_her_kare_ayni_boya_gelir():
+    """Gemini yan oturusu kucuk cizerse donus sirasinda karakter kuculmesin."""
+    import sheet_cikar
+    satir = Image.new("RGB", (1200, 400), (255, 0, 255))
+    for i, boy in enumerate((300, 280, 260, 250)):
+        ImageDraw.Draw(satir).rectangle((100 + i * 250, 350 - boy, 200 + i * 250, 350), fill=(220, 170, 100))
+    g = ke._duz_satir(satir, {"ad": "don", "bas": "on_oturma", "kare": 4}, 150, 1.0)
+    kutu, fg = sheet_cikar.kutular(np.asarray(g).astype(float), 4)
+    boylar = [len(fg[o].any(1).nonzero()[0]) / 4 for o in kutu]
+    assert max(boylar) - min(boylar) <= 2 and abs(boylar[0] - 150) <= 2
+
+
 def test_tek_resim_tek_mesaj(kok):
     # carpan 1: asagida kopru karesi olarak kedi kareleri kullaniliyor.
     key, _ = ke.yeni("Bal", "kopek", kimlik="golden retriever", carpan=1.0)

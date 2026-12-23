@@ -425,6 +425,34 @@ def ham_dosyalar(key, kok=None):
     return bulunan
 
 
+def _duz_satir(satir, k, hedef, sayfa_olcegi):
+    """Duz cizimin bir satirini sert piksele cevirir. Oturarak baslayan satir kendi ilk karesinden
+    olceklenir (Gemini satirdan satira boy degistirir); donuste butun kareler oturustur, her biri ayri
+    olceklenir."""
+    import numpy as np
+    from PIL import Image
+
+    import sheet_cikar
+    if not str(k.get("bas", "")).endswith("oturma"):
+        return sheet_cikar.duz_cizimi_pikselle(satir, sayfa_olcegi)
+    kutu, fg = sheet_cikar.kutular(np.asarray(satir).astype(float), k["kare"])
+    boylar = []
+    for o in kutu:
+        ys = fg[o].any(1).nonzero()[0]
+        boylar.append(ys[-1] - ys[0] + 1)
+    if k["dosya" if "dosya" in k else "ad"] != "don":
+        return sheet_cikar.duz_cizimi_pikselle(satir, float(hedef / boylar[0]))
+    parcalar = [sheet_cikar.duz_cizimi_pikselle(satir.crop((max(o[1].start - 6, 0), max(o[0].start - 6, 0),
+                o[1].stop + 6, min(o[0].stop + 6, satir.height))), float(hedef / b)) for o, b in zip(kutu, boylar)]
+    ara, alt = 64, max(x.height for x in parcalar)
+    cikti = Image.new("RGB", (sum(x.width for x in parcalar) + ara * (len(parcalar) + 1), alt + ara), (255, 0, 255))
+    x = ara
+    for g in parcalar:
+        cikti.paste(g, (x, alt - g.height + ara // 2))
+        x += g.width + ara
+    return cikti
+
+
 def isle(key, kok=None, paketle_calistir=True, aralik=(3.0, 12.0), duz_cizim=False, olcek=None):
     import numpy as np
 
@@ -490,13 +518,10 @@ def isle(key, kok=None, paketle_calistir=True, aralik=(3.0, 12.0), duz_cizim=Fal
     for ad, yol in ham.items():
         if ad in ("kimlik", "acilar"):  # referans sayfalari, klip degil
             continue
+        sayfa_olcegi = olcek
         if duz_cizim:
-            from PIL import Image
             if palet is not None:  # kimlik sayfasinin kenarindan gelen pembe tonlar paletten atilir
                 palet = palet[np.minimum(palet[:, 0], palet[:, 2]).astype(int) - palet[:, 1] <= 40]
-            im = Image.open(yol)
-            piksel = Path(gecici_klasor.name) / f"{key}_{ad}.png"
-            sayfa_olcegi = olcek
             if sayfa_olcegi is None:
                 if ad not in ("paket_baslangic", "paket_dinlenme", "paket_gecis"):
                     atlanan.append(f"{yol.name}: duz cizimde bu sayfa icin --olcek gerekir")
@@ -510,8 +535,11 @@ def isle(key, kok=None, paketle_calistir=True, aralik=(3.0, 12.0), duz_cizim=Fal
                     continue
                 ys = fg[kutu[0]].any(1).nonzero()[0]
                 sayfa_olcegi = float(hedef / (ys[-1] - ys[0] + 1))
-            sheet_cikar.duz_cizimi_pikselle(im, sayfa_olcegi).save(piksel)
-            yol = piksel
+            if not ad.startswith("paket_"):
+                from PIL import Image
+                piksel = Path(gecici_klasor.name) / f"{key}_{ad}.png"
+                sheet_cikar.duz_cizimi_pikselle(Image.open(yol), sayfa_olcegi).save(piksel)
+                yol = piksel
         if ad.startswith("paket_"):  # toplu sayfa: satir = klip
             pk = paketler.get(ad[len("paket_"):])
             if not pk:
@@ -526,7 +554,11 @@ def isle(key, kok=None, paketle_calistir=True, aralik=(3.0, 12.0), duz_cizim=Fal
                 k = klipler[klip_ad]
                 with tempfile.TemporaryDirectory() as td:
                     gecici = Path(td) / "satir.png"
-                    im.save(gecici)
+                    try:
+                        (_duz_satir(im, k, hedef, sayfa_olcegi) if duz_cizim else im).save(gecici)
+                    except SystemExit as e:
+                        atlanan.append(f"{yol.name} / {klip_ad}: {e}")
+                        continue
                     try:
                         kareler, altlar, P = sheet_cikar.kareleri_cikar(str(gecici), k["kare"], aralik[0], aralik[1], periyot)
                     except SystemExit as e:
