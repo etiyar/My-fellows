@@ -589,6 +589,214 @@
       "frame_ms": 1200,
       "loop": true,
       "facing": "left"
+    },
+    "dive_right": {
+      "sheet": "sheets/dive_right.png",
+      "frame_w": 192,
+      "frame_h": 128,
+      "frame_count": 4,
+      "ground_y": 126,
+      "frame_ms": 270,
+      "loop": false,
+      "facing": "right",
+      "mouth_px": [
+        [
+          44.0,
+          21
+        ],
+        [
+          44.0,
+          21
+        ],
+        [
+          44.0,
+          21
+        ],
+        [
+          44.0,
+          21
+        ]
+      ]
+    },
+    "dive_left": {
+      "sheet": "sheets/dive_left.png",
+      "frame_w": 192,
+      "frame_h": 128,
+      "frame_count": 4,
+      "ground_y": 126,
+      "frame_ms": 270,
+      "loop": false,
+      "facing": "left",
+      "mouth_px": [
+        [
+          -44.0,
+          21
+        ],
+        [
+          -44.0,
+          21
+        ],
+        [
+          -44.0,
+          21
+        ],
+        [
+          -44.0,
+          21
+        ]
+      ]
+    },
+    "strafe_right": {
+      "sheet": "sheets/strafe_right.png",
+      "frame_w": 192,
+      "frame_h": 128,
+      "frame_count": 4,
+      "ground_y": 126,
+      "frame_ms": 180,
+      "loop": true,
+      "facing": "right",
+      "mouth_px": [
+        [
+          44.0,
+          36
+        ],
+        [
+          44.0,
+          36
+        ],
+        [
+          44.0,
+          36
+        ],
+        [
+          44.0,
+          36
+        ]
+      ]
+    },
+    "strafe_left": {
+      "sheet": "sheets/strafe_left.png",
+      "frame_w": 192,
+      "frame_h": 128,
+      "frame_count": 4,
+      "ground_y": 126,
+      "frame_ms": 180,
+      "loop": true,
+      "facing": "left",
+      "mouth_px": [
+        [
+          -44.0,
+          36
+        ],
+        [
+          -44.0,
+          36
+        ],
+        [
+          -44.0,
+          36
+        ],
+        [
+          -44.0,
+          36
+        ]
+      ]
+    },
+    "stream_right": {
+      "sheet": "sheets/stream_right.png",
+      "frame_w": 152,
+      "frame_h": 127,
+      "frame_count": 4,
+      "ground_y": 126,
+      "frame_ms": 90,
+      "loop": true,
+      "facing": "right",
+      "mouth_px": [
+        [
+          -63.0,
+          106
+        ],
+        [
+          -63.0,
+          106
+        ],
+        [
+          -63.0,
+          106
+        ],
+        [
+          -64.0,
+          106
+        ]
+      ]
+    },
+    "stream_left": {
+      "sheet": "sheets/stream_left.png",
+      "frame_w": 152,
+      "frame_h": 127,
+      "frame_count": 4,
+      "ground_y": 126,
+      "frame_ms": 90,
+      "loop": true,
+      "facing": "left",
+      "mouth_px": [
+        [
+          63.0,
+          106
+        ],
+        [
+          63.0,
+          106
+        ],
+        [
+          63.0,
+          106
+        ],
+        [
+          64.0,
+          106
+        ]
+      ]
+    },
+    "blaze_right": {
+      "sheet": "sheets/blaze_right.png",
+      "frame_w": 56,
+      "frame_h": 29,
+      "frame_count": 6,
+      "ground_y": 28,
+      "frame_ms": 90,
+      "loop": true,
+      "facing": "right"
+    },
+    "blaze_left": {
+      "sheet": "sheets/blaze_left.png",
+      "frame_w": 56,
+      "frame_h": 29,
+      "frame_count": 6,
+      "ground_y": 28,
+      "frame_ms": 90,
+      "loop": true,
+      "facing": "left"
+    },
+    "smoke_right": {
+      "sheet": "sheets/smoke_right.png",
+      "frame_w": 58,
+      "frame_h": 35,
+      "frame_count": 4,
+      "ground_y": 34,
+      "frame_ms": 360,
+      "loop": false,
+      "facing": "right"
+    },
+    "smoke_left": {
+      "sheet": "sheets/smoke_left.png",
+      "frame_w": 58,
+      "frame_h": 35,
+      "frame_count": 4,
+      "ground_y": 34,
+      "frame_ms": 360,
+      "loop": false,
+      "facing": "left"
     }
   }
 }

@@ -34,7 +34,7 @@ pub const ACTION_LIST: [(&str, &str); 6] = [
 pub const ACTION_EXTRA: [(&str, &str); 3] = [("Uçuş", "fly"), ("Kanat çırpma", "flap"), ("Ateş", "fire")];
 
 /// Tepsideki "Eylem başlat" öğeleri: (etiket, eylem adı).
-pub const TRIGGER_LIST: [(&str, &str); 21] = [
+pub const TRIGGER_LIST: [(&str, &str); 22] = [
     ("Yürü", "walk"),
     ("Koş", "run"),
     ("Pati vur", "swat"),
@@ -48,6 +48,7 @@ pub const TRIGGER_LIST: [(&str, &str); 21] = [
     ("Uyandır / okşa", "wake"),
     ("Uç", "fly"),
     ("Ateş püskürt", "fire"),
+    ("Ateş geçişi", "strafe"),
     ("Kanat çırp", "flap"),
     ("Ye", "eat"),
     ("İç", "drink"),
@@ -74,6 +75,7 @@ pub fn can_do(pack: &Pack, action: &str) -> bool {
         "sleep" | "bed" | "sun" => can_sleep(),
         "fly" => has("takeoff") && has("fly") && has("land"),
         "fire" => has("breath"),
+        "strafe" => can_do(pack, "fly") && SIDES.iter().any(|s| crate::gecis::var(pack, s)),
         "box" => pack.has("sit_breath"),
         "butterfly" => has("turn") || (has("stalk") && has("pounce")),
         "wake" => true,
@@ -114,6 +116,8 @@ pub struct CatInfo {
     pub can_fly: bool,
     pub can_flap: bool,
     pub can_fire: bool,
+    /// Ateş geçişi çizimi var.
+    pub strafe: bool,
     /// Denenebilen eylemler: (etiket, eylem adı).
     pub tests: Vec<(&'static str, &'static str)>,
 }
@@ -133,6 +137,7 @@ impl CatInfo {
             can_fly: can_do(pack, "fly"),
             can_flap: can_do(pack, "flap"),
             can_fire: can_do(pack, "fire"),
+            strafe: can_do(pack, "strafe"),
             tests: {
                 let buyuk = crate::behavior::Cat::new(key, std::sync::Arc::new(pack.clone()), crate::temperament::Params::from_temperament(&crate::temperament::Temperament::dengeli()), crate::rng::Rng::new(1), 0.0).buyuk();
                 triggers_for(pack).into_iter().filter(|t| !(buyuk && matches!(t.1, "bed" | "box"))).collect()
@@ -166,6 +171,7 @@ pub enum PanelEvent {
     Autostart(bool),
     MousePlay(Frequency),
     BallPlay(Frequency),
+    Strafe(Frequency),
     /// (kedi sırası, sürgü sırası, değer 0 ile 100)
     Trait(usize, usize, u8),
     /// (kedi sırası, masaüstünde görünsün mü)
@@ -387,6 +393,7 @@ enum Kind {
     Action(usize, &'static str),
     Mouse(Frequency),
     Ball(Frequency),
+    Strafe(Frequency),
     Opacity(u8),
     GroundStep(i32),
     Autostart,
@@ -923,6 +930,10 @@ impl Panel {
         let mut ry = y + 22;
         ry = self.labeled_chips(ix, ry, "Fare", &Self::freq_items(Kind::Mouse));
         ry = self.labeled_chips(ix, ry, "Top", &Self::freq_items(Kind::Ball));
+        // Yalnız ateş geçişi çizimi olan bir karakter varsa.
+        if self.cats.iter().any(|c| c.strafe) {
+            ry = self.labeled_chips(ix, ry, "Ateş geçişi", &Self::freq_items(Kind::Strafe));
+        }
         y = self.card_end(c, ry - 4);
 
         for ci in 0..self.cats.len() {
@@ -1297,6 +1308,7 @@ impl Panel {
             Kind::Action(c, a) => self.cat_settings(*c).actions.is_enabled(a),
             Kind::Mouse(f) => self.settings.mouse_play == *f,
             Kind::Ball(f) => self.settings.ball_play == *f,
+            Kind::Strafe(f) => self.settings.strafe == *f,
             Kind::Opacity(o) => self.settings.opacity == *o,
             Kind::Autostart => self.autostart,
             Kind::ObjEnabled(id) => self.obj_settings(id).enabled,
@@ -1386,6 +1398,7 @@ impl Panel {
             PanelEvent::Autostart(on) => self.autostart = *on,
             PanelEvent::MousePlay(f) => self.settings.mouse_play = *f,
             PanelEvent::BallPlay(f) => self.settings.ball_play = *f,
+            PanelEvent::Strafe(f) => self.settings.strafe = *f,
             PanelEvent::Trait(c, i, v) => {
                 if let Some(k) = key(self, *c) {
                     self.settings.cat_mut(&k).set_trait(*i, *v);
@@ -1799,6 +1812,7 @@ impl Panel {
             }
             Kind::Mouse(f) => out.push(PanelEvent::MousePlay(f)),
             Kind::Ball(f) => out.push(PanelEvent::BallPlay(f)),
+            Kind::Strafe(f) => out.push(PanelEvent::Strafe(f)),
             Kind::Opacity(o) => out.push(PanelEvent::Opacity(o)),
             Kind::GroundStep(d) => {
                 let v = (self.settings.ground_offset + d).clamp(-60, 60);

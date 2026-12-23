@@ -111,6 +111,7 @@ impl Actions {
             "fly" => self.fly,
             "flap" => self.flap,
             "fire" => self.fire,
+            "strafe" => self.fire && self.fly,
             "eat" | "drink" | "scratch" | "bed" | "box" | "sun" | "butterfly" => self.objects,
             _ => true,
         }
@@ -246,6 +247,8 @@ pub struct Settings {
     pub mouse_play: Frequency,
     /// Oyun topu: kapalıysa top hiç çıkmaz; diğerleri kedilerin topla oynama sıklığı.
     pub ball_play: Frequency,
+    /// Ateş geçişi (yalnız klibi olan karakterler).
+    pub strafe: Frequency,
     /// Hayvan anahtarı (klasör adı) ile ayarları.
     pub cats: BTreeMap<String, CatSettings>,
     /// Ileride: bakım ve aksesuar envanteri.
@@ -295,6 +298,7 @@ impl Default for Settings {
             scale: 3,
             mouse_play: Frequency::Rare,
             ball_play: Frequency::Off,
+            strafe: Frequency::Normal,
             cats: BTreeMap::new(),
             inventory: Vec::new(),
             opacity: 100,

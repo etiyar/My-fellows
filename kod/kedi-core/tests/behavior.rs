@@ -26,6 +26,7 @@ pub fn fake_clip(
         ground_speed: None,
         grip: None,
         frame_durations: Vec::new(),
+        mouth: Vec::new(),
         rgba: vec![255; (w * count * h * 4) as usize],
     }
 }
