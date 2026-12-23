@@ -9,7 +9,7 @@ use kedi_core::temperament::{Params, Temperament};
 use std::sync::Arc;
 
 const EN: u32 = 420;
-const BOY: u32 = 300;
+const BOY: u32 = 420;
 const SUTUN: u32 = 8;
 
 fn main() {
