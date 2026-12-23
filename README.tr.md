@@ -52,7 +52,7 @@ Dahası da var: karton kutu, güneş lekesi, kelebek, uyku saati, fareden kaçt�
 
 1. [Zip dosyasını indir](https://github.com/etiyar/My-fellows/releases/latest/download/MyFellows-windows-x64.zip) ve çıkar (sağ tık, **Tümünü ayıkla**).
 2. `MyFellows.exe` dosyasına çift tıkla.
-3. Hanım ve Refik görev çubuğunda belirir. Ayarlar saatin yanındaki tepsi simgesinde.
+3. Hanım ve Refik görev çubuğunda belirir. Köpek Bal ve ejderha Ejderya kapalı gelir; tepsi menüsünden açılır. Ayarlar saatin yanındaki tepsi simgesinde.
 
 Kurulum programı yok. Kaldırmak için "Windows ile başlat" açıksa önce onu kapat, sonra klasörü sil.
 

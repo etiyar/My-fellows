@@ -1,6 +1,6 @@
 # Artwork licence
 
-The artwork of the cats Hanım and Refik is licensed under the
+The artwork of the cats Hanım and Refik, the dog Bal and the dragon Ejderya is licensed under the
 **Creative Commons Attribution-NonCommercial 4.0 International** licence (CC BY-NC 4.0).
 
 Full text: https://creativecommons.org/licenses/by-nc/4.0/legalcode

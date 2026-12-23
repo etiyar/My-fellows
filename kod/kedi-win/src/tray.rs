@@ -1,210 +1,136 @@
-//! Sistem tepsisi simgesi ve menüsü. Ayarlar ayrı bir pencerede (settings_win.rs).
+//! Sistem tepsisi simgesi. Tek tık koyu menüyü açar (tray_menu.rs); ayarlar ayrı bir pencerede.
+use crate::tray_menu;
+use kedi_core::menu::Satir;
 use kedi_core::dil::t;
-use std::cell::RefCell;
-use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu, CheckMenuItem};
-use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
+use std::cell::{Cell, RefCell};
+use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TrayCmd {
     TogglePause,
     ToggleHide,
     OpenSettings,
-    /// Test modunu aç/kapat (hızlı süreler ve klip günlüğü).
-    ToggleTest,
-    /// Mod seçimi: `None` otomatik (kurallara göre), `Some(sıra)` elle seçilen modun sırası.
-    Mode(Option<usize>),
-    /// (kedi sırası, eylem): eylemi hemen başlat.
-    Trigger(usize, &'static str),
-    /// Obje düzenleme kipini aç/kapat (tepsideki onay kutusu).
+    /// Ayar penceresini "Dene" sekmesinde aç.
+    OpenTests,
+    /// Obje düzenleme kipini aç/kapat.
     ToggleEditObjects,
-    /// Güncelleme öğesi: yeni sürüm bulunduysa indirme sayfasını açar, yoksa denetler.
+    /// Güncelleme öğesi: yeni sürüm bulunduysa indirip kurar, yoksa denetler.
     Update,
     Quit,
-}
-
-/// "Eylem başlat" alt menüsü için: (görünen ad, (etiket, eylem) listesi).
-pub type TrayCat = (String, Vec<(&'static str, &'static str)>);
-
-/// Alt menüyü karakter listesine göre baştan kurar.
-fn fill_triggers(menu: &Submenu, cats: &[TrayCat]) -> Result<Vec<(MenuItem, usize, &'static str)>, String> {
-    while menu.remove_at(0).is_some() {}
-    let mut triggers = Vec::new();
-    for (i, (name, actions)) in cats.iter().enumerate() {
-        let sub = Submenu::new(name, true);
-        for (label, action) in actions {
-            let item = MenuItem::new(t(label), true, None);
-            sub.append(&item).map_err(|e| e.to_string())?;
-            triggers.push((item, i, *action));
-        }
-        menu.append(&sub).map_err(|e| e.to_string())?;
-    }
-    Ok(triggers)
+    /// Karakteri (ayar panelindeki sırasıyla) aç/kapat.
+    Cat(usize),
+    /// Mod seç; `None` otomatik.
+    Mode(Option<usize>),
 }
 
 pub struct Tray {
     _icon: TrayIcon,
-    pause: MenuItem,
-    hide: MenuItem,
-    settings: MenuItem,
-    test: CheckMenuItem,
-    edit_objects: CheckMenuItem,
-    update: MenuItem,
-    /// Otomatik + her mod: (öğe, mod sırası).
-    modes: Vec<(CheckMenuItem, Option<usize>)>,
-    test_menu: Submenu,
-    mode_menu: Submenu,
-    /// Modların kaynak adları (`modes` ile aynı sırada, ilki Otomatik).
-    mode_names: Vec<String>,
-    triggers: RefCell<Vec<(MenuItem, usize, &'static str)>>,
-    quit: MenuItem,
+    paused: Cell<bool>,
+    hidden: Cell<bool>,
+    edit: Cell<bool>,
+    /// Güncelleme satırının yazısı; boşsa varsayılan.
+    update: RefCell<String>,
+    /// Son açılan menünün satır sırasına karşılık gelen komutlar.
+    komutlar: RefCell<Vec<Vec<TrayCmd>>>,
+    /// Karakter düğmeleri: (ad, açık).
+    cats: RefCell<Vec<(String, bool)>>,
+    /// Mod adları ve seçili olan (`None` otomatik).
+    modes: RefCell<(Vec<String>, Option<usize>)>,
 }
 
 impl Tray {
     /// `rgba`: simge görüntüsü (genişlik x yükseklik x 4 bayt).
-    /// `cats`: Test menüsünde görünen adlar ve eylemler.
-    pub fn new(rgba: Vec<u8>, w: u32, h: u32, cats: &[TrayCat], mode_names: &[String]) -> Result<Tray, String> {
+    pub fn new(rgba: Vec<u8>, w: u32, h: u32) -> Result<Tray, String> {
         let icon = Icon::from_rgba(rgba, w, h).map_err(|e| e.to_string())?;
-        let pause = MenuItem::new(t("Duraklat"), true, None);
-        let hide = MenuItem::new(t("Gizle"), true, None);
-        let settings = MenuItem::new(t("Ayarlar..."), true, None);
-
-        // Test: geliştirme araçları.
-        let test = CheckMenuItem::new(t("Test modu"), true, false, None);
-        let test_menu = Submenu::new(t("Eylem başlat"), true);
-        let triggers = RefCell::new(fill_triggers(&test_menu, cats)?);
-
-        // Mod: Otomatik (kurallara göre) ya da elle seçilen mod.
-        let mode_menu = Submenu::new(t("Mod"), true);
-        let mut modes: Vec<(CheckMenuItem, Option<usize>)> = Vec::new();
-        let auto = CheckMenuItem::new(t("Otomatik"), true, true, None);
-        mode_menu.append(&auto).map_err(|e| e.to_string())?;
-        modes.push((auto, None));
-        for (i, n) in mode_names.iter().enumerate() {
-            let it = CheckMenuItem::new(t(n), true, false, None);
-            mode_menu.append(&it).map_err(|e| e.to_string())?;
-            modes.push((it, Some(i)));
-        }
-
-        let edit_objects = CheckMenuItem::new(t("Objeleri düzenle"), true, false, None);
-        let update = MenuItem::new(t("Güncellemeleri denetle"), true, None);
-        let quit = MenuItem::new(t("Çıkış"), true, None);
-        let menu = Menu::new();
-        menu.append_items(&[
-            &settings,
-            &PredefinedMenuItem::separator(),
-            &mode_menu,
-            &pause,
-            &hide,
-            &edit_objects,
-            &PredefinedMenuItem::separator(),
-            &update,
-            &test,
-            &test_menu,
-            &PredefinedMenuItem::separator(),
-            &quit,
-        ])
-        .map_err(|e| e.to_string())?;
         let tray = TrayIconBuilder::new()
-            .with_menu(Box::new(menu))
             .with_tooltip("My Fellows")
             .with_icon(icon)
             .build()
             .map_err(|e| e.to_string())?;
         Ok(Tray {
             _icon: tray,
-            pause,
-            hide,
-            settings,
-            test,
-            edit_objects,
-            update,
-            modes,
-            test_menu,
-            mode_menu,
-            mode_names: std::iter::once("Otomatik".to_string()).chain(mode_names.iter().cloned()).collect(),
-            triggers,
-            quit,
+            paused: Cell::new(false),
+            hidden: Cell::new(false),
+            edit: Cell::new(false),
+            update: RefCell::new(String::new()),
+            komutlar: RefCell::new(Vec::new()),
+            cats: RefCell::new(Vec::new()),
+            modes: RefCell::new((Vec::new(), None)),
         })
     }
 
-    /// Karakter eklenip kaldırılınca "Eylem başlat" menüsü yenilenir (sıra numaraları da).
-    pub fn set_cats(&self, cats: &[TrayCat]) {
-        // Ekleme başarısızsa eski tıklamalar yanlış karaktere gitmesin diye liste boşalır.
-        *self.triggers.borrow_mut() = fill_triggers(&self.test_menu, cats).unwrap_or_default();
+    fn satirlar(&self) -> (Vec<Satir>, Vec<Vec<TrayCmd>>) {
+        let guncelle = self.update.borrow().clone();
+        let guncelle = if guncelle.is_empty() { t("Güncellemeleri denetle").to_string() } else { guncelle };
+        let oge = |s: &str, isaretli: bool, c: TrayCmd| (Satir::Oge(s.to_string(), isaretli), vec![c]);
+        let ayirici = || (Satir::Ayirici, Vec::new());
+        let cats = self.cats.borrow();
+        let (adlar, secili) = &*self.modes.borrow();
+        let mut modlar = vec![(t("Otomatik").to_string(), secili.is_none())];
+        modlar.extend(adlar.iter().enumerate().map(|(i, m)| (t(m).to_string(), *secili == Some(i))));
+        let mod_komut = std::iter::once(None).chain((0..adlar.len()).map(Some)).map(TrayCmd::Mode).collect();
+        [
+            (Satir::Secim(cats.clone()), (0..cats.len()).map(TrayCmd::Cat).collect()),
+            (Satir::Secim(modlar), mod_komut),
+            ayirici(),
+            oge(t("Ayarlar..."), false, TrayCmd::OpenSettings),
+            oge(t("Karakterleri dene"), false, TrayCmd::OpenTests),
+            oge(t("Objeleri düzenle"), self.edit.get(), TrayCmd::ToggleEditObjects),
+            ayirici(),
+            oge(t(if self.paused.get() { "Devam" } else { "Duraklat" }), false, TrayCmd::TogglePause),
+            oge(t(if self.hidden.get() { "Göster" } else { "Gizle" }), false, TrayCmd::ToggleHide),
+            ayirici(),
+            oge(&guncelle, false, TrayCmd::Update),
+            oge(t("Çıkış"), false, TrayCmd::Quit),
+        ]
+        .into_iter()
+        .unzip()
     }
 
-    /// Dil değişince bütün yazıları yeniler ("Eylem başlat" için ayrıca `set_cats`).
-    pub fn relabel(&self, paused: bool, hidden: bool) {
-        self.settings.set_text(t("Ayarlar..."));
-        self.test.set_text(t("Test modu"));
-        self.edit_objects.set_text(t("Objeleri düzenle"));
-        self.quit.set_text(t("Çıkış"));
-        self.test_menu.set_text(t("Eylem başlat"));
-        self.mode_menu.set_text(t("Mod"));
-        for ((item, _), ad) in self.modes.iter().zip(&self.mode_names) {
-            item.set_text(t(ad));
-        }
-        self.set_paused_label(paused);
-        self.set_hidden_label(hidden);
+    /// Karakter ve mod düğmelerinin durumu; açık menü de yenilenir.
+    pub fn set_state(&self, cats: Vec<(String, bool)>, modes: Vec<String>, secili: Option<usize>) {
+        *self.cats.borrow_mut() = cats;
+        *self.modes.borrow_mut() = (modes, secili);
+        let (satirlar, komutlar) = self.satirlar();
+        *self.komutlar.borrow_mut() = komutlar;
+        tray_menu::guncelle(satirlar);
+    }
+
+    fn menu_ac(&self) {
+        let (satirlar, komutlar) = self.satirlar();
+        *self.komutlar.borrow_mut() = komutlar;
+        tray_menu::ac(satirlar);
     }
 
     pub fn set_paused_label(&self, paused: bool) {
-        self.pause
-            .set_text(t(if paused { "Devam" } else { "Duraklat" }));
+        self.paused.set(paused);
     }
 
     pub fn set_hidden_label(&self, hidden: bool) {
-        self.hide.set_text(t(if hidden { "Göster" } else { "Gizle" }));
+        self.hidden.set(hidden);
     }
 
-    /// Güncelleme öğesinin yazısı ("Yeni sürüm var: v0.3.1 (indir)" ya da "Güncellemeleri denetle").
+    /// Güncelleme satırının yazısı ("Yeni sürüm var: v0.3.1 (indir ve kur)").
     pub fn set_update_label(&self, text: &str) {
-        self.update.set_text(text);
+        *self.update.borrow_mut() = text.to_string();
     }
 
-    /// Obje düzenleme onay kutusunu işaretler (panelden açılınca tepsi de eşlensin).
+    /// Obje düzenleme işareti (panelden açılınca menü de eşlensin).
     pub fn set_edit_objects_checked(&self, on: bool) {
-        self.edit_objects.set_checked(on);
-    }
-
-    pub fn edit_objects_checked(&self) -> bool {
-        self.edit_objects.is_checked()
-    }
-
-    /// Seçili modu işaretler (`None`: Otomatik).
-    pub fn set_mode_checked(&self, sel: Option<usize>) {
-        for (item, idx) in &self.modes {
-            item.set_checked(*idx == sel);
-        }
+        self.edit.set(on);
     }
 
     pub fn poll(&self) -> Option<TrayCmd> {
-        let ev = MenuEvent::receiver().try_recv().ok()?;
-        let id = ev.id;
-        if id == *self.pause.id() {
-            Some(TrayCmd::TogglePause)
-        } else if id == *self.hide.id() {
-            Some(TrayCmd::ToggleHide)
-        } else if id == *self.settings.id() {
-            Some(TrayCmd::OpenSettings)
-        } else if id == *self.test.id() {
-            Some(TrayCmd::ToggleTest)
-        } else if let Some((_, idx)) = self.modes.iter().find(|(m, _)| id == *m.id()) {
-            Some(TrayCmd::Mode(*idx))
-        } else if let Some((_, i, a)) = self.triggers.borrow().iter().find(|(m, _, _)| id == *m.id()) {
-            Some(TrayCmd::Trigger(*i, *a))
-        } else if id == *self.edit_objects.id() {
-            Some(TrayCmd::ToggleEditObjects)
-        } else if id == *self.update.id() {
-            Some(TrayCmd::Update)
-        } else if id == *self.quit.id() {
-            Some(TrayCmd::Quit)
-        } else {
-            None
+        while let Ok(e) = TrayIconEvent::receiver().try_recv() {
+            if let TrayIconEvent::Click { button: MouseButton::Left | MouseButton::Right, button_state: MouseButtonState::Up, .. } = e {
+                self.menu_ac();
+            }
         }
-    }
-
-    pub fn test_checked(&self) -> bool {
-        self.test.is_checked()
+        let (i, j) = tray_menu::poll()?;
+        let c = self.komutlar.borrow().get(i).and_then(|k| k.get(j)).copied();
+        if c == Some(TrayCmd::ToggleEditObjects) {
+            self.edit.set(!self.edit.get());
+        }
+        c
     }
 }

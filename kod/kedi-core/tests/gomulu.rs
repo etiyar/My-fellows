@@ -66,7 +66,7 @@ fn guncellemede_yalniz_diskteki_gomulu_karakter_yenilenir() {
     let kalan: Vec<_> = fs::read_dir(&root)
         .unwrap()
         .filter_map(|e| e.ok()?.file_name().into_string().ok())
-        .filter(|n| n.starts_with('.') && n != STAMP_FILE)
+        .filter(|n| n.starts_with('.') && n != STAMP_FILE && n != ".gomulu_bilinen")
         .collect();
     assert!(kalan.is_empty(), "{kalan:?}");
 }
@@ -100,4 +100,40 @@ fn izin_verilmeyen_dosya_turu_reddedilir() {
     let root = d.path().join("kediler");
     let kotu = make_zip(&[("hanim/foto.jpg", b"x")]);
     assert_eq!(seed(&kotu, &root, "0.1.0").failed.len(), 1);
+}
+
+#[test]
+fn eski_karakter_dosyasi_gomulu_karakterin_guncellemesi_sayilmaz() {
+    let d = tempfile::tempdir().unwrap();
+    let root = d.path().join("kediler");
+    seed(&two_pets("yeni"), &root, "0.1.0");
+    let eski = d.path().join("hanim.karakter");
+    fs::write(&eski, make_zip(&[
+        ("kedi.json", br#"{"name":"eski"}"#),
+        ("karakter.json", br#"{"anahtar":"hanim","yapim":1}"#),
+        ("paketler/temel/runtime.json", br#"{"clips":{}}"#),
+    ]))
+    .unwrap();
+    // Açılışta yalnız "kesin yeni" sorulur; eski dosya ne yeni ne de sorulacak bir güncelleme.
+    assert!(kedi_core::karakter::update_info(&eski, &root).is_none_or(|u| !u.newer));
+}
+
+#[test]
+fn guncelleme_yuklenen_karakteri_korur_yeni_geleni_kurar() {
+    let d = tempfile::tempdir().unwrap();
+    let root = d.path().join("kediler");
+    seed(&two_pets("v1"), &root, "1");
+    // Hanım kullanıcının dosyasından yüklenmiş.
+    fs::write(root.join("hanim/karakter.json"), br#"{"anahtar":"hanim","yapim":5}"#).unwrap();
+    fs::write(root.join("hanim/kedi.json"), "benim").unwrap();
+    let yeni = make_zip(&[
+        ("hanim/kedi.json", br#"{"name":"v2"}"#),
+        ("hanim/paketler/temel/runtime.json", br#"{"clips":{}}"#),
+        ("yeni/kedi.json", br#"{"baslangicta_kapali":true}"#),
+        ("yeni/paketler/temel/runtime.json", br#"{"clips":{}}"#),
+    ]);
+    let r = seed(&yeni, &root, "2");
+    assert_eq!(r.installed, vec!["yeni"]);
+    assert!(r.updated.is_empty());
+    assert_eq!(fs::read_to_string(root.join("hanim/kedi.json")).unwrap(), "benim");
 }

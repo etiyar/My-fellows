@@ -341,7 +341,7 @@ impl Settings {
             let c = self
                 .cats
                 .entry(p.key.clone())
-                .or_insert_with(|| CatSettings::for_profile(p.profile));
+                .or_insert_with(|| CatSettings { enabled: !p.baslangicta_kapali, ..CatSettings::for_profile(p.profile) });
             if c.size.is_none() {
                 c.size = Some(p.default_size.unwrap_or((self.scale * 10) as u8));
             }

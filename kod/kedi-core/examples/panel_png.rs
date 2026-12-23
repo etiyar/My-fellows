@@ -43,9 +43,10 @@ fn main() {
     }
     s.ball_size_pct = 150;
     let ground = CatInfo { can_walk: true, can_run: true, can_stretch: true, can_yawn: true, can_roll: true, can_sleep: true, ..Default::default() };
+    let deneme = |ad: &str| CatInfo::from_pack(ad, ad, &kedi_core::pack::Pack::load(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../kediler/{ad}/paketler/temel"))).0).tests;
     let cats = vec![
-        CatInfo { key: "hanim".into(), name: "Hanım".into(), ..ground },
-        CatInfo { key: "ejderya".into(), name: "Ejderya".into(), can_fly: true, can_flap: true, can_fire: true, can_walk: true, can_stretch: true, can_yawn: true, ..Default::default() },
+        CatInfo { key: "hanim".into(), name: "Hanım".into(), tests: deneme("hanim"), ..ground },
+        CatInfo { key: "ejderya".into(), name: "Ejderya".into(), can_fly: true, can_flap: true, can_fire: true, can_walk: true, can_stretch: true, can_yawn: true, tests: deneme("ejderya"), ..Default::default() },
     ];
     let mut p = Panel::new(&s, &cats, true);
     p.set_character_updates(vec![("bal".into(), "Bal".into())]);
@@ -75,6 +76,7 @@ fn main() {
         (Tab::Objeler, "objeler"),
         (Tab::Modlar, "modlar"),
         (Tab::Genel, "genel"),
+        (Tab::Dene, "dene"),
     ] {
         p.set_tab(t);
         save(&mut p, &dir.join(format!("{name}.png")));

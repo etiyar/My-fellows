@@ -60,9 +60,12 @@ Do this at the end of every release or stage. Ask: what took us two rounds? Then
 ## Releasing
 
 - **Test what the build machine sees.** Private files on your computer can hide a failing test, or cause one. Move them aside and run the tests again.
-- **A lying dog has no feet to stand on.** Lining the frames up by the feet made Bal slide while lying down. The tool now lines up the rear, and `test_yatma.py` checks it.
+- **A lying dog has no feet to stand on.** Lining the frames up by the feet made Bal slide while lying down. The tool now lines up the rear.
 - **Watch every new clip move before a release.** The still frames looked right and the slide did not show.
+- **Size is not place.** Bal's lifted frames had the right size and jumped 70 px. `kayma.py` now checks every character, `isle` runs it and CI fails on a jump.
+- **A check that crashes checks nothing.** The curriculum check could not fit a big dog, so CI left him out.
 - **A new built-in character appears for everyone who updates.** Say so in the release note.
+- **Give every loop a way out.** "Try one by one" never ended; only a test that hung showed it.
 
 ## Keeping things safe
 

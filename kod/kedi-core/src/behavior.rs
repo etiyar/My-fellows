@@ -203,6 +203,9 @@ pub(crate) const HOP_PAY: f32 = 3.0;
 const OBJ_RANGE_SLACK: f32 = 40.0;
 /// Kelebeğe tepki verilen en büyük yatay uzaklık.
 const BUTTERFLY_DX: f32 = 450.0;
+/// Kendiliğinden hızlı turlar arası uyanık süre ve turun uzunluğu.
+const TUR_ARASI_MS: (u32, u32) = (240_000, 600_000);
+const TUR_SURESI_MS: i64 = 6_000;
 /// Yatağa uyku modunda ya da normal uykuda gitme olasılığı.
 const BED_CHANCE: f32 = 0.7;
 /// Arkadaşın yanında durma mesafesi ve en uzak ziyaret mesafesi (oyun pikseli).
@@ -299,6 +302,9 @@ pub struct Cat {
     feat_clock: bool,
     /// Şarj şoku sonrası koşuşturma: kalan süre.
     zoomies_ms: i64,
+    /// Bir sonraki kendiliğinden hızlı tura kalan uyanık süre. Üreteci ayrı: öteki seçimlerin sırası değişmez.
+    tur_kalan_ms: i64,
+    tur_rng: Rng,
     /// Çok sık dokunulunca bir süre okşanmaz.
     annoyed_ms: i64,
     /// Eşli eylemde kendi klibi başladı: partnerin klibini başlatması için `update_all`'a işaret.
@@ -454,6 +460,8 @@ impl Cat {
             feat_care: true,
             feat_clock: true,
             zoomies_ms: 0,
+            tur_kalan_ms: 0,
+            tur_rng: Rng::new(name.bytes().fold(x.to_bits() as u64 + 7, |a, b| a.wrapping_mul(31) + b as u64)),
             annoyed_ms: 0,
             pair_out: None,
             last_action: "",
@@ -1421,6 +1429,23 @@ impl Cat {
         }
     }
 
+    /// "Dene" düğmesi: elindeki işi (yürüyüş, yatmaya gidiş, uyku) bırakıp eylemi hemen yapar.
+    /// Havadaki ya da tutulan karakterde sıraya alınır.
+    pub fn dene(&mut self, action: &str) {
+        if !self.is_airborne() && !self.is_carried() {
+            self.queue.clear();
+            self.asleep = false;
+            self.pose = Pose::Front;
+            self.mouse_req = None;
+            self.zoomies_ms = 0;
+            (self.obj_use, self.obj_retry) = (None, None);
+            self.lift = 0.0;
+            self.clip.clear();
+            self.state = State::Sit { idle_left_ms: 0, blink_in_ms: 3000, blinking: false };
+        }
+        self.request_action(action);
+    }
+
     /// Tüye yürüyüp pati at ya da atıl. Uyuyan ya da eylemin ortasındaki kedi şimdilik bakmaz.
     pub fn set_prey(&mut self, p: Option<(f32, f32)>) {
         self.prey = p;
@@ -1548,6 +1573,31 @@ impl Cat {
     pub fn start_zoomies(&mut self, ms: i64) {
         self.zoomies_ms = ms;
         self.shock_wake();
+    }
+
+    /// Arada bir, koşabilen karakter kendiliğinden kısa bir hızlı tur atar. Yalnız otururken başlar.
+    fn kendiliginden_tur(&mut self, dt: i64) {
+        if self.tur_kalan_ms == 0 {
+            self.tur_kalan_ms = self.tur_rng.range_u32(TUR_ARASI_MS.0, TUR_ARASI_MS.1) as i64;
+        }
+        let kosabilir = self.pack.has("run_right") && self.actions.is_enabled("run");
+        if !kosabilir || self.asleep || self.force_sleep || self.flee || self.test_mode || self.alt > 0.0 || self.lift > 0.0 {
+            return;
+        }
+        self.tur_kalan_ms = (self.tur_kalan_ms - dt).max(1);
+        if self.tur_kalan_ms > 1 {
+            return;
+        }
+        if let State::Sit { idle_left_ms, blinking: false, .. } = &mut self.state {
+            *idle_left_ms = 0;
+            self.tur_kalan_ms = 0;
+            self.start_zoomies(TUR_SURESI_MS);
+        }
+    }
+
+    /// Hızlı turda mı.
+    pub fn hizli_turda(&self) -> bool {
+        self.zoomies_ms > 0
     }
 
     /// Komşu esniyor: bir süre esneme eğilimi artar.
@@ -1715,6 +1765,7 @@ impl Cat {
         self.annoyed_ms = (self.annoyed_ms - dt_ms as i64).max(0);
         self.yawn_echo_ms = (self.yawn_echo_ms - dt_ms as i64).max(0);
         self.track_cursor(dt_ms as i64);
+        self.kendiliginden_tur(dt);
         self.ball_cd_ms = (self.ball_cd_ms - dt).max(0);
         self.ball_rest_ms = if self.ball.is_some_and(|b| b.resting) { self.ball_rest_ms + dt } else { 0 };
         if self.is_carried() {

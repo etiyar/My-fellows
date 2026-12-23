@@ -10,11 +10,12 @@ uretim/taslak/
 uretim/reddedilen/
 *.exe
 
-# Depoya yalnız Hanım, Refik ve Bal girer (Bal: yalnız hazır paketi). Sonradan eklenen her karakter yerelde kalır.
+# Depoya yalnız Hanım, Refik, Bal ve Ejderya girer (Bal ve Ejderya: yalnız hazır paketleri). Sonradan eklenen her karakter yerelde kalır.
 kediler/*
 !kediler/hanim/
 !kediler/refik/
 !kediler/bal/
+!kediler/ejderya/
 uretim/onayli/*
 !uretim/onayli/hanim*
 !uretim/onayli/refik*

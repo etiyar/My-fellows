@@ -4,7 +4,8 @@
 //! Açma kuralları (kullanıcının dosyalarına zarar vermemek için):
 //! - `.gomulu_surum` dosyası yoksa (ilk kurulum): yalnız eksik karakterler açılır, var olana dokunulmaz.
 //! - Dosya var ve sürüm farklıysa (uygulama güncellendi): yalnız diskte zaten bulunan gömülü karakterler
-//!   yenisiyle değiştirilir. Kullanıcının kaldırdığı karakter geri gelmez, başka karakterlere dokunulmaz.
+//!   yenisiyle değiştirilir (eskisi `onceki` klasörüne gider). `.karakter` dosyasından kurulan karaktere
+//!   dokunulmaz. Kaldırılan karakter geri gelmez; sürümle yeni gelen karakter kurulur.
 //! - Sürüm aynıysa hiçbir şey yapılmaz.
 //!   Ayarlar (`kedi_ayarlar.json`) ayrı dosyadır, hiçbir zaman değişmez.
 
@@ -15,6 +16,8 @@ use std::io::Read;
 use std::path::Path;
 
 pub const STAMP_FILE: &str = ".gomulu_surum";
+/// Bugüne dek gömülü gelmiş karakterler: listede olmayan yeni karakter güncellemede de kurulur.
+const BILINEN_FILE: &str = ".gomulu_bilinen";
 const MAX_FILE: u64 = 8 * 1024 * 1024;
 const MAX_ENTRIES: usize = 400;
 
@@ -76,6 +79,11 @@ fn write_pack(root: &Path, key: &str, files: &[(String, Vec<u8>)], replace: bool
             }
             fs::write(p, data)?;
         }
+        // Yapım zamanı: bundan eski bir .karakter dosyası "güncelleme" diye önerilmez (karakter::update_info).
+        if !files.iter().any(|(n, _)| n == "karakter.json") {
+            let simdi = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+            fs::write(tmp.join("karakter.json"), format!("{{\"anahtar\":\"{key}\",\"gomulu\":true,\"yapim\":{simdi}}}"))?;
+        }
         Ok(())
     };
     if let Err(e) = build() {
@@ -89,13 +97,33 @@ fn write_pack(root: &Path, key: &str, files: &[(String, Vec<u8>)], replace: bool
             let _ = fs::remove_dir_all(&tmp);
             return Err(e);
         }
-        let _ = fs::remove_dir_all(&old);
+        // Eski paket silinmez: elle değiştirilmiş bir şey varsa `onceki` klasöründe durur.
+        let yedek = root.with_file_name("onceki").join(key);
+        let _ = fs::remove_dir_all(&yedek);
+        if fs::create_dir_all(root.with_file_name("onceki")).is_err() || fs::rename(&old, &yedek).is_err() {
+            let _ = fs::remove_dir_all(&old);
+        }
         Ok(())
     } else {
         fs::rename(&tmp, &target).inspect_err(|_| {
             let _ = fs::remove_dir_all(&tmp);
         })
     }
+}
+
+fn istege_bagli(files: &[(String, Vec<u8>)]) -> bool {
+    files.iter().any(|(n, v)| {
+        n == "kedi.json"
+            && serde_json::from_slice::<serde_json::Value>(v).is_ok_and(|j| j["baslangicta_kapali"] == true)
+    })
+}
+
+/// Kurulu karakter kullanıcının yüklediği bir dosyadan mı (karakter.json var, "gomulu" işareti yok)?
+fn kullanicinin(dir: &Path) -> bool {
+    fs::read(dir.join("karakter.json"))
+        .ok()
+        .and_then(|v| serde_json::from_slice::<serde_json::Value>(&v).ok())
+        .is_some_and(|j| j["gomulu"] != true)
 }
 
 /// Gömülü zip'teki karakter anahtarları (kabuk bunları "kaldırılamaz" sayar).
@@ -122,12 +150,20 @@ pub fn seed(zip_bytes: &[u8], root: &Path, version: &str) -> SeedReport {
         report.failed.push(("*".into(), format!("klasör oluşturulamadı: {e}")));
         return report;
     }
+    let bilinen = fs::read_to_string(root.join(BILINEN_FILE)).ok();
     for (key, files) in &packs {
+        let bilinir = match &bilinen {
+            Some(l) => l.lines().any(|s| s == key),
+            // Liste yoksa (eski kurulum): isteğe bağlı gelenler yeni sayılır.
+            None => !istege_bagli(files),
+        };
         let exists = root.join(key).exists();
         let replace = match (&stamp, exists) {
             (None, true) => continue,       // ilk kurulum: var olana dokunma
             (None, false) => false,         // ilk kurulum: eksik olanı kur
+            (Some(_), true) if kullanicinin(&root.join(key)) => continue, // .karakter ile kurulmuş: dokunma
             (Some(_), true) => true,        // güncelleme: diskteki gömülüyü yenile
+            (Some(_), false) if !bilinir => false, // bu sürümle yeni gelen karakter
             (Some(_), false) => continue,   // güncelleme: kullanıcı kaldırmış, geri getirme
         };
         match write_pack(root, key, files, replace) {
@@ -137,6 +173,10 @@ pub fn seed(zip_bytes: &[u8], root: &Path, version: &str) -> SeedReport {
         }
     }
     if report.failed.is_empty() {
+        let mut l: Vec<&str> = bilinen.iter().flat_map(|l| l.lines()).chain(packs.keys().map(String::as_str)).collect();
+        l.sort_unstable();
+        l.dedup();
+        let _ = fs::write(root.join(BILINEN_FILE), l.join("\n"));
         if let Err(e) = fs::write(&stamp_path, version) {
             report.failed.push(("*".into(), format!("sürüm damgası yazılamadı: {e}")));
         }

@@ -46,6 +46,8 @@ pub struct PetInfo {
     pub icon: IconStyle,
     /// `kedi.json` içindeki önerilen boyut (onda bir birim, ör. 40 = 4x). Yoksa genel ölçek.
     pub default_size: Option<u8>,
+    /// Yeni kurulumda kapalı gelir; kullanıcı isteyince açar.
+    pub baslangicta_kapali: bool,
 }
 
 #[derive(Deserialize, Default)]
@@ -61,6 +63,8 @@ struct RawPet {
     profile: Option<String>,
     icon: Option<RawIcon>,
     size: Option<u32>,
+    #[serde(default)]
+    baslangicta_kapali: bool,
 }
 
 fn rgb(v: &Option<Vec<i64>>) -> Option<Rgb> {
@@ -120,6 +124,7 @@ impl PetInfo {
             }
         }
         PetInfo {
+            baslangicta_kapali: raw.baslangicta_kapali,
             key: key.to_string(),
             name,
             profile,

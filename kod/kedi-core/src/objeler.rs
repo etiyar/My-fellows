@@ -241,7 +241,7 @@ pub enum ObjEvent {
 /// Boşalan kabın yeniden dolma süresi.
 /// Elle doldurulan kabın dokunulmadan kaldığı süre.
 pub const DOLU_KALMA_MS: i64 = 3 * 60 * 1000;
-pub const REFILL_MS: i64 = 6 * 60 * 1000;
+pub const REFILL_MS: i64 = 2 * 60 * 1000;
 
 #[derive(Clone, Debug)]
 pub struct Obj {
