@@ -1181,7 +1181,11 @@ impl Cat {
         steps.push(Step::Takeoff { to_alt: 0.0 });
         steps.push(Step::Cruise { target: bas, alt: high, land: false });
         steps.push(Step::Strafe { dir, pass, low, boy });
-        steps.push(Step::Cruise { target: (son + dir * 60.0 * r).clamp(lo, hi), alt: high * 0.7, land: true });
+        // Yaktıktan sonra hemen konmaz: biraz daha uçar, döner, öyle iner.
+        let ileri = (son + dir * 90.0 * r).clamp(lo, hi);
+        let geri = (ileri - dir * (260.0 + 220.0 * self.rng.next_f32()) * r).clamp(lo, hi);
+        steps.push(Step::Cruise { target: ileri, alt: high, land: false });
+        steps.push(Step::Cruise { target: geri, alt: high * 0.8, land: true });
         steps.push(Step::Land);
         true
     }
