@@ -34,6 +34,9 @@ class Paket:
         self.tur = meta.get("tur") or ("ejderha" if any(c.startswith("fly") for c in self.klipler) else "kedi")
         bilgi = KOK / "uretim/onayli" / f"{self.ad}.pet.json"
         bilgi = json.loads(bilgi.read_text(encoding="utf-8")) if bilgi.exists() else {}
+        # Sihirbazla açılan karakterin türü şablon adıdır (dort_ayak, kopek); müfredattaki adına çevrilir.
+        if "tur" in bilgi and not meta.get("tur"):
+            self.tur = next((t for t, v in mufredat_oku()["turler"].items() if v["sablon"]["dosya"] == bilgi["tur"]), self.tur)
         self.asimetrik = bilgi.get("asymmetric", False)
         self.boy_karti = bilgi.get("boy")
         self.kusur = bilgi.get("bilinen_kusur", {})  # gözle bulunan, ölçüyle yakalanamayan kusurlar

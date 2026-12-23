@@ -21,19 +21,24 @@ from pathlib import Path
 KOK = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-# Klip adi (dosya eki) -> motorun eylem adi (pet.json "canvas" anahtari)
-EYLEM = {
-    "oturma_nefes": "sit", "oturma_goz_kirpma": "sit", "yurume": "walk", "kosma": "run",
-    "gerinme": "stretch", "esneme": "yawn", "yuvarlanma": "roll", "pati_vurma": "swat",
-    "sinsi_yuruyus": "stalk", "atlama": "pounce", "top_vurus": "ballhit",
-    "kanat_cirpma": "flap", "ates_ufleme": "breath", "havalanma": "takeoff", "ucus": "fly", "inis": "land",
-}
-RT_KLIP = {
-    "oturma_nefes": "sit_breath", "oturma_goz_kirpma": "sit_blink", "yurume": "walk_right",
-    "kosma": "run_right", "gerinme": "stretch_right", "esneme": "yawn_right", "yuvarlanma": "roll_right",
-    "pati_vurma": "swat_right", "sinsi_yuruyus": "stalk_right", "atlama": "pounce_right", "top_vurus": "ballhit_right",
-    "kanat_cirpma": "flap_right", "ates_ufleme": "breath_right", "havalanma": "takeoff_right", "ucus": "fly_right", "inis": "land_right",
-}
+MUFREDAT = KOK / "rehber" / "mufredat.json"
+
+
+def _klip_adlari():
+    """(dosya eki -> motorun eylem adi, dosya eki -> paketteki sag klip). Tek kaynak mufredat.json."""
+    eylem, rt = {}, {}
+    for t in json.loads(MUFREDAT.read_text(encoding="utf-8"))["turler"].values():
+        for k in t["klipler"]:
+            if "turetilen" in k:
+                continue
+            parca = k["ad"].split("_")
+            # Tuval anahtari: sit_breath -> sit, pair_greet -> pair, uyku tarzlari ayri kalir (sleep_head).
+            eylem[k["dosya"]] = k["ad"] if parca[0] in ("sleep", "sleepin") else parca[0]
+            rt[k["dosya"]] = k["ad"] if k.get("yonsuz") else f"{k['ad']}_right"
+    return eylem, rt
+
+
+EYLEM, RT_KLIP = _klip_adlari()
 ORNEK_KARAKTER = "refik"  # ornek sayfalar bu karakterin gercek karelerinden kurulur
 PROFILLER = ("sakin_nazli", "enerjik_deli", "dengeli", "tembel", "hareketli")
 
@@ -73,6 +78,33 @@ def anahtar_yap(ad):
     if not s:
         raise SystemExit("ad harf ya da rakam icermeli; --anahtar ile elle ver")
     return s
+
+
+def sablon_yap(tur):
+    """Mufredattaki bir turden `rehber/turler/<dosya>.json` icerigi. Hareket cumlesi olmayan klip sablona girmez."""
+    s = tur["sablon"]
+    klipler = [{
+        "ad": k["dosya"], "kare": k["kare"], "tuval": k["tuval"], "yonlu": not k.get("yonsuz", False),
+        "zorunlu": k["zorunlu"], "havada": k.get("havada", False), "ms": k["ms"],
+        "bas": k["bas"], "son": k["son"], "hareket": k["hareket"],
+    } for k in tur["klipler"] if "hareket" in k]
+    return {
+        "tur": s["dosya"], "baslik": s["baslik"],
+        "not": "Bu dosya rehber/mufredat.json dosyasindan uretilir: `karakter_ekle.py sablonlar`. Elle degistirme.",
+        "klipler": klipler, "paketler": s["paketler"],
+    }
+
+
+def sablonlar(hedef=None):
+    """Mufredattaki her turun sablonunu yazar; sablon ile mufredat ayri dusemez (test karsilastirir)."""
+    hedef = Path(hedef) if hedef else KOK / "rehber" / "turler"
+    yazilan = []
+    for t in json.loads(MUFREDAT.read_text(encoding="utf-8"))["turler"].values():
+        v = sablon_yap(t)
+        yol = hedef / f"{v['tur']}.json"
+        yol.write_text(json.dumps(v, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        yazilan.append(yol)
+    return yazilan
 
 
 def kanvas_yaz(tur, carpan=1.0):
@@ -234,11 +266,137 @@ def toplu(key, paket_adi=None, kok=None, cikar=()):
     return yazilan
 
 
+KIMLIK_SAYFASI = """Create one pixel-art reference sheet of {ad}, a wide landscape image. Look at every attached photo of {ad} first. If there is no photo, design {ad} from this description.
+{ad}: {kimlik}.
+Draw the SAME character five times in one row, all feet on the same ground line, all at the same scale, with clear empty space between them:
+1. Sitting, facing the viewer.
+2. Sitting, side view, facing right.
+3. Standing on the ground, relaxed, side view, facing right.
+4. Standing, three-quarter view from the front.
+5. Standing, seen from behind.
+Natural anatomy, like a real animal observed from life, not a toy and not a cartoon. Identical colours, markings and proportions in every pose. Markings that are on one side of the body stay on that side.
+{stil}"""
+
+STIL = """Style: hard square pixels of one constant size, a 1 pixel dark outline, a few flat shades, no anti-aliasing, no blur, no gradient, no shadow.
+Background: one flat colour, pure magenta #FF00FF, also between the legs. No text, no numbers, no lines, no extra objects. Nothing touches the edge of the image."""
+
+TEK_SAYFA = """Create one pixel-art sprite sheet of {ad}, a wide landscape image. {ad}: {kimlik}.
+The attached image has two parts.
+TOP PART, above the white line: the approved look of {ad}. It defines the design, the colours, the markings, the proportions and the level of realism. Do not draw this part again.
+BOTTOM PART, below the white line: an empty layout with {n} rows. Every box is one animation frame.
+Your result is ONLY the bottom part, filled in: {n} rows, from top to bottom, left to right, with exactly this number of frames:
+{satirlar}
+{onayli}Rules:
+- The same character in every frame: same design, colours and markings, natural anatomy.
+- The head of {ad} has the same size in every frame of every row. The character never grows or shrinks.
+- In each row the character stays in the middle of its box and all feet stand on the same ground line, unless the row says it is in the air.
+- Nothing touches the edge of its box. Ears, paws and tail tips are complete.
+- The box lines are only a guide: do not draw them.
+{stil}"""
+
+
+def _onayli_kare(paket, tur, poz):
+    """Pakette `poz` icin onayli kare (RGBA dizi) ya da None."""
+    klip, i = tur.get("poz_ref", {}).get(poz, (None, 0))
+    for ad in (klip, f"{klip}_right"):
+        if ad in paket.klipler:
+            return paket.ham(ad, i)
+    return None
+
+
+def _kirp(a):
+    import numpy as np
+    ys, xs = np.where(a[..., 3] > 0)
+    return a[ys.min():ys.max() + 1, xs.min():xs.max() + 1] if len(ys) else None
+
+
+def sayfa(key, paket_adi, kok=None):
+    """Bir Gemini turu icin TEK resim ve TEK mesaj. `kimlik` icin yalniz mesaj (kisi fotograflarini ekler).
+
+    Resmin ustunde onayli gorunum, altinda bos kutular durur. Baslangic ya da bitis pozu daha once onaylandiysa
+    o kare kutusunda hazir gelir: klipler birbirine ayni kareden baglanir ve boy degismez."""
+    from PIL import Image, ImageDraw
+    y = yollar(kok)
+    meta_yol = y["onayli"] / f"{key}.pet.json"
+    if not meta_yol.exists():
+        raise SystemExit(f"{key} yok. Once: karakter_ekle.py yeni")
+    meta = json.loads(meta_yol.read_text(encoding="utf-8"))
+    ad, kim = meta.get("name", key), meta.get("identity") or "see the reference"
+    klasor = y["promptlar"] / key
+    klasor.mkdir(parents=True, exist_ok=True)
+    mesaj = klasor / f"sayfa_{paket_adi}.txt"
+    if paket_adi == "kimlik":
+        mesaj.write_text(KIMLIK_SAYFASI.format(ad=ad, kimlik=kim, stil=STIL) + "\n", encoding="utf-8")
+        return [mesaj]
+    sablon = tur_oku(meta.get("tur", "dort_ayak"), kok)
+    if paket_adi not in sablon.get("paketler", {}):
+        raise SystemExit(f"paket yok: {paket_adi}. Paketler: kimlik, {', '.join(sablon.get('paketler', {}))}")
+    kimlik = ham_dosyalar(key, kok).get("kimlik")
+    if kimlik is None:
+        raise SystemExit(f"once kimlik sayfasi: uretim/ham/{key}_kimlik.jpeg yok")
+    klipler = {k["ad"]: k for k in sablon["klipler"]}
+    satirlar = [klipler[a] for a in sablon["paketler"][paket_adi]]
+    muf = next((t for t in json.loads(MUFREDAT.read_text(encoding="utf-8"))["turler"].values()
+                if t["sablon"]["dosya"] == sablon["tur"]), {})
+    paket = None
+    if (y["kediler"] / key / "paketler" / "temel" / "runtime.json").exists():
+        import mufredat
+        paket = mufredat.Paket(y["kediler"] / key)
+
+    def tuval(k):
+        v = meta.get("canvas", {}).get(EYLEM.get(k["ad"], k["ad"]), k["tuval"])
+        return v[-1] if isinstance(v[0], list) else v
+    # Butun kutular ayni piksel katiyla: genislik en genis satira, yukseklik satirlarin toplamina sigar.
+    GENIS, ALT, UST, PAY = 2048, 1152, 420, 12
+    kat = min((GENIS - PAY) // max(k["kare"] * tuval(k)[0] for k in satirlar), (ALT - PAY) // sum(tuval(k)[1] for k in satirlar))
+    kat = max(kat, 1)
+    im = Image.new("RGB", (GENIS, UST + ALT), (255, 0, 255))
+    d = ImageDraw.Draw(im)
+    ref = Image.open(kimlik).convert("RGB")
+    # Kenar boslugunu at: karakter referansta olabildigince buyuk gorunsun.
+    import numpy as np
+    import sheet_cikar
+    dolu = ~sheet_cikar.macenta(np.asarray(ref).astype(float))
+    ys, xs = np.where(dolu.sum(1) > 8)[0], np.where(dolu.sum(0) > 8)[0]
+    if len(ys) and len(xs):
+        ref = ref.crop((max(xs[0] - 20, 0), max(ys[0] - 20, 0), xs[-1] + 21, ys[-1] + 21))
+    if ref.width < GENIS - 40 and ref.height < UST - 40:
+        b = min((GENIS - 40) / ref.width, (UST - 40) / ref.height)
+        ref = ref.resize((int(ref.width * b), int(ref.height * b)), Image.LANCZOS)
+    ref.thumbnail((GENIS - 40, UST - 40), Image.LANCZOS)
+    im.paste(ref, ((GENIS - ref.width) // 2, 16))
+    d.rectangle([0, UST - 6, GENIS, UST - 1], fill=(255, 255, 255))
+    bosluk = (ALT - kat * sum(tuval(k)[1] for k in satirlar)) // (len(satirlar) + 1)
+    ust, hazir, yazilar = UST + bosluk, [], []
+    for r, k in enumerate(satirlar, 1):
+        w, h = (v * kat for v in tuval(k))
+        sol = (GENIS - w * k["kare"]) // 2
+        for i in range(k["kare"]):
+            d.rectangle([sol + i * w + 2, ust + 2, sol + (i + 1) * w - 3, ust + h - 3], outline=(205, 0, 205), width=2)
+        for poz, i in {k.get("bas"): 0, k.get("son"): k["kare"] - 1}.items() if k.get("bas") != k.get("son") else [(k.get("bas"), 0)]:
+            kare = _onayli_kare(paket, muf, poz) if paket and k["kare"] > 1 else None
+            kare = None if kare is None else _kirp(kare)
+            if kare is None or kare.shape[1] * kat > w or kare.shape[0] * kat > h:
+                continue
+            g = Image.fromarray(kare).resize((kare.shape[1] * kat, kare.shape[0] * kat), Image.NEAREST)
+            im.paste(g, (sol + i * w + (w - g.width) // 2, ust + h - 2 * kat - g.height), g)
+            hazir.append(f"row {r} box {i + 1}")
+        n = k["kare"]
+        yazilar.append(f"Row {r}: {n} frame{'s' if n > 1 else ''}. {k['hareket']}")
+        ust += h + bosluk
+    onayli = (f"Some boxes already hold an approved sprite ({', '.join(hazir)}). Copy these exactly: same pose, same pixels, same size. "
+              "They set the scale of the whole sheet, and the other frames of the row connect to them.\n") if hazir else ""
+    resim = klasor / f"sayfa_{paket_adi}.png"
+    im.save(resim)
+    mesaj.write_text(TEK_SAYFA.format(ad=ad, kimlik=kim, n=len(satirlar), satirlar="\n".join(yazilar), onayli=onayli, stil=STIL) + "\n", encoding="utf-8")
+    return [resim, mesaj]
+
+
 def govde_hizasi_gerekir(dosya, tur):
     """Yalniz gidis dongulerinde ve havadaki kliplerde: digerleri poza basip bittigi icin kaydirilmaz."""
     import mufredat
     t = mufredat.mufredat_oku()["turler"]
-    for k in t.get(tur, t["kedi"])["klipler"]:
+    for k in next((v for v in t.values() if v["sablon"]["dosya"] == tur), t["kedi"])["klipler"]:
         if k["dosya"] == dosya:
             return k["tip"] == "gidis" or "havada" in (k["bas"], k["son"])
     return False
@@ -391,6 +549,10 @@ def main(argv=None):
     t.add_argument("anahtar")
     t.add_argument("--paket")
     t.add_argument("--cikar", default="", help="paketten cikarilacak kliplar, virgullu (ornek: pati_vurma,yuvarlanma)")
+    g = sp.add_parser("sayfa", help="bir Gemini turu icin tek resim ve tek mesaj (kimlik, baslangic, dinlenme, kucak...)")
+    g.add_argument("anahtar")
+    g.add_argument("paket")
+    sp.add_parser("sablonlar", help="rehber/turler dosyalarini mufredattan yeniden uretir")
     a = sp.add_parser("acilar", help="karakterin 5 acisi: tutarlilik referansi")
     a.add_argument("anahtar")
     sp.add_parser("liste")
@@ -412,6 +574,13 @@ def main(argv=None):
             print("uretim/ham/ icinde islenecek dosya yok (ad bicimi: <anahtar>_<klip>.jpeg)")
     elif s.komut == "toplu":
         for p in toplu(s.anahtar, s.paket, cikar=tuple(x for x in s.cikar.split(",") if x)):
+            print("yazildi:", p)
+    elif s.komut == "sayfa":
+        for p in sayfa(s.anahtar, s.paket):
+            print("yazildi:", p)
+        print(f"Gemini ciktisi: uretim/ham/{s.anahtar}_{'kimlik' if s.paket == 'kimlik' else 'paket_' + s.paket}.jpeg")
+    elif s.komut == "sablonlar":
+        for p in sablonlar():
             print("yazildi:", p)
     elif s.komut == "acilar":
         for p in acilar(s.anahtar):
