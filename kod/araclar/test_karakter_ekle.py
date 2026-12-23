@@ -58,7 +58,7 @@ def test_yeni_writes_pet_json_and_prompts(kok):
     assert meta["name"] == "Pamuk" and meta["asymmetric"] is True
     assert meta["canvas"]["swat"] == [96, 128] and meta["canvas"]["walk"] == [96, 96]
     assert (klasor / "00_kimlik.md").exists() and (klasor / "YAPILACAKLAR.md").exists()
-    assert "cream tabby" in (klasor / "02_yurume.md").read_text(encoding="utf-8")
+    assert "cream tabby" in (klasor / "05_yurume.md").read_text(encoding="utf-8")
     with pytest.raises(SystemExit):
         ke.yeni("Pamuk", "dort_ayak")  # ayni anahtar iki kez olmaz
     with pytest.raises(SystemExit):
@@ -103,17 +103,17 @@ def sahte_paket(yol, kareler_per_satir, P=7, fw=20, fh=16):
 
 def test_toplu_writes_grid_and_prompt(kok):
     key, _ = ke.yeni("Pamuk", "dort_ayak")
-    yazilan = ke.toplu(key, "temel")
+    yazilan = ke.toplu(key, "baslangic")
     adlar = [p.name for p in yazilan]
-    assert "izgara_2-3-8-8-8.png" in adlar and "toplu_temel.md" in adlar
-    ig = [p for p in yazilan if p.name == "izgara_2-3-8-8-8.png"][0]
+    assert "izgara_2-3-4-4-8.png" in adlar and "toplu_baslangic.md" in adlar
+    ig = [p for p in yazilan if p.name == "izgara_2-3-4-4-8.png"][0]
     assert ig.parent.name == "_izgaralar"  # izgaralar karakterden bagimsiz, ortak klasorde
     izg = Image.open(ig)
     assert izg.size == (8 * 160, 5 * 160)  # 8 kare en genis satir, 5 satir
     md = [p for p in yazilan if p.suffix == ".md"][0].read_text(encoding="utf-8")
-    assert "Row 3: yurume, 8 frames" in md and md.startswith("These are the instructions")
-    assert "uretim/ham" in md.split("\n")[0] or "izgara_2-3-8-8-8.png" in md.split("\n")[0]
-    assert "paket_temel.jpeg" not in md  # md yalniz prompt: kaydetme talimati icermez
+    assert "Row 5: yurume, 8 frames" in md and md.startswith("These are the instructions")
+    assert "uretim/ham" in md.split("\n")[0] or "izgara_2-3-4-4-8.png" in md.split("\n")[0]
+    assert "paket_baslangic.jpeg" not in md  # md yalniz prompt: kaydetme talimati icermez
     with pytest.raises(SystemExit):
         ke.toplu(key, "yok")
 
@@ -132,3 +132,38 @@ def test_isle_reports_wrong_row_count(kok):
     sahte_paket(kok / "uretim" / "ham" / "pamuk_paket_temel.png", [2])  # 2 satir bekleniyor, 1 var
     islenen, atlanan, rapor, sonuc = ke.isle(key)
     assert islenen == [] and any("satir" in a for a in atlanan)
+
+
+def test_sablonlar_mufredatla_ayni(tmp_path):
+    """rehber/turler mufredattan uretilir. Kirilirsa: python kod/araclar/karakter_ekle.py sablonlar"""
+    for p in ke.sablonlar(tmp_path):
+        assert p.read_text(encoding="utf-8") == (KOK / "rehber" / "turler" / p.name).read_text(encoding="utf-8"), p.name
+
+
+def test_dort_sayfa_yasayan_karaktere_yeter():
+    """Motorun istedigi butun zorunlu klipler ve tasima, ilk uc pakette."""
+    for t in json.loads(ke.MUFREDAT.read_text(encoding="utf-8"))["turler"].values():
+        ilk = {a for p in ("baslangic", "dinlenme", "kucak") for a in t["sablon"]["paketler"][p]}
+        uc = {"havalanma", "ucus", "inis"}  # ucanin kendi sayfasi
+        assert {k["dosya"] for k in t["klipler"] if k["zorunlu"]} - uc <= ilk
+        assert {"tutulma", "kaldirma", "dusus"} <= ilk
+
+
+def test_tek_resim_tek_mesaj(kok):
+    key, _ = ke.yeni("Bal", "kopek", kimlik="golden retriever")
+    (mesaj,) = ke.sayfa(key, "kimlik")
+    assert "golden retriever" in mesaj.read_text(encoding="utf-8")
+    with pytest.raises(SystemExit):
+        ke.sayfa(key, "baslangic")  # once kimlik
+    Image.new("RGB", (640, 200), (255, 0, 255)).save(kok / "uretim" / "ham" / "bal_kimlik.png")
+    resim, mesaj = ke.sayfa(key, "baslangic")
+    yazi = mesaj.read_text(encoding="utf-8")
+    assert "Row 5: 8 frames" in yazi and "already hold" not in yazi
+    # Onayli paket varsa kopru kliplerin iki ucu hazir gelir.
+    import shutil
+    shutil.copytree(KOK / "kediler" / "refik", kok / "kediler" / "bal")
+    resim, mesaj = ke.sayfa(key, "dinlenme")
+    yazi = mesaj.read_text(encoding="utf-8")
+    assert "row 1 box 1, row 1 box 4, row 2 box 1, row 2 box 4" in yazi
+    im = np.asarray(Image.open(resim))
+    assert im.shape[1] == 2048 and (im[430:] != (255, 0, 255)).any(-1).mean() > 0.02

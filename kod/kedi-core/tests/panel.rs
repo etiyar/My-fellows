@@ -716,3 +716,16 @@ fn rejection_reason_has_no_missing_glyphs() {
         assert!(l.chars().all(|c| c == ' ' || c == '?' || glyph(c) != glyph('?')), "{l}");
     }
 }
+
+#[test]
+fn karakter_guncellemesi_sorulur_ve_cevapla_kapanir() {
+    for (evet, etiket) in [(true, "Güncelle"), (false, "Şimdi değil")] {
+        let mut p = panel();
+        p.set_character_updates(vec![("bal".into(), "Bal".into())]);
+        assert!(p.labels().iter().any(|l| l.starts_with("Bal: farklı")));
+        assert!(p.controls().iter().any(|c| c.label == etiket));
+        let ev = click(&mut p, &format!("CharacterUpdate(\"bal\", {evet})"));
+        assert_eq!(ev, vec![PanelEvent::CharacterUpdate("bal".into(), evet)]);
+        assert!(!p.labels().iter().any(|l| l.starts_with("Bal: farklı")));
+    }
+}

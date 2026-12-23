@@ -1,5 +1,12 @@
-**New in this version:** the app is now called My Fellows. If you move a food bowl while a cat is on its way, the cat follows it to the new place.
-**Bu sürümde yeni:** uygulamanın adı artık My Fellows. Kedi yoldayken mama kabını taşırsan yeni yerine gider.
+**New in this version**
+- English menus. The app follows the language of Windows; you can also choose it in Settings, General.
+- The bed and the box are drawn at their real size. The cats climb over the rim, sit inside, and curl up in the bed.
+- Drop a newer `.karakter` file of a character you already have: the app asks before it updates. Your settings stay.
+
+**Bu sürümde yeni**
+- İngilizce menü. Uygulama Windows'un diline uyar; Ayarlar, Genel sekmesinden de seçebilirsin.
+- Yatak ve kutu gerçek boyunda. Kediler kenarın üstünden girer, içinde oturur, yatakta kıvrılıp uyur.
+- Kurulu bir karakterin yeni `.karakter` dosyasını atınca uygulama sorar, onaylarsan günceller. Ayarların kalır.
 
 **Updating from KediMasaustu:** close the old app, copy `MyFellows.exe` into your old folder, start it and delete `KediMasaustu.exe`. Your settings and characters stay.
 **KediMasaustu'dan güncelleme:** eski uygulamayı kapat, `MyFellows.exe` dosyasını eski klasörüne kopyala, onu başlat ve `KediMasaustu.exe` dosyasını sil. Ayarların ve karakterlerin kalır.

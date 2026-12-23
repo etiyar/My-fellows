@@ -15,6 +15,7 @@ use kedi_core::pack::Pack;
 use kedi_core::pet::{seed_for, start_fraction, PetInfo};
 use kedi_core::rng::Rng;
 use kedi_core::balon::{self, Balon};
+use kedi_core::dil::{self, t, tf};
 use kedi_core::guncelleme::{Denetleyici, Durum, Surum};
 use kedi_core::objeler::{self, ObjEvent, World};
 use kedi_core::scene::{hit_test, obj_rect, render_key_scene, render_scene_with};
@@ -81,6 +82,16 @@ fn characters_dir() -> PathBuf {
 /// Dışa aktarılan `.karakter` dosyalarının klasörü. `karakterler` ile karışmaz: orası açılışta içe aktarılır.
 fn export_dir() -> PathBuf {
     characters_dir().with_file_name("disa_aktarilan")
+}
+
+/// Güncellenen karakterin bir önceki hali.
+fn previous_dir() -> PathBuf {
+    characters_dir().with_file_name("onceki")
+}
+
+/// Bekleyen karakter güncellemeleri, panelin istediği biçimde.
+fn pending(w: &Watcher) -> Vec<(String, String)> {
+    w.updates().into_iter().map(|u| (u.key, u.name)).collect()
 }
 
 /// Kaldırılan karakterlerin klasörü.
@@ -303,10 +314,13 @@ pub fn run() {
     if let Some(w) = settings_warn {
         log(&w);
     }
+    dil::set_english(settings.language.is_english(window::system_is_turkish()));
     // Yeni `.karakter` dosyaları varsa önce kur.
     let mut watcher = Watcher::default();
     watcher.scan_now(&characters_dir(), &root, &log);
     let mut watch_dir_at = Instant::now();
+    // Panelde sorulmuş güncellemeler; açılışta bulunanlar pencere açtırmaz.
+    let mut asked = pending(&watcher);
     // Hayvanlar `kediler` klasöründen bulunur: her alt klasör bir hayvandır.
     let pets = PetInfo::discover(&root);
     if pets.is_empty() {
@@ -396,6 +410,7 @@ pub fn run() {
         p.set_removed(kedi_core::karakter::list_removed(&removed_dir()));
         p.set_active_mode(&eff.mode);
         p.set_add_status(&watcher.status());
+        p.set_character_updates(pending(&watcher));
     });
     let tray_modes: Vec<String> = settings.modes.iter().map(|m| m.name.clone()).collect();
     let tray = match Tray::new(icon_rgba, iw, ih, &tray_cats(&cats, &cat_names), &tray_modes) {
@@ -689,6 +704,61 @@ pub fn run() {
                         }
                     }
                 }
+                SettingsEvent::Language(l) => {
+                    settings.language = l;
+                    save_settings(&settings, &settings_path);
+                    dil::set_english(l.is_english(window::system_is_turkish()));
+                    settings_win::retitle(settings_hwnd);
+                    push_panel(settings_hwnd, &cats, &cat_names, &cat_icons, &cat_thumbs);
+                    if let Some(tr) = &tray {
+                        tr.relabel(paused, hidden);
+                        tr.set_cats(&tray_cats(&cats, &cat_names));
+                        match &upd_release {
+                            Some(sv) => tr.set_update_label(&tf("Yeni sürüm var: {} (indir)", &[&sv.etiket])),
+                            None => tr.set_update_label(t("Güncellemeleri denetle")),
+                        }
+                    }
+                    // Sürüm yazısı yeni dilde bir sonraki turda yeniden yazılır.
+                    upd_prev = Durum::Bekliyor;
+                }
+                SettingsEvent::CharacterUpdate(key, evet) => {
+                    let dosya = watcher.take_update(&key).filter(|_| evet);
+                    if let Some(dosya) = dosya {
+                        match kedi_core::karakter::update_file(&dosya, &root, &previous_dir()) {
+                            Ok(key) => {
+                                log(&format!("karakter güncellendi: {key} (eskisi: {})", previous_dir().join(&key).display()));
+                                // Aynı yerde, aynı ayarlarla yeni paketle sürer.
+                                if let (Some(i), Some(pet)) =
+                                    (cats.iter().position(|c| c.name == key), PetInfo::discover(&root).into_iter().find(|p| p.key == key))
+                                {
+                                    let mut b = build_cat(&root, &pet, &settings, i);
+                                    b.cat.x = cats[i].x;
+                                    b.cat.set_features(settings.pair_play, settings.self_care, settings.clock_behaviour);
+                                    b.cat.set_test_mode(test_mode);
+                                    cat_thumbs[i] = b.thumb;
+                                    cat_icons[i] = pet.icon.clone();
+                                    cat_names[i] = pet.name.clone();
+                                    cats[i] = b.cat;
+                                    if held == Some(i) {
+                                        held = None;
+                                    }
+                                    press = None;
+                                    env_at = None;
+                                }
+                                push_panel(settings_hwnd, &cats, &cat_names, &cat_icons, &cat_thumbs);
+                                if let Some(t) = &tray {
+                                    t.set_cats(&tray_cats(&cats, &cat_names));
+                                }
+                                eff_dirty = true;
+                                last_key = None;
+                            }
+                            Err(e) => {
+                                log(&format!("karakter güncellenemedi ({key}): {e}"));
+                                settings_win::with_panel(settings_hwnd, |p| p.set_add_status(&e));
+                            }
+                        }
+                    }
+                }
                 SettingsEvent::AddCharacter => {
                     // `.karakter` dosyaları exe yanındaki `karakterler` klasörüne atılır; klasör
                     // izlendiği için uygulama kapanmadan kurulur.
@@ -703,7 +773,21 @@ pub fn run() {
             watch_dir_at = Instant::now();
             new_keys.extend(watcher.poll(&characters_dir(), &root, &log));
             let status = watcher.status();
-            settings_win::with_panel(settings_hwnd, |p| p.set_add_status(&status));
+            let bekleyen = pending(&watcher);
+            // Yeni soru geldiyse ayar penceresi açılır, yoksa kimse görmez.
+            let yeni_soru = bekleyen.iter().any(|b| !asked.contains(b));
+            settings_win::with_panel(settings_hwnd, |p| {
+                p.set_add_status(&status);
+                p.set_character_updates(bekleyen.clone());
+                if yeni_soru {
+                    p.set_tab(kedi_core::panel::Tab::Karakterler);
+                    p.scroll(-10_000);
+                }
+            });
+            if yeni_soru {
+                settings_win::open(settings_hwnd);
+            }
+            asked = bekleyen;
         }
         // Yeni kurulan ya da geri alınan karakterler, yeniden başlatmadan eklenir.
         if !new_keys.is_empty() {
@@ -783,28 +867,28 @@ pub fn run() {
         if ud != upd_prev {
             match &ud {
                 Durum::Denetleniyor => {
-                    settings_win::with_panel(settings_hwnd, |p| p.set_update_status("Denetleniyor..."));
+                    settings_win::with_panel(settings_hwnd, |p| p.set_update_status(t("Denetleniyor...")));
                 }
                 Durum::Guncel => {
-                    let msg = format!("Güncelsin (v{version}).");
+                    let msg = tf("Güncelsin (v{}).", &[&version]);
                     settings_win::with_panel(settings_hwnd, |p| p.set_update_status(&msg));
                 }
                 Durum::Hata(e) => {
                     log(&format!("sürüm denetimi: {e}"));
-                    let msg = format!("Denetlenemedi: {e}");
+                    let msg = tf("Denetlenemedi: {}", &[e]);
                     settings_win::with_panel(settings_hwnd, |p| p.set_update_status(&msg));
                 }
                 Durum::YeniSurum(sv) => {
                     upd_release = Some(sv.clone());
-                    let msg = format!("Yeni sürüm var: {}", sv.etiket);
+                    let msg = tf("Yeni sürüm var: {}", &[&sv.etiket]);
                     settings_win::with_panel(settings_hwnd, |p| p.set_update_status(&msg));
                     if let Some(t) = &tray {
-                        t.set_update_label(&format!("Yeni sürüm var: {} (indir)", sv.etiket));
+                        t.set_update_label(&tf("Yeni sürüm var: {} (indir)", &[&sv.etiket]));
                     }
                     // Her sürüm için bir kez bildir; elle denetlenince her zaman göster.
                     if upd_manual || settings.update_notified.as_deref() != Some(sv.etiket.as_str()) {
-                        let l1 = format!("Yeni sürüm var: {}", sv.etiket);
-                        let img = balon::ciz(&[l1.as_str(), "İndirmek için tıkla"], 3);
+                        let l1 = tf("Yeni sürüm var: {}", &[&sv.etiket]);
+                        let img = balon::ciz(&[l1.as_str(), t("İndirmek için tıkla")], 3);
                         let (_l, wt, wr, _b) = window::work_area();
                         let x = (wr - img.w - 16).max(0);
                         let y = (lay.y - img.h - 8).max(wt);

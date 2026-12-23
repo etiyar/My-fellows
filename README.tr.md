@@ -80,7 +80,7 @@ Açılışta bir kez GitHub'a yeni sürüm var mı diye sorar. Senden habersiz b
 Gerçek Hanım'ın sol gözü görmüyor. Onu olduğu gibi çizdik.
 
 **Menüler hangi dilde?**<br>
-Şimdilik yalnız Türkçe. İngilizce menü planlı.
+Evet. Menüler bilgisayarının ya da telefonunun diline uyar. Ayarlardan Türkçe ya da İngilizce de seçebilirsin.
 
 **Mac sürümü var mı?**<br>
 Henüz yok. Motor bütün platformlarda ortak, bu yüzden ileride yapılacaklar arasında.

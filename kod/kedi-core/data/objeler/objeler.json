@@ -9,8 +9,9 @@
       "frame_h": 43,
       "frame_count": 1,
       "frame_ms": 1000,
-      "scale": 0.75,
-      "front_y": 20
+      "scale": 1.0,
+      "front_y": 20,
+      "seat": 17
     },
     {
       "id": "kutu",
@@ -21,8 +22,9 @@
       "frame_h": 61,
       "frame_count": 1,
       "frame_ms": 1000,
-      "scale": 0.65,
-      "front_y": 14
+      "scale": 1.0,
+      "front_y": 14,
+      "seat": 21
     },
     {
       "id": "mama",

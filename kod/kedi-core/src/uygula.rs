@@ -47,6 +47,18 @@ pub fn overlay_h(cats: &[Cat], settings: &Settings, eff: &Effective, work_h_px: 
         let top = (c.canvas_h() as f32 + c.max_alt_px()) * draw;
         need = need.max(top);
     }
+    // Yatağa ya da kutuya atlarken karakter kenarın üstüne çıkar.
+    let kenar = settings
+        .objects
+        .iter()
+        .filter(|o| o.enabled)
+        .filter_map(|o| crate::objeler::def(&o.id).and_then(|d| d.rim(o.size_pct)))
+        .fold(0.0f32, f32::max);
+    if kenar > 0.0 {
+        let otur = cats.iter().filter(|c| c.is_active()).map(|c| c.sit_h() as f32 * draw_scale(settings, eff, &c.name)).fold(0.0f32, f32::max);
+        // Yan oturuşta kuyruk ve kulak önden oturuştan biraz yüksektir.
+        need = need.max(otur * 1.1 + (kenar + crate::behavior::HOP_PAY + 1.0) * settings.scale.max(1) as f32);
+    }
     let h = need.ceil() as i32 + 8 + (-settings.ground_offset).max(0);
     h.min(work_h_px.max(64))
 }

@@ -37,6 +37,8 @@ struct RawDef {
     frame_ms: u32,
     scale: f32,
     front_y: Option<u32>,
+    #[serde(default)]
+    seat: Option<u32>,
 }
 
 #[derive(Deserialize)]
@@ -58,10 +60,18 @@ pub struct ObjDef {
     pub scale: f32,
     /// Bu kare satırından aşağısı karakterin ÜSTÜNE çizilir (kutunun ön duvarı, yatağın ön kenarı).
     pub front_y: Option<u32>,
+    /// İçine girilen objede (yatak, kutu) karakterin ayağının bastığı yer: karenin altından yükseklik.
+    pub seat: Option<u32>,
     rgba: Vec<u8>,
 }
 
 impl ObjDef {
+    /// İçine girilen objenin ön kenar yüksekliği (oyun pikseli).
+    pub fn rim(&self, size_pct: u16) -> Option<f32> {
+        self.seat?;
+        Some((self.frame_h - self.front_y?) as f32 * self.scale * size_pct as f32 / 100.0)
+    }
+
     pub fn pixel(&self, frame: u32, x: u32, y: u32) -> [u8; 4] {
         let stride = self.frame_w * self.frame_count;
         let i = ((y * stride + frame * self.frame_w + x) * 4) as usize;
@@ -113,6 +123,7 @@ pub fn catalog() -> &'static [ObjDef] {
                 frame_ms: r.frame_ms.max(1),
                 scale: r.scale,
                 front_y: r.front_y,
+                seat: r.seat,
                 rgba: img.into_raw(),
             });
         }
@@ -207,6 +218,8 @@ pub struct ObjInfo {
     pub fill: u8,
     /// Yeni elle dolduruldu: kendiliğinden yenmez/içilmez.
     pub bekle: bool,
+    /// İçine girilen objelerde (ön kenarın tepesi, ayağın bastığı yer), zeminden oyun pikseli.
+    pub giris: Option<(f32, f32)>,
 }
 
 impl ObjInfo {
@@ -274,7 +287,9 @@ impl Obj {
     }
     pub fn info(&self) -> ObjInfo {
         let (w, h) = self.size_game();
-        ObjInfo { id: self.id.clone(), role: self.def.role, x: self.x, half_w: w / 2.0, h, lift: self.lift, fill: self.fill, bekle: self.hold_ms > 0 }
+        let k = self.def.scale * self.size_pct as f32 / 100.0;
+        let giris = self.def.front_y.zip(self.def.seat).map(|(f, s)| ((self.def.frame_h - f) as f32 * k, s as f32 * k));
+        ObjInfo { giris, id: self.id.clone(), role: self.def.role, x: self.x, half_w: w / 2.0, h, lift: self.lift, fill: self.fill, bekle: self.hold_ms > 0 }
     }
 }
 

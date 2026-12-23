@@ -5,6 +5,7 @@ pub mod ball;
 pub mod sprite_efekt;
 pub mod tasima;
 pub mod behavior;
+pub mod dil;
 pub mod efekt;
 pub mod etkilesim;
 pub mod font;

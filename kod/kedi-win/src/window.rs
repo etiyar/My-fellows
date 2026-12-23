@@ -244,3 +244,9 @@ pub fn open_url(url: &str) {
         ShellExecuteW(0, verb.as_ptr(), target.as_ptr(), null(), null(), SW_SHOWNORMAL as i32);
     }
 }
+
+/// Windows arayüzünün dili Türkçe mi?
+pub fn system_is_turkish() -> bool {
+    const LANG_TURKISH: u16 = 0x1f;
+    unsafe { windows_sys::Win32::Globalization::GetUserDefaultUILanguage() & 0x3ff == LANG_TURKISH }
+}

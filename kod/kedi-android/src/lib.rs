@@ -19,6 +19,20 @@ use std::sync::Arc;
 
 pub mod jni;
 
+/// Kurulu karakterin dosyadaki başka sürümü: (anahtar, ad). Uygulamayla gelen karakterler sorulmaz.
+pub fn character_update(files_dir: &Path, file: &Path) -> Option<(String, String)> {
+    let u = kedi_core::karakter::update_info(file, &files_dir.join("kediler"))?;
+    (!kedi_core::gomulu::keys(VARSAYILAN).iter().any(|k| *k == u.key)).then_some((u.key, u.name))
+}
+
+/// Onaydan sonra kurulu karakteri dosyadakiyle değiştirir; eskisi `onceki` altında kalır.
+pub fn update_character(files_dir: &Path, file: &Path) -> Result<String, String> {
+    if character_update(files_dir, file).is_none() {
+        return Err(kedi_core::dil::t("güncellenecek bir şey yok").into());
+    }
+    kedi_core::karakter::update_file(file, &files_dir.join("kediler"), &files_dir.join("onceki"))
+}
+
 /// `.karakter` dosyasını kurar; başarıda anahtar döner.
 pub fn import_character(files_dir: &Path, file: &Path) -> Result<String, String> {
     use kedi_core::karakter::{import_file, ImportStatus};
@@ -27,7 +41,7 @@ pub fn import_character(files_dir: &Path, file: &Path) -> Result<String, String>
     let r = import_file(file, &root);
     match r.status {
         ImportStatus::Imported => Ok(r.key),
-        ImportStatus::AlreadyInstalled => Err(format!("\"{}\" zaten kurulu", r.key)),
+        ImportStatus::AlreadyInstalled => Err(kedi_core::dil::tf("{} zaten kurulu", &[&r.key])),
         ImportStatus::Rejected(why) => Err(why),
     }
 }
@@ -35,10 +49,10 @@ pub fn import_character(files_dir: &Path, file: &Path) -> Result<String, String>
 /// Eklenen karakteri `kaldirilan` altına taşır. Uygulamayla gelen karakterler kaldırılamaz.
 pub fn remove_character(files_dir: &Path, key: &str) -> Result<(), String> {
     if kedi_core::karakter::key_from_name(key).as_deref() != Some(key) {
-        return Err("geçersiz ad".into());
+        return Err(kedi_core::dil::t("geçersiz ad").into());
     }
     if kedi_core::gomulu::keys(VARSAYILAN).iter().any(|k| k == key) {
-        return Err("uygulamayla gelen karakter kaldırılamaz".into());
+        return Err(kedi_core::dil::t("uygulamayla gelen karakter kaldırılamaz").into());
     }
     kedi_core::karakter::remove(&files_dir.join("kediler"), key, &files_dir.join("kaldirilan")).map(|_| ())
 }

@@ -3,6 +3,7 @@
 //! ya da kişisel veri gönderilmez.
 
 use serde::Deserialize;
+use crate::dil::{t, tf};
 use std::io::Read;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -34,20 +35,20 @@ struct HamYayin {
 /// GitHub "latest release" JSON'unu ayrıştırır.
 pub fn ayristir(json: &str) -> Result<Surum, String> {
     let ham: HamYayin =
-        serde_json::from_str(json).map_err(|e| format!("Yanıt çözümlenemedi: {e}"))?;
+        serde_json::from_str(json).map_err(|e| tf("Yanıt çözümlenemedi: {}", &[&e.to_string()]))?;
     if ham.draft || ham.prerelease {
         return Err("yayın sürümü yok".to_string());
     }
     let etiket = ham
         .tag_name
         .filter(|t| !t.trim().is_empty())
-        .ok_or_else(|| "Yanıtta sürüm etiketi (tag_name) eksik".to_string())?;
+        .ok_or_else(|| t("Yanıtta sürüm etiketi (tag_name) eksik").to_string())?;
     let adres = ham
         .html_url
         .filter(|a| !a.trim().is_empty())
-        .ok_or_else(|| "Yanıtta sürüm adresi (html_url) eksik".to_string())?;
+        .ok_or_else(|| t("Yanıtta sürüm adresi (html_url) eksik").to_string())?;
     if !adres.starts_with(GUVENLI_ONEK) {
-        return Err("Sürüm adresi beklenen depoya ait değil".to_string());
+        return Err(t("Sürüm adresi beklenen depoya ait değil").to_string());
     }
     Ok(Surum { etiket, adres })
 }
@@ -100,19 +101,19 @@ pub fn indir_json(kullanici_ajani: &str, zaman_asimi_sn: u64) -> Result<String, 
         .set("Accept", "application/vnd.github+json")
         .call()
         .map_err(|e| match e {
-            ureq::Error::Status(404, _) => "Henüz yayınlanmış bir sürüm bulunamadı (404)".to_string(),
+            ureq::Error::Status(404, _) => t("Henüz yayınlanmış bir sürüm bulunamadı (404)").to_string(),
             ureq::Error::Status(403, _) | ureq::Error::Status(429, _) => {
-                "GitHub istek sınırına ulaşıldı, daha sonra tekrar denenecek".to_string()
+                t("GitHub istek sınırına ulaşıldı, daha sonra tekrar denenecek").to_string()
             }
-            ureq::Error::Status(kod, _) => format!("GitHub beklenmeyen yanıt verdi (HTTP {kod})"),
-            ureq::Error::Transport(t) => format!("Ağa ulaşılamadı: {t}"),
+            ureq::Error::Status(kod, _) => tf("GitHub beklenmeyen yanıt verdi (HTTP {})", &[&kod.to_string()]),
+            ureq::Error::Transport(t) => tf("Ağa ulaşılamadı: {}", &[&t.to_string()]),
         })?;
     let mut govde = String::new();
     yanit
         .into_reader()
         .take(EN_COK_GOVDE)
         .read_to_string(&mut govde)
-        .map_err(|e| format!("Yanıt okunamadı: {e}"))?;
+        .map_err(|e| tf("Yanıt okunamadı: {}", &[&e.to_string()]))?;
     Ok(govde)
 }
 

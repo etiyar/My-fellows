@@ -1,4 +1,5 @@
 //! Sistem tepsisi simgesi ve menüsü. Ayarlar ayrı bir pencerede (settings_win.rs).
+use kedi_core::dil::t;
 use std::cell::RefCell;
 use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu, CheckMenuItem};
 use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
@@ -31,7 +32,7 @@ fn fill_triggers(menu: &Submenu, cats: &[TrayCat]) -> Result<Vec<(MenuItem, usiz
     for (i, (name, actions)) in cats.iter().enumerate() {
         let sub = Submenu::new(name, true);
         for (label, action) in actions {
-            let item = MenuItem::new(*label, true, None);
+            let item = MenuItem::new(t(label), true, None);
             sub.append(&item).map_err(|e| e.to_string())?;
             triggers.push((item, i, *action));
         }
@@ -51,6 +52,9 @@ pub struct Tray {
     /// Otomatik + her mod: (öğe, mod sırası).
     modes: Vec<(CheckMenuItem, Option<usize>)>,
     test_menu: Submenu,
+    mode_menu: Submenu,
+    /// Modların kaynak adları (`modes` ile aynı sırada, ilki Otomatik).
+    mode_names: Vec<String>,
     triggers: RefCell<Vec<(MenuItem, usize, &'static str)>>,
     quit: MenuItem,
 }
@@ -60,30 +64,30 @@ impl Tray {
     /// `cats`: Test menüsünde görünen adlar ve eylemler.
     pub fn new(rgba: Vec<u8>, w: u32, h: u32, cats: &[TrayCat], mode_names: &[String]) -> Result<Tray, String> {
         let icon = Icon::from_rgba(rgba, w, h).map_err(|e| e.to_string())?;
-        let pause = MenuItem::new("Duraklat", true, None);
-        let hide = MenuItem::new("Gizle", true, None);
-        let settings = MenuItem::new("Ayarlar...", true, None);
+        let pause = MenuItem::new(t("Duraklat"), true, None);
+        let hide = MenuItem::new(t("Gizle"), true, None);
+        let settings = MenuItem::new(t("Ayarlar..."), true, None);
 
         // Test: geliştirme araçları.
-        let test = CheckMenuItem::new("Test modu", true, false, None);
-        let test_menu = Submenu::new("Eylem başlat", true);
+        let test = CheckMenuItem::new(t("Test modu"), true, false, None);
+        let test_menu = Submenu::new(t("Eylem başlat"), true);
         let triggers = RefCell::new(fill_triggers(&test_menu, cats)?);
 
         // Mod: Otomatik (kurallara göre) ya da elle seçilen mod.
-        let mode_menu = Submenu::new("Mod", true);
+        let mode_menu = Submenu::new(t("Mod"), true);
         let mut modes: Vec<(CheckMenuItem, Option<usize>)> = Vec::new();
-        let auto = CheckMenuItem::new("Otomatik", true, true, None);
+        let auto = CheckMenuItem::new(t("Otomatik"), true, true, None);
         mode_menu.append(&auto).map_err(|e| e.to_string())?;
         modes.push((auto, None));
         for (i, n) in mode_names.iter().enumerate() {
-            let it = CheckMenuItem::new(n, true, false, None);
+            let it = CheckMenuItem::new(t(n), true, false, None);
             mode_menu.append(&it).map_err(|e| e.to_string())?;
             modes.push((it, Some(i)));
         }
 
-        let edit_objects = CheckMenuItem::new("Objeleri düzenle", true, false, None);
-        let update = MenuItem::new("Güncellemeleri denetle", true, None);
-        let quit = MenuItem::new("Çıkış", true, None);
+        let edit_objects = CheckMenuItem::new(t("Objeleri düzenle"), true, false, None);
+        let update = MenuItem::new(t("Güncellemeleri denetle"), true, None);
+        let quit = MenuItem::new(t("Çıkış"), true, None);
         let menu = Menu::new();
         menu.append_items(&[
             &settings,
@@ -116,6 +120,8 @@ impl Tray {
             update,
             modes,
             test_menu,
+            mode_menu,
+            mode_names: std::iter::once("Otomatik".to_string()).chain(mode_names.iter().cloned()).collect(),
             triggers,
             quit,
         })
@@ -127,13 +133,28 @@ impl Tray {
         *self.triggers.borrow_mut() = fill_triggers(&self.test_menu, cats).unwrap_or_default();
     }
 
+    /// Dil değişince bütün yazıları yeniler ("Eylem başlat" için ayrıca `set_cats`).
+    pub fn relabel(&self, paused: bool, hidden: bool) {
+        self.settings.set_text(t("Ayarlar..."));
+        self.test.set_text(t("Test modu"));
+        self.edit_objects.set_text(t("Objeleri düzenle"));
+        self.quit.set_text(t("Çıkış"));
+        self.test_menu.set_text(t("Eylem başlat"));
+        self.mode_menu.set_text(t("Mod"));
+        for ((item, _), ad) in self.modes.iter().zip(&self.mode_names) {
+            item.set_text(t(ad));
+        }
+        self.set_paused_label(paused);
+        self.set_hidden_label(hidden);
+    }
+
     pub fn set_paused_label(&self, paused: bool) {
         self.pause
-            .set_text(if paused { "Devam" } else { "Duraklat" });
+            .set_text(t(if paused { "Devam" } else { "Duraklat" }));
     }
 
     pub fn set_hidden_label(&self, hidden: bool) {
-        self.hide.set_text(if hidden { "Göster" } else { "Gizle" });
+        self.hide.set_text(t(if hidden { "Göster" } else { "Gizle" }));
     }
 
     /// Güncelleme öğesinin yazısı ("Yeni sürüm var: v0.3.1 (indir)" ya da "Güncellemeleri denetle").

@@ -27,7 +27,9 @@
   "havada": "Havada, kanat açık",
   "asili": "Elde asılı"
  },
- "elle_pozlar": ["asili"],
+ "elle_pozlar": [
+  "asili"
+ ],
  "olcu": {
   "aciklama": "Renk eşleşmesi. Hanım ve Refik üzerinde ayarlandı: aynı poz 0,65 üstü, farklı poz 0,50 altı.",
   "ayni": 0.65,
@@ -89,7 +91,12 @@
      "kare": 2,
      "ms": 1000,
      "zorunlu": true,
-     "yonsuz": true
+     "yonsuz": true,
+     "tuval": [
+      96,
+      96
+     ],
+     "hareket": "Sitting upright, facing the viewer. Frame 1 and frame 2 differ only by a tiny chest and shoulder rise, one pixel at most. Tail resting on the ground. Everything else identical."
     },
     {
      "ad": "sit_blink",
@@ -101,7 +108,12 @@
      "kare": 3,
      "ms": 150,
      "zorunlu": true,
-     "yonsuz": true
+     "yonsuz": true,
+     "tuval": [
+      96,
+      96
+     ],
+     "hareket": "Exactly the sitting pose of the sitting row. Frame 1 eyes open, frame 2 eyes half closed, frame 3 eyes closed. Nothing else moves."
     },
     {
      "ad": "turn",
@@ -112,7 +124,12 @@
      "son": "yan_oturma",
      "kare": 4,
      "ms": 150,
-     "zorunlu": true
+     "zorunlu": true,
+     "tuval": [
+      96,
+      96
+     ],
+     "hareket": "Turning while sitting. Frame 1 is the sitting pose facing the viewer. Frames 2 and 3 turn head first, then chest. Frame 4 sits in side view, facing right. The hips stay on the same spot."
     },
     {
      "ad": "stand",
@@ -123,7 +140,12 @@
      "son": "ayakta",
      "kare": 4,
      "ms": 150,
-     "zorunlu": true
+     "zorunlu": true,
+     "tuval": [
+      112,
+      96
+     ],
+     "hareket": "Standing up, side view, facing right. Frame 1 sits in side view. Frame 2 shifts the weight onto the front legs, frame 3 lifts the hips halfway, frame 4 stands on all four legs, relaxed. The front paws never leave their spot."
     },
     {
      "ad": "walk",
@@ -134,7 +156,12 @@
      "son": "ayakta",
      "kare": 8,
      "ms": 110,
-     "zorunlu": true
+     "zorunlu": true,
+     "tuval": [
+      96,
+      96
+     ],
+     "hareket": "Side view walk cycle in place, facing right. Leg order: far back leg, far front leg, near back leg, near front leg. At least 3 paws on the ground in every frame. Frame 8 leads back into frame 1. Back stays level, tail sways slowly. The body stays in place, the paws slide."
     },
     {
      "ad": "yawn",
@@ -145,7 +172,12 @@
      "son": "yan_oturma",
      "kare": 8,
      "ms": 300,
-     "zorunlu": true
+     "zorunlu": true,
+     "tuval": [
+      96,
+      96
+     ],
+     "hareket": "Sitting in side view, facing right. The mouth opens into a wide yawn in the middle frames with the eyes squeezed shut, then closes again. First and last frame are the same resting side sitting pose with the mouth closed."
     },
     {
      "ad": "stretch",
@@ -156,7 +188,12 @@
      "son": "ayakta",
      "kare": 8,
      "ms": 300,
-     "zorunlu": false
+     "zorunlu": false,
+     "tuval": [
+      112,
+      96
+     ],
+     "hareket": "Side view, facing right. The animal stretches: front legs far forward and chest low, rear up, then comes back to standing. First and last frame are the same relaxed standing pose."
     },
     {
      "ad": "lie",
@@ -167,7 +204,12 @@
      "son": "yatma",
      "kare": 4,
      "ms": 150,
-     "zorunlu": true
+     "zorunlu": true,
+     "tuval": [
+      112,
+      88
+     ],
+     "hareket": "Lying down, side view, facing right. Frame 1 sits in side view. Frames 2 and 3 walk the front legs forward and lower the chest. Frame 4 lies on the belly, front legs stretched forward, head up, eyes open."
     },
     {
      "ad": "sleepin",
@@ -178,7 +220,12 @@
      "son": "uyku_kivrik",
      "kare": 4,
      "ms": 200,
-     "zorunlu": true
+     "zorunlu": true,
+     "tuval": [
+      112,
+      88
+     ],
+     "hareket": "Falling asleep, side view, facing right. Frame 1 lies on the belly with the head up. Frames 2 and 3 curl the body, bring the tail around and lower the head. Frame 4 is curled up tight, head on the paws, eyes closed."
     },
     {
      "ad": "sleep",
@@ -189,7 +236,12 @@
      "son": "uyku_kivrik",
      "kare": 2,
      "ms": 1200,
-     "zorunlu": true
+     "zorunlu": true,
+     "tuval": [
+      112,
+      88
+     ],
+     "hareket": "Curled up asleep, exactly the last pose of the falling asleep row. Frame 1 and frame 2 differ only by the back rising one pixel. Eyes closed."
     },
     {
      "ad": "sleepin_flop",
@@ -244,7 +296,12 @@
      "son": "yatma",
      "kare": 14,
      "ms": 220,
-     "zorunlu": false
+     "zorunlu": false,
+     "tuval": [
+      128,
+      88
+     ],
+     "hareket": "Side view, facing right. The animal starts lying on the belly, rolls on its back with the paws up, and returns to the same lying pose. The body stays in place."
     },
     {
      "ad": "gaze",
@@ -267,7 +324,12 @@
      "son": "yan_oturma",
      "kare": 8,
      "ms": 170,
-     "zorunlu": false
+     "zorunlu": false,
+     "tuval": [
+      96,
+      96
+     ],
+     "hareket": "Sitting in side view, facing right. The animal lifts one front paw and licks it three times, then puts it down. First and last frame are the same resting side sitting pose."
     },
     {
      "ad": "tail",
@@ -278,7 +340,12 @@
      "son": "yan_oturma",
      "kare": 8,
      "ms": 150,
-     "zorunlu": false
+     "zorunlu": false,
+     "tuval": [
+      96,
+      96
+     ],
+     "hareket": "Sitting in side view, facing right. Only the tail moves: it lifts, sways to one side and the other, and settles. First and last frame are the same resting side sitting pose."
     },
     {
      "ad": "ear",
@@ -289,7 +356,12 @@
      "son": "yan_oturma",
      "kare": 6,
      "ms": 160,
-     "zorunlu": false
+     "zorunlu": false,
+     "tuval": [
+      96,
+      96
+     ],
+     "hareket": "Sitting in side view, facing right. Only the ears move: they twitch twice. First and last frame are the same resting side sitting pose."
     },
     {
      "ad": "run",
@@ -300,7 +372,12 @@
      "son": "kosu",
      "kare": 8,
      "ms": 90,
-     "zorunlu": false
+     "zorunlu": false,
+     "tuval": [
+      128,
+      96
+     ],
+     "hareket": "Side view run cycle in place, facing right: gallop with a stretched body in the middle frames and a gathered body in the first and last. Frame 8 leads back into frame 1. The body stays in place."
     },
     {
      "ad": "stalk",
@@ -311,7 +388,12 @@
      "son": "pusu",
      "kare": 8,
      "ms": 190,
-     "zorunlu": false
+     "zorunlu": false,
+     "tuval": [
+      136,
+      96
+     ],
+     "hareket": "Side view stalking walk, facing right: body very low, head low, slow deliberate steps. At least 3 paws on the ground in every frame. Frame 8 leads back into frame 1. The body stays in place."
     },
     {
      "ad": "pounce",
@@ -323,7 +405,13 @@
      "kare": 8,
      "ms": 130,
      "zorunlu": false,
-     "yer_degistirir": true
+     "yer_degistirir": true,
+     "tuval": [
+      120,
+      104
+     ],
+     "havada": true,
+     "hareket": "Side view pounce, facing right: crouch, spring, fully airborne in the middle frames, land, stand. Keep the height above the ground between frames."
     },
     {
      "ad": "ballhit",
@@ -334,7 +422,12 @@
      "son": "yan_oturma",
      "kare": 8,
      "ms": 140,
-     "zorunlu": false
+     "zorunlu": false,
+     "tuval": [
+      112,
+      96
+     ],
+     "hareket": "Side view, facing right. Starts in the resting side sitting pose, leans forward and pushes a ball that is NOT drawn with one front paw close to the ground, returns to the same sitting pose."
     },
     {
      "ad": "swat",
@@ -346,7 +439,12 @@
      "kare": 8,
      "ms": 130,
      "zorunlu": false,
-     "yer_degistirir": true
+     "yer_degistirir": true,
+     "tuval": [
+      96,
+      128
+     ],
+     "hareket": "Side view, facing right. Starts in the resting side sitting pose, rises on the hind legs, swats twice with a front paw high in the air, returns to the same side sitting pose. The body stays in place."
     },
     {
      "ad": "reach",
@@ -381,7 +479,12 @@
      "son": "yeme",
      "kare": 4,
      "ms": 220,
-     "zorunlu": false
+     "zorunlu": false,
+     "tuval": [
+      112,
+      96
+     ],
+     "hareket": "Side view, facing right. Standing with the head down at a food bowl that is NOT drawn, chewing. Only the head and jaw move. Frame 4 leads back into frame 1."
     },
     {
      "ad": "drink",
@@ -392,7 +495,12 @@
      "son": "yeme",
      "kare": 4,
      "ms": 200,
-     "zorunlu": false
+     "zorunlu": false,
+     "tuval": [
+      112,
+      96
+     ],
+     "hareket": "Side view, facing right. Standing with the head down at a water bowl that is NOT drawn, lapping with a small pink tongue. Only the head and tongue move. Frame 4 leads back into frame 1."
     },
     {
      "ad": "scratch",
@@ -448,7 +556,12 @@
      "kare": 4,
      "ms": 1000,
      "zorunlu": false,
-     "yer_degistirir": true
+     "yer_degistirir": true,
+     "tuval": [
+      120,
+      136
+     ],
+     "hareket": "Hanging in the air, held gently under the front legs by someone who is NOT drawn. The body hangs long and heavy, front legs bent and limp, hind legs and tail dangling. Frame 1 hangs still. Frame 2 the hips, hind legs and tail swing to the viewer's left. Frame 3 the same to the viewer's right. Frame 4 is frame 1 with the eyes closed. Head, chest and front legs stay in the same place in all frames. Calm face."
     },
     {
      "ad": "lift",
@@ -460,7 +573,12 @@
      "kare": 1,
      "ms": 200,
      "zorunlu": false,
-     "yer_degistirir": true
+     "yer_degistirir": true,
+     "tuval": [
+      112,
+      120
+     ],
+     "hareket": "Being lifted, side view, facing right. The chest is pulled up, the back is long and stretched, the front paws hang limp, only the toes of the hind legs still touch the ground."
     },
     {
      "ad": "drop",
@@ -472,9 +590,463 @@
      "kare": 1,
      "ms": 200,
      "zorunlu": false,
-     "yer_degistirir": true
+     "yer_degistirir": true,
+     "tuval": [
+      112,
+      112
+     ],
+     "havada": true,
+     "hareket": "Falling just before landing, side view, facing right. The back is rounded, the front legs reach down and forward, the hind legs are bent under the belly and reach down, the head looks at the ground. Calm face."
     }
-   ]
+   ],
+   "sablon": {
+    "dosya": "dort_ayak",
+    "baslik": "Dört ayaklı (kedi ve benzeri)",
+    "paketler": {
+     "baslangic": [
+      "oturma_nefes",
+      "oturma_goz_kirpma",
+      "don",
+      "kalk",
+      "yurume"
+     ],
+     "dinlenme": [
+      "yat",
+      "uyku_kivrik_kopru",
+      "uyku_kivrik_nefes",
+      "esneme"
+     ],
+     "kucak": [
+      "tutulma",
+      "kaldirma",
+      "dusus"
+     ],
+     "bakim": [
+      "gerinme",
+      "yalanma",
+      "kuyruk",
+      "kulak"
+     ],
+     "oyun": [
+      "kosma",
+      "sinsi_yuruyus",
+      "atlama",
+      "pati_vurma"
+     ],
+     "sofra": [
+      "mama_yeme",
+      "su_yeme",
+      "top_vurus"
+     ]
+    }
+   }
+  },
+  "kopek": {
+   "baslik": "Köpek",
+   "poz_ref": {
+    "on_oturma": [
+     "sit_breath",
+     0
+    ],
+    "yan_oturma": [
+     "turn",
+     -1
+    ],
+    "ayakta": [
+     "stand",
+     -1
+    ],
+    "yatma": [
+     "lie",
+     -1
+    ],
+    "uyku_kivrik": [
+     "sleep",
+     0
+    ]
+   },
+   "klipler": [
+    {
+     "ad": "sit_breath",
+     "dosya": "oturma_nefes",
+     "ders": 1,
+     "tip": "dongu",
+     "bas": "on_oturma",
+     "son": "on_oturma",
+     "kare": 2,
+     "ms": 1000,
+     "zorunlu": true,
+     "yonsuz": true,
+     "tuval": [
+      96,
+      96
+     ],
+     "hareket": "Sitting upright, facing the viewer. Frame 1 and frame 2 differ only by a tiny chest and shoulder rise, one pixel at most. Tail resting on the ground. Everything else identical."
+    },
+    {
+     "ad": "sit_blink",
+     "dosya": "oturma_goz_kirpma",
+     "ders": 1,
+     "tip": "eylem",
+     "bas": "on_oturma",
+     "son": "on_oturma",
+     "kare": 3,
+     "ms": 150,
+     "zorunlu": true,
+     "yonsuz": true,
+     "tuval": [
+      96,
+      96
+     ],
+     "hareket": "Exactly the sitting pose of the sitting row. Frame 1 eyes open, frame 2 eyes half closed, frame 3 eyes closed. Nothing else moves."
+    },
+    {
+     "ad": "turn",
+     "dosya": "don",
+     "ders": 1,
+     "tip": "kopru",
+     "bas": "on_oturma",
+     "son": "yan_oturma",
+     "kare": 4,
+     "ms": 150,
+     "zorunlu": true,
+     "tuval": [
+      96,
+      96
+     ],
+     "hareket": "Turning while sitting. Frame 1 is the sitting pose facing the viewer. Frames 2 and 3 turn head first, then chest. Frame 4 sits in side view, facing right. The hips stay on the same spot."
+    },
+    {
+     "ad": "stand",
+     "dosya": "kalk",
+     "ders": 1,
+     "tip": "kopru",
+     "bas": "yan_oturma",
+     "son": "ayakta",
+     "kare": 4,
+     "ms": 150,
+     "zorunlu": true,
+     "tuval": [
+      112,
+      96
+     ],
+     "hareket": "Standing up, side view, facing right. Frame 1 sits in side view. Frame 2 shifts the weight onto the front legs, frame 3 lifts the hips halfway, frame 4 stands on all four legs, relaxed. The front paws never leave their spot."
+    },
+    {
+     "ad": "walk",
+     "dosya": "yurume",
+     "ders": 1,
+     "tip": "gidis",
+     "bas": "ayakta",
+     "son": "ayakta",
+     "kare": 8,
+     "ms": 110,
+     "zorunlu": true,
+     "tuval": [
+      96,
+      96
+     ],
+     "hareket": "Side view walk cycle in place, facing right. Leg order: far back leg, far front leg, near back leg, near front leg. At least 3 paws on the ground in every frame. Frame 8 leads back into frame 1. Back stays level, tail sways slowly. The body stays in place, the paws slide."
+    },
+    {
+     "ad": "yawn",
+     "dosya": "esneme",
+     "ders": 2,
+     "tip": "eylem",
+     "bas": "yan_oturma",
+     "son": "yan_oturma",
+     "kare": 8,
+     "ms": 300,
+     "zorunlu": true,
+     "tuval": [
+      96,
+      96
+     ],
+     "hareket": "Sitting in side view, facing right. The mouth opens into a wide yawn in the middle frames with the eyes squeezed shut, then closes again. First and last frame are the same resting side sitting pose with the mouth closed."
+    },
+    {
+     "ad": "stretch",
+     "dosya": "gerinme",
+     "ders": 2,
+     "tip": "eylem",
+     "bas": "ayakta",
+     "son": "ayakta",
+     "kare": 8,
+     "ms": 300,
+     "zorunlu": false,
+     "tuval": [
+      112,
+      96
+     ],
+     "hareket": "Side view, facing right. The dog stretches in a play bow: front legs far forward and chest low, rear up, then comes back to standing. First and last frame are the same relaxed standing pose."
+    },
+    {
+     "ad": "lie",
+     "dosya": "yat",
+     "ders": 2,
+     "tip": "kopru",
+     "bas": "yan_oturma",
+     "son": "yatma",
+     "kare": 4,
+     "ms": 150,
+     "zorunlu": true,
+     "tuval": [
+      112,
+      88
+     ],
+     "hareket": "Lying down, side view, facing right. Frame 1 sits in side view. Frames 2 and 3 walk the front legs forward and lower the chest. Frame 4 lies on the belly, front legs stretched forward, head up, eyes open."
+    },
+    {
+     "ad": "sleepin",
+     "dosya": "uyku_kivrik_kopru",
+     "ders": 2,
+     "tip": "kopru",
+     "bas": "yatma",
+     "son": "uyku_kivrik",
+     "kare": 4,
+     "ms": 200,
+     "zorunlu": true,
+     "tuval": [
+      112,
+      88
+     ],
+     "hareket": "Falling asleep, side view, facing right. Frame 1 lies on the belly with the head up. Frames 2 and 3 roll the hips to the side, bring the tail in and lower the head. Frame 4 is curled up in a loose ball, chin on the paws, eyes closed."
+    },
+    {
+     "ad": "sleep",
+     "dosya": "uyku_kivrik_nefes",
+     "ders": 2,
+     "tip": "dongu",
+     "bas": "uyku_kivrik",
+     "son": "uyku_kivrik",
+     "kare": 2,
+     "ms": 1200,
+     "zorunlu": true,
+     "tuval": [
+      112,
+      88
+     ],
+     "hareket": "Curled up asleep, exactly the last pose of the falling asleep row. Frame 1 and frame 2 differ only by the back rising one pixel. Eyes closed."
+    },
+    {
+     "ad": "roll",
+     "dosya": "yuvarlanma",
+     "ders": 2,
+     "tip": "eylem",
+     "bas": "yatma",
+     "son": "yatma",
+     "kare": 14,
+     "ms": 220,
+     "zorunlu": false,
+     "tuval": [
+      128,
+      88
+     ],
+     "hareket": "Side view, facing right. The animal starts lying on the belly, rolls on its back with the paws up, and returns to the same lying pose. The body stays in place."
+    },
+    {
+     "ad": "lick",
+     "dosya": "yalanma",
+     "ders": 3,
+     "tip": "eylem",
+     "bas": "yan_oturma",
+     "son": "yan_oturma",
+     "kare": 8,
+     "ms": 170,
+     "zorunlu": false,
+     "tuval": [
+      96,
+      96
+     ],
+     "hareket": "Sitting in side view, facing right. The dog lowers its nose to the ground, sniffs three times with small head movements, and raises the head again. First and last frame are the same resting side sitting pose."
+    },
+    {
+     "ad": "tail",
+     "dosya": "kuyruk",
+     "ders": 3,
+     "tip": "eylem",
+     "bas": "yan_oturma",
+     "son": "yan_oturma",
+     "kare": 8,
+     "ms": 150,
+     "zorunlu": false,
+     "tuval": [
+      96,
+      96
+     ],
+     "hareket": "Sitting in side view, facing right. The dog wags its tail: wide, fast sweeps, with a happy open mouth. Only tail and mouth move. First and last frame are the same resting side sitting pose."
+    },
+    {
+     "ad": "ear",
+     "dosya": "kulak",
+     "ders": 3,
+     "tip": "eylem",
+     "bas": "yan_oturma",
+     "son": "yan_oturma",
+     "kare": 6,
+     "ms": 160,
+     "zorunlu": false,
+     "tuval": [
+      96,
+      96
+     ],
+     "hareket": "Sitting in side view, facing right. Only the ears move: they twitch twice. First and last frame are the same resting side sitting pose."
+    },
+    {
+     "ad": "run",
+     "dosya": "kosma",
+     "ders": 4,
+     "tip": "gidis",
+     "bas": "kosu",
+     "son": "kosu",
+     "kare": 8,
+     "ms": 90,
+     "zorunlu": false,
+     "tuval": [
+      128,
+      96
+     ],
+     "hareket": "Side view run cycle in place, facing right: a loose dog gallop with flapping ears, a stretched body in the middle frames and a gathered body in the first and last. Frame 8 leads back into frame 1. The body stays in place."
+    },
+    {
+     "ad": "ballhit",
+     "dosya": "top_vurus",
+     "ders": 4,
+     "tip": "eylem",
+     "bas": "yan_oturma",
+     "son": "yan_oturma",
+     "kare": 8,
+     "ms": 140,
+     "zorunlu": false,
+     "tuval": [
+      112,
+      96
+     ],
+     "hareket": "Side view, facing right. Starts in the resting side sitting pose, makes a playful bow and nudges a ball that is NOT drawn with its nose, returns to the same sitting pose."
+    },
+    {
+     "ad": "eat",
+     "dosya": "mama_yeme",
+     "ders": 5,
+     "tip": "dongu",
+     "bas": "yeme",
+     "son": "yeme",
+     "kare": 4,
+     "ms": 220,
+     "zorunlu": false,
+     "tuval": [
+      112,
+      96
+     ],
+     "hareket": "Side view, facing right. Standing with the head down at a food bowl that is NOT drawn, chewing. Only the head and jaw move. Frame 4 leads back into frame 1."
+    },
+    {
+     "ad": "drink",
+     "dosya": "su_yeme",
+     "ders": 5,
+     "tip": "dongu",
+     "bas": "yeme",
+     "son": "yeme",
+     "kare": 4,
+     "ms": 200,
+     "zorunlu": false,
+     "tuval": [
+      112,
+      96
+     ],
+     "hareket": "Side view, facing right. Standing with the head down at a water bowl that is NOT drawn, lapping with a small pink tongue. Only the head and tongue move. Frame 4 leads back into frame 1."
+    },
+    {
+     "ad": "held",
+     "dosya": "tutulma",
+     "ders": 8,
+     "tip": "eylem",
+     "bas": "asili",
+     "son": "asili",
+     "kare": 4,
+     "ms": 1000,
+     "zorunlu": false,
+     "yer_degistirir": true,
+     "tuval": [
+      120,
+      136
+     ],
+     "hareket": "Hanging in the air, held gently under the front legs by someone who is NOT drawn. The body hangs long and heavy, front legs bent and limp, hind legs and tail dangling. Frame 1 hangs still. Frame 2 the hips, hind legs and tail swing to the viewer's left. Frame 3 the same to the viewer's right. Frame 4 is frame 1 with the eyes closed. Head, chest and front legs stay in the same place in all frames. Calm face."
+    },
+    {
+     "ad": "lift",
+     "dosya": "kaldirma",
+     "ders": 8,
+     "tip": "eylem",
+     "bas": "asili",
+     "son": "asili",
+     "kare": 1,
+     "ms": 200,
+     "zorunlu": false,
+     "yer_degistirir": true,
+     "tuval": [
+      112,
+      120
+     ],
+     "hareket": "Being lifted, side view, facing right. The chest is pulled up, the back is long and stretched, the front paws hang limp, only the toes of the hind legs still touch the ground."
+    },
+    {
+     "ad": "drop",
+     "dosya": "dusus",
+     "ders": 8,
+     "tip": "eylem",
+     "bas": "asili",
+     "son": "asili",
+     "kare": 1,
+     "ms": 200,
+     "zorunlu": false,
+     "yer_degistirir": true,
+     "tuval": [
+      112,
+      112
+     ],
+     "havada": true,
+     "hareket": "Falling just before landing, side view, facing right. The back is rounded, the front legs reach down and forward, the hind legs are bent under the belly and reach down, the head looks at the ground. Calm face."
+    }
+   ],
+   "sablon": {
+    "dosya": "kopek",
+    "baslik": "Köpek",
+    "paketler": {
+     "baslangic": [
+      "oturma_nefes",
+      "oturma_goz_kirpma",
+      "don",
+      "kalk",
+      "yurume"
+     ],
+     "dinlenme": [
+      "yat",
+      "uyku_kivrik_kopru",
+      "uyku_kivrik_nefes",
+      "esneme"
+     ],
+     "kucak": [
+      "tutulma",
+      "kaldirma",
+      "dusus"
+     ],
+     "bakim": [
+      "gerinme",
+      "yalanma",
+      "kuyruk",
+      "kulak"
+     ],
+     "oyun": [
+      "kosma",
+      "top_vurus"
+     ],
+     "sofra": [
+      "mama_yeme",
+      "su_yeme"
+     ]
+    }
+   }
   },
   "ejderha": {
    "baslik": "Uçan dört ayaklı",
@@ -508,7 +1080,12 @@
      "ms": 1000,
      "zorunlu": true,
      "yonsuz": true,
-     "sol_ek": true
+     "sol_ek": true,
+     "tuval": [
+      96,
+      96
+     ],
+     "hareket": "Sitting upright in side view, facing right. Frame 1 and frame 2 differ only by a tiny chest and shoulder rise, one pixel at most. Wings folded, tail resting. Everything else identical."
     },
     {
      "ad": "sit_blink",
@@ -521,7 +1098,12 @@
      "ms": 150,
      "zorunlu": true,
      "yonsuz": true,
-     "sol_ek": true
+     "sol_ek": true,
+     "tuval": [
+      96,
+      96
+     ],
+     "hareket": "Same sitting pose as the sitting clip. Frame 1 eyes open, frame 2 eyes half closed, frame 3 eyes closed. Nothing else moves."
     },
     {
      "ad": "turn",
@@ -532,7 +1114,12 @@
      "son": "yan_oturma",
      "kare": 4,
      "ms": 150,
-     "zorunlu": true
+     "zorunlu": true,
+     "tuval": [
+      128,
+      128
+     ],
+     "hareket": "Turning while sitting. Frame 1 is the sitting pose facing the viewer. Frames 2 and 3 turn head first, then chest. Frame 4 sits in side view, facing right. The hips stay on the same spot. Wings stay folded."
     },
     {
      "ad": "stand",
@@ -543,7 +1130,12 @@
      "son": "ayakta",
      "kare": 4,
      "ms": 150,
-     "zorunlu": true
+     "zorunlu": true,
+     "tuval": [
+      128,
+      128
+     ],
+     "hareket": "Standing up, side view, facing right. Frame 1 sits in side view. Frame 2 shifts the weight onto the front legs, frame 3 lifts the hips halfway, frame 4 stands on all four legs, relaxed. The front paws never leave their spot."
     },
     {
      "ad": "walk",
@@ -554,7 +1146,12 @@
      "son": "ayakta",
      "kare": 8,
      "ms": 110,
-     "zorunlu": true
+     "zorunlu": true,
+     "tuval": [
+      96,
+      96
+     ],
+     "hareket": "Side view walk cycle in place, facing right. Leg order: far back leg, far front leg, near back leg, near front leg. At least 3 paws on the ground in every frame. Frame 8 leads back into frame 1. Back stays level, head low, tail sways slowly. Body stays in place, paws slide. Wings stay relaxed against the body."
     },
     {
      "ad": "yawn",
@@ -565,7 +1162,12 @@
      "son": "yan_oturma",
      "kare": 8,
      "ms": 300,
-     "zorunlu": true
+     "zorunlu": true,
+     "tuval": [
+      96,
+      96
+     ],
+     "hareket": "Side view, facing right, standing or sitting. Mouth opens wide in a yawn in the middle frames and closes again. First and last frame are the resting pose."
     },
     {
      "ad": "stretch",
@@ -577,7 +1179,12 @@
      "kare": 8,
      "ms": 300,
      "zorunlu": false,
-     "yer_degistirir": true
+     "yer_degistirir": true,
+     "tuval": [
+      96,
+      96
+     ],
+     "hareket": "Side view, facing right. The dragon stretches: front legs forward and chest low, rear up, both wings spread wide open behind it at the deepest point, then comes back to standing with wings folded or relaxed. First and last frame are the same standing pose."
     },
     {
      "ad": "lie",
@@ -588,7 +1195,12 @@
      "son": "yatma",
      "kare": 4,
      "ms": 150,
-     "zorunlu": true
+     "zorunlu": true,
+     "tuval": [
+      144,
+      112
+     ],
+     "hareket": "Lying down, side view, facing right. Frame 1 sits in side view. Frames 2 and 3 walk the front legs forward and lower the chest. Frame 4 lies on the belly, front legs stretched forward, head up, eyes open."
     },
     {
      "ad": "sleepin",
@@ -599,7 +1211,12 @@
      "son": "uyku_kivrik",
      "kare": 4,
      "ms": 200,
-     "zorunlu": true
+     "zorunlu": true,
+     "tuval": [
+      144,
+      112
+     ],
+     "hareket": "Falling asleep, side view, facing right. Frame 1 lies on the belly with the head up. Frames 2 and 3 curl the body, bring the tail around and lower the head. Frame 4 is curled up tight, head on the paws, eyes closed."
     },
     {
      "ad": "sleep",
@@ -610,7 +1227,12 @@
      "son": "uyku_kivrik",
      "kare": 2,
      "ms": 1200,
-     "zorunlu": true
+     "zorunlu": true,
+     "tuval": [
+      144,
+      112
+     ],
+     "hareket": "Curled up asleep, exactly the last pose of the falling asleep row. Frame 1 and frame 2 differ only by the back rising one pixel. Eyes closed."
     },
     {
      "ad": "stalk",
@@ -621,7 +1243,12 @@
      "son": "pusu",
      "kare": 8,
      "ms": 190,
-     "zorunlu": false
+     "zorunlu": false,
+     "tuval": [
+      112,
+      96
+     ],
+     "hareket": "Side view stalking walk, facing right, on all four legs: body clearly LOWER than a normal walk, head low, tail low, slow deliberate steps. Same body length and same scale as the side view in image 3. At least 3 paws on the ground in every frame. Body stays in place inside its cell, never touching the cell edge."
     },
     {
      "ad": "flap",
@@ -632,7 +1259,12 @@
      "son": "yan_oturma",
      "kare": 6,
      "ms": 100,
-     "zorunlu": false
+     "zorunlu": false,
+     "tuval": [
+      160,
+      128
+     ],
+     "hareket": "Side view, facing right. The dragon stays SITTING upright in the same sitting pose as image 1 (same size, same posture) and flaps its wings twice: wings low, wings high, wings low, small body rise and dip. Feet and tail stay in place. Leave empty space around the wings so they never touch the cell edge. Last frame leads back into frame 1."
     },
     {
      "ad": "breath",
@@ -643,7 +1275,12 @@
      "son": "yan_oturma",
      "kare": 6,
      "ms": 140,
-     "zorunlu": false
+     "zorunlu": false,
+     "tuval": [
+      128,
+      96
+     ],
+     "hareket": "Side view, facing right. The dragon stays SITTING upright in the same sitting pose as image 1 (same size, same posture), draws its head back and chest in, then breathes a short stream of fire forward from its mouth, then relaxes. The fire is a small pixel flame in orange and yellow, at most half a body length long, hard pixel edges, no glow."
     },
     {
      "ad": "takeoff",
@@ -654,7 +1291,13 @@
      "son": "havada",
      "kare": 5,
      "ms": 130,
-     "zorunlu": true
+     "zorunlu": true,
+     "tuval": [
+      176,
+      160
+     ],
+     "havada": true,
+     "hareket": "Side view, facing right. Take off: crouch, wings sweep up and down, the body lifts off the ground, last frame clearly airborne with wings spread. Ground line stays fixed, the height above the ground grows with each frame."
     },
     {
      "ad": "fly",
@@ -665,7 +1308,13 @@
      "son": "havada",
      "kare": 6,
      "ms": 110,
-     "zorunlu": true
+     "zorunlu": true,
+     "tuval": [
+      192,
+      128
+     ],
+     "havada": true,
+     "hareket": "Side view, facing right. Flight loop in place: the dragon is airborne with a slightly stretched body and legs tucked, wings beat down and up in 6 frames, small body bob. Last frame leads back into frame 1."
     },
     {
      "ad": "land",
@@ -676,7 +1325,13 @@
      "son": "yan_oturma",
      "kare": 3,
      "ms": 150,
-     "zorunlu": true
+     "zorunlu": true,
+     "tuval": [
+      160,
+      160
+     ],
+     "havada": true,
+     "hareket": "Side view, facing right. Landing: wings spread and flaring, feet reaching for the ground, then paws touch down with wings folding. Frame 3 is a standing pose that matches the first frame of the standing walk."
     },
     {
      "ad": "held",
@@ -688,7 +1343,12 @@
      "kare": 4,
      "ms": 1000,
      "zorunlu": false,
-     "yer_degistirir": true
+     "yer_degistirir": true,
+     "tuval": [
+      160,
+      160
+     ],
+     "hareket": "Hanging in the air in side view, facing right, held gently at the chest by someone who is NOT drawn. Wings half open and relaxed. Frame 1 hangs still. Frame 2 the hips, hind legs and tail swing backwards. Frame 3 they swing forwards. Frame 4 is frame 1 with the eyes closed. Head, chest and front legs stay in the same place in all frames. Calm face."
     },
     {
      "ad": "lift",
@@ -700,7 +1360,12 @@
      "kare": 1,
      "ms": 200,
      "zorunlu": false,
-     "yer_degistirir": true
+     "yer_degistirir": true,
+     "tuval": [
+      144,
+      144
+     ],
+     "hareket": "Being lifted, side view, facing right. The chest is pulled up, the back is long and stretched, the front paws hang limp, only the toes of the hind legs still touch the ground."
     },
     {
      "ad": "drop",
@@ -712,7 +1377,13 @@
      "kare": 1,
      "ms": 200,
      "zorunlu": false,
-     "yer_degistirir": true
+     "yer_degistirir": true,
+     "tuval": [
+      160,
+      144
+     ],
+     "havada": true,
+     "hareket": "Falling just before landing, side view, facing right. The back is rounded, the front legs reach down and forward, the hind legs are bent under the belly and reach down, the head looks at the ground. Calm face."
     },
     {
      "ad": "glide",
@@ -724,7 +1395,13 @@
      "kare": 1,
      "ms": 200,
      "zorunlu": false,
-     "yer_degistirir": true
+     "yer_degistirir": true,
+     "tuval": [
+      192,
+      128
+     ],
+     "havada": true,
+     "hareket": "Gliding, side view, facing right: airborne, wings spread wide and level, legs tucked, body stretched."
     },
     {
      "ad": "brake",
@@ -736,7 +1413,13 @@
      "kare": 1,
      "ms": 200,
      "zorunlu": false,
-     "yer_degistirir": true
+     "yer_degistirir": true,
+     "tuval": [
+      176,
+      160
+     ],
+     "havada": true,
+     "hareket": "Braking before landing, side view, facing right: airborne, body tilted up, wings raised and cupped against the air, hind legs reaching down."
     },
     {
      "ad": "touch",
@@ -748,9 +1431,56 @@
      "kare": 1,
      "ms": 200,
      "zorunlu": false,
-     "yer_degistirir": true
+     "yer_degistirir": true,
+     "tuval": [
+      160,
+      160
+     ],
+     "hareket": "Touching down, side view, facing right: hind feet on the ground, front legs just above it, wings half folded."
     }
-   ]
+   ],
+   "sablon": {
+    "dosya": "ejderha",
+    "baslik": "Ejderha (dört ayaklı, kanatlı)",
+    "paketler": {
+     "baslangic": [
+      "oturma_nefes",
+      "oturma_goz_kirpma",
+      "don",
+      "kalk",
+      "yurume"
+     ],
+     "dinlenme": [
+      "yat",
+      "uyku_kivrik_kopru",
+      "uyku_kivrik_nefes",
+      "esneme"
+     ],
+     "kucak": [
+      "tutulma",
+      "kaldirma",
+      "dusus"
+     ],
+     "konma": [
+      "suzulme",
+      "frenleme",
+      "degme"
+     ],
+     "ejderha_a": [
+      "sinsi_yuruyus",
+      "kanat_cirpma",
+      "ates_ufleme"
+     ],
+     "ejderha_b": [
+      "havalanma",
+      "ucus",
+      "inis"
+     ],
+     "bakim": [
+      "gerinme"
+     ]
+    }
+   }
   }
  }
 }
