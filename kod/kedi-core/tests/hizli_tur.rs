@@ -25,6 +25,6 @@ fn kedi_saatte_birkac_tur_atar() {
 }
 
 #[test]
-fn kosu_klibi_olmayan_atmaz() {
-    assert_eq!(tur_sayisi("bal", 60), 0);
+fn kopek_de_tur_atar() {
+    assert!(tur_sayisi("bal", 60) >= 3);
 }

@@ -47,6 +47,48 @@
       "facing": "left",
       "ground_speed_px_s": 63.6
     },
+    "run_right": {
+      "sheet": "sheets/run_right.png",
+      "frame_w": 352,
+      "frame_h": 192,
+      "frame_count": 8,
+      "ground_y": 190,
+      "frame_ms": 85,
+      "loop": true,
+      "facing": "right",
+      "ground_speed_px_s": 110.0
+    },
+    "run_left": {
+      "sheet": "sheets/run_left.png",
+      "frame_w": 352,
+      "frame_h": 192,
+      "frame_count": 8,
+      "ground_y": 190,
+      "frame_ms": 85,
+      "loop": true,
+      "facing": "left",
+      "ground_speed_px_s": 110.0
+    },
+    "ballhit_right": {
+      "sheet": "sheets/ballhit_right.png",
+      "frame_w": 336,
+      "frame_h": 192,
+      "frame_count": 8,
+      "ground_y": 190,
+      "frame_ms": 140,
+      "loop": false,
+      "facing": "right"
+    },
+    "ballhit_left": {
+      "sheet": "sheets/ballhit_left.png",
+      "frame_w": 336,
+      "frame_h": 192,
+      "frame_count": 8,
+      "ground_y": 190,
+      "frame_ms": 140,
+      "loop": false,
+      "facing": "left"
+    },
     "stretch_right": {
       "sheet": "sheets/stretch_right.png",
       "frame_w": 336,

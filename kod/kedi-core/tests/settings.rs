@@ -6,8 +6,8 @@ use kedi_core::temperament::{Params, Temperament};
 fn defaults_keep_current_characters() {
     let mut s = Settings::default();
     let pets = [
-        PetInfo { key: "hanim".into(), name: "Hanım".into(), profile: Profile::SakinNazli, icon: IconStyle::default(), default_size: None },
-        PetInfo { key: "refik".into(), name: "Refik".into(), profile: Profile::EnerjikDeli, icon: IconStyle::default(), default_size: None },
+        PetInfo { key: "hanim".into(), name: "Hanım".into(), profile: Profile::SakinNazli, icon: IconStyle::default(), default_size: None, baslangicta_kapali: false },
+        PetInfo { key: "refik".into(), name: "Refik".into(), profile: Profile::EnerjikDeli, icon: IconStyle::default(), default_size: None, baslangicta_kapali: false },
     ];
     s.ensure_pets(&pets);
     assert_eq!(s.scale, 3);
@@ -218,4 +218,17 @@ fn old_settings_file_gets_pair_and_care_on() {
     s.save(&path).unwrap();
     let (s, _) = kedi_core::settings::Settings::load(&path);
     assert!(!s.pair_play && !s.self_care);
+}
+
+#[test]
+fn istege_bagli_karakter_kapali_gelir_var_olan_secim_korunur() {
+    let pet = |key: &str| PetInfo {
+        key: key.into(), name: key.into(), profile: Profile::Dengeli, icon: IconStyle::default(),
+        default_size: None, baslangicta_kapali: true,
+    };
+    let mut s = Settings::default();
+    s.cat_mut("acik").enabled = true;
+    s.ensure_pets(&[pet("acik"), pet("yeni")]);
+    assert!(s.cat("acik").enabled);
+    assert!(!s.cat("yeni").enabled);
 }

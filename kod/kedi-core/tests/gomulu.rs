@@ -117,3 +117,23 @@ fn eski_karakter_dosyasi_gomulu_karakterin_guncellemesi_sayilmaz() {
     // Açılışta yalnız "kesin yeni" sorulur; eski dosya ne yeni ne de sorulacak bir güncelleme.
     assert!(kedi_core::karakter::update_info(&eski, &root).is_none_or(|u| !u.newer));
 }
+
+#[test]
+fn guncelleme_yuklenen_karakteri_korur_yeni_geleni_kurar() {
+    let d = tempfile::tempdir().unwrap();
+    let root = d.path().join("kediler");
+    seed(&two_pets("v1"), &root, "1");
+    // Hanım kullanıcının dosyasından yüklenmiş.
+    fs::write(root.join("hanim/karakter.json"), br#"{"anahtar":"hanim","yapim":5}"#).unwrap();
+    fs::write(root.join("hanim/kedi.json"), "benim").unwrap();
+    let yeni = make_zip(&[
+        ("hanim/kedi.json", br#"{"name":"v2"}"#),
+        ("hanim/paketler/temel/runtime.json", br#"{"clips":{}}"#),
+        ("yeni/kedi.json", br#"{"baslangicta_kapali":true}"#),
+        ("yeni/paketler/temel/runtime.json", br#"{"clips":{}}"#),
+    ]);
+    let r = seed(&yeni, &root, "2");
+    assert_eq!(r.installed, vec!["yeni"]);
+    assert!(r.updated.is_empty());
+    assert_eq!(fs::read_to_string(root.join("hanim/kedi.json")).unwrap(), "benim");
+}
