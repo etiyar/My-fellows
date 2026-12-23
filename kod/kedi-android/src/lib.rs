@@ -343,6 +343,7 @@ impl Engine {
             for ev in c.take_object_events() {
                 match ev {
                     ObjEvent::Consumed(id) => self.world.consume(&id),
+                    ObjEvent::Startle(id, x) => self.world.startle(&id, x as f32),
                 }
             }
         }

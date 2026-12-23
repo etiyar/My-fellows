@@ -1,12 +1,12 @@
 **New in this version**
-- English menus. The app follows the language of Windows; you can also choose it in Settings, General.
-- The bed and the box are drawn at their real size. The cats climb over the rim, sit inside, and curl up in the bed.
-- Drop a newer `.karakter` file of a character you already have: the app asks before it updates. Your settings stay.
+- Holding, dragging and dropping a character no longer shows a second copy of the screen for a moment (Windows).
+- Butterflies fly calmly and turn to face where they go. Choose 1 to 5 of them, in different colours (Settings, Objects).
+- A cat watching a butterfly keeps following it, and may take a swipe at it.
 
 **Bu sürümde yeni**
-- İngilizce menü. Uygulama Windows'un diline uyar; Ayarlar, Genel sekmesinden de seçebilirsin.
-- Yatak ve kutu gerçek boyunda. Kediler kenarın üstünden girer, içinde oturur, yatakta kıvrılıp uyur.
-- Kurulu bir karakterin yeni `.karakter` dosyasını atınca uygulama sorar, onaylarsan günceller. Ayarların kalır.
+- Karakteri tutup taşırken ve bırakırken ekranda bir an ikinci bir görüntü çıkmıyor (Windows).
+- Kelebekler sakin uçuyor, gittiği yöne bakıyor. 1 ile 5 arası, farklı renklerde seçebilirsin (Ayarlar, Objeler).
+- Kelebeği izleyen kedi gözünü ondan ayırmıyor, bazen pati savuruyor.
 
 **Updating from KediMasaustu:** close the old app, copy `MyFellows.exe` into your old folder, start it and delete `KediMasaustu.exe`. Your settings and characters stay.
 **KediMasaustu'dan güncelleme:** eski uygulamayı kapat, `MyFellows.exe` dosyasını eski klasörüne kopyala, onu başlat ve `KediMasaustu.exe` dosyasını sil. Ayarların ve karakterlerin kalır.

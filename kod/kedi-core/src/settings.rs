@@ -264,6 +264,8 @@ pub struct Settings {
     pub objects: Vec<crate::objeler::ObjectSettings>,
     /// Oyun topunun (yumak) boyutu, yüzde (50 ile 300); kedi boyutundan bağımsız.
     pub ball_size_pct: u16,
+    /// Kelebek açıkken kaç tane uçar (1 ile 5).
+    pub butterflies: u8,
     /// Zemin gölgesi: 0 kapalı, 100 en koyu.
     pub shadow_pct: u8,
     /// Şarj kablosu takılınca elektrik şoku.
@@ -302,6 +304,7 @@ impl Default for Settings {
             mode: None,
             objects: Vec::new(),
             ball_size_pct: 100,
+            butterflies: 1,
             shadow_pct: 0,
             shock_effect: true,
             clock_behaviour: true,
