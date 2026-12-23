@@ -33,6 +33,14 @@ fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
+/// Pencere başlığını seçili dile çevirir.
+pub fn retitle(hwnd: HWND) {
+    let ad = wide(kedi_core::dil::t("My Fellows, Ayarlar"));
+    unsafe {
+        SetWindowTextW(hwnd, ad.as_ptr());
+    }
+}
+
 /// Sıradaki olayı döndürür (yoksa `None`).
 pub fn poll() -> Option<SettingsEvent> {
     let mut v = EVENTS.lock().ok()?;
@@ -248,7 +256,7 @@ pub fn create(
         let hwnd = CreateWindowExW(
             0,
             class.as_ptr(),
-            wide("My Fellows, Ayarlar").as_ptr(),
+            wide(kedi_core::dil::t("My Fellows, Ayarlar")).as_ptr(),
             style,
             (sx - ww) / 2,
             (sy - wh) / 2,

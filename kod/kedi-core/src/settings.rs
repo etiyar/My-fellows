@@ -282,6 +282,8 @@ pub struct Settings {
     pub update_check: bool,
     /// En son bildirimi yapılan sürüm (aynı sürüm için tekrar balon çıkmasın).
     pub update_notified: Option<String>,
+    /// Arayüz dili.
+    pub language: crate::dil::Language,
 }
 
 impl Default for Settings {
@@ -309,6 +311,7 @@ impl Default for Settings {
             self_care: true,
             update_check: true,
             update_notified: None,
+            language: crate::dil::Language::Auto,
         }
     }
 }

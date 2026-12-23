@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">My Fellows</string>
-    <string name="wallpaper_description">Ana ekranda yaşayan karakterler</string>
-    <string name="kutucuk_canli">Canlı karakterler</string>
+    <string name="wallpaper_description">Characters that live on your home screen</string>
+    <string name="kutucuk_canli">Live characters</string>
 </resources>

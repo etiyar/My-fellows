@@ -58,6 +58,7 @@ class AyarActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
+        Dil.ayarla(prefs.language)
         // Cokme olursa izini kaydet: bir sonraki acilista ekranda gosterilir.
         val eski = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { th, ex ->
@@ -79,7 +80,7 @@ class AyarActivity : Activity() {
     /** Hata metnini ekranda gosterir (ekran goruntusu alinabilsin diye). */
     private fun hataEkrani(metin: String) {
         val tv = TextView(this).apply {
-            text = "My Fellows hata verdi. Bu ekranın görüntüsünü gönder:\n\n$metin"
+            text = Dil.t("My Fellows hata verdi. Bu ekranın görüntüsünü gönder:\n\n{}", metin)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
             setTextColor(Color.BLACK)
             setPadding(dp(16), dp(32), dp(16), dp(16))
@@ -94,7 +95,7 @@ class AyarActivity : Activity() {
         val onceki = prefs.sp.getString(K_COKME, null)
         if (onceki != null) {
             prefs.sp.edit().remove(K_COKME).apply()
-            hataEkrani("Önceki açılışta çökme:\n$onceki")
+            hataEkrani(Dil.t("Önceki açılışta çökme:\n{}", onceki))
             return
         }
         val sayfaAna = ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(anaSayfa()) }
@@ -114,7 +115,7 @@ class AyarActivity : Activity() {
         val adlar = listOf("🏠" to "Ana", "🐱" to "Davranışlar", "⚙️" to "Ayarlar")
         for ((i, a) in adlar.withIndex()) {
             val tv = TextView(this).apply {
-                text = "${a.first}\n${a.second}"
+                text = "${a.first}\n${Dil.t(a.second)}"
                 gravity = Gravity.CENTER
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                 setPadding(dp(8), dp(6), dp(8), dp(6))
@@ -269,7 +270,7 @@ class AyarActivity : Activity() {
         for (renk in RENKLER) {
             val v = View(this)
             v.layoutParams = ViewGroup.MarginLayoutParams(dp(48), dp(48))
-            v.contentDescription = "Arka plan rengi: " + RENK_ADLARI[renkDugmeleri.size]
+            v.contentDescription = Dil.t("Arka plan rengi: {}", Dil.t(RENK_ADLARI[renkDugmeleri.size]))
             v.setOnClickListener { prefs.bgColor = renk; renkVurgula() }
             renkDugmeleri.add(Pair(v, renk))
             renkler.addView(v)
@@ -295,9 +296,9 @@ class AyarActivity : Activity() {
         boslukEtiket = yazi("", 13f, t.yaziSoluk, false)
         g.addView(boslukEtiket)
         val boslukBar = renkliBar(200, prefs.bottomMarginDp.coerceIn(0, 200),
-            { p -> boslukEtiket.text = "Dock'un üstünden: $p dp" }, { p -> prefs.bottomMarginDp = p })
+            { p -> boslukEtiket.text = Dil.t("Dock'un üstünden: {} dp", p) }, { p -> prefs.bottomMarginDp = p })
         g.addView(boslukBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
-        boslukEtiket.text = "Dock'un üstünden: ${boslukBar.progress} dp"
+        boslukEtiket.text = Dil.t("Dock'un üstünden: {} dp", boslukBar.progress)
         anahtar(g, "Zemin gölgesi", "Karakterlerin ve objelerin altında yumuşak gölge", { prefs.shadowPct > 0 }, { prefs.shadowPct = if (it) 35 else 0 })
         kok.addView(g, ust(dp(8)))
 
@@ -320,7 +321,17 @@ class AyarActivity : Activity() {
         }
         tm.addView(sat)
         kok.addView(tm, ust(dp(8)))
-        kok.addView(yazi("Sürüm ${surum()}", 12f, t.yaziSoluk, false).apply {
+
+        // Dil adlari kendi dillerinde yazilir: yanlis dile gecen geri donebilsin.
+        kok.addView(baslik("Dil"), ust(dp(22)))
+        val dl = cam(LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }, dp(24))
+        val dilSatiri = FlowLayout(this).apply { gap = dp(8) }
+        for ((id, ad) in listOf("sistem" to "📱 Telefonun dili", "tr" to "Türkçe", "en" to "English")) {
+            dilSatiri.addView(hap(ad, prefs.language == id) { if (prefs.language != id) { prefs.language = id; recreate() } })
+        }
+        dl.addView(dilSatiri)
+        kok.addView(dl, ust(dp(8)))
+        kok.addView(yazi(Dil.t("Sürüm {}", surum()), 12f, t.yaziSoluk, false).apply {
             gravity = Gravity.CENTER
             minHeight = dp(48)
             isClickable = true
@@ -344,7 +355,7 @@ class AyarActivity : Activity() {
         if (satir.visibility == View.VISIBLE) return
         if (++surumDokunma < 5) return
         satir.visibility = View.VISIBLE
-        Toast.makeText(this, "Hızlı test modu Davranışlar sekmesinde göründü", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, Dil.t("Hızlı test modu Davranışlar sekmesinde göründü"), Toast.LENGTH_SHORT).show()
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
@@ -358,7 +369,7 @@ class AyarActivity : Activity() {
         try {
             contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         } catch (e: Exception) {
-            Toast.makeText(this, "Kalıcı izin alınamadı", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, Dil.t("Kalıcı izin alınamadı"), Toast.LENGTH_SHORT).show()
         }
         prefs.bgImageUri = uri.toString()
         gorselDurumuYenile()
@@ -372,7 +383,7 @@ class AyarActivity : Activity() {
         try {
             startActivityForResult(i, ISTEK_KARAKTER)
         } catch (e: Exception) {
-            Toast.makeText(this, "Dosya seçici açılamadı", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, Dil.t("Dosya seçici açılamadı"), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -386,7 +397,7 @@ class AyarActivity : Activity() {
             }
             ad = File(ad).name
             if (!ad.endsWith(".karakter", true)) {
-                "Bu bir .karakter dosyası değil"
+                Dil.t("Bu bir .karakter dosyası değil")
             } else {
                 val f = File(cacheDir, ad)
                 gecici = f
@@ -398,7 +409,7 @@ class AyarActivity : Activity() {
                             val n = giris.read(tampon)
                             if (n < 0) break
                             toplam += n
-                            require(toplam <= EN_BUYUK_PAKET) { "Dosya çok büyük" }
+                            require(toplam <= EN_BUYUK_PAKET) { Dil.t("Dosya çok büyük") }
                             cikis.write(tampon, 0, n)
                         }
                     }
@@ -413,11 +424,11 @@ class AyarActivity : Activity() {
                 if (r.startsWith("ok:")) {
                     prefs.charactersChanged()
                     karakterleriDoldur()
-                    "Karakter eklendi"
+                    Dil.t("Karakter eklendi")
                 } else r
             }
         } catch (e: Throwable) {
-            "Eklenemedi: ${e.message}"
+            Dil.t("Eklenemedi: {}", e.message)
         } finally {
             gecici?.delete()
         }
@@ -426,25 +437,25 @@ class AyarActivity : Activity() {
 
     private fun karakterGuncelleSor(ad: String, dosya: File) {
         android.app.AlertDialog.Builder(this)
-            .setMessage("$ad: farklı bir sürüm geldi. Güncellensin mi?")
-            .setPositiveButton("Güncelle") { _, _ ->
+            .setMessage(Dil.t("{}: farklı bir sürüm geldi. Güncellensin mi?", ad))
+            .setPositiveButton(Dil.t("Güncelle")) { _, _ ->
                 val r = Native.updateCharacter(filesDir.absolutePath, dosya.absolutePath)
                 val mesaj = if (r.startsWith("ok:")) {
                     prefs.charactersChanged()
                     karakterleriDoldur()
-                    "Karakter güncellendi"
+                    Dil.t("Karakter güncellendi")
                 } else r
                 Toast.makeText(this, mesaj, Toast.LENGTH_LONG).show()
             }
-            .setNegativeButton("Şimdi değil", null)
+            .setNegativeButton(Dil.t("Şimdi değil"), null)
             .setOnDismissListener { dosya.delete() }
             .show()
     }
 
     private fun karakterKaldirSor(key: String, ad: String) {
         android.app.AlertDialog.Builder(this)
-            .setMessage("$ad kaldırılsın mı?")
-            .setPositiveButton("Kaldır") { _, _ ->
+            .setMessage(Dil.t("{} kaldırılsın mı?", ad))
+            .setPositiveButton(Dil.t("Kaldır")) { _, _ ->
                 val r = Native.removeCharacter(filesDir.absolutePath, key)
                 if (r.isEmpty()) {
                     prefs.charactersChanged()
@@ -453,7 +464,7 @@ class AyarActivity : Activity() {
                     Toast.makeText(this, r, Toast.LENGTH_LONG).show()
                 }
             }
-            .setNegativeButton("Vazgeç", null)
+            .setNegativeButton(Dil.t("Vazgeç"), null)
             .show()
     }
 
@@ -476,7 +487,7 @@ class AyarActivity : Activity() {
         try {
             startActivityForResult(i, ISTEK_GORSEL)
         } catch (e: Exception) {
-            Toast.makeText(this, "Görsel seçici açılamadı", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, Dil.t("Görsel seçici açılamadı"), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -486,11 +497,11 @@ class AyarActivity : Activity() {
     }
 
     private fun gorselDurumuYenile() {
-        gorselDurum.text = if (prefs.bgImageUri == null) "Görsel yok, düz renk kullanılıyor." else "Görsel seçili."
+        gorselDurum.text = Dil.t(if (prefs.bgImageUri == null) "Görsel yok, düz renk kullanılıyor." else "Görsel seçili.")
     }
 
     private fun olcekEtiketiniYaz(p: Int) {
-        olcekEtiket.text = if (p == 0) "Boyut: otomatik" else "Boyut: ${p + 1}x"
+        olcekEtiket.text = if (p == 0) Dil.t("Boyut: otomatik") else Dil.t("Boyut: {}x", p + 1)
     }
 
     private fun duvarKagidiOlarakAyarla() {
@@ -504,7 +515,7 @@ class AyarActivity : Activity() {
             try {
                 startActivity(Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER))
             } catch (e2: Exception) {
-                Toast.makeText(this, "Duvar kağıdı seçici açılamadı", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, Dil.t("Duvar kağıdı seçici açılamadı"), Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -558,11 +569,11 @@ class AyarActivity : Activity() {
             kart.addView(img, LinearLayout.LayoutParams(dp(110), dp(110)))
             val ad = karakterAdi(pet)
             kart.setOnLongClickListener { karakterKaldirSor(pet, ad); true }
-            kart.addView(yazi(ad, 16f, t.yazi, true).apply { gravity = Gravity.CENTER; setPadding(0, dp(8), 0, 0) })
+            kart.addView(yazi("", 16f, t.yazi, true).apply { text = ad; gravity = Gravity.CENTER; setPadding(0, dp(8), 0, 0) })
             kart.addView(yazi("Karakter", 12f, t.yaziSoluk, false).apply { gravity = Gravity.CENTER })
             if (pet !in GOMULU) {
                 val kaldir = hap("Kaldır", false) { karakterKaldirSor(pet, ad) }
-                kaldir.contentDescription = "$ad karakterini kaldır"
+                kaldir.contentDescription = Dil.t("{} karakterini kaldır", ad)
                 kart.addView(kaldir, ust(dp(8)))
             }
             kap.addView(kart, LinearLayout.LayoutParams(dp(150), ViewGroup.LayoutParams.WRAP_CONTENT).apply { rightMargin = dp(12) })
@@ -572,12 +583,12 @@ class AyarActivity : Activity() {
     /** Ana sayfanin alt yazisi, kurulu karakter adlarindan. */
     private fun altYaziMetni(adlar: List<String>): String {
         val kim = when {
-            adlar.isEmpty() -> "karakterlerin"
+            adlar.isEmpty() -> Dil.t("karakterlerin")
             adlar.size == 1 -> adlar[0]
-            adlar.size <= 3 -> adlar.dropLast(1).joinToString(", ") + " ve " + adlar.last()
-            else -> adlar.take(2).joinToString(", ") + " ve diğerleri"
+            adlar.size <= 3 -> Dil.t("{} ve {}", adlar.dropLast(1).joinToString(", "), adlar.last())
+            else -> Dil.t("{} ve diğerleri", adlar.take(2).joinToString(", "))
         }
-        return "Ana ekranında $kim yaşasın"
+        return Dil.t("Ana ekranında {} yaşasın", kim)
     }
 
     private fun sprite(pet: String): Bitmap? {
@@ -629,8 +640,9 @@ class AyarActivity : Activity() {
 
     private fun altBaslik(s: String): TextView = yazi(s, 15f, t.yazi, true).apply { setPadding(0, dp(14), 0, dp(4)) }
 
+    /** [s] sozlukten cevrilir; karakter adi gibi sozlukte olmayan yazi degismez. */
     private fun yazi(s: String, sp: Float, renk: Int, kalin: Boolean): TextView = TextView(this).apply {
-        text = s
+        text = Dil.t(s)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
         setTextColor(renk)
         if (kalin) setTypeface(Typeface.DEFAULT, Typeface.BOLD)
@@ -654,7 +666,7 @@ class AyarActivity : Activity() {
 
     /** Buyuk dolu dugme. */
     private fun anaDugme(metin: String, tikla: () -> Unit): TextView = TextView(this).apply {
-        text = metin
+        text = Dil.t(metin)
         gravity = Gravity.CENTER
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
         setTypeface(Typeface.DEFAULT, Typeface.BOLD)
@@ -665,7 +677,7 @@ class AyarActivity : Activity() {
     }
 
     private fun hap(metin: String, dolu: Boolean, tikla: () -> Unit): TextView = TextView(this).apply {
-        text = metin
+        text = Dil.t(metin)
         gravity = Gravity.CENTER
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
         setTypeface(Typeface.DEFAULT, Typeface.BOLD)
@@ -757,7 +769,7 @@ class AyarActivity : Activity() {
             setOnCheckedChangeListener { _, c -> yaz(c) }
             minWidth = dp(48)
             minHeight = dp(48)
-            contentDescription = baslik
+            contentDescription = Dil.t(baslik)
         }
         tazeleyiciler.add {
             // Dinleyici kapaliyken guncelle: tazeleme ayara geri yazmasin.

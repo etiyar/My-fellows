@@ -18,6 +18,8 @@ Rules that matter:
 - `rehber/11-dersler.md` holds the lessons. Add one when something cost a round of work.
 - `rehber/mufredat.json` is the single list of clips: order, start pose, end pose, frames, timing. Add a clip there first. Check with `kod/araclar/mufredat.py denetle hanim refik --borc rehber/mufredat_borc.json`. Never add to the debt file just to make CI green; that needs an explicit decision by the owner.
 - Never patch `kediler/` by hand. Corrections go into `duzeltme` in `<pet>.pet.json`; a test rebuilds the packs and compares every pixel.
+- UI text is Turkish in the source and goes through `dil::t` / `dil::tf` (Rust) or `Dil.t` (Kotlin). The English lives in one file for all platforms: `kod/kedi-core/data/dil/en.json`. `tests/dil.rs` fails when a text is missing or does not fit.
+- `rehber/turler/*.json` of the animals is generated from `rehber/mufredat.json` (`karakter_ekle.py sablonlar`).
 - Pets are data. Never hard code a pet name in engine or shell code.
 - The engine plays only the clips a pet has. Keep it that way.
 - Never commit anything from `ozel/` (real photos and videos of the animals).

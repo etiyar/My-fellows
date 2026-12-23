@@ -15,6 +15,7 @@ use kedi_core::pack::Pack;
 use kedi_core::pet::{seed_for, start_fraction, PetInfo};
 use kedi_core::rng::Rng;
 use kedi_core::balon::{self, Balon};
+use kedi_core::dil::{self, t, tf};
 use kedi_core::guncelleme::{Denetleyici, Durum, Surum};
 use kedi_core::objeler::{self, ObjEvent, World};
 use kedi_core::scene::{hit_test, obj_rect, render_key_scene, render_scene_with};
@@ -313,6 +314,7 @@ pub fn run() {
     if let Some(w) = settings_warn {
         log(&w);
     }
+    dil::set_english(settings.language.is_english(window::system_is_turkish()));
     // Yeni `.karakter` dosyaları varsa önce kur.
     let mut watcher = Watcher::default();
     watcher.scan_now(&characters_dir(), &root, &log);
@@ -702,6 +704,23 @@ pub fn run() {
                         }
                     }
                 }
+                SettingsEvent::Language(l) => {
+                    settings.language = l;
+                    save_settings(&settings, &settings_path);
+                    dil::set_english(l.is_english(window::system_is_turkish()));
+                    settings_win::retitle(settings_hwnd);
+                    push_panel(settings_hwnd, &cats, &cat_names, &cat_icons, &cat_thumbs);
+                    if let Some(tr) = &tray {
+                        tr.relabel(paused, hidden);
+                        tr.set_cats(&tray_cats(&cats, &cat_names));
+                        match &upd_release {
+                            Some(sv) => tr.set_update_label(&tf("Yeni sürüm var: {} (indir)", &[&sv.etiket])),
+                            None => tr.set_update_label(t("Güncellemeleri denetle")),
+                        }
+                    }
+                    // Sürüm yazısı yeni dilde bir sonraki turda yeniden yazılır.
+                    upd_prev = Durum::Bekliyor;
+                }
                 SettingsEvent::CharacterUpdate(key, evet) => {
                     let dosya = watcher.take_update(&key).filter(|_| evet);
                     if let Some(dosya) = dosya {
@@ -848,28 +867,28 @@ pub fn run() {
         if ud != upd_prev {
             match &ud {
                 Durum::Denetleniyor => {
-                    settings_win::with_panel(settings_hwnd, |p| p.set_update_status("Denetleniyor..."));
+                    settings_win::with_panel(settings_hwnd, |p| p.set_update_status(t("Denetleniyor...")));
                 }
                 Durum::Guncel => {
-                    let msg = format!("Güncelsin (v{version}).");
+                    let msg = tf("Güncelsin (v{}).", &[&version]);
                     settings_win::with_panel(settings_hwnd, |p| p.set_update_status(&msg));
                 }
                 Durum::Hata(e) => {
                     log(&format!("sürüm denetimi: {e}"));
-                    let msg = format!("Denetlenemedi: {e}");
+                    let msg = tf("Denetlenemedi: {}", &[e]);
                     settings_win::with_panel(settings_hwnd, |p| p.set_update_status(&msg));
                 }
                 Durum::YeniSurum(sv) => {
                     upd_release = Some(sv.clone());
-                    let msg = format!("Yeni sürüm var: {}", sv.etiket);
+                    let msg = tf("Yeni sürüm var: {}", &[&sv.etiket]);
                     settings_win::with_panel(settings_hwnd, |p| p.set_update_status(&msg));
                     if let Some(t) = &tray {
-                        t.set_update_label(&format!("Yeni sürüm var: {} (indir)", sv.etiket));
+                        t.set_update_label(&tf("Yeni sürüm var: {} (indir)", &[&sv.etiket]));
                     }
                     // Her sürüm için bir kez bildir; elle denetlenince her zaman göster.
                     if upd_manual || settings.update_notified.as_deref() != Some(sv.etiket.as_str()) {
-                        let l1 = format!("Yeni sürüm var: {}", sv.etiket);
-                        let img = balon::ciz(&[l1.as_str(), "İndirmek için tıkla"], 3);
+                        let l1 = tf("Yeni sürüm var: {}", &[&sv.etiket]);
+                        let img = balon::ciz(&[l1.as_str(), t("İndirmek için tıkla")], 3);
                         let (_l, wt, wr, _b) = window::work_area();
                         let x = (wr - img.w - 16).max(0);
                         let y = (lay.y - img.h - 8).max(wt);

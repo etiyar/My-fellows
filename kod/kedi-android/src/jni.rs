@@ -303,6 +303,19 @@ pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_importCharacter(mut e
     metin(env, &s)
 }
 
+/// Arayüz dilini seçer (`false`: Türkçe).
+#[no_mangle]
+pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_setEnglish(_env: JNIEnv, _this: JObject, on: jboolean) {
+    kedi_core::dil::set_english(on == JNI_TRUE);
+}
+
+/// Yazının seçili dildeki hali (ortak sözlük).
+#[no_mangle]
+pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_translate(mut env: JNIEnv, _this: JObject, s: JString) -> jstring {
+    let s: String = env.get_string(&s).map(|s| s.into()).unwrap_or_default();
+    metin(env, kedi_core::dil::t(&s))
+}
+
 /// Dosya kurulu bir karakterin başka sürümüyse adı, değilse boş metin.
 #[no_mangle]
 pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_characterUpdate(mut env: JNIEnv, _this: JObject, files_dir: JString, file: JString) -> jstring {

@@ -25,6 +25,8 @@ fn main() {
     let dir = std::env::args().nth(1).unwrap_or_else(|| ".".to_string());
     let dir = std::path::PathBuf::from(dir);
     std::fs::create_dir_all(&dir).unwrap();
+    // İkinci değer "en" ise panel İngilizce çizilir.
+    kedi_core::dil::set_english(std::env::args().nth(2).as_deref() == Some("en"));
     let mut s = Settings::default();
     s.cat_mut("ejderya").size = Some(15);
     s.cat_mut("hanim").size = Some(30);
@@ -46,6 +48,7 @@ fn main() {
         CatInfo { key: "ejderya".into(), name: "Ejderya".into(), can_fly: true, can_flap: true, can_fire: true, can_walk: true, can_stretch: true, can_yawn: true, ..Default::default() },
     ];
     let mut p = Panel::new(&s, &cats, true);
+    p.set_character_updates(vec![("bal".into(), "Bal".into())]);
     p.set_active_mode("İş odağı");
     p.set_removed(vec!["Refik".into()]);
     p.set_add_status("ejderya (1).karakter: dosya adı yalnız küçük harf, rakam, _ ve - içermeli");

@@ -5,6 +5,7 @@
 //! Dışarıdan gelen dosya güvenilmez sayılır: yalnız bu üç türde, bilinen adlarla, sınırlı boyutta
 //! dosya kabul edilir; var olan bir karakterin üstüne kendiliğinden yazılmaz, `update_file` ister.
 
+use crate::dil::{t, tf};
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -67,7 +68,7 @@ fn read_limited<R: Read>(r: R, limit: u64) -> Result<Vec<u8>, String> {
     let mut buf = Vec::new();
     r.take(limit + 1).read_to_end(&mut buf).map_err(|e| e.to_string())?;
     if buf.len() as u64 > limit {
-        return Err("dosya çok büyük".into());
+        return Err(t("dosya çok büyük").into());
     }
     Ok(buf)
 }
@@ -94,48 +95,48 @@ type Dosyalar = Vec<(String, Vec<u8>)>;
 
 /// Paketi açar ve denetler; hiçbir şey yazmaz.
 fn read_package(file: &Path) -> Result<Dosyalar, String> {
-    let f = fs::File::open(file).map_err(|_| "dosya açılamadı")?;
-    let mut zip = zip::ZipArchive::new(f).map_err(|_| "geçerli bir zip değil")?;
+    let f = fs::File::open(file).map_err(|_| t("dosya açılamadı").to_string())?;
+    let mut zip = zip::ZipArchive::new(f).map_err(|_| t("geçerli bir zip değil").to_string())?;
     if zip.len() == 0 || zip.len() > MAX_ENTRIES {
-        return Err("dosya sayısı uygun değil".into());
+        return Err(t("dosya sayısı uygun değil").into());
     }
     let mut files: Dosyalar = Vec::new();
     let mut total = 0u64;
     for i in 0..zip.len() {
-        let entry = zip.by_index(i).map_err(|_| "bozuk kayıt")?;
+        let entry = zip.by_index(i).map_err(|_| t("bozuk kayıt").to_string())?;
         if entry.is_dir() {
             continue;
         }
         let name = entry.name().to_string();
         if !allowed(&name) {
-            return Err(format!("izin verilmeyen dosya: {name}"));
+            return Err(tf("izin verilmeyen dosya: {}", &[&name]));
         }
         if entry.size() > MAX_FILE {
-            return Err(format!("çok büyük dosya: {name}"));
+            return Err(tf("çok büyük dosya: {}", &[&name]));
         }
         let data = read_limited(entry, MAX_FILE).map_err(|e| format!("{name}: {e}"))?;
         total += data.len() as u64;
         if total > MAX_TOTAL {
-            return Err("toplam boyut çok büyük".into());
+            return Err(t("toplam boyut çok büyük").into());
         }
         if name.ends_with(".png") && !data.starts_with(&PNG_MAGIC) {
-            return Err(format!("{name} gerçek bir PNG değil"));
+            return Err(tf("{} gerçek bir PNG değil", &[&name]));
         }
         if name.ends_with(".json") && serde_json::from_slice::<serde_json::Value>(&data).is_err() {
-            return Err(format!("{name} geçerli JSON değil"));
+            return Err(tf("{} geçerli JSON değil", &[&name]));
         }
         files.push((name, data));
     }
     let Some((_, rt)) = files.iter().find(|(n, _)| n == "paketler/temel/runtime.json") else {
-        return Err("runtime.json yok".into());
+        return Err(t("runtime.json yok").into());
     };
     let rt: serde_json::Value = serde_json::from_slice(rt).unwrap_or_default();
     if !rt.get("clips").map_or(false, |c| c.is_object()) {
-        return Err("runtime.json içinde clips yok".into());
+        return Err(t("runtime.json içinde clips yok").into());
     }
     // Oturuş her karakterin temelidir: yoksa karakter görünmez olur ya da oturacakken yürür.
     if rt["clips"].get("sit_breath").is_none() {
-        return Err("oturma klibi (sit_breath) yok".into());
+        return Err(t("oturma klibi (sit_breath) yok").into());
     }
     Ok(files)
 }
@@ -156,7 +157,7 @@ fn write_temp(files: &Dosyalar, kediler_root: &Path, key: &str) -> Result<PathBu
     };
     write().map(|_| tmp.clone()).map_err(|e| {
         let _ = fs::remove_dir_all(&tmp);
-        format!("yazılamadı: {e}")
+        tf("yazılamadı: {}", &[&e.to_string()])
     })
 }
 
@@ -165,7 +166,7 @@ pub fn import_file(file: &Path, kediler_root: &Path) -> ImportReport {
     let key = package_key(file).unwrap_or_default();
     let report = |status| ImportReport { file: file.to_path_buf(), key: key.clone(), status };
     if key.is_empty() {
-        return report(ImportStatus::Rejected("dosya adı yalnız küçük harf, rakam, _ ve - içermeli".into()));
+        return report(ImportStatus::Rejected(t("dosya adı yalnız küçük harf, rakam, _ ve - içermeli").into()));
     }
     let target = kediler_root.join(&key);
     // Eski sürüm karakteri dosya adıyla kurmuş olabilir: aynı dosyayı ikinci kez, başka adla kurma.
@@ -177,7 +178,7 @@ pub fn import_file(file: &Path, kediler_root: &Path) -> ImportReport {
         let tmp = write_temp(&read_package(file)?, kediler_root, &key)?;
         fs::rename(&tmp, &target).map_err(|e| {
             let _ = fs::remove_dir_all(&tmp);
-            format!("yazılamadı: {e}")
+            tf("yazılamadı: {}", &[&e.to_string()])
         })
     };
     report(match kur() {
@@ -232,10 +233,10 @@ pub fn update_info(file: &Path, kediler_root: &Path) -> Option<Update> {
 /// Kurulu karakteri dosyadaki sürümle değiştirir. Eskisi `backup_root/<anahtar>` altında durur (yalnız son
 /// yedek saklanır). Yeni sürüm yazılamazsa eskisi yerinde kalır. Ayarlar anahtara bağlıdır, değişmez.
 pub fn update_file(file: &Path, kediler_root: &Path, backup_root: &Path) -> Result<String, String> {
-    let key = package_key(file).ok_or("geçersiz karakter anahtarı")?;
+    let key = package_key(file).ok_or_else(|| t("geçersiz karakter anahtarı").to_string())?;
     let target = kediler_root.join(&key);
     if !target.exists() {
-        return Err("böyle bir karakter yok".into());
+        return Err(t("böyle bir karakter yok").into());
     }
     let tmp = write_temp(&read_package(file)?, kediler_root, &key)?;
     let backup = backup_root.join(&key);
@@ -251,7 +252,7 @@ pub fn update_file(file: &Path, kediler_root: &Path, backup_root: &Path) -> Resu
     };
     degistir().map_err(|e| {
         let _ = fs::remove_dir_all(&tmp);
-        format!("yazılamadı: {e}")
+        tf("yazılamadı: {}", &[&e.to_string()])
     })?;
     Ok(key)
 }
@@ -272,7 +273,7 @@ pub fn import_dir(dir: &Path, kediler_root: &Path) -> Vec<ImportReport> {
 pub fn export(kediler_root: &Path, key: &str, out: &Path) -> Result<(), String> {
     use std::io::Write;
     if key_from_name(key).as_deref() != Some(key) {
-        return Err("geçersiz karakter anahtarı".into());
+        return Err(t("geçersiz karakter anahtarı").into());
     }
     let dir = kediler_root.join(key);
     let sheets = dir.join("paketler/temel/sheets");
@@ -318,11 +319,11 @@ pub fn export(kediler_root: &Path, key: &str, out: &Path) -> Result<(), String> 
 /// sonuna sayı eklenir). Geri almak için klasörü `kediler` altına geri taşımak yeter.
 pub fn remove(kediler_root: &Path, key: &str, removed_root: &Path) -> Result<PathBuf, String> {
     if key_from_name(key).as_deref() != Some(key) {
-        return Err("geçersiz karakter anahtarı".into());
+        return Err(t("geçersiz karakter anahtarı").into());
     }
     let from = kediler_root.join(key);
     if !from.join("paketler/temel/runtime.json").exists() {
-        return Err("böyle bir karakter yok".into());
+        return Err(t("böyle bir karakter yok").into());
     }
     fs::create_dir_all(removed_root).map_err(|e| e.to_string())?;
     let mut to = removed_root.join(key);
@@ -386,11 +387,11 @@ pub fn list_removed(removed_root: &Path) -> Vec<String> {
 /// Başarıda yeni anahtarı döndürür.
 pub fn restore(removed_root: &Path, name: &str, kediler_root: &Path) -> Result<String, String> {
     if name.contains(['/', '\\']) || name == ".." || name == "." || name.is_empty() {
-        return Err("geçersiz ad".into());
+        return Err(t("geçersiz ad").into());
     }
     let from = removed_root.join(name);
     if !from.join("paketler/temel/runtime.json").exists() {
-        return Err("böyle bir kaldırılmış karakter yok".into());
+        return Err(t("böyle bir kaldırılmış karakter yok").into());
     }
     // "pamuk-2" -> "pamuk" (çakışma eki), değilse adın kendisi.
     let base = match name.rsplit_once('-') {
@@ -403,11 +404,11 @@ pub fn restore(removed_root: &Path, name: &str, kediler_root: &Path) -> Result<S
         base.to_string()
     };
     if key_from_name(&key).as_deref() != Some(key.as_str()) {
-        return Err("geçersiz karakter anahtarı".into());
+        return Err(t("geçersiz karakter anahtarı").into());
     }
     let to = kediler_root.join(&key);
     if to.exists() {
-        return Err(format!("{key} zaten kurulu"));
+        return Err(tf("{} zaten kurulu", &[&key]));
     }
     fs::create_dir_all(kediler_root).map_err(|e| e.to_string())?;
     fs::rename(&from, &to).map_err(|e| e.to_string())?;

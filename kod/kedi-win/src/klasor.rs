@@ -5,6 +5,7 @@
 
 #![cfg_attr(not(windows), allow(dead_code))]
 
+use kedi_core::dil::tf;
 use kedi_core::karakter::{import_file, update_info, ImportStatus, Update};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -88,7 +89,7 @@ impl Watcher {
                     self.updates.insert(file, u);
                 }
                 _ if dropped => {
-                    self.rejected.insert(file, format!("{name}: {} zaten kurulu", r.key));
+                    self.rejected.insert(file, format!("{name}: {}", tf("{} zaten kurulu", &[&r.key])));
                 }
                 _ => {}
             },

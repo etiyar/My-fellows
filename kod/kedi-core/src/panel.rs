@@ -7,12 +7,18 @@
 //! (Karakterler, Davranış, Görünüm, Objeler, Modlar, Genel), sekmenin içeriği sığmazsa dikey kayar.
 //! Panel `Settings` değerini kendisi değiştirmez: olay üretir, kabuk uygular ve `sync` çağırır.
 //! (Panel yalnızca kendi kopyasını hemen günceller ki arayüz tık anında yanıt versin.)
-use crate::font::{draw_text, text_width};
+use crate::dil::{t, tf, Language};
+use crate::font::draw_text;
 use crate::modlar::{Mode, Rule, When, ALL_DAYS, NORMAL};
 use crate::objeler::{self, ObjectSettings};
 use crate::pack::Pack;
 use crate::settings::{snap_size, FlightArea, Frequency, Profile, Settings, SIZE_STEPS};
 use crate::temperament::Temperament;
+
+/// Yazının ekrandaki genişliği, seçili dilde. Yerleşim Türkçe yazıyla çağrılır, ölçü ve çizim çeviriyle yapılır.
+fn text_width(s: &str) -> i32 {
+    crate::font::text_width(t(s))
+}
 
 /// Eylem şalterleri: (etiket, eylem adı). Yalnız ilgili klibi olan karakterlerde görünür.
 pub const ACTION_LIST: [(&str, &str); 6] = [
@@ -198,6 +204,8 @@ pub enum PanelEvent {
     EditObjects,
     /// "Güncellemeleri denetle (açılışta bir kez)" anahtarı.
     UpdateCheck(bool),
+    /// Arayüz dili.
+    Language(Language),
     /// "Şimdi denetle" düğmesi.
     UpdateNow,
     /// "Hareketler" kartındaki aç/kapa.
@@ -366,6 +374,7 @@ enum Kind {
     EditObjects,
     UpdateCheck,
     UpdateNow,
+    Language(Language),
     Extra(Extra),
     /// "Ayrıntı" aç/kapa; anahtar "kedi:<anahtar>", "obje:<kimlik>" ya da "mod".
     Details(String),
@@ -565,7 +574,7 @@ impl Panel {
     /// Karakter ekleme sonucu (ör. dosyanın neden reddedildiği). Boş metin yazıyı kaldırır.
     pub fn set_add_status(&mut self, s: &str) {
         // Panel yazı tipinde alt çizgi yok; "?" çıkmasın.
-        let s = s.replace(" _ ve - ", " alt çizgi ve tire ").replace('_', " ");
+        let s = s.replace(" _ ve - ", " alt çizgi ve tire ").replace(" _ and -", " underscore and dash").replace('_', " ");
         let s = s.as_str();
         if self.add_status != s {
             self.add_status = s.to_string();
@@ -674,11 +683,11 @@ impl Panel {
     }
 
     fn text(&mut self, x: i32, y: i32, s: &str, color: Rgb) {
-        self.texts.push(Text { x, y, s: s.to_string(), color, fixed: self.fixed });
+        self.texts.push(Text { x, y, s: t(s).to_string(), color, fixed: self.fixed });
     }
 
     fn add(&mut self, x: i32, y: i32, w: i32, h: i32, kind: Kind, label: &str) {
-        self.widgets.push(Widget { x, y, w, h, kind, label: label.to_string(), fixed: self.fixed });
+        self.widgets.push(Widget { x, y, w, h, kind, label: t(label).to_string(), fixed: self.fixed });
     }
 
     fn chip_w(label: &str) -> i32 {
@@ -730,7 +739,7 @@ impl Panel {
 
         // Üst bölüm: etkin mod ve hızlı mod düğmeleri, sekmeler (kaymaz).
         self.fixed = true;
-        let active = format!("Şu an: {}", self.active_mode);
+        let active = tf("Şu an: {}", &[t(&self.active_mode)]);
         self.text(PAD, 6, &active, ACCENT_DARK);
         let mut items = vec![(Kind::QuickMode(None), "Otomatik".to_string())];
         for m in &self.settings.modes.clone() {
@@ -766,7 +775,8 @@ impl Panel {
 
     fn cat_card_header(&mut self, ci: usize, y: i32) {
         let name = self.cats[ci].name.clone();
-        self.text(PAD + 8 + 16, y + 8, &name, ACCENT_DARK);
+        // Karakter adı çevrilmez ("Top" adlı kedi "Ball" olmasın).
+        self.texts.push(Text { x: PAD + 8 + 16, y: y + 8, s: name, color: ACCENT_DARK, fixed: self.fixed });
     }
 
     fn details_open(&self, key: &str) -> bool {
@@ -787,7 +797,7 @@ impl Panel {
             let ix = PAD + 8;
             let c = self.card_start(y, CardKind::Plain);
             let mut ry = y + 7;
-            for l in wrap(&format!("{name}: farklı bir sürüm geldi. Güncellensin mi?"), ((RIGHT - ix - 8) / 6) as usize) {
+            for l in wrap(&tf("{}: farklı bir sürüm geldi. Güncellensin mi?", &[&name]), ((RIGHT - ix - 8) / 6) as usize) {
                 self.text(ix, ry, &l, ACCENT_DARK);
                 ry += 10;
             }
@@ -927,6 +937,11 @@ impl Panel {
         let w = 13 + text_width("Windows ile başlat");
         self.add(ix, 24, w, 11, Kind::Autostart, "Windows ile başlat");
         let y = self.card_end(c, 36);
+
+        let c = self.card_start(y, CardKind::Plain);
+        let items: Vec<_> = Language::ALL.iter().map(|l| (Kind::Language(*l), l.label().to_string())).collect();
+        let alt = self.labeled_chips(ix, y + 7, "Dil", &items);
+        let y = self.card_end(c, alt - 4);
 
         let c = self.card_start(y, CardKind::Plain);
         self.text(ix, y + 8, "Güncelleme", ACCENT_DARK);
@@ -1162,6 +1177,7 @@ impl Panel {
             Kind::Autostart => self.autostart,
             Kind::ObjEnabled(id) => self.obj_settings(id).enabled,
             Kind::UpdateCheck => self.settings.update_check,
+            Kind::Language(l) => self.settings.language == *l,
             Kind::Extra(x) => x.get(&self.settings),
             Kind::Details(k) => self.details_open(k),
             Kind::AddAppRule => self.app_list_open,
@@ -1351,6 +1367,7 @@ impl Panel {
             PanelEvent::BallSize(p) => self.settings.ball_size_pct = (*p).clamp(50, 300),
             PanelEvent::UpdateCheck(on) => self.settings.update_check = *on,
             PanelEvent::Extra(x, on) => x.set(&mut self.settings, *on),
+            PanelEvent::Language(l) => self.settings.language = *l,
             PanelEvent::Export(_) | PanelEvent::AddCharacter | PanelEvent::EditObjects | PanelEvent::UpdateNow => {}
         }
     }
@@ -1677,6 +1694,7 @@ impl Panel {
             Kind::EditObjects => out.push(PanelEvent::EditObjects),
             Kind::UpdateCheck => out.push(PanelEvent::UpdateCheck(!self.settings.update_check)),
             Kind::UpdateNow => out.push(PanelEvent::UpdateNow),
+            Kind::Language(l) => out.push(PanelEvent::Language(l)),
             Kind::Extra(x) => out.push(PanelEvent::Extra(x, !x.get(&self.settings))),
             Kind::Details(k) => {
                 if self.details_open(&k) {
@@ -1980,10 +1998,10 @@ fn truncate(s: &str, max: usize) -> String {
 fn day_text(days: u8) -> String {
     let d = days & ALL_DAYS;
     match d {
-        ALL_DAYS => "her gün".to_string(),
-        0b0001_1111 => "hafta içi".to_string(),
-        0b0110_0000 => "hafta sonu".to_string(),
-        _ => (0..7).filter(|i| d & (1 << i) != 0).map(|i| DAY_LABELS[i]).collect::<Vec<_>>().join(","),
+        ALL_DAYS => t("her gün").to_string(),
+        0b0001_1111 => t("hafta içi").to_string(),
+        0b0110_0000 => t("hafta sonu").to_string(),
+        _ => (0..7).filter(|i| d & (1 << i) != 0).map(|i| t(DAY_LABELS[i])).collect::<Vec<_>>().join(","),
     }
 }
 
@@ -1997,8 +2015,8 @@ pub fn rule_summary(r: &Rule) -> String {
             to / 60 % 24,
             to % 60,
             day_text(*days),
-            r.mode
+            t(&r.mode)
         ),
-        When::App { exe } => format!("{exe} -> {}", r.mode),
+        When::App { exe } => format!("{exe} -> {}", t(&r.mode)),
     }
 }

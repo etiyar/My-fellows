@@ -22,6 +22,7 @@ Each line here cost us a round of work. Read it before you start, and add your o
 ## Objects
 
 - **An action with an object must be drawn with that object.** We reused the normal sleeping clip for the bed and the box. The cat floats on them instead of sinking in. Eating looks right because it was drawn for a bowl.
+- **Climb over the rim, do not fade in.** The bed and the box now have a rim height and a seat height. The pet hops over the rim by the laws of gravity, and moves behind the front edge only while it is above it. No new drawing was needed.
 - **Art pixels of objects and pets must have the same size.** Scaling an object by 0.6 or 1.5 makes its pixels finer or coarser than the pet's, and the eye sees it at once.
 
 ## Checking

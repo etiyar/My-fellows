@@ -62,6 +62,10 @@ object Native {
     /** "ok:<anahtar>" ya da hata metni. */
     external fun importCharacter(filesDir: String, file: String): String
 
+    /** Arayuz dili (false: Turkce) ve ortak sozluk (kedi-core/data/dil/en.json). Kullanim: [Dil]. */
+    external fun setEnglish(on: Boolean)
+    external fun translate(s: String): String
+
     /** Dosya kurulu bir karakterin başka sürümüyse adı, değilse boş metin. */
     external fun characterUpdate(filesDir: String, file: String): String
 

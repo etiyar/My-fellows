@@ -80,7 +80,7 @@ Once at startup it asks GitHub whether there is a newer version. Nothing is inst
 The real Hanım is blind in her left eye. We drew her as she is.
 
 **Which language are the menus in?**<br>
-Turkish only, for now. English menus are planned.
+Yes. The menus follow the language of your computer or phone. You can also choose English or Turkish in the settings.
 
 **Is there a Mac version?**<br>
 Not yet. The engine is shared between platforms, so it is on the list for later.
