@@ -59,13 +59,21 @@ class Paket:
         h.update(self._s[klip].tobytes())
         return h.hexdigest()[:10]
 
+    def tuval(self):
+        """Ortak tuval; buyuk karakterde (Bal) kareler sigacak kadar buyur."""
+        v = self.klipler.values()
+        zemin = max(ZEMIN, max(k["ground_y"] for k in v))
+        return (max(GEN, max(k["frame_w"] for k in v)),
+                max(YUK, zemin + max(k["frame_h"] - k["ground_y"] for k in v)), zemin)
+
     def kare(self, klip, i):
         """Kare, motorun koyduğu yerde: yatayda kare ortası, dikeyde ground_y."""
         v = self.klipler[klip]
         i %= v["frame_count"]
         if (klip, i) not in self._k:
-            o = np.zeros((YUK, GEN, 4), np.uint8)
-            y, x = ZEMIN - v["ground_y"], GEN // 2 - v["frame_w"] // 2
+            gen, yuk, zemin = self.tuval()
+            o = np.zeros((yuk, gen, 4), np.uint8)
+            y, x = zemin - v["ground_y"], gen // 2 - v["frame_w"] // 2
             o[y:y + v["frame_h"], x:x + v["frame_w"]] = self.ham(klip, i)
             self._k[(klip, i)] = o
         return self._k[(klip, i)]

@@ -484,6 +484,7 @@ def isle(key, kok=None, paketle_calistir=True, aralik=(3.0, 12.0), duz_cizim=Fal
     import numpy as np
 
     import dogrula
+    import kayma
     import paketle
     import sheet_cikar
     y = yollar(kok)
@@ -611,6 +612,10 @@ def isle(key, kok=None, paketle_calistir=True, aralik=(3.0, 12.0), duz_cizim=Fal
     rapor = []
     if paketle_calistir and islenen:
         paketle.paketle(key, rapor)
+        # Havadaki klipler yerine oturtulur; duzeltilemeyen sicrama yuksek sesle soylenir (kayma.py).
+        kd = y["kediler"] / key
+        rapor += [f"{key}/{ad}: {d:+d} px yana kaydirildi" for ad, d in kayma.duzelt(kd)]
+        rapor += [f"KAYMA {key}/{ad}: {ref} klibine gore {d:+d} px sicriyor, cizime bak" for ad, ref, d in kayma.sapmalar(kd)]
     sonuc = []
     if paketle_calistir and islenen:
         sonuc, _ = dogrula.hayvan_denetle(key)
