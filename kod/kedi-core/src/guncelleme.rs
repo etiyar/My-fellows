@@ -189,3 +189,84 @@ impl Denetleyici {
         }
     }
 }
+
+/// Uygulama içinden güncelleme: indir, SHA256 doğrula, exe'yi değiştir. Yalnız bu deponun yayınları.
+#[cfg(not(target_os = "android"))]
+pub mod kurulum {
+    use super::GUVENLI_ONEK;
+    use sha2::{Digest, Sha256};
+    use std::io::{Cursor, Read};
+    use std::path::{Path, PathBuf};
+    use std::time::Duration;
+
+    const ZIP_ADI: &str = "MyFellows-windows-x64.zip";
+    const ZIP_ICI: &str = "MyFellows/MyFellows.exe";
+    const EN_COK_PAKET: u64 = 80 * 1024 * 1024;
+
+    fn indir(adres: &str, ajan: &str) -> Result<Vec<u8>, String> {
+        let a = ureq::AgentBuilder::new().timeout(Duration::from_secs(300)).user_agent(ajan).build();
+        let mut v = Vec::new();
+        a.get(adres)
+            .call()
+            .map_err(|e| e.to_string())?
+            .into_reader()
+            .take(EN_COK_PAKET + 1)
+            .read_to_end(&mut v)
+            .map_err(|e| e.to_string())?;
+        if v.len() as u64 > EN_COK_PAKET {
+            return Err("paket çok büyük".into());
+        }
+        Ok(v)
+    }
+
+    /// Yeni sürümü indirip `exe`nin yerine koyar. Başarısızlıkta eski exe yerinde kalır.
+    pub fn indir_ve_kur(etiket: &str, ajan: &str, exe: &Path) -> Result<(), String> {
+        if etiket.is_empty() || !etiket.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'.') {
+            return Err("geçersiz sürüm etiketi".into());
+        }
+        let kok = format!("{GUVENLI_ONEK}releases/download/{etiket}/");
+        let ozet = indir(&format!("{kok}SHA256SUMS.txt"), ajan)?;
+        let zip = indir(&format!("{kok}{ZIP_ADI}"), ajan)?;
+        kur(&zip, &String::from_utf8_lossy(&ozet), exe)
+    }
+
+    /// Eski exe'nin güncellemeden sonra durduğu ad.
+    pub fn eski_adi(exe: &Path) -> PathBuf {
+        exe.with_extension("exe.old")
+    }
+
+    /// Doğrular ve değiştirir: çalışan exe silinemez ama adı değiştirilebilir.
+    pub fn kur(zip: &[u8], ozetler: &str, exe: &Path) -> Result<(), String> {
+        let beklenen = ozetler
+            .lines()
+            .find_map(|s| {
+                let mut p = s.split_whitespace();
+                let (o, ad) = (p.next()?, p.next()?);
+                (ad == ZIP_ADI).then(|| o.to_ascii_lowercase())
+            })
+            .ok_or("SHA256SUMS içinde paket yok")?;
+        let gercek: String = Sha256::digest(zip).iter().map(|b| format!("{b:02x}")).collect();
+        if gercek != beklenen {
+            return Err("SHA256 uyuşmuyor".into());
+        }
+        let mut z = zip::ZipArchive::new(Cursor::new(zip)).map_err(|e| e.to_string())?;
+        // Windows PowerShell zip'leri ters eğik çizgi kullanabilir.
+        let ad = z.file_names().find(|n| n.replace('\\', "/") == ZIP_ICI).map(str::to_string).ok_or("pakette exe yok")?;
+        let mut veri = Vec::new();
+        z.by_name(&ad)
+            .map_err(|e| e.to_string())?
+            .take(EN_COK_PAKET)
+            .read_to_end(&mut veri)
+            .map_err(|e| e.to_string())?;
+        let yeni = exe.with_extension("exe.yeni");
+        let eski = eski_adi(exe);
+        std::fs::write(&yeni, &veri).map_err(|e| e.to_string())?;
+        let _ = std::fs::remove_file(&eski);
+        std::fs::rename(exe, &eski).map_err(|e| e.to_string())?;
+        if let Err(e) = std::fs::rename(&yeni, exe) {
+            let _ = std::fs::rename(&eski, exe);
+            return Err(e.to_string());
+        }
+        Ok(())
+    }
+}

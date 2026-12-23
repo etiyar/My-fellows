@@ -17,7 +17,7 @@ pub enum TrayCmd {
     Trigger(usize, &'static str),
     /// Obje düzenleme kipini aç/kapat (tepsideki onay kutusu).
     ToggleEditObjects,
-    /// Güncelleme öğesi: yeni sürüm bulunduysa indirme sayfasını açar, yoksa denetler.
+    /// Güncelleme öğesi: yeni sürüm bulunduysa indirip kurar, yoksa denetler.
     Update,
     Quit,
 }
@@ -159,7 +159,7 @@ impl Tray {
         self.hide.set_text(t(if hidden { "Göster" } else { "Gizle" }));
     }
 
-    /// Güncelleme öğesinin yazısı ("Yeni sürüm var: v0.3.1 (indir)" ya da "Güncellemeleri denetle").
+    /// Güncelleme öğesinin yazısı ("Yeni sürüm var: v0.3.1 (indir ve kur)" ya da "Güncellemeleri denetle").
     pub fn set_update_label(&self, text: &str) {
         self.update.set_text(text);
     }

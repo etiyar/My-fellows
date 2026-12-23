@@ -16,7 +16,7 @@ use kedi_core::pet::{seed_for, start_fraction, PetInfo};
 use kedi_core::rng::Rng;
 use kedi_core::balon::{self, Balon};
 use kedi_core::dil::{self, t, tf};
-use kedi_core::guncelleme::{Denetleyici, Durum, Surum};
+use kedi_core::guncelleme::{kurulum, Denetleyici, Durum, Surum};
 use kedi_core::objeler::{self, ObjEvent, World};
 use kedi_core::scene::{hit_test, obj_rect, render_key_scene, render_scene_with};
 use kedi_core::uygula;
@@ -209,7 +209,6 @@ struct BalloonState {
     x: i32,
     y: i32,
     until: Instant,
-    release: String,
 }
 
 /// Karakterin kurulumu: paket, önizleme karesi ve (varsa) tepsi simgesi için oturuş karesi.
@@ -384,6 +383,14 @@ pub fn run() {
     let mut upd_pending = settings.update_check;
     let mut upd_manual = false;
     let mut upd_prev = Durum::Bekliyor;
+    // Önceki güncellemeden kalan eski exe.
+    if let Ok(exe) = std::env::current_exe() {
+        let _ = std::fs::remove_file(kurulum::eski_adi(&exe));
+    }
+    // "İndir ve kur": arka planda çalışır, sonucu kanaldan gelir.
+    let (kur_tx, kur_rx) = std::sync::mpsc::channel::<Result<std::path::PathBuf, String>>();
+    let mut kuruluyor = false;
+    let mut kur_istendi = false;
     let mut upd_release: Option<Surum> = None;
     let balloon_hwnd = window::create_overlay(1, 1, 0, 0);
     window::set_visible(balloon_hwnd, false);
@@ -495,8 +502,8 @@ pub fn run() {
                         last_key = None;
                     }
                     TrayCmd::Update => {
-                        if let Some(r) = &upd_release {
-                            window::open_url(&r.adres);
+                        if upd_release.is_some() {
+                            kur_istendi = true;
                         } else {
                             upd_manual = true;
                             upd.baslat(version.clone(), format!("MyFellows/{version}"));
@@ -716,7 +723,7 @@ pub fn run() {
                         tr.relabel(paused, hidden);
                         tr.set_cats(&tray_cats(&cats, &cat_names));
                         match &upd_release {
-                            Some(sv) => tr.set_update_label(&tf("Yeni sürüm var: {} (indir)", &[&sv.etiket])),
+                            Some(sv) => tr.set_update_label(&tf("Yeni sürüm var: {} (indir ve kur)", &[&sv.etiket])),
                             None => tr.set_update_label(t("Güncellemeleri denetle")),
                         }
                     }
@@ -866,6 +873,37 @@ pub fn run() {
             upd_pending = false;
             upd.baslat(version.clone(), format!("MyFellows/{version}"));
         }
+        if std::mem::take(&mut kur_istendi) && !kuruluyor {
+            if let (Some(r), Ok(exe)) = (upd_release.clone(), std::env::current_exe()) {
+                kuruluyor = true;
+                settings_win::with_panel(settings_hwnd, |p| p.set_update_status(t("İndiriliyor...")));
+                if let Some(tr) = &tray {
+                    tr.set_update_label(t("İndiriliyor..."));
+                }
+                let (tx, ajan) = (kur_tx.clone(), format!("MyFellows/{version}"));
+                std::thread::spawn(move || {
+                    let _ = tx.send(kurulum::indir_ve_kur(&r.etiket, &ajan, &exe).map(|()| exe));
+                });
+            }
+        }
+        if let Ok(sonuc) = kur_rx.try_recv() {
+            kuruluyor = false;
+            match sonuc.and_then(|exe| std::process::Command::new(exe).spawn().map_err(|e| e.to_string())) {
+                Ok(_) => break 'main,
+                // Olmazsa eski yol: sürüm sayfası tarayıcıda açılır.
+                Err(e) => {
+                    log(&format!("güncelleme kurulamadı: {e}"));
+                    let msg = tf("Kurulamadı: {}", &[&e]);
+                    settings_win::with_panel(settings_hwnd, |p| p.set_update_status(&msg));
+                    if let Some(r) = &upd_release {
+                        window::open_url(&r.adres);
+                        if let Some(t) = &tray {
+                            t.set_update_label(&tf("Yeni sürüm var: {} (indir ve kur)", &[&r.etiket]));
+                        }
+                    }
+                }
+            }
+        }
         let ud = upd.durum();
         if ud != upd_prev {
             match &ud {
@@ -886,12 +924,12 @@ pub fn run() {
                     let msg = tf("Yeni sürüm var: {}", &[&sv.etiket]);
                     settings_win::with_panel(settings_hwnd, |p| p.set_update_status(&msg));
                     if let Some(t) = &tray {
-                        t.set_update_label(&tf("Yeni sürüm var: {} (indir)", &[&sv.etiket]));
+                        t.set_update_label(&tf("Yeni sürüm var: {} (indir ve kur)", &[&sv.etiket]));
                     }
                     // Her sürüm için bir kez bildir; elle denetlenince her zaman göster.
                     if upd_manual || settings.update_notified.as_deref() != Some(sv.etiket.as_str()) {
                         let l1 = tf("Yeni sürüm var: {}", &[&sv.etiket]);
-                        let img = balon::ciz(&[l1.as_str(), t("İndirmek için tıkla")], 3);
+                        let img = balon::ciz(&[l1.as_str(), t("Kurmak için tıkla")], 3);
                         let (_l, wt, wr, _b) = window::work_area();
                         let x = (wr - img.w - 16).max(0);
                         let y = (lay.y - img.h - 8).max(wt);
@@ -904,7 +942,6 @@ pub fn run() {
                             x,
                             y,
                             until: Instant::now() + Duration::from_secs(15),
-                            release: sv.adres.clone(),
                         });
                         settings.update_notified = Some(sv.etiket.clone());
                         save_settings(&settings, &settings_path);
@@ -1015,14 +1052,14 @@ pub fn run() {
         }
         let (bw, bh) = (ball_img.3, ball_img.4);
         let down = window::left_button_down();
-        // Balonu tıklama: kapat düğmesi gizler, başka yer indirme sayfasını açar.
+        // Balonu tıklama: kapat düğmesi gizler, başka yer güncellemeyi kurar.
         if let Some(b) = &balloon {
             if down && !balloon_was_down {
                 let (px, py) = (mx - b.x, my - b.y);
                 if px >= 0 && py >= 0 && px < b.img.w && py < b.img.h {
                     let (kx, ky, kw, kh) = b.img.kapat;
                     if !(px >= kx && px < kx + kw && py >= ky && py < ky + kh) {
-                        window::open_url(&b.release);
+                        kur_istendi = true;
                     }
                     window::set_visible(balloon_hwnd, false);
                     balloon = None;
