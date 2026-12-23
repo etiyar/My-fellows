@@ -202,6 +202,66 @@
       "frame_ms": 1200,
       "loop": true,
       "facing": "left"
+    },
+    "held_right": {
+      "sheet": "sheets/held_right.png",
+      "frame_w": 240,
+      "frame_h": 272,
+      "frame_count": 4,
+      "ground_y": 270,
+      "frame_ms": 1000,
+      "loop": true,
+      "facing": "right"
+    },
+    "held_left": {
+      "sheet": "sheets/held_left.png",
+      "frame_w": 240,
+      "frame_h": 272,
+      "frame_count": 4,
+      "ground_y": 270,
+      "frame_ms": 1000,
+      "loop": true,
+      "facing": "left"
+    },
+    "lift_right": {
+      "sheet": "sheets/lift_right.png",
+      "frame_w": 400,
+      "frame_h": 240,
+      "frame_count": 1,
+      "ground_y": 238,
+      "frame_ms": 200,
+      "loop": false,
+      "facing": "right"
+    },
+    "lift_left": {
+      "sheet": "sheets/lift_left.png",
+      "frame_w": 400,
+      "frame_h": 240,
+      "frame_count": 1,
+      "ground_y": 238,
+      "frame_ms": 200,
+      "loop": false,
+      "facing": "left"
+    },
+    "drop_right": {
+      "sheet": "sheets/drop_right.png",
+      "frame_w": 336,
+      "frame_h": 224,
+      "frame_count": 1,
+      "ground_y": 222,
+      "frame_ms": 200,
+      "loop": false,
+      "facing": "right"
+    },
+    "drop_left": {
+      "sheet": "sheets/drop_left.png",
+      "frame_w": 336,
+      "frame_h": 224,
+      "frame_count": 1,
+      "ground_y": 222,
+      "frame_ms": 200,
+      "loop": false,
+      "facing": "left"
     }
   }
 }

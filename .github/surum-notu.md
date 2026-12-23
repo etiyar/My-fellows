@@ -1,8 +1,10 @@
 **New in this version**
+- Bal now has its own pictures for being held, lifted and dropped.
 - Bal no longer slides sideways while lying down and sleeping.
 - A big character like Bal no longer squeezes into the cat bed or the box, and lies on the cats far less.
 
 **Bu sürümde yeni**
+- Bal'ın artık tutulma, kaldırılma ve düşme için kendi çizimi var.
 - Bal yatarken ve uyurken artık yana kaymıyor.
 - Bal gibi büyük bir karakter artık kedi yatağına ve kutuya sıkışmıyor, kedilerin üstüne de çok daha az yatıyor.
 
