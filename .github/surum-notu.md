@@ -1,14 +1,12 @@
 **New in this version**
-- New friend: Bal, a golden retriever, sized true to life next to the cats (Windows). Still early: some moves are not drawn yet. You can switch any character off in Settings.
-- Holding, dragging and dropping a character no longer shows a second copy of the screen for a moment (Windows).
-- Butterflies fly calmly and turn to face where they go. Choose 1 to 5 of them, in different colours (Settings, Objects).
-- A cat watching a butterfly keeps following it, and may take a swipe at it.
+- Bal now has its own pictures for being held, lifted and dropped.
+- Bal no longer slides sideways while lying down and sleeping.
+- A big character like Bal no longer squeezes into the cat bed or the box, and lies on the cats far less.
 
 **Bu sürümde yeni**
-- Yeni arkadaş: Bal, bir golden retriever; boyu kedilere göre gerçek ölçüde (Windows). Henüz yeni: bazı hareketleri daha çizilmedi. İstemediğin karakteri Ayarlar'dan kapatabilirsin.
-- Karakteri tutup taşırken ve bırakırken ekranda bir an ikinci bir görüntü çıkmıyor (Windows).
-- Kelebekler sakin uçuyor, gittiği yöne bakıyor. 1 ile 5 arası, farklı renklerde seçebilirsin (Ayarlar, Objeler).
-- Kelebeği izleyen kedi gözünü ondan ayırmıyor, bazen pati savuruyor.
+- Bal'ın artık tutulma, kaldırılma ve düşme için kendi çizimi var.
+- Bal yatarken ve uyurken artık yana kaymıyor.
+- Bal gibi büyük bir karakter artık kedi yatağına ve kutuya sıkışmıyor, kedilerin üstüne de çok daha az yatıyor.
 
 **Updating from KediMasaustu:** close the old app, copy `MyFellows.exe` into your old folder, start it and delete `KediMasaustu.exe`. Your settings and characters stay.
 **KediMasaustu'dan güncelleme:** eski uygulamayı kapat, `MyFellows.exe` dosyasını eski klasörüne kopyala, onu başlat ve `KediMasaustu.exe` dosyasını sil. Ayarların ve karakterlerin kalır.

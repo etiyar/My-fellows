@@ -60,6 +60,8 @@ Do this at the end of every release or stage. Ask: what took us two rounds? Then
 ## Releasing
 
 - **Test what the build machine sees.** Private files on your computer can hide a failing test, or cause one. Move them aside and run the tests again.
+- **A lying dog has no feet to stand on.** Lining the frames up by the feet made Bal slide while lying down. The tool now lines up the rear, and `test_yatma.py` checks it.
+- **Watch every new clip move before a release.** The still frames looked right and the slide did not show.
 - **A new built-in character appears for everyone who updates.** Say so in the release note.
 
 ## Keeping things safe
