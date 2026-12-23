@@ -1,68 +1,40 @@
-# Bölüm 10: Boy
+# Chapter 10: Size
 
-Karakter hiçbir harekette büyüyüp küçülmez. Bu bölüm, bunun nasıl sağlandığını anlatır.
+A character never grows or shrinks between movements. This chapter says how that is kept true.
 
-## Kural
+## The rule
 
-1. **Standart boy**, oturan karakterin başıdır. Buna 1,00 denir.
-2. **Baş her harekette aynı boydadır.** En çok yüzde 5 oynar. Ölçünün kendi hatası için 2 puan pay vardır: araç yüzde 7'yi geçen sapmayı hata sayar.
-   Ölçü yüzde 2-3 yanılabilir, bu yüzden yüzde 10'dan küçük bir sapma bazen gözden kaçar. Önce ve sonraya hep bakılır.
-3. **Gövdenin kapladığı yer değişebilir.** Pusuda alçalır, kanat açınca genişler. Bu büyüme değil, duruştur.
-4. **Çizim pikseli hep aynı büyüklüktedir.** Boy, uygulama çalışırken değil, paketlenirken düzeltilir.
-5. **Hız boyla birlikte değişir.** Adım büyürse yürüyüş, koşu ve sinsi yürüyüş hızı da aynı oranda büyür. Yoksa ayak kayar.
+1. **The standard is the head of the sitting character.** Call it 1.00.
+2. **The head has the same size in every movement.** It may vary by 5 percent. The measurement itself can be 2 to 3 percent off, so the tool reports anything above 7 percent. A deviation under 10 percent can slip through: always look at before and after.
+3. **The outline may change.** A stalking cat is low, open wings are wide. That is pose, not growth.
+4. **One art pixel always has the same size.** Size is corrected while packaging, never while the app runs.
+5. **Speed follows size.** If the step gets longer, walking, running and stalking get faster by the same factor. Otherwise the feet slide.
 
-## Boy kartı
+## The size card
 
-`uretim/onayli/<ad>.pet.json` içinde durur. Başın hangi karede, hangi kutuda olduğunu söyler:
+It lives in `uretim/onayli/<pet>.pet.json` and says where the head is, in which frame:
 
     "boy": {"olculer": {
       "oturan": ["turn_right", 3, [46, 1, 76, 33]],
       "ayakta": ["walk_right", 0, [54, 24, 89, 54]],
       "pusu":   ["stalk_right", 0, [100, 45, 132, 75]]}}
 
-İlk ölçü standarttır. Ötekiler, baş başka açıdan çizildiği için eklenir. Bir ölçüyü ancak o kare gözle onaylandıktan
-sonra ekle: kart, onayladığın boyu "doğru" sayar.
+The first entry (sitting) is the standard. The others exist because the head is drawn from another angle there. Add an entry only after you have approved that frame: the card treats it as correct.
 
-## Adımlar
+## Steps
 
-1. Boy kartını yaz.
-2. `python kod/araclar/boy.py olc <ad>` çalıştır. Sapan klipleri ve önerilen oranı yazar.
-3. Oranı `duzeltme` bölümüne yaz: `"stalk": {"boy": 1.33}`. Köprü klipte kare başına ver: `"stand": {"boy": [1, 1, 1.1, 1.1]}`.
-4. `python kod/araclar/paketle.py <ad>` ile paketle, yeniden ölç, önce ve sonrasını yan yana gör.
-5. Oran 1,5'i aşıyorsa ya da çizgi bozuluyorsa boylama; yeniden çizdir.
+1. Write the size card.
+2. Run `python3 kod/araclar/boy.py olc <pet>`. It lists the clips that are off and the factor it suggests.
+3. Put the factor into `duzeltme`: `"stalk": {"boy": 1.33}`. For a bridge clip give one factor per frame: `"stand": {"boy": [1, 1, 1.1, 1.1]}`.
+4. Package with `python3 kod/araclar/paketle.py <pet>`, measure again, compare before and after side by side.
+5. If the factor is above 1.5 or the outline breaks, do not scale. Have it drawn again.
 
-## Denetim
+## Checks
 
-| Ne | Nerede | Ne zaman |
+| What | Where | When |
 |---|---|---|
-| Sapan klip var mı | `mufredat.py denetle` | Her değişiklikte (CI) |
-| Ölçünün kendisi doğru mu | `test_boy.py`, boyu bilinen karelerle | Her değişiklikte (CI) |
-| Oynanan geçişte boy sıçrıyor mu | `mufredat.py gecis` | Sürüm öncesi denetim düğmesi |
+| Is a clip off | `mufredat.py denetle` | Every change (CI) |
+| Is the measurement itself right | `test_boy.py`, with frames of known size | Every change (CI) |
+| Does size jump between clips as they are played | `mufredat.py gecis` | The pre-release audit button |
 
-## Aracın göremediği
-
-Baş çok dönük, eğik ya da gözü kapalıysa araç sayı vermez, klibi "gözle bak" diye yazar: önden oturuş, yukarı
-bakış, mama, su, tırmalama ve uyku. Bunlara insan bakar. Onaylanan klip görüntüsüne kilitlenir (borç dosyasında
-`boy-gozle`): bir pikseli bile değişirse CI kırılır ve yeniden bakılır.
-
-## Dersler
-
-- **Aynı pozu karşılaştırmak yetmez.** Eski denetim yalnız aynı pozdaki kareleri ölçüyordu. Uçuş ile yürüyüş ayrı poz
-  olduğu için ejderhanın uçarken yüzde 30 kadar büyümesini kaçırdı. Ortak ölçü her pozda bulunan bir parça olmalı: baş.
-- **Ölçüyü önce bilinen bir şeyle sına.** Boyunu bilerek değiştirdiğin karede doğru sayıyı vermeyen ölçüye güvenme.
-- **Klibi tek başına ölçmek yetmez.** Refik'in koşusu tek başına kurala uyuyordu ama kalkıştan koşuya geçerken yüzde 9
-  sıçrıyordu. Bunu oynanan geçişleri ölçen sanal test buldu.
-- **Düzeltme bir kusuru gizleyebilir.** Boylanan klibin karesi büyüyünce kesik kuyruk kenardan uzaklaştı ve denetçi
-  "düzeldi" dedi. Kapanan her bulgu için "gerçekten mi düzeldi" diye sor. Kesikler artık pakette taşınıyor.
-- **Büyütmek küçük kusuru da büyütür.** Sinsi yürüyüşteki 5 piksellik titreme 7 piksel oldu. Boyladıktan sonra
-  bütün denetimi yeniden çalıştır.
-- **Gemini her sayfada karakteri başka boyda çizer.** Boyu çizdirirken tutturmaya uğraşma: kesimden sonra ölç, düzelt.
-- **"Ölçemedim" sessiz kalmasın.** İlk sürüm ölçemediği 46 klibi yalnız ekrana yazıyordu; biri bozulsa test yeşil
-  kalırdı. Ölçülemeyen her şey, onaylı haline kilitlenmeli.
-- **Türetilen sayıyı yeniden ölçme, hesapla.** Büyütülen yürüyüşün hızı yeniden ölçülünce azaldı (47'den 45'e, doğrusu
-  52). Ayak kayardı. Hız artık eski ölçüm çarpı boy oranıdır.
-- **Açık sorun nota değil, teste yazılır.** Boy sorunu ejderha notlarında iki hafta "açık" diye durdu. Test olsaydı
-  aynı gün kapanırdı.
-- **Yavaş test de kusurdur.** Boy ölçümü ilk halinde Python testlerini 180 saniyeye çıkardı. Değişmeyen klip artık
-  yeniden ölçülmez, testler paralel koşar. Yeni bir denetim eklerken süresini de yaz.
-- **Kendi işini başkasına çürüttür.** Testlerin hepsi yeşilken bağımsız denetçi dört gerçek hata buldu.
+The tool gives no number when the head is turned away, tilted or has closed eyes: front sit, looking up, eating, drinking, scratching, sleeping, falling. It marks those clips "look at it". Once a person approves one, it is locked to that exact picture (`boy-gozle` in the list of known faults). One changed pixel and somebody has to look again.

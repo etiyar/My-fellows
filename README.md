@@ -22,7 +22,7 @@ They walk along your taskbar, sit, stretch, nap and get up to things while you w
 <td width="50%" align="center" valign="top"><img src="docs/img/vitrin_yumak.gif" width="100%" alt="A cat bats a ball of yarn"><br><b>Play with yarn</b><br>Drop a ball of yarn and somebody comes running.</td>
 </tr>
 <tr>
-<td width="50%" align="center" valign="top"><img src="docs/img/vitrin_ev.gif" width="100%" alt="One cat sleeps in a bed while the other eats"><br><b>Eat and sleep</b><br>Give them a bed, a bowl or a scratching post, wherever you like.</td>
+<td width="50%" align="center" valign="top"><img src="docs/img/vitrin_ev.gif" width="100%" alt="One cat sleeps curled up while the other eats"><br><b>Eat and sleep</b><br>Put a bowl anywhere you like. They find it, eat, and curl up.</td>
 <td width="50%" align="center" valign="top"><img src="docs/img/vitrin_dost.gif" width="100%" alt="Two cats greet and groom each other"><br><b>Keep each other company</b><br>They greet each other, wash each other and nap side by side.</td>
 </tr>
 </table>
@@ -105,7 +105,7 @@ The engine is platform-neutral Rust. Each platform is a thin shell around it. Fo
 | `uretim` | Prompts and approved sprite sheets |
 | `docs` | Design notes and decisions |
 
-**Build on Windows:** install Rust (`winget install Rustlang.Rustup`) and the Visual Studio C++ Build Tools, run `kod\build.bat`, then start `kod\dagitim\MyFellows.exe`. Details, in Turkish: [kod/OKU_BENI.md](kod/OKU_BENI.md).
+**Build on Windows:** install Rust (`winget install Rustlang.Rustup`) and the Visual Studio C++ Build Tools, run `kod\build.bat`, then start `kod\dagitim\MyFellows.exe`. Details: [kod/OKU_BENI.md](kod/OKU_BENI.md).
 
 **Test:** `cargo test -p kedi-core` in `kod`, and `python3 -m pytest kod/araclar`.
 

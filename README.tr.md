@@ -22,7 +22,7 @@ Sen çalışırken görev çubuğunda gezerler, oturur, gerinir, uyur ve kendi i
 <td width="50%" align="center" valign="top"><img src="docs/img/vitrin_yumak.gif" width="100%" alt="Bir kedi yumağa pati atıyor"><br><b>Yumakla oynarlar</b><br>Bir yumak bırak, biri hemen gelir.</td>
 </tr>
 <tr>
-<td width="50%" align="center" valign="top"><img src="docs/img/vitrin_ev.gif" width="100%" alt="Bir kedi yatağında uyurken öteki mama yiyor"><br><b>Yer ve uyurlar</b><br>Yatak, mama kabı ya da tırmalama direği ver, istediğin yere koy.</td>
+<td width="50%" align="center" valign="top"><img src="docs/img/vitrin_ev.gif" width="100%" alt="Bir kedi kıvrılıp uyurken öteki mama yiyor"><br><b>Yer ve uyurlar</b><br>Mama kabını istediğin yere koy. Bulur, yer, sonra kıvrılıp uyurlar.</td>
 <td width="50%" align="center" valign="top"><img src="docs/img/vitrin_dost.gif" width="100%" alt="İki kedi selamlaşıp birbirini yalıyor"><br><b>Birbirlerine arkadaşlık ederler</b><br>Selamlaşır, birbirlerini yalar ve yan yana uyurlar.</td>
 </tr>
 </table>
@@ -105,7 +105,7 @@ Motor platformdan bağımsız Rust. Her platform onun çevresinde ince bir kabuk
 | `uretim` | Komutlar ve onaylı çizim sayfaları |
 | `docs` | Tasarım notları ve kararlar |
 
-**Windows'ta derleme:** Rust (`winget install Rustlang.Rustup`) ve Visual Studio C++ Build Tools kur, `kod\build.bat` çalıştır, `kod\dagitim\MyFellows.exe` ile başlat. Ayrıntı: [kod/OKU_BENI.md](kod/OKU_BENI.md).
+**Windows'ta derleme:** Rust (`winget install Rustlang.Rustup`) ve Visual Studio C++ Build Tools kur, `kod\build.bat` çalıştır, `kod\dagitim\MyFellows.exe` ile başlat. Ayrıntı (İngilizce): [kod/OKU_BENI.md](kod/OKU_BENI.md).
 
 **Test:** `kod` içinde `cargo test -p kedi-core`, kökte `python3 -m pytest kod/araclar`.
 

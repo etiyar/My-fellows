@@ -42,21 +42,22 @@ fn main() {
         "tasima" => (vec![kedi("hanim", 170.0, 3), kedi("refik", 400.0, 4)], 9.6),
         "av" => (vec![kedi("refik", 70.0, 4)], 7.0),
         "yumak" => (vec![kedi("refik", 80.0, 4)], 8.0),
-        "ev" => (vec![kedi("hanim", 236.0, 3), kedi("refik", 80.0, 4)], 7.0),
+        "ev" => (vec![kedi("hanim", 236.0, 3), kedi("refik", 80.0, 8)], 7.0),
         "dost" => (vec![kedi("hanim", 137.0, 3), kedi("refik", 183.0, 4)], 6.4),
         _ => panic!("bilinmeyen sahne"),
     };
     if sahne == "ev" {
         let mut s = Settings::default();
         s.ensure_objects();
-        for (id, x) in [("yatak", 80.0f32), ("mama", 274.0)] {
+        s.object_mut("yatak").unwrap().enabled = false;
+        for (id, x) in [("mama", 274.0f32)] {
             let o = s.object_mut(id).unwrap();
             (o.enabled, o.x) = (true, (x - lo) / (hi - lo));
         }
         s.object_mut("su").unwrap().enabled = false;
         dunya.sync(&s, true, lo, hi);
-        // Refik yatağında uyusun: kayıttan önce yatması beklenir.
-        kediler[1].request_action("bed");
+        // Refik kıvrılıp uyusun: kayıttan önce yatması beklenir.
+        kediler[1].request_action("sleep");
         for _ in 0..400 {
             let bilgi = dunya.infos();
             kediler[1].feed_objects(&bilgi);

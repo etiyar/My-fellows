@@ -1,39 +1,23 @@
 # My Fellows (Android)
 
-My Fellows'un Android canlı duvar kağıdı kabuğu. Rust motoru
-(`kod/kedi-android`) şeridi çizer, bu klasördeki Kotlin kodu onu ana ekrana basar.
+The Android live wallpaper. The Rust engine (`kod/kedi-android`) draws the strip the pets live in. The Kotlin code in this folder puts it on the home screen.
 
-## Derleme
+## Build
 
-Yalnızca CI'da derlenir (`.github/workflows/android.yml`): Rust testleri, cargo-ndk ile
-`libkedi_android.so` (arm64-v8a), sonra `gradle assembleRelease`. APK, Actions sayfasında
-`MyFellows-apk` adlı artifact olarak 30 gün saklanır. Yerelde derleme beklenmez.
+It is built in CI only (`.github/workflows/android.yml`): Rust tests, `cargo-ndk` for `libkedi_android.so` (arm64-v8a), then `gradle assembleRelease`. The APK is kept for 30 days as the artifact `MyFellows-apk`. There is no Gradle wrapper; CI uses its own `gradle`.
 
-Gradle sarmalayıcısı (wrapper) yok, CI'daki sistem `gradle` komutu kullanılır.
+<!-- Versions: AGP 8.7.3 needs Gradle 8.9 or newer, Kotlin 2.0.21 works with this AGP, compileSdk 35 is supported by AGP 8.7.x, JDK 17 is required. If Gradle on ubuntu-latest falls below that, lower the versions in build.gradle.kts together. -->
 
-<!-- Sürüm uyumu: AGP 8.7.3 için Gradle 8.9 ya da üzeri gerekir, Kotlin 2.0.21 bu AGP ile
-uyumludur, compileSdk 35 AGP 8.7.x ile desteklenir, JDK 17 gerekir. ubuntu-latest üzerindeki
-Gradle bu aralığın altına düşerse build.gradle.kts içindeki sürümler birlikte düşürülmeli. -->
+## Install
 
-## Yükleme
+1. Download the APK from [Releases](https://github.com/etiyar/My-fellows/releases?q=android&expanded=true).
+2. Open it on the phone and allow installing from this source.
+3. Open "My Fellows" and set it as the wallpaper.
 
-1. GitHub Actions çalışmasından `MyFellows-apk` artifact'ini indirip zipten çıkar.
-2. APK'yı telefona aktar, "bilinmeyen kaynaklardan yükle" iznini ver ve yükle.
-3. "My Fellows" uygulamasını aç, "Duvar kağıdı olarak ayarla" düğmesine bas.
+## Names that must not change
 
-## İmza anahtarı
+The application id is `com.etiyar.kedimasaustu`, from the app's first name. Changing it would make Android treat the app as a new one, and settings would be lost.
 
-`kedi-imza.jks` (takma ad `kedi`, parola `kedikedi`) herkese açık bir hobi anahtarıdır.
-Güvenlik sağlamaz, tek amacı her sürümün aynı anahtarla imzalanması ve güncellemenin
-mevcut kurulumun üstüne yüklenebilmesidir. Hem debug hem release bu anahtarı kullanır.
+## Signing key
 
-## Ayarlar
-
-- Arka plan rengi: 6 hazır renk.
-- Arka plan görseli: galeriden seç (ekrana göre ortadan kırpılır) ya da kaldır.
-- Kedi boyutu: otomatik ya da 2x ile 6x arası.
-- Alt boşluk: kedilerin dock'un üstünde yürümesi için, 0 ile 200 dp arası (varsayılan 72).
-- Objeler: yatak, mama ve su kabı açık ya da kapalı.
-
-Kediler boş bir yere dokununca tepki verir (launcher dokunma olayını duvar kağıdına
-iletiyorsa).
+`kedi-imza.jks` (alias `kedi`, password `kedikedi`) is a public hobby key. It gives no security. It only lets every version install over the previous one. Debug and release builds both use it.
