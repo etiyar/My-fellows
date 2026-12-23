@@ -11,6 +11,7 @@ use windows_sys::Win32::Graphics::Gdi::*;
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::UI::HiDpi::*;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::*;
+use windows_sys::Win32::UI::Shell::{DragAcceptFiles, DragFinish, DragQueryFileW, HDROP};
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 pub use kedi_core::panel::PanelEvent as SettingsEvent;
@@ -112,6 +113,29 @@ unsafe fn refresh_if_dirty(hwnd: HWND, ctx: &mut Ctx) {
     }
 }
 
+/// Pencereye bırakılan `.karakter` dosyalarını `karakterler` klasörüne kopyalar; klasör izlendiği için
+/// kurulum (ya da güncelleme sorusu) kendiliğinden gelir.
+unsafe fn birakilanlari_al(drop: HDROP) {
+    let dir = std::env::current_exe()
+        .map(|e| e.with_file_name("karakterler"))
+        .unwrap_or_else(|_| std::path::PathBuf::from("karakterler"));
+    let adet = DragQueryFileW(drop, u32::MAX, std::ptr::null_mut(), 0);
+    for i in 0..adet {
+        let mut yol = [0u16; 1024];
+        let n = DragQueryFileW(drop, i, yol.as_mut_ptr(), yol.len() as u32) as usize;
+        let kaynak = std::path::PathBuf::from(String::from_utf16_lossy(&yol[..n]));
+        let karakter = kaynak.extension().is_some_and(|e| e.eq_ignore_ascii_case("karakter"));
+        if let (true, Some(ad)) = (karakter, kaynak.file_name()) {
+            let hedef = dir.join(ad);
+            if hedef != kaynak {
+                let _ = std::fs::create_dir_all(&dir);
+                let _ = std::fs::copy(&kaynak, hedef);
+            }
+        }
+    }
+    DragFinish(drop);
+}
+
 unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     match msg {
         WM_ERASEBKGND => 1,
@@ -191,6 +215,10 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
                     refresh_if_dirty(hwnd, ctx);
                 }
             }
+            0
+        }
+        WM_DROPFILES => {
+            birakilanlari_al(wp as HDROP);
             0
         }
         WM_CLOSE => {
@@ -288,6 +316,7 @@ pub fn open(hwnd: HWND) {
         return;
     }
     unsafe {
+        DragAcceptFiles(hwnd, 1);
         ShowWindow(hwnd, SW_SHOW);
         SetForegroundWindow(hwnd);
         InvalidateRect(hwnd, null(), 0);
