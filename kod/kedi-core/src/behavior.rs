@@ -198,7 +198,7 @@ const EAT_REACH: f32 = 38.0;
 /// olsun diye en küçük ölçümden iki piksel eksik alındı.
 const SCRATCH_REACH: f32 = 30.0;
 /// Yatağa ya da kutuya girerken ayağın ön kenarın üstünden geçtiği pay.
-const HOP_PAY: f32 = 3.0;
+pub(crate) const HOP_PAY: f32 = 3.0;
 /// Obje hedefi yürüme aralığının dışına bu kadardan fazla taşıyorsa eylem seçilmez.
 const OBJ_RANGE_SLACK: f32 = 40.0;
 /// Kelebeğe tepki verilen en büyük yatay uzaklık.

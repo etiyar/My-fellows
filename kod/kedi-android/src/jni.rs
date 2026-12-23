@@ -303,6 +303,29 @@ pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_importCharacter(mut e
     metin(env, &s)
 }
 
+/// Dosya kurulu bir karakterin başka sürümüyse adı, değilse boş metin.
+#[no_mangle]
+pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_characterUpdate(mut env: JNIEnv, _this: JObject, files_dir: JString, file: JString) -> jstring {
+    let dir: String = env.get_string(&files_dir).map(|s| s.into()).unwrap_or_default();
+    let file: String = env.get_string(&file).map(|s| s.into()).unwrap_or_default();
+    let r = catch_unwind(AssertUnwindSafe(|| crate::character_update(&PathBuf::from(dir), &PathBuf::from(file))));
+    metin(env, &r.ok().flatten().map(|u| u.1).unwrap_or_default())
+}
+
+/// "ok:<anahtar>" ya da hata metni.
+#[no_mangle]
+pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_updateCharacter(mut env: JNIEnv, _this: JObject, files_dir: JString, file: JString) -> jstring {
+    let dir: String = env.get_string(&files_dir).map(|s| s.into()).unwrap_or_default();
+    let file: String = env.get_string(&file).map(|s| s.into()).unwrap_or_default();
+    let r = catch_unwind(AssertUnwindSafe(|| crate::update_character(&PathBuf::from(dir), &PathBuf::from(file))));
+    let s = match r {
+        Ok(Ok(k)) => format!("ok:{k}"),
+        Ok(Err(m)) => m,
+        Err(p) => panik_metni(p),
+    };
+    metin(env, &s)
+}
+
 /// Boş metin: başarılı.
 #[no_mangle]
 pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_removeCharacter(mut env: JNIEnv, _this: JObject, files_dir: JString, key: JString) -> jstring {

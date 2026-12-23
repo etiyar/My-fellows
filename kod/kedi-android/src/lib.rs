@@ -19,6 +19,20 @@ use std::sync::Arc;
 
 pub mod jni;
 
+/// Kurulu karakterin dosyadaki başka sürümü: (anahtar, ad). Uygulamayla gelen karakterler sorulmaz.
+pub fn character_update(files_dir: &Path, file: &Path) -> Option<(String, String)> {
+    let u = kedi_core::karakter::update_info(file, &files_dir.join("kediler"))?;
+    (!kedi_core::gomulu::keys(VARSAYILAN).iter().any(|k| *k == u.key)).then_some((u.key, u.name))
+}
+
+/// Onaydan sonra kurulu karakteri dosyadakiyle değiştirir; eskisi `onceki` altında kalır.
+pub fn update_character(files_dir: &Path, file: &Path) -> Result<String, String> {
+    if character_update(files_dir, file).is_none() {
+        return Err("güncellenecek bir şey yok".into());
+    }
+    kedi_core::karakter::update_file(file, &files_dir.join("kediler"), &files_dir.join("onceki"))
+}
+
 /// `.karakter` dosyasını kurar; başarıda anahtar döner.
 pub fn import_character(files_dir: &Path, file: &Path) -> Result<String, String> {
     use kedi_core::karakter::{import_file, ImportStatus};

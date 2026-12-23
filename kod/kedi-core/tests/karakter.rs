@@ -277,3 +277,39 @@ fn eski_surumde_dosya_adiyla_kurulan_ikinci_kez_kurulmaz() {
     assert_eq!(key_from_name("com1"), None);
     assert!(key_from_name("coma").is_some());
 }
+
+#[test]
+fn guncelleme_yalniz_farkli_ve_daha_yeni_surumde_sorulur() {
+    use kedi_core::karakter::{update_file, update_info};
+    let paket = |yol: &Path, ad: &str, yapim: u64| {
+        make_zip(
+            yol,
+            &[
+                ("kedi.json", format!(r#"{{"name":"{ad}"}}"#).as_bytes()),
+                ("karakter.json", format!(r#"{{"anahtar":"bal","yapim":{yapim}}}"#).as_bytes()),
+                ("paketler/temel/runtime.json", br#"{"clips":{"sit_breath":{}}}"#),
+                ("paketler/temel/sheets/sit_breath.png", &PNG),
+            ],
+        )
+    };
+    let d = tempfile::tempdir().unwrap();
+    let (kediler, onceki) = (d.path().join("kediler"), d.path().join("onceki"));
+    std::fs::create_dir(&kediler).unwrap();
+    let f = d.path().join("bal.karakter");
+    paket(&f, "Bal", 100);
+    assert_eq!(update_info(&f, &kediler), None, "kurulu değil");
+    assert_eq!(import_file(&f, &kediler).status, ImportStatus::Imported);
+    assert_eq!(update_info(&f, &kediler), None, "aynı dosya");
+    paket(&f, "Eski Bal", 50);
+    assert_eq!(update_info(&f, &kediler), None, "daha eski");
+    paket(&f, "Bal 2", 200);
+    let u = update_info(&f, &kediler).unwrap();
+    assert_eq!((u.key.as_str(), u.name.as_str(), u.newer), ("bal", "Bal 2", true));
+    assert_eq!(update_file(&f, &kediler, &onceki).as_deref(), Ok("bal"));
+    let ad = |k: &Path| std::fs::read_to_string(k.join("bal/kedi.json")).unwrap();
+    assert!(ad(&kediler).contains("Bal 2") && !ad(&onceki).contains("Bal 2"));
+    // Bozuk dosya kurulu olana dokunmaz.
+    std::fs::write(&f, b"bozuk").unwrap();
+    assert!(update_file(&f, &kediler, &onceki).is_err());
+    assert!(ad(&kediler).contains("Bal 2"));
+}

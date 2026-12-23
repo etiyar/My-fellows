@@ -14,6 +14,7 @@ import argparse
 import json
 import re
 import sys
+import time
 import zipfile
 from pathlib import Path
 
@@ -349,7 +350,7 @@ def disa_aktar(key, hedef=None, kok=None):
                 ad = json.loads((kd / "kedi.json").read_text(encoding="utf-8")).get("name", key)
             except ValueError:
                 pass
-        z.writestr("karakter.json", json.dumps({"ad": ad, "anahtar": key, "bicim": 1}, ensure_ascii=False))
+        z.writestr("karakter.json", json.dumps({"ad": ad, "anahtar": key, "bicim": 1, "yapim": int(time.time())}, ensure_ascii=False))
         z.write(rt, "paketler/temel/runtime.json")
         for p in sorted((kd / "paketler" / "temel" / "sheets").glob("*.png")):
             z.write(p, f"paketler/temel/sheets/{p.name}")

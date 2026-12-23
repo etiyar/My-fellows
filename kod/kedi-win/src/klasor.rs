@@ -5,7 +5,7 @@
 
 #![cfg_attr(not(windows), allow(dead_code))]
 
-use kedi_core::karakter::{import_file, ImportStatus};
+use kedi_core::karakter::{import_file, update_info, ImportStatus, Update};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
@@ -18,6 +18,8 @@ pub struct Watcher {
     seen: BTreeMap<PathBuf, (Sig, bool)>,
     /// Reddedilen dosyalar ve nedenleri.
     rejected: BTreeMap<PathBuf, String>,
+    /// Kurulu karakterin başka sürümü: kullanıcıya sorulur.
+    updates: BTreeMap<PathBuf, Update>,
 }
 
 fn list(dir: &Path) -> Vec<(PathBuf, Sig)> {
@@ -50,6 +52,7 @@ impl Watcher {
         let now = list(dir);
         self.seen.retain(|p, _| now.iter().any(|(f, _)| f == p));
         self.rejected.retain(|p, _| now.iter().any(|(f, _)| f == p));
+        self.updates.retain(|p, _| now.iter().any(|(f, _)| f == p));
         let mut new = Vec::new();
         for (file, sig) in now {
             match self.seen.get(&file) {
@@ -69,24 +72,50 @@ impl Watcher {
             return;
         }
         self.seen.insert(file.clone(), (sig, true));
+        self.updates.remove(&file);
+        self.rejected.remove(&file);
         let name = file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         let r = import_file(&file, root);
         match r.status {
             ImportStatus::Imported => {
-                self.rejected.remove(&file);
                 log(&format!("karakter kuruldu: {}", r.key));
                 new.push(r.key);
             }
-            // Çalışırken atılan dosya zaten kuruluysa söylenir; açılışta bu olağan durumdur.
-            ImportStatus::AlreadyInstalled if dropped => {
-                self.rejected.insert(file, format!("{name}: {} zaten kurulu", r.key));
-            }
-            ImportStatus::AlreadyInstalled => {}
+            // Aynı karakter kurulu. Atılan dosya farklıysa sorulur, aynıysa söylenir. Açılışta aynı dosyanın durması
+            // olağandır; orada yalnız kesin yeni sürüm sorulur.
+            ImportStatus::AlreadyInstalled => match update_info(&file, root) {
+                Some(u) if dropped || u.newer => {
+                    self.updates.insert(file, u);
+                }
+                _ if dropped => {
+                    self.rejected.insert(file, format!("{name}: {} zaten kurulu", r.key));
+                }
+                _ => {}
+            },
             ImportStatus::Rejected(why) => {
                 log(&format!("karakter kurulamadı ({}): {why}", file.display()));
                 self.rejected.insert(file, format!("{name}: {why}"));
             }
         }
+    }
+
+    /// Kullanıcının kararını bekleyen güncellemeler.
+    pub fn updates(&self) -> Vec<Update> {
+        let mut v: Vec<Update> = Vec::new();
+        for u in self.updates.values() {
+            if !v.iter().any(|x| x.key == u.key) {
+                v.push(u.clone());
+            }
+        }
+        v
+    }
+
+    /// Kullanıcı karar verdi: sorudan düşürür, güncellenecek dosyayı döndürür (aynı karakterden birkaç dosya varsa
+    /// en son değişeni).
+    pub fn take_update(&mut self, key: &str) -> Option<PathBuf> {
+        let dosya = self.updates.iter().filter(|(_, u)| u.key == key).map(|(p, _)| p.clone()).max_by_key(|p| self.seen.get(p).and_then(|s| s.0 .1));
+        self.updates.retain(|_, u| u.key != key);
+        dosya
     }
 
     /// Panelde gösterilecek yazı: en çok üç dosya, her biri bir satır.
@@ -160,6 +189,41 @@ mod tests {
         std::fs::remove_file(dir.join("x.karakter")).unwrap();
         w.poll(&dir, &root, &log);
         assert!(w.status().is_empty());
+    }
+
+    #[test]
+    fn farkli_surum_sorulur_onayla_degisir() {
+        let d = tempfile::tempdir().unwrap();
+        let (dir, root, onceki) = (d.path().join("karakterler"), d.path().join("kediler"), d.path().join("onceki"));
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("pamuk.karakter");
+        std::fs::write(&f, pack_bytes(d.path())).unwrap();
+        let quiet = |_: &str| {};
+        let mut w = Watcher::default();
+        w.scan_now(&dir, &root, &quiet);
+        // Kurulu olanın adı değişmiş: dosya artık farklı bir sürüm.
+        std::fs::write(root.join("pamuk/kedi.json"), br#"{"name":"Eski"}"#).unwrap();
+        let g = dir.join("pamuk (1).karakter");
+        std::fs::rename(&f, &g).unwrap();
+        for _ in 0..3 {
+            assert!(w.poll(&dir, &root, &quiet).is_empty());
+        }
+        // Yapım zamanı aynı: güncelleme sayılmaz.
+        assert!(w.updates().is_empty());
+        std::fs::remove_file(root.join("pamuk/karakter.json")).unwrap();
+        let mut w = Watcher::default();
+        w.scan_now(&dir, &root, &quiet);
+        assert_eq!(w.updates().len(), 1);
+        assert!(std::fs::read_to_string(root.join("pamuk/kedi.json")).unwrap().contains("Eski"), "sormadan yazılmaz");
+        let dosya = w.take_update("pamuk").unwrap();
+        assert!(w.updates().is_empty());
+        kedi_core::karakter::update_file(&dosya, &root, &onceki).unwrap();
+        assert!(!std::fs::read_to_string(root.join("pamuk/kedi.json")).unwrap().contains("Eski"));
+        assert!(std::fs::read_to_string(onceki.join("pamuk/kedi.json")).unwrap().contains("Eski"));
+        for _ in 0..3 {
+            assert!(w.poll(&dir, &root, &quiet).is_empty());
+        }
+        assert!(w.updates().is_empty());
     }
 
     #[test]

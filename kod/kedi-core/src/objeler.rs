@@ -66,6 +66,12 @@ pub struct ObjDef {
 }
 
 impl ObjDef {
+    /// İçine girilen objenin ön kenar yüksekliği (oyun pikseli).
+    pub fn rim(&self, size_pct: u16) -> Option<f32> {
+        self.seat?;
+        Some((self.frame_h - self.front_y?) as f32 * self.scale * size_pct as f32 / 100.0)
+    }
+
     pub fn pixel(&self, frame: u32, x: u32, y: u32) -> [u8; 4] {
         let stride = self.frame_w * self.frame_count;
         let i = ((y * stride + frame * self.frame_w + x) * 4) as usize;

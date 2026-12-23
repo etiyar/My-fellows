@@ -181,6 +181,8 @@ pub enum PanelEvent {
     RuleRemove(usize),
     /// Kaldırılmış karakterin klasör adı: geri al.
     Restore(String),
+    /// Bekleyen karakter güncellemesi (anahtar): `true` güncelle, `false` şimdi değil.
+    CharacterUpdate(String, bool),
     /// (obje kimliği, açık mı)
     ObjectEnabled(String, bool),
     /// (obje kimliği, boyut yüzdesi 30 ile 300)
@@ -346,6 +348,7 @@ enum Kind {
     Remove(usize),
     AddCharacter,
     Restore(String),
+    CharacterUpdate(String, bool),
     Profile(usize, Profile),
     Slider(usize, usize),
     Action(usize, &'static str),
@@ -441,6 +444,8 @@ pub struct Panel {
     update_status: String,
     /// Karakter ekleme sonucu (Karakterler sekmesi); satırlar '\n' ile ayrılır.
     add_status: String,
+    /// Kararı bekleyen karakter güncellemeleri: (anahtar, ad).
+    char_updates: Vec<(String, String)>,
     /// Açık "Ayrıntı" bölümleri.
     open_details: Vec<String>,
     dirty: bool,
@@ -476,6 +481,7 @@ impl Panel {
             app_list_open: false,
             update_status: String::new(),
             add_status: String::new(),
+            char_updates: Vec::new(),
             open_details: Vec::new(),
             dirty: true,
             buf: vec![0; (W * H * 4) as usize],
@@ -563,6 +569,14 @@ impl Panel {
         let s = s.as_str();
         if self.add_status != s {
             self.add_status = s.to_string();
+            self.relayout();
+        }
+    }
+
+    /// Kurulu karakterlerin bekleyen başka sürümleri: (anahtar, ad). Karakterler sekmesinin başında sorulur.
+    pub fn set_character_updates(&mut self, v: Vec<(String, String)>) {
+        if self.char_updates != v {
+            self.char_updates = v;
             self.relayout();
         }
     }
@@ -769,6 +783,21 @@ impl Panel {
 
     fn layout_characters(&mut self) -> i32 {
         let mut y = 0;
+        for (key, name) in self.char_updates.clone() {
+            let ix = PAD + 8;
+            let c = self.card_start(y, CardKind::Plain);
+            let mut ry = y + 7;
+            for l in wrap(&format!("{name}: farklı bir sürüm geldi. Güncellensin mi?"), ((RIGHT - ix - 8) / 6) as usize) {
+                self.text(ix, ry, &l, ACCENT_DARK);
+                ry += 10;
+            }
+            let items = [
+                (Kind::CharacterUpdate(key.clone(), true), "Güncelle".to_string()),
+                (Kind::CharacterUpdate(key.clone(), false), "Şimdi değil".to_string()),
+            ];
+            let alt = self.chips(ix, ry + 3, RIGHT - 8, &items);
+            y = self.card_end(c, alt);
+        }
         if self.cats.is_empty() {
             self.text(PAD, y + 4, "Hiç karakter yok.", INK_SOFT);
             y += 18;
@@ -1296,6 +1325,7 @@ impl Panel {
                 }
             }
             PanelEvent::Restore(n) => self.removed.retain(|x| x != n),
+            PanelEvent::CharacterUpdate(k, _) => self.char_updates.retain(|x| x.0 != *k),
             PanelEvent::ObjectEnabled(id, on) => {
                 if let Some(o) = self.settings.object_mut(id) {
                     o.enabled = *on;
@@ -1593,6 +1623,7 @@ impl Panel {
             }
             Kind::AddCharacter => out.push(PanelEvent::AddCharacter),
             Kind::Restore(n) => out.push(PanelEvent::Restore(n)),
+            Kind::CharacterUpdate(k, evet) => out.push(PanelEvent::CharacterUpdate(k, evet)),
             Kind::Profile(c, p) => out.push(PanelEvent::Profile(c, p)),
             Kind::Slider(..) => {}
             Kind::Action(c, a) => {

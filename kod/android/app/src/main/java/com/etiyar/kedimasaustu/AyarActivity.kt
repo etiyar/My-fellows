@@ -403,6 +403,12 @@ class AyarActivity : Activity() {
                         }
                     }
                 }
+                val guncel = Native.characterUpdate(filesDir.absolutePath, f.absolutePath)
+                if (guncel.isNotEmpty()) {
+                    gecici = null // dosya cevaba kadar durur
+                    karakterGuncelleSor(guncel, f)
+                    return
+                }
                 val r = Native.importCharacter(filesDir.absolutePath, f.absolutePath)
                 if (r.startsWith("ok:")) {
                     prefs.charactersChanged()
@@ -416,6 +422,23 @@ class AyarActivity : Activity() {
             gecici?.delete()
         }
         Toast.makeText(this, mesaj, Toast.LENGTH_LONG).show()
+    }
+
+    private fun karakterGuncelleSor(ad: String, dosya: File) {
+        android.app.AlertDialog.Builder(this)
+            .setMessage("$ad: farklı bir sürüm geldi. Güncellensin mi?")
+            .setPositiveButton("Güncelle") { _, _ ->
+                val r = Native.updateCharacter(filesDir.absolutePath, dosya.absolutePath)
+                val mesaj = if (r.startsWith("ok:")) {
+                    prefs.charactersChanged()
+                    karakterleriDoldur()
+                    "Karakter güncellendi"
+                } else r
+                Toast.makeText(this, mesaj, Toast.LENGTH_LONG).show()
+            }
+            .setNegativeButton("Şimdi değil", null)
+            .setOnDismissListener { dosya.delete() }
+            .show()
     }
 
     private fun karakterKaldirSor(key: String, ad: String) {

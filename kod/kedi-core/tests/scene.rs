@@ -127,3 +127,44 @@ fn render_key_is_stable_until_the_picture_changes() {
     c.apply_settings(&cs);
     assert_eq!(render_key(&[&c], 60, 60, 3, 40), render_key(&[], 60, 60, 3, 40));
 }
+
+/// Yatağa ve kutuya atlarken kedinin başı pencerenin dışına taşmaz.
+#[test]
+fn objeye_atlarken_bas_pencereye_sigar() {
+    use kedi_core::modlar::Context;
+    use kedi_core::settings::Settings;
+    let kok = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../kediler");
+    for ad in ["hanim", "refik"] {
+        for (id, eylem) in [("yatak", "bed"), ("kutu", "box")] {
+            let mut s = Settings::default();
+            s.ensure_objects();
+            for o in s.objects.iter_mut() {
+                o.enabled = o.id == id;
+                o.x = 0.5;
+            }
+            let eff = s.effective(&Context { minute: 600, weekday: 1, app: None });
+            let (pack, _) = kedi_core::pack::Pack::load(&kok.join(ad).join("paketler/temel"));
+            let params = kedi_core::temperament::Params::from_temperament(&kedi_core::temperament::Temperament::dengeli());
+            let mut c = vec![Cat::new(ad, std::sync::Arc::new(pack), params, kedi_core::rng::Rng::new(3), 300.0)];
+            kedi_core::uygula::apply(&mut c, &s, &eff, 1000);
+            let h = kedi_core::uygula::overlay_h(&c, &s, &eff, 1000);
+            let mut w = kedi_core::objeler::World::new();
+            w.sync(&s, true, 0.0, 600.0);
+            c[0].request_action(eylem);
+            let mut tepe = 0.0f32;
+            for _ in 0..1500 {
+                c[0].feed_objects(&w.infos());
+                c[0].update(20, 0.0, 600.0);
+                if c[0].lift() > tepe {
+                    tepe = c[0].lift();
+                    let ek = 200u32;
+                    let en = 600 * s.scale;
+                    // Pencerenin üstünde kalan 200 satırda hiçbir piksel olmamalı.
+                    let buf = kedi_core::scene::render(&[&c[0]], en, h as u32 + ek, s.scale, h + ek as i32 - 4);
+                    assert!(buf[..(en * ek * 4) as usize].iter().all(|v| *v == 0), "{ad} {id} yükseklik {tepe}");
+                }
+            }
+            assert!(tepe > 20.0, "{ad} {id} atlamadı");
+        }
+    }
+}
