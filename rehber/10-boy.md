@@ -39,17 +39,17 @@ The first entry (sitting) is the standard. The others exist because the head is 
 
 The tool gives no number when the head is turned away, tilted or has closed eyes: front sit, looking up, eating, drinking, scratching, sleeping, falling. It marks those clips "look at it". Once a person approves one, it is locked to that exact picture (`boy-gozle` in the list of known faults). One changed pixel and somebody has to look again.
 
-## Başlangıç boyu: gerçek ölçü
+## Starting size: real life
 
-Her karakter gerçek oturuş yüksekliğiyle (yerden baş üstüne) başlar. Ölçü kedidir: 40 cm = 80 oyun pikseli.
+Each character starts at its real sitting height (ground to top of head). The measure is the cat: 40 cm = 80 game pixels.
 
-| Tür | Varsayılan |
+| Kind | Default |
 |---|---|
-| Kedi | 40 cm |
-| Köpek | 60 cm (orta boy) |
+| Cat | 40 cm |
+| Dog | 60 cm (medium) |
 
-Cins farklıysa `karakter_ekle.py yeni ... --oturus-cm 75`. Tuval ve kimlik isteği bu sayıdan hesaplanır. Sayfa işlenirken oturuş %8'den fazla saparsa araç `duzeltme` > `boy` katsayısını söyler. Ayarlardaki "boy" kaydırıcısı kişisel tercihtir, bu ölçünün üstüne gelir.
+For another breed use `karakter_ekle.py yeni ... --oturus-cm 75`. The canvas and the request for art follow this number. If the sitting frame is more than 8 percent off, the tool prints the `duzeltme` > `boy` factor. The size slider in the settings is a personal choice on top of this.
 
-### Sert piksel olmayan çizim
+## Art without hard pixels
 
-Gemini bazen yumuşak kenarlı çizim verir. Araç piksel ızgarası bulamaz ve "tuvalin çok küçük kısmı" der. `karakter_ekle.py isle <anahtar> --duz-cizim` çizimi gerçek boya indirip sert piksele çevirir. Ölçek sayfanın ilk oturuşundan bulunur (başlangıç ve dinlenme); diğer sayfalarda `--olcek` gerekir. Uzun gövde sığmazsa tuval genişler.
+The generator sometimes returns a smooth painting. The tool finds no pixel grid and says the frame is a very small part of the canvas. `karakter_ekle.py isle <pet> --duz-cizim` shrinks it to real size and makes hard pixels. The scale comes from the first sitting frame on the `baslangic`, `dinlenme` and `gecis` pages; other pages need `--olcek`. A long body that does not fit gets a wider canvas.

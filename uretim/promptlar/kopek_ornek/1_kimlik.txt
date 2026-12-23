@@ -1,0 +1,11 @@
+Create one pixel-art reference sheet of Bal, a wide landscape image. Look at every attached photo of Bal first. If there is no photo, design Bal from this description.
+Bal: an adult golden retriever with a light golden coat, cream chest and feathering, drooping ears, dark brown eyes, a black nose, a long feathered tail and a pink tongue.
+Draw the SAME character five times in one row, all feet on the same ground line, all at the same scale, with clear empty space between them:
+1. Sitting, facing the viewer.
+2. Sitting, side view, facing right.
+3. Standing on the ground, relaxed, side view, facing right.
+4. Standing, three-quarter view from the front.
+5. Standing, seen from behind.
+Natural anatomy, like a real animal observed from life, not a toy and not a cartoon. Identical colours, markings and proportions in every pose. Markings that are on one side of the body stay on that side.
+Style: hard square pixels of one constant size, a 1 pixel dark outline, a few flat shades, no anti-aliasing, no blur, no gradient, no shadow.
+Background: one flat colour, pure magenta #FF00FF, also between the legs. No text, no numbers, no lines, no extra objects. Nothing touches the edge of the image.

@@ -32,6 +32,7 @@ python3 kod/araclar/karakter_ekle.py sayfa pamuk baslangic
 | `baslangic` | breathing, blink, turn, stand up, walk | the character lives on the desktop |
 | `dinlenme` | lie down, curl up, sleep, yawn | it sleeps |
 | `kucak` | hanging, lifted, falling | it can be picked up with the mouse |
+| `gecis` (dogs) | turn and lie down again | use it if the turn or the lie down looks harsh |
 
 The other pages (`bakim`, `oyun`, `sofra`) are optional. The order matters: once a pose is approved, the next picture already shows it in the right box, so clips join in the same frame and the size stays the same.
 
@@ -68,4 +69,4 @@ Only install `.karakter` files from people you trust. The check is strict, but t
 
 ## Privacy
 
-Photos of a person or a pet go to whichever image service you use. Read [Chapter 7](07-gizlilik.md) first. Your own characters stay on your computer: `.gitignore` keeps everything except Hanım and Refik out of the repository.
+Photos of a person or a pet go to whichever image service you use. Read [Chapter 7](07-gizlilik.md) first. Your own characters stay on your computer: `.gitignore` keeps everything except Hanım, Refik and Bal out of the repository. A working set of dog messages is in `uretim/promptlar/kopek_ornek/`.
