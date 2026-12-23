@@ -1,10 +1,10 @@
 use crate::behavior::Cat;
 use crate::objeler::{Obj, World};
 
-/// Önden arkaya çizim sırası: önce en eski hareket eden, en son en yeni hareket eden (önde).
+/// Önden arkaya çizim sırası: önce bir objenin içindekiler, sonra en eski hareket edenden en yeniye (önde).
 fn draw_order(cats: &[&Cat]) -> Vec<usize> {
     let mut idx: Vec<usize> = (0..cats.len()).filter(|&i| cats[i].is_active()).collect();
-    idx.sort_by_key(|&i| cats[i].last_moved_ms);
+    idx.sort_by_key(|&i| (cats[i].inside().is_none(), cats[i].last_moved_ms));
     idx
 }
 
@@ -19,38 +19,10 @@ fn placement(c: &Cat, world_scale: u32, ground_px: i32) -> Option<(i32, i32, f32
     let clip = c.current_clip()?;
     let s = draw_scale(c, world_scale);
     let x0 = (c.x * world_scale.max(1) as f32 - clip.frame_w as f32 * s / 2.0).round() as i32;
-    let y0 = ground_px - ((clip.ground_y as f32 + c.alt()) * s).round() as i32;
+    let y0 = ground_px - ((clip.ground_y as f32 + c.alt()) * s + c.lift() * world_scale.max(1) as f32).round() as i32;
     Some((x0, y0, s))
 }
 
-
-/// Kedi bu yatağın üstünde yatıyor ya da uyuyor mu? Yalnız o zaman yatağın ön kenarı kediyi örter. Ayakta ya da
-/// oturan kedi yatağın önünde durur (ön kenar kediyi ortadan kesmesin).
-fn on_bed(c: &Cat, o: &Obj, scale: u32) -> bool {
-    use crate::objeler::Role;
-    let d = o.def();
-    if d.role != Role::Bed || d.front_y.is_none() {
-        return false;
-    }
-    let n = c.clip_name();
-    if !(n.starts_with("lie") || n.starts_with("sleep")) {
-        return false;
-    }
-    let half = d.frame_w as f32 * o.draw_scale(scale) / scale.max(1) as f32 / 2.0;
-    (c.x - o.x).abs() <= half * 0.8
-}
-
-/// Yatakta yatan kedi, yatağın ön kenarının arkasında kalıp yarısı kesilmiş görünmesin diye yukarı kaldırılır
-/// (ekran pikseli): kenar yüksekliğinin yarısına yakın.
-fn bed_rise(c: &Cat, world: Option<&World>, scale: u32) -> i32 {
-    let Some(w) = world.filter(|w| w.visible) else { return 0 };
-    for o in w.objs.iter().filter(|o| on_bed(c, o, scale)) {
-        let d = o.def();
-        let f = d.front_y.unwrap_or(0);
-        return ((d.frame_h - f) as f32 * o.draw_scale(scale) * 0.45).round() as i32;
-    }
-    0
-}
 
 /// Hedef boyuttaki bir piksel için kaynak karedeki konum (merkezden örnekleme; tam sayı ölçekte
 /// klasik "her piksel s x s" sonucunu verir, 1,5 gibi ölçeklerde en yakın komşu).
@@ -131,7 +103,7 @@ pub fn render_key_scene(
         c.clip_name().hash(&mut h);
         c.frame_index().hash(&mut h);
         placement(c, scale.max(1), ground_px).map(|(x, y, s)| (x, y, s.to_bits())).hash(&mut h);
-        bed_rise(c, world, scale.max(1)).hash(&mut h);
+        c.inside().hash(&mut h);
         c.tilt().map(|(a, g)| (a.to_bits(), g.map(f32::to_bits))).hash(&mut h);
     }
     h.finish()
@@ -314,6 +286,14 @@ pub fn render_scene_with(
         Some(w) if w.visible => w.objs.iter().collect(),
         _ => Vec::new(),
     };
+    // İçinde görünen bir karakter var mı?
+    let dolu = |o: &Obj| cats.iter().any(|c| c.is_active() && c.inside() == Some(o.id.as_str()));
+    // Dolu objelerin ön kenarı: içindekilerin önünde, dışarıdakilerin arkasında.
+    let on_kenarlar = |out: &mut [u8]| {
+        for o in objs.iter().filter(|o| dolu(o)) {
+            draw_obj(out, width, height, o, scale, ground_px, true);
+        }
+    };
     if shadow_pct > 0 {
         let base = shadow_pct.min(100) as f32 * 0.8 * 255.0 / 100.0 * opacity as f32 / 100.0;
         let ws = scale as f32;
@@ -326,9 +306,12 @@ pub fn render_scene_with(
         }
         for i in draw_order(cats) {
             let c = cats[i];
+            if c.inside().is_some() {
+                continue; // gölgesini obje yapar
+            }
             let Some(clip) = c.current_clip() else { continue };
             let s = draw_scale(c, scale);
-            let lift = c.alt() * s;
+            let lift = c.alt() * s + c.lift() * ws;
             let fade = 1.0 / (1.0 + lift / (14.0 * ws));
             // Kare, kanat ya da kuyruk için geniş olabilir; gölge karakterin boyuna göre sınırlı kalır.
             let en = clip.frame_w.min(c.sit_w() * 5 / 4).max(1);
@@ -339,8 +322,8 @@ pub fn render_scene_with(
     }
     for o in objs.iter().filter(|o| o.def().role != Role::Butterfly) {
         draw_obj(&mut out, width, height, o, scale, ground_px, false);
-        // Boş yatak bütün hâliyle kedilerin arkasında kalır; ön kenar yalnız yatan kediyi örter.
-        if o.def().role == Role::Bed && !cats.iter().any(|c| on_bed(c, o, scale)) {
+        // Boş obje bütün hâliyle karakterlerin arkasında kalır; ön kenar yalnız içindekini örter.
+        if !dolu(o) {
             draw_obj(&mut out, width, height, o, scale, ground_px, true);
         }
     }
@@ -348,12 +331,16 @@ pub fn render_scene_with(
     for o in objs.iter().filter(|o| o.def().role == Role::Butterfly) {
         draw_obj(&mut out, width, height, o, scale, ground_px, false);
     }
-    for i in draw_order(cats) {
+    let sira = draw_order(cats);
+    let icerde = sira.iter().filter(|&&i| cats[i].inside().is_some()).count();
+    for (n, i) in sira.iter().copied().enumerate() {
+        if n == icerde {
+            on_kenarlar(&mut out);
+        }
         let c = cats[i];
         let (Some(clip), Some((x0, y0, s))) = (c.current_clip(), placement(c, scale, ground_px)) else {
             continue;
         };
-        let y0 = y0 - bed_rise(c, world, scale);
         let frame = c.frame_index().min(clip.frame_count - 1);
         if let Some((aci, gogus)) = c.tilt() {
             blit_tilted(&mut out, width, height, c, clip, frame, scale, ground_px, aci, gogus);
@@ -371,11 +358,8 @@ pub fn render_scene_with(
             &|x, y| clip.pixel(frame, x, y),
         );
     }
-    for o in objs.iter().filter(|o| o.def().role != Role::Butterfly) {
-        if o.def().role == Role::Bed && !cats.iter().any(|c| on_bed(c, o, scale)) {
-            continue;
-        }
-        draw_obj(&mut out, width, height, o, scale, ground_px, true);
+    if icerde == sira.len() {
+        on_kenarlar(&mut out);
     }
     if let Some(w) = world {
         if w.visible && w.edit {

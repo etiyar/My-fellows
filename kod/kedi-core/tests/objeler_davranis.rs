@@ -78,7 +78,7 @@ fn cat(seed: u64) -> Cat {
 }
 
 fn obj(id: &str, role: Role, x: f32) -> ObjInfo {
-    ObjInfo { id: id.into(), role, x, half_w: 20.0, h: 20.0, lift: 0.0, fill: 0, bekle: false }
+    ObjInfo { id: id.into(), role, x, half_w: 20.0, h: 20.0, lift: 0.0, fill: 0, bekle: false, giris: matches!(role, Role::Bed | Role::Box).then_some((40.0, 20.0)) }
 }
 
 /// Kediyi `ms` kadar ilerletir (her karede objeleri bildirir); karede `f(kedi, olaylar)` çağrılır.
@@ -334,4 +334,96 @@ fn yolda_kabi_tasinan_kedi_yeni_yerine_gider() {
             }
         }
     }
+}
+
+/// Bir obje eylemini oynatır; her karede (yükseklik, içinde mi, klip, x) kaydeder.
+fn obje_kaydi(eylem: &str, o: &ObjInfo, seed: u64, ms: u32) -> Vec<(f32, bool, String, f32)> {
+    let mut c = cat(seed);
+    c.request_action(eylem);
+    let mut k = Vec::new();
+    run(&mut c, &[o.clone()], ms, |c, _| k.push((c.lift(), c.inside().is_some(), c.clip_name().to_string(), c.x)));
+    k
+}
+
+#[test]
+fn yataga_ve_kutuya_kenarin_ustunden_girip_cikar() {
+    for (eylem, o) in [("bed", obj("yatak", Role::Bed, 800.0)), ("box", obj("kutu", Role::Box, 800.0))] {
+        for seed in 0..6 {
+            let k = obje_kaydi(eylem, &o, seed, 600_000);
+            let ilk = k.iter().position(|a| a.1).expect("içine girmedi");
+            let cikis = ilk + k[ilk..].iter().position(|a| !a.1).expect("çıkmadı");
+            // Ön kenarın önüne ya da arkasına yalnız kenarın üstündeyken geçilir (kenar 40).
+            assert!(k[ilk].0 > 38.0 && k[cikis].0 > 38.0, "{eylem}: giriş {} çıkış {}", k[ilk].0, k[cikis].0);
+            assert!(k[ilk..cikis].iter().all(|a| (a.3 - 800.0).abs() < 4.0));
+            // İçeride 20 yüksekliğinde oturur, çıkınca zemindedir.
+            assert!(k[ilk..cikis].iter().filter(|a| a.0 == 20.0).count() > 100);
+            assert!(k[cikis..].iter().any(|a| a.0 == 0.0));
+            // Hiçbir karede ışınlanmaz (30 ms'de yerçekimiyle en çok bu kadar).
+            for w in k.windows(2) {
+                assert!((w[0].0 - w[1].0).abs() < 16.0, "{eylem}: {} -> {}", w[0].0, w[1].0);
+            }
+        }
+    }
+}
+
+#[test]
+fn yatakta_yalniz_kivrik_uyur() {
+    for seed in 0..20 {
+        for a in obje_kaydi("bed", &obj("yatak", Role::Bed, 800.0), seed, 60_000).iter().filter(|a| a.1) {
+            assert!(!a.2.contains("flop") && !a.2.contains("head"), "yatakta {}", a.2);
+        }
+    }
+}
+
+#[test]
+fn icindeki_obje_kalkinca_ya_da_tutulunca_havada_kalmaz() {
+    for (eylem, rol, id) in [("bed", Role::Bed, "yatak"), ("box", Role::Box, "kutu")] {
+        for tut in [false, true] {
+            let o = obj(id, rol, 700.0);
+            let mut c = cat(2);
+            c.request_action(eylem);
+            let mut girdi = false;
+            for _ in 0..3000 {
+                c.feed_objects(std::slice::from_ref(&o));
+                c.update(30, 0.0, 1200.0);
+                if c.lift() == 20.0 && c.inside().is_some() {
+                    girdi = true;
+                    break;
+                }
+            }
+            assert!(girdi);
+            if tut {
+                c.grab(c.x, 40.0);
+                assert_eq!((c.lift(), c.inside()), (0.0, None));
+                continue;
+            }
+            for _ in 0..20 {
+                c.feed_objects(&[]);
+                c.update(30, 0.0, 1200.0);
+            }
+            assert_eq!((c.lift(), c.inside()), (0.0, None), "{eylem}");
+        }
+    }
+}
+
+#[test]
+fn kutudaki_kedi_iceride_oksanir() {
+    let o = obj("kutu", Role::Box, 700.0);
+    let mut c = cat(5);
+    c.request_action("box");
+    let mut oksandi = 0;
+    for _ in 0..4000 {
+        c.feed_objects(std::slice::from_ref(&o));
+        c.update(30, 0.0, 1200.0);
+        if c.clip_name() == "sit_breath" && c.inside().is_some() && oksandi == 0 {
+            c.pet();
+            oksandi = 1;
+        }
+        if oksandi == 1 && c.clip_name() == "sit_blink" {
+            assert!(c.inside().is_some());
+            oksandi = 2;
+        }
+    }
+    assert_eq!(oksandi, 2);
+    assert_eq!(c.inside(), None, "sonunda çıkar");
 }
