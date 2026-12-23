@@ -23,9 +23,15 @@ Create `uretim/onayli/pamuk.pet.json`. Start from [`sablon/pet.json`](sablon/pet
 | `icon` | colours of the little head icon in the panel. `marks` are `[x, y]` pixels of a second colour on an 11x8 grid. |
 | `asymmetric` | `true` if a marking differs left and right. Packaging then warns about left clips that are plain mirrors. |
 | `run` | running speed in pixels per second and milliseconds per frame |
+| `duzeltme` | corrections per clip, applied while packaging: `sira` (frame order), `kaydir` (shift in pixels), `sure` (milliseconds per frame), `boy` (size factor, [Chapter 10](10-boy.md)) |
+| `boy` | the size card, [Chapter 10](10-boy.md) |
 | `canvas` | optional frame size per clip name (`walk`, `sit`, `run`, ...). Everything left out uses the defaults of Chapter 3. |
 
 Every field is optional. A pet with no pet file still works, with a neutral grey icon and the balanced temperament.
+
+## Where a carried pet hangs
+
+A clip in `runtime.json` may have `grip_px`: `[x, height]`, the point where the hand holds the body, measured from the middle of the frame and from the ground. Without it the engine guesses from the height of the drawing, which is fine for a pet seen from the front. A pet seen from the side needs it.
 
 ## Run it
 

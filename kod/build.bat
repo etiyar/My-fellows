@@ -10,8 +10,8 @@ if errorlevel 1 (
   exit /b 1
 )
 if not exist dagitim mkdir dagitim
-copy /y target\release\kedi-win.exe dagitim\KediMasaustu.exe >nul
+copy /y target\release\kedi-win.exe dagitim\MyFellows.exe >nul
 xcopy /e /i /y /q ..\kediler dagitim\kediler >nul
-echo Tamam. dagitim\KediMasaustu.exe calistirabilirsiniz. >> build.log
-echo Tamam: dagitim\KediMasaustu.exe
+echo Tamam. dagitim\MyFellows.exe calistirabilirsiniz. >> build.log
+echo Tamam: dagitim\MyFellows.exe
 pause

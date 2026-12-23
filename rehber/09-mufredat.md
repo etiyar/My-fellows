@@ -1,39 +1,45 @@
-# Bölüm 9: Hareket müfredatı
+# Chapter 9: The movement curriculum
 
-Her karakter aynı sırayla üretilir ve aynı denetimden geçer. Kaynak: `mufredat.json`.
+Every character is made in the same order and passes the same checks. The single source is [`mufredat.json`](mufredat.json).
 
-## Üç kural
-1. **Her klip bir pozda başlar, bir pozda biter.** Pozlar arası geçişi yalnız köprü klipler yapar. Köprüler ters de oynar.
-2. **Aynı poz aynı karedir.** Klip, poz karesiyle aynı boyda ve aynı yerde başlar ve biter.
-3. **Onaylı çizime elle dokunulmaz.** Kaydırma ve kare sırası `<ad>.pet.json` içindeki `duzeltme` bölümüne yazılır. Tek istisna kör göz gibi küçük piksel onarımıdır; araçla yapılır ve `docs/kararlar.md` içine yazılır.
+## Three rules
 
-## Dersler
-| Ders | Konu | Geçme koşulu |
+1. **Every clip starts in one pose and ends in one pose.** Only bridge clips (sit to stand, stand to lie) move from one pose to another. Bridges also play backwards.
+2. **The same pose is the same frame.** A clip starts and ends at the size and place of its pose frame. That is what stops the jump between two clips.
+3. **Approved art is not edited by hand.** Shifts, frame order, timing and size go into `duzeltme` ("corrections") in `<pet>.pet.json`. Small pixel repairs are the one exception. Do them with a script and write them down in `docs/kararlar.md`.
+
+## Lessons
+
+| Lesson | What | Passed when |
 |---|---|---|
-| 0 | Kimlik: açılar, palet, ana pozlar | Gözle onay |
-| 1 | Oturma, göz kırpma, dönüş, kalkış, yürüme | Zorunlu klipler tam, `KOD` bulgusu 0 |
-| 2 | Esneme, gerinme, yatış, uyku | Aynı |
-| 3 | Bakış ve bakım | Her klip yan oturmada başlar ve biter |
-| 4 | Hareket ve oyun | Aynı |
-| 5 | Objeler | Aynı |
-| 6 | Eşli hareketler | İki kedi yan yana gözle onay |
-| 7 | Türe özel (uçuş, ateş) | Aynı |
+| 0 | Identity: angles, palette, main poses | A person approves by eye |
+| 1 | Sitting, blinking, turning, standing up, walking | Required clips complete, no `KOD` finding |
+| 2 | Yawning, stretching, lying down, sleeping | Same |
+| 3 | Looking and grooming | Every clip starts and ends in the side sit |
+| 4 | Movement and play | Same |
+| 5 | Objects | Same |
+| 6 | Pair actions | Both pets watched side by side |
+| 7 | Special to the kind (flying, fire) | Same |
+| 8 | Being carried with the mouse | Each change of clip watched while the pet is lifted, swung and dropped |
 
-Bir ders geçilmeden sonrakine çizim istenmez. Ders 1 bitince karakter yayınlanabilir.
+Do not order art for the next lesson before this one passes. A character can be released after lesson 1. Lesson 8 needs no bridges, because physics moves the body between its frames.
 
-## Denetim
+## Check
+
 ```
-python3 kod/araclar/mufredat.py denetle pamuk        # bütün bulgular
-python3 kod/araclar/mufredat.py sayfa pamuk          # ana sprite sheet (müfredat sırasında) ve json
+python3 kod/araclar/mufredat.py denetle pamuk        # every finding
+python3 kod/araclar/mufredat.py sayfa pamuk          # one master sheet in curriculum order, with json
 ```
-| Tür | Anlamı | Ne yapılır |
+
+| Kind | Meaning | What to do |
 |---|---|---|
-| KOD | Kaydırma ya da ölçek | Kaydırma için `duzeltme` yaz. Ölçek farkında klibi kaynaktan yeniden kes; kaynak yoksa yeniden üret. Eşli kliplerde iki kedinin arası bozulur, önce gözle bak |
-| CIZIM | Poz yanlış, köprü yok, çizim kesik | Yeni kare iste |
-| EKSIK | Klip yok | Sıradaki derse bak |
-| BAK | Araç emin değil | Gözle bak, karar ver |
+| `KOD` | A shift or a scale | Write a correction. For pair clips look first: a shift changes the distance between the two pets |
+| `CIZIM` | Wrong pose, missing bridge, art cut off | Ask for a new frame |
+| `EKSIK` | Clip missing | Look at the next lesson |
+| `BAK` | The tool is not sure | Look, then decide |
 
-Eski kusurlar `mufredat_borc.json` içinde durur. Yeni kusur CI'yı kırar. Listedeki bir klip değişirse (iyi ya da kötü) CI yine kırılır ve yeniden karar ister. Listeyi yalnız proje sahibi onaylayınca `--borc-yaz` ile yenile.
+Known faults are kept in `mufredat_borc.json`. A new fault breaks the build. So does any change to a clip on that list, better or worse, because somebody has to look again. Only the owner of the project may renew the list (`--borc-yaz`).
 
-## Sınır
-Araç kare eşleşmesi ölçer. Hareketin güzel ve doğal olduğunu ölçmez, onu göz söyler. Gözle bulunan kusur `bilinen_kusur` bölümüne yazılır.
+## Limits
+
+The tool measures how well frames match. It cannot tell whether a movement looks natural or pretty. Your eyes do that. Write what you see into `bilinen_kusur` ("known faults") in the pet file.

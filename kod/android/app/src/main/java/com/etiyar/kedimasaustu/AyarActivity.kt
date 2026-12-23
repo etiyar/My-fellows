@@ -79,7 +79,7 @@ class AyarActivity : Activity() {
     /** Hata metnini ekranda gosterir (ekran goruntusu alinabilsin diye). */
     private fun hataEkrani(metin: String) {
         val tv = TextView(this).apply {
-            text = "Kedi Duvar Kağıdı hata verdi. Bu ekranın görüntüsünü gönder:\n\n$metin"
+            text = "My Fellows hata verdi. Bu ekranın görüntüsünü gönder:\n\n$metin"
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
             setTextColor(Color.BLACK)
             setPadding(dp(16), dp(32), dp(16), dp(16))
@@ -173,7 +173,7 @@ class AyarActivity : Activity() {
 
     private fun anaSayfa(): View {
         val kok = sayfaKok()
-        kok.addView(yazi("Kedi Duvar Kağıdı", 26f, t.yazi, true).apply { setPadding(dp(4), dp(8), 0, 0) })
+        kok.addView(yazi("My Fellows", 26f, t.yazi, true).apply { setPadding(dp(4), dp(8), 0, 0) })
         val alt2 = yazi(altYaziMetni(emptyList()), 14f, t.yaziSoluk, false).apply { setPadding(dp(4), dp(2), 0, dp(14)) }
         altYazi = alt2
         kok.addView(alt2)

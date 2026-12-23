@@ -9,7 +9,7 @@ python3 kod/araclar/karakter_ekle.py liste
 python3 kod/araclar/karakter_ekle.py yeni "Pamuk" --tur dort_ayak --kimlik "cream tabby, torn left ear, green eyes" --asimetrik
 ```
 
-- `--tur` picks a template from `rehber/turler/`: `dort_ayak` (four legs), `iki_ayak` (a person), `nesne` (a plant, a toy). A template lists the clips, frame counts, canvas sizes and a motion sentence for each clip. Edit the JSON if your animal moves differently.
+- `--tur` picks a template from `rehber/turler/`: `dort_ayak` (four legs), `iki_ayak` (a person), `nesne` (a plant, a toy), `ejderha` (four legs and wings). A template lists the clips, frame counts, canvas sizes and a motion sentence for each clip. Edit the JSON if your animal moves differently.
 - `--asimetrik` says the character has a one-sided mark (patch, blind eye, bent ear). Mirrored left clips then get a warning.
 - The command writes `uretim/onayli/pamuk.pet.json` and a folder `uretim/promptlar/pamuk/` with one ready prompt per clip and a checklist (`YAPILACAKLAR.md`). Nothing is generated yet.
 
@@ -44,7 +44,7 @@ It cuts frames, snaps colours to the look sheet, places every frame on the same 
 python3 kod/araclar/karakter_ekle.py disa-aktar pamuk
 ```
 
-This writes `pamuk.karakter` (a zip with only the finished pack). To install a `.karakter` file, put it in the `karakterler` folder next to the app (the settings panel has a "Karakter ekle" button that opens it) and restart the app. The app refuses files with unexpected contents, never overwrites a character that is already installed, and logs the reason when it refuses.
+This writes `pamuk.karakter` (a zip with only the finished pack). To install a `.karakter` file, put it in the `karakterler` folder next to the app. The "Karakter ekle" (add character) button in the settings panel opens that folder. The pet appears within seconds, without a restart. To replace a pet that is already installed, remove it in the settings panel first. The app refuses files with unexpected contents, never overwrites a character that is already installed, and logs the reason when it refuses.
 
 Only install `.karakter` files from people you trust. The check is strict, but the pictures inside are still someone else's work: respect their licence.
 

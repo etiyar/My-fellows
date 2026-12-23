@@ -287,6 +287,7 @@ fn context(own: windows_sys::Win32::Foundation::HWND) -> Context {
 pub fn run() {
     std::panic::set_hook(Box::new(|info| log(&format!("PANIC: {info}"))));
     window::set_dpi_aware();
+    autostart::eski_adi_tasi();
 
     seed_embedded();
     let Some(root) = find_packs_root() else {
@@ -483,7 +484,7 @@ pub fn run() {
                             window::open_url(&r.adres);
                         } else {
                             upd_manual = true;
-                            upd.baslat(version.clone(), format!("KediMasaustu/{version}"));
+                            upd.baslat(version.clone(), format!("MyFellows/{version}"));
                         }
                     }
                     TrayCmd::Trigger(i, action) => {
@@ -617,7 +618,7 @@ pub fn run() {
                 }
                 SettingsEvent::UpdateNow => {
                     upd_manual = true;
-                    upd.baslat(version.clone(), format!("KediMasaustu/{version}"));
+                    upd.baslat(version.clone(), format!("MyFellows/{version}"));
                 }
                 SettingsEvent::Autostart(on) => autostart::set_enabled(on),
                 SettingsEvent::Extra(x, on) => {
@@ -776,7 +777,7 @@ pub fn run() {
         // Sürüm denetimi: ~20 sn sonra bir kez, ya da elle istenince.
         if upd_pending && app_start.elapsed() >= Duration::from_secs(20) {
             upd_pending = false;
-            upd.baslat(version.clone(), format!("KediMasaustu/{version}"));
+            upd.baslat(version.clone(), format!("MyFellows/{version}"));
         }
         let ud = upd.durum();
         if ud != upd_prev {

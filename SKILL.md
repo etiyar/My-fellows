@@ -7,7 +7,7 @@ description: Guide a person step by step through making their own pixel-art desk
 
 You are guiding one person through making a pet of **their own animal**. Hanım and Refik in `kediler/` are examples of a finished result, never templates to copy. Work with the person, not for them: every stage ends with a look at the result and an explicit yes before the next stage.
 
-Read `rehber/README.md` first. It has the pipeline and the commands. This file says how to run the conversation.
+Read `rehber/README.md` first. It has the pipeline and the commands. Then read `rehber/11-dersler.md`: mistakes already made, so that you do not repeat them. This file says how to run the conversation.
 
 ## Ground rules
 
@@ -27,13 +27,13 @@ Read `rehber/README.md` first. It has the pipeline and the commands. This file s
 | 3 Pet file | Create `uretim/onayli/<key>.pet.json` from `rehber/sablon/pet.json`. Set `asymmetric: true` if any marking differs left and right. | The name, temperament and icon colours |
 | 4 Minimum clips | `oturma_nefes` (2 frames) and `yurume` (8 frames) from `rehber/sablon/prompt-klip.md`. Extract with `kod/araclar/sheet_cikar.py`, package with `paketle.py`, check with `dogrula.py`. | Each clip's preview GIF |
 | 5 Run it | Build and start the app (`kod\build.bat` on Windows). Have the person watch the pet for a minute. | "It looks like my animal" |
-| 6 More clips | One by one, in the order of `rehber/06-klip-listesi.md`. Same gate for each. | Each clip |
+| 6 More clips | One by one, in the order of `rehber/06-klip-listesi.md` (the lessons are explained in `rehber/09-mufredat.md`). After each clip run `mufredat.py denetle <key>`, and measure size with `boy.py olc <key>` once the size card exists. Same gate for each. | Each clip |
 
 If the person has no image generator, give them the prompt and the frame count, let them generate in their own tool, and take the file they bring back. If they have no generator at all, say so plainly: the result needs generated art, and a hand-drawn sheet in the same layout works too.
 
 ## The wizard shortcut
 
-`python3 kod/araclar/karakter_ekle.py yeni "<Name>" --tur dort_ayak|iki_ayak|nesne` creates the pet file and one ready prompt per clip from `rehber/turler/`. Sheets the person brings back go to `uretim/ham/<key>_<clip>.jpeg`, then `karakter_ekle.py isle <key>` extracts, packages and checks them, and `disa-aktar <key>` writes a single `<key>.karakter` file. The gates above still apply: never run `isle` on a sheet the person has not looked at. `acilar <key>` and `toplu <key> --paket <pack>` write prompt-only `.md` files for grid pages; the person attaches the listed images plus the `.md` file in the generator. Details: `rehber/08-karakter-ekle.md`.
+`python3 kod/araclar/karakter_ekle.py yeni "<Name>" --tur dort_ayak|iki_ayak|nesne|ejderha` creates the pet file and one ready prompt per clip from `rehber/turler/`. Sheets the person brings back go to `uretim/ham/<key>_<clip>.jpeg`, then `karakter_ekle.py isle <key>` extracts, packages and checks them, and `disa-aktar <key>` writes a single `<key>.karakter` file. The gates above still apply: never run `isle` on a sheet the person has not looked at. `acilar <key>` and `toplu <key> --paket <pack>` write prompt-only `.md` files for grid pages; the person attaches the listed images plus the `.md` file in the generator. Details: `rehber/08-karakter-ekle.md`.
 
 ## The checker
 
@@ -50,5 +50,7 @@ Left-facing clips are mirrors of the right-facing ones by default. For an animal
 ## Do not
 
 - Copy another pet's look, poses or markings into the person's pet.
+- Use a mannequin or another animal as the pose reference. The generator copies its body.
+- Reuse a plain clip for an action with an object (bed, box, post). Ask for art drawn with the object.
 - Edit pixels by hand to repair a bad generation. Change the prompt and try again.
 - Publish the person's pet, photos or art anywhere without their say-so. The art licence of the repository covers Hanım and Refik only.

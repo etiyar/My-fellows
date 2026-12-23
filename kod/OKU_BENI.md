@@ -1,24 +1,22 @@
+# Building and running on Windows
 
-# Kedi Masaüstü: Aşama 1 (Windows) derleme ve çalıştırma
+## Once: install Rust
 
-## Bir kez yapılacak: Rust kurulumu
-1. PowerShell aç, çalıştır: `winget install Rustlang.Rustup`
-2. Visual Studio Build Tools yoksa: `winget install Microsoft.VisualStudio.2022.BuildTools`
-   ("C++ ile masaüstü geliştirme" bileşenini seç.)
-3. Yeni bir PowerShell aç: `rustc --version` sürüm yazmalı.
+1. Open PowerShell and run `winget install Rustlang.Rustup`.
+2. If you do not have the Visual Studio Build Tools: `winget install Microsoft.VisualStudio.2022.BuildTools`, and choose "Desktop development with C++".
+3. Open a new PowerShell. `rustc --version` should print a version.
 
-## Derleme
-`kod\build.bat` dosyasına çift tıkla. Sonuç `kod\dagitim\KediMasaustu.exe` ve yanındaki `kediler` klasörü.
-Hata olursa `kod\build.log` dosyasını Claude'a okut (masaüstündeki proje klasörü).
+## Build
 
-## Çalıştırma
-`KediMasaustu.exe` çalıştır. Kediler görev çubuğunun üstünde gezer, sistem tepsisinde simge çıkar.
-- Tepsi menüsü: Duraklat/Devam, Gizle/Göster, Boyut (2x/3x/4x), Windows ile başlat, Çıkış.
-- İmleç kedinin üstünde 1,2 sn kalırsa kedi okşanır.
-- Tam ekran uygulamada ve ekran kilidinde kediler gizlenir.
-- Sorun olursa exe yanındaki `kedi.log` dosyasına bakılır.
+Double-click `kod\build.bat`. The result is `kod\dagitim\MyFellows.exe`, with the `kediler` folder next to it. If it fails, look at `kod\build.log`.
 
-## Bilinen sınırlar (Aşama 1)
-- Boyut ve "Windows ile başlat" dışında ayar kaydedilmez, boyut her açılışta 3x.
-- Yalnızca birincil monitör.
-- Windows kodu Linux'ta derlenemedi, yalnızca Che'nin bilgisayarında doğrulanır.
+## Run
+
+Start `MyFellows.exe`. The pets walk along the taskbar and an icon appears in the system tray.
+
+- The tray menu has pause, hide, size, modes, editing objects and the settings.
+- Rest the cursor on a pet to stroke it. Hold the left button to pick it up.
+- The pets hide while an app is full screen and while the screen is locked.
+- Settings are saved in `kedi_ayarlar.json` next to the app. If something goes wrong, look at `kedi.log` in the same place.
+
+The Windows shell cannot be built on Linux. The core can: `cargo test -p kedi-core`.

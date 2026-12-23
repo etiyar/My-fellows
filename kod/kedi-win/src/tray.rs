@@ -102,7 +102,7 @@ impl Tray {
         .map_err(|e| e.to_string())?;
         let tray = TrayIconBuilder::new()
             .with_menu(Box::new(menu))
-            .with_tooltip("Kedi Masaüstü")
+            .with_tooltip("My Fellows")
             .with_icon(icon)
             .build()
             .map_err(|e| e.to_string())?;
