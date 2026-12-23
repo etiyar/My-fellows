@@ -66,7 +66,7 @@ fn guncellemede_yalniz_diskteki_gomulu_karakter_yenilenir() {
     let kalan: Vec<_> = fs::read_dir(&root)
         .unwrap()
         .filter_map(|e| e.ok()?.file_name().into_string().ok())
-        .filter(|n| n.starts_with('.') && n != STAMP_FILE)
+        .filter(|n| n.starts_with('.') && n != STAMP_FILE && n != ".gomulu_bilinen")
         .collect();
     assert!(kalan.is_empty(), "{kalan:?}");
 }
