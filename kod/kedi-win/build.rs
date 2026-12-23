@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 /// Exe'ye gömülen karakterler. Yalnız bunlar paketlenir: depoda ya da yerelde başka karakter
 /// (ör. yalnız kendi bilgisayarında duran bir karakter) olsa bile exe'ye girmez.
-const GOMULU: &[&str] = &["hanim", "refik"];
+const GOMULU: &[&str] = &["hanim", "refik", "bal"];
 
 fn temel_dosyalar(dir: &Path, rel: &str, out: &mut Vec<(String, PathBuf)>) {
     // Yalnız kedi.json, runtime.json ve sheets/*.png. Fotoğraf, taslak, not gibi hiçbir şey girmez.
