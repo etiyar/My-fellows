@@ -485,7 +485,6 @@ def isle(key, kok=None, paketle_calistir=True, aralik=(3.0, 12.0), duz_cizim=Fal
     for ad, yol in ham.items():
         if ad in ("kimlik", "acilar"):  # referans sayfalari, klip degil
             continue
-        ad_dosya = yol.name
         if duz_cizim:
             from PIL import Image
             if palet is not None:  # kimlik sayfasinin kenarindan gelen pembe tonlar paletten atilir
