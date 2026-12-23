@@ -452,8 +452,13 @@ def isle(key, kok=None, paketle_calistir=True, aralik=(3.0, 12.0), duz_cizim=Fal
         if buyuk[1] < 0.35 * h and buyuk[0] < 0.35 * w:
             atlanan.append(f"UYARI {etiket}: kare {buyuk[0]}x{buyuk[1]}, tuvalin ({w}x{h}) cok kucuk kismi. Piksel periyodu yanlis bulunmus olabilir (bulunan {P:.2f}); --aralik ile daralt, ornek --aralik 2.8,3.8; cizim sert piksel degilse --duz-cizim")
         # Yandan duran uzun govdeli hayvan (kopek) sablon tuvaline sigmayabilir: yukseklik sigiyorsa tuval genisler.
-        if duz_cizim and buyuk[1] <= h and buyuk[0] > w - 48 and meta.get("canvas"):
-            w = (buyuk[0] + 80 + 15) // 16 * 16
+        # Kare ayak noktasindan ortalanir: kuyrugu uzun karede gereken genislik kare eninden fazladir.
+        if duz_cizim and EYLEM.get(k["ad"]) != "walk":
+            gerek = max(int(2 * max(sheet_cikar.ayak_x(f), f.shape[1] - sheet_cikar.ayak_x(f))) for f in kareler)
+        else:
+            gerek = buyuk[0]
+        if duz_cizim and buyuk[1] <= h and gerek > w - 32 and meta.get("canvas"):
+            w = (gerek + 48 + 15) // 16 * 16
             meta["canvas"][EYLEM.get(k["ad"], k["ad"])] = [w, h]
             meta_yol.write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
             atlanan.append(f"BILGI {etiket}: tuval genisletildi, {w}x{h}")
@@ -493,7 +498,7 @@ def isle(key, kok=None, paketle_calistir=True, aralik=(3.0, 12.0), duz_cizim=Fal
             piksel = Path(gecici_klasor.name) / f"{key}_{ad}.png"
             sayfa_olcegi = olcek
             if sayfa_olcegi is None:
-                if ad not in ("paket_baslangic", "paket_dinlenme"):
+                if ad not in ("paket_baslangic", "paket_dinlenme", "paket_gecis"):
                     atlanan.append(f"{yol.name}: duz cizimde bu sayfa icin --olcek gerekir")
                     continue
                 pk = paketler[ad[len("paket_"):]]

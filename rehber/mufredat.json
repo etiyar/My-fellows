@@ -715,7 +715,7 @@
       96,
       96
      ],
-     "hareket": "Turning while sitting. Frame 1 is the sitting pose facing the viewer. Frames 2 and 3 turn head first, then chest. Frame 4 sits in side view, facing right. The hips stay on the same spot."
+     "hareket": "Turning while sitting, in four evenly spaced angles. Frame 1 faces the viewer. Frame 2 is turned only 30 degrees to the right: both eyes visible, chest still mostly towards the viewer. Frame 3 is turned 60 degrees: a three-quarter view, the far eye still partly visible. Frame 4 sits in pure side view, facing right. The hips stay on the same spot."
     },
     {
      "ad": "stand",
@@ -795,7 +795,7 @@
       112,
       88
      ],
-     "hareket": "Lying down, side view, facing right. Frame 1 sits in side view. Frames 2 and 3 walk the front legs forward and lower the chest. Frame 4 lies on the belly, front legs stretched forward, head up, eyes open."
+     "hareket": "Lying down from a side sit, facing right. The rump stays on the ground in all four frames and the dog never stands up. Frame 1 sits in side view. Frames 2 and 3 slide the front paws forward while the chest sinks. Frame 4 lies on the belly, front legs stretched forward, head up, eyes open."
     },
     {
      "ad": "sleepin",
@@ -1015,6 +1015,7 @@
     "baslik": "Köpek",
     "oturus_cm": 60,
     "paketler": {
+     "gecis": ["don", "yat"],
      "baslangic": [
       "oturma_nefes",
       "oturma_goz_kirpma",
