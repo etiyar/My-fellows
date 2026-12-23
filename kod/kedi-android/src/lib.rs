@@ -599,7 +599,6 @@ impl Engine {
         }
     }
 
-    /// Açıkken boş kap dokununca dolar; kendiliğinden dolması saatler sürer.
     /// Kelebek açıkken kaç tane uçsun (1 ile 5).
     pub fn set_butterflies(&mut self, n: u8) {
         self.settings.butterflies = n;
@@ -607,6 +606,7 @@ impl Engine {
         self.world.sync(&self.settings, self.world.visible, mn, mx);
     }
 
+    /// Açıkken boş kap dokununca dolar; kendiliğinden dolması saatler sürer.
     pub fn set_manual_refill(&mut self, on: bool) {
         self.world.refill_after_ms = if on { ELLE_DOLUM_MS } else { kedi_core::objeler::REFILL_MS };
     }

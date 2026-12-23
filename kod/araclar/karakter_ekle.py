@@ -12,6 +12,7 @@ ile calistir, ciktiyi uretim/ham/ icine `<anahtar>_<klip>.jpeg` adiyla koy (kiml
 """
 import argparse
 import json
+import tempfile
 import re
 import sys
 import time
@@ -126,9 +127,10 @@ def yeni(ad, tur_adi, anahtar=None, kimlik="", asimetrik=False, profil="dengeli"
     y = yollar(kok)
     tur = tur_oku(tur_adi, kok)
     key = anahtar or anahtar_yap(ad)
-    cm = oturus_cm or tur.get("oturus_cm", KEDI_CM)
-    hedef_px = round(cm * KEDI_PX / KEDI_CM)
-    carpan = carpan or cm / KEDI_CM
+    # Olcusu olmayan turde (ejderha gibi) boy yazilmaz, islemede de uyari verilmez.
+    cm = oturus_cm or (carpan * KEDI_CM if carpan else tur.get("oturus_cm"))
+    hedef_px = round((cm or KEDI_CM) * KEDI_PX / KEDI_CM)
+    carpan = carpan or (cm or KEDI_CM) / KEDI_CM
     if profil not in PROFILLER:
         raise SystemExit(f"profil su olmali: {', '.join(PROFILLER)}")
     pet = y["onayli"] / f"{key}.pet.json"
@@ -139,7 +141,7 @@ def yeni(ad, tur_adi, anahtar=None, kimlik="", asimetrik=False, profil="dengeli"
         "name": ad, "profile": profil, "tur": tur_adi,
         "icon": {"body": renk or [220, 215, 205], "mark": isaret or [110, 90, 80], "marks": []},
         "canvas": kanvas_yaz(tur, carpan),
-        "oturus_cm": cm,
+        **({"oturus_cm": round(cm)} if cm else {}),
     }
     if asimetrik:
         meta["asymmetric"] = True
@@ -423,7 +425,9 @@ def ham_dosyalar(key, kok=None):
     return bulunan
 
 
-def isle(key, kok=None, paketle_calistir=True, aralik=(3.0, 12.0)):
+def isle(key, kok=None, paketle_calistir=True, aralik=(3.0, 12.0), duz_cizim=False, olcek=None):
+    import numpy as np
+
     import dogrula
     import paketle
     import sheet_cikar
@@ -446,12 +450,19 @@ def isle(key, kok=None, paketle_calistir=True, aralik=(3.0, 12.0)):
         w, h = meta.get("canvas", {}).get(EYLEM.get(k["ad"], k["ad"]), k["tuval"])
         buyuk = (max(f.shape[1] for f in kareler), max(f.shape[0] for f in kareler))
         if buyuk[1] < 0.35 * h and buyuk[0] < 0.35 * w:
-            atlanan.append(f"UYARI {etiket}: kare {buyuk[0]}x{buyuk[1]}, tuvalin ({w}x{h}) cok kucuk kismi. Piksel periyodu yanlis bulunmus olabilir (bulunan {P:.2f}); --aralik ile daralt, ornek --aralik 2.8,3.8")
+            atlanan.append(f"UYARI {etiket}: kare {buyuk[0]}x{buyuk[1]}, tuvalin ({w}x{h}) cok kucuk kismi. Piksel periyodu yanlis bulunmus olabilir (bulunan {P:.2f}); --aralik ile daralt, ornek --aralik 2.8,3.8; cizim sert piksel degilse --duz-cizim")
+        # Yandan duran uzun govdeli hayvan (kopek) sablon tuvaline sigmayabilir: yukseklik sigiyorsa tuval genisler.
+        if duz_cizim and buyuk[1] <= h and buyuk[0] > w - 48 and meta.get("canvas"):
+            w = (buyuk[0] + 80 + 15) // 16 * 16
+            meta["canvas"][EYLEM.get(k["ad"], k["ad"])] = [w, h]
+            meta_yol.write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            atlanan.append(f"BILGI {etiket}: tuval genisletildi, {w}x{h}")
         if buyuk[0] > w or buyuk[1] > h:
             atlanan.append(f"{etiket}: kare {buyuk[0]}x{buyuk[1]} tuvale ({w}x{h}) sigmiyor (periyot {P:.2f}); komutu ya da --periyot'u gozden gecir")
             return
-        oturan = sheet_cikar.tuvale_oturt(kareler, altlar, w, h, k["havada"])
-        if govde_hizasi_gerekir(k["ad"], meta.get("tur")):
+        yuruyus = duz_cizim and EYLEM.get(k["ad"]) == "walk"
+        oturan = sheet_cikar.tuvale_oturt(kareler, altlar, w, h, k["havada"], govde_ortasi=yuruyus)
+        if not yuruyus and govde_hizasi_gerekir(k["ad"], meta.get("tur")):
             oturan, kay = sheet_cikar.govdeye_hizala(oturan)
             if any(kay):
                 atlanan.append(f"BILGI {etiket}: govde hizalandi, kare kaydirmalari {kay}")
@@ -464,9 +475,39 @@ def isle(key, kok=None, paketle_calistir=True, aralik=(3.0, 12.0)):
         islenen.append(k["ad"])
 
     paketler = tur.get("paketler", {})
+    periyot = None
+    if duz_cizim:
+        # Gemini her sayfayi baska olcekte verir: olcek, sayfanin ilk karesindeki oturustan bulunur.
+        # Baslangic ve dinlenme sayfalari oturarak baslar; digerleri icin --olcek gerekir.
+        hedef = (meta.get("oturus_cm") or KEDI_CM) * KEDI_PX / KEDI_CM
+        periyot = 4
+    gecici_klasor = tempfile.TemporaryDirectory()
     for ad, yol in ham.items():
         if ad in ("kimlik", "acilar"):  # referans sayfalari, klip degil
             continue
+        ad_dosya = yol.name
+        if duz_cizim:
+            from PIL import Image
+            if palet is not None:  # kimlik sayfasinin kenarindan gelen pembe tonlar paletten atilir
+                palet = palet[np.minimum(palet[:, 0], palet[:, 2]).astype(int) - palet[:, 1] <= 40]
+            im = Image.open(yol)
+            piksel = Path(gecici_klasor.name) / f"{key}_{ad}.png"
+            sayfa_olcegi = olcek
+            if sayfa_olcegi is None:
+                if ad not in ("paket_baslangic", "paket_dinlenme"):
+                    atlanan.append(f"{yol.name}: duz cizimde bu sayfa icin --olcek gerekir")
+                    continue
+                pk = paketler[ad[len("paket_"):]]
+                try:
+                    satir = sheet_cikar.satirlara_bol(str(yol), len(pk))[0]
+                    kutu, fg = sheet_cikar.kutular(np.asarray(satir).astype(float), klipler[pk[0]]["kare"])
+                except SystemExit as e:
+                    atlanan.append(f"{yol.name}: {e}")
+                    continue
+                ys = fg[kutu[0]].any(1).nonzero()[0]
+                sayfa_olcegi = float(hedef / (ys[-1] - ys[0] + 1))
+            sheet_cikar.duz_cizimi_pikselle(im, sayfa_olcegi).save(piksel)
+            yol = piksel
         if ad.startswith("paket_"):  # toplu sayfa: satir = klip
             pk = paketler.get(ad[len("paket_"):])
             if not pk:
@@ -477,14 +518,13 @@ def isle(key, kok=None, paketle_calistir=True, aralik=(3.0, 12.0)):
             except SystemExit as e:
                 atlanan.append(f"{yol.name}: {e}")
                 continue
-            import tempfile
             for klip_ad, im in zip(pk, satirlar):
                 k = klipler[klip_ad]
                 with tempfile.TemporaryDirectory() as td:
                     gecici = Path(td) / "satir.png"
                     im.save(gecici)
                     try:
-                        kareler, altlar, P = sheet_cikar.kareleri_cikar(str(gecici), k["kare"], aralik[0], aralik[1])
+                        kareler, altlar, P = sheet_cikar.kareleri_cikar(str(gecici), k["kare"], aralik[0], aralik[1], periyot)
                     except SystemExit as e:
                         atlanan.append(f"{yol.name} / {klip_ad}: {e}")
                         continue
@@ -494,7 +534,7 @@ def isle(key, kok=None, paketle_calistir=True, aralik=(3.0, 12.0)):
         if not k:
             atlanan.append(f"{yol.name}: bu turde '{ad}' klibi yok")
             continue
-        kareler, altlar, P = sheet_cikar.kareleri_cikar(str(yol), k["kare"], aralik[0], aralik[1])
+        kareler, altlar, P = sheet_cikar.kareleri_cikar(str(yol), k["kare"], aralik[0], aralik[1], periyot)
         klip_isle(k, kareler, altlar, P, yol.name)
     rapor = []
     if paketle_calistir and islenen:
@@ -556,6 +596,8 @@ def main(argv=None):
     b = sp.add_parser("isle")
     b.add_argument("anahtar")
     b.add_argument("--aralik", default="3,12", help="piksel periyodu arama araligi (sayfa piksel/oyun pikseli), ornek 2.8,3.8")
+    b.add_argument("--duz-cizim", action="store_true", dest="duz_cizim", help="resim sert piksel degil (yumusak cizim): gercek boya indirip piksele cevir")
+    b.add_argument("--olcek", type=float, help="duz cizimde oyun pikseli / sayfa pikseli")
     c = sp.add_parser("disa-aktar")
     c.add_argument("anahtar")
     c.add_argument("--hedef")
@@ -576,7 +618,8 @@ def main(argv=None):
         key, klasor = yeni(s.ad, s.tur, s.anahtar, s.kimlik, s.asimetrik, s.profil, rgb(s.renk), rgb(s.isaret), carpan=s.carpan, uzerine=s.uzerine, boy_px=s.boy_px, oturus_cm=s.oturus_cm)
         print(f"hazir: {key}\nkomutlar: {klasor}\nYAPILACAKLAR.md dosyasindan basla.")
     elif s.komut == "isle":
-        islenen, atlanan, rapor, sonuc = isle(s.anahtar, aralik=tuple(float(x) for x in s.aralik.split(",")))
+        islenen, atlanan, rapor, sonuc = isle(s.anahtar, aralik=tuple(float(x) for x in s.aralik.split(",")),
+                                             duz_cizim=s.duz_cizim, olcek=s.olcek)
         print("islenen:", ", ".join(islenen) or "yok")
         for t in atlanan:
             print("ATLANDI:", t)

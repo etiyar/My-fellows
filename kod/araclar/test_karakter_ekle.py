@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from PIL import Image
+from PIL import Image, ImageDraw
 
 sys.path.insert(0, str(Path(__file__).parent))
 import karakter_ekle as ke  # noqa: E402
@@ -158,6 +158,18 @@ def test_boy_gercek_olcuden_baslar(kok):
     assert (kedi["oturus_cm"], kopek["oturus_cm"], iri["oturus_cm"]) == (40, 60, 80)
     w = lambda m: m["canvas"]["sit"][0]
     assert w(kopek) / w(kedi) == pytest.approx(1.5, abs=0.1) and w(iri) / w(kedi) == pytest.approx(2.0, abs=0.1)
+
+
+def test_duz_cizim_gercek_boya_iner():
+    """Yumusak kenarli cizim: sert piksele doner, periyot tam 4 olur, zemin rengi kenara bulasmaz."""
+    import sheet_cikar
+    buyuk = Image.new("RGB", (800, 800), (255, 0, 255))
+    ImageDraw.Draw(buyuk).ellipse((100, 100, 699, 699), fill=(220, 170, 100))
+    a = np.asarray(sheet_cikar.duz_cizimi_pikselle(buyuk.resize((400, 400), Image.LANCZOS), 0.5))
+    assert a.shape == (800, 800, 3) and (a[::4, ::4].repeat(4, 0).repeat(4, 1) == a).all()
+    on = a[~sheet_cikar.macenta(a.astype(float))].astype(int)
+    assert abs(len(np.where((a != (255, 0, 255)).any(-1).any(1))[0]) / 4 - 150) <= 2
+    assert np.abs(on - (220, 170, 100)).max() < 40
 
 
 def test_tek_resim_tek_mesaj(kok):

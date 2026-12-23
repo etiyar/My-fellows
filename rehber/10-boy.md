@@ -49,3 +49,7 @@ Her karakter gerçek oturuş yüksekliğiyle (yerden baş üstüne) başlar. Öl
 | Köpek | 60 cm (orta boy) |
 
 Cins farklıysa `karakter_ekle.py yeni ... --oturus-cm 75`. Tuval ve kimlik isteği bu sayıdan hesaplanır. Sayfa işlenirken oturuş %8'den fazla saparsa araç `duzeltme` > `boy` katsayısını söyler. Ayarlardaki "boy" kaydırıcısı kişisel tercihtir, bu ölçünün üstüne gelir.
+
+### Sert piksel olmayan çizim
+
+Gemini bazen yumuşak kenarlı çizim verir. Araç piksel ızgarası bulamaz ve "tuvalin çok küçük kısmı" der. `karakter_ekle.py isle <anahtar> --duz-cizim` çizimi gerçek boya indirip sert piksele çevirir. Ölçek sayfanın ilk oturuşundan bulunur (başlangıç ve dinlenme); diğer sayfalarda `--olcek` gerekir. Uzun gövde sığmazsa tuval genişler.
