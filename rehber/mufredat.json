@@ -602,6 +602,7 @@
    "sablon": {
     "dosya": "dort_ayak",
     "baslik": "Dört ayaklı (kedi ve benzeri)",
+    "oturus_cm": 40,
     "paketler": {
      "baslangic": [
       "oturma_nefes",
@@ -1012,6 +1013,7 @@
    "sablon": {
     "dosya": "kopek",
     "baslik": "Köpek",
+    "oturus_cm": 60,
     "paketler": {
      "baslangic": [
       "oturma_nefes",

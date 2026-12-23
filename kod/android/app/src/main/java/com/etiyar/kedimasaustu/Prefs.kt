@@ -120,6 +120,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("testMode", false)
         set(v) = sp.edit().putBoolean("testMode", v).apply()
 
+    /** Kelebek açıkken uçan sayısı. */
+    var butterflies: Int
+        get() = sp.getInt("butterflies", 1)
+        set(v) = sp.edit().putInt("butterflies", v).apply()
+
     var manualRefill: Boolean
         get() = sp.getBoolean("manualRefill", true)
         set(v) = sp.edit().putBoolean("manualRefill", v).apply()

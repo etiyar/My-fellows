@@ -149,8 +149,20 @@ def test_dort_sayfa_yasayan_karaktere_yeter():
         assert {"tutulma", "kaldirma", "dusus"} <= ilk
 
 
+def test_boy_gercek_olcuden_baslar(kok):
+    """Varsayilan boy kediye oranlidir: 40 cm oturan kedi 80 piksel, 60 cm kopek 1,5 kati."""
+    def meta(ad, tur, **kw):
+        key, _ = ke.yeni(ad, tur, kimlik="x", **kw)
+        return json.loads((kok / "uretim" / "onayli" / f"{key}.pet.json").read_text(encoding="utf-8"))
+    kedi, kopek, iri = meta("Miu", "dort_ayak"), meta("Karabas", "kopek"), meta("Koca", "kopek", oturus_cm=80)
+    assert (kedi["oturus_cm"], kopek["oturus_cm"], iri["oturus_cm"]) == (40, 60, 80)
+    w = lambda m: m["canvas"]["sit"][0]
+    assert w(kopek) / w(kedi) == pytest.approx(1.5, abs=0.1) and w(iri) / w(kedi) == pytest.approx(2.0, abs=0.1)
+
+
 def test_tek_resim_tek_mesaj(kok):
-    key, _ = ke.yeni("Bal", "kopek", kimlik="golden retriever")
+    # carpan 1: asagida kopru karesi olarak kedi kareleri kullaniliyor.
+    key, _ = ke.yeni("Bal", "kopek", kimlik="golden retriever", carpan=1.0)
     (mesaj,) = ke.sayfa(key, "kimlik")
     assert "golden retriever" in mesaj.read_text(encoding="utf-8")
     with pytest.raises(SystemExit):

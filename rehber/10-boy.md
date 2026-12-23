@@ -38,3 +38,14 @@ The first entry (sitting) is the standard. The others exist because the head is 
 | Does size jump between clips as they are played | `mufredat.py gecis` | The pre-release audit button |
 
 The tool gives no number when the head is turned away, tilted or has closed eyes: front sit, looking up, eating, drinking, scratching, sleeping, falling. It marks those clips "look at it". Once a person approves one, it is locked to that exact picture (`boy-gozle` in the list of known faults). One changed pixel and somebody has to look again.
+
+## Başlangıç boyu: gerçek ölçü
+
+Her karakter gerçek oturuş yüksekliğiyle (yerden baş üstüne) başlar. Ölçü kedidir: 40 cm = 80 oyun pikseli.
+
+| Tür | Varsayılan |
+|---|---|
+| Kedi | 40 cm |
+| Köpek | 60 cm (orta boy) |
+
+Cins farklıysa `karakter_ekle.py yeni ... --oturus-cm 75`. Tuval ve kimlik isteği bu sayıdan hesaplanır. Sayfa işlenirken oturuş %8'den fazla saparsa araç `duzeltme` > `boy` katsayısını söyler. Ayarlardaki "boy" kaydırıcısı kişisel tercihtir, bu ölçünün üstüne gelir.

@@ -40,6 +40,9 @@ def _klip_adlari():
 
 EYLEM, RT_KLIP = _klip_adlari()
 ORNEK_KARAKTER = "refik"  # ornek sayfalar bu karakterin gercek karelerinden kurulur
+# Boy olcusu: her karakter gercek oturus yuksekligiyle (yerden bas ustune, cm) baslar. Olcu kedidir:
+# 40 cm oturan kedi 80 oyun pikselidir. Turun varsayilani mufredattadir, cins farkliysa --oturus-cm verilir.
+KEDI_CM, KEDI_PX = 40, 80
 PROFILLER = ("sakin_nazli", "enerjik_deli", "dengeli", "tembel", "hareketli")
 
 KLIP_KOMUTU = """Generate an image (wide landscape). The attached image is the approved pixel-art look sheet of {ad} ({kimlik}).
@@ -92,6 +95,7 @@ def sablon_yap(tur):
         "tur": s["dosya"], "baslik": s["baslik"],
         "not": "Bu dosya rehber/mufredat.json dosyasindan uretilir: `karakter_ekle.py sablonlar`. Elle degistirme.",
         "klipler": klipler, "paketler": s["paketler"],
+        **({"oturus_cm": s["oturus_cm"]} if "oturus_cm" in s else {}),
     }
 
 
@@ -118,10 +122,13 @@ def kanvas_yaz(tur, carpan=1.0):
     return cv
 
 
-def yeni(ad, tur_adi, anahtar=None, kimlik="", asimetrik=False, profil="dengeli", renk=None, isaret=None, kok=None, carpan=1.0, uzerine=False, boy_px=None):
+def yeni(ad, tur_adi, anahtar=None, kimlik="", asimetrik=False, profil="dengeli", renk=None, isaret=None, kok=None, carpan=None, uzerine=False, boy_px=None, oturus_cm=None):
     y = yollar(kok)
     tur = tur_oku(tur_adi, kok)
     key = anahtar or anahtar_yap(ad)
+    cm = oturus_cm or tur.get("oturus_cm", KEDI_CM)
+    hedef_px = round(cm * KEDI_PX / KEDI_CM)
+    carpan = carpan or cm / KEDI_CM
     if profil not in PROFILLER:
         raise SystemExit(f"profil su olmali: {', '.join(PROFILLER)}")
     pet = y["onayli"] / f"{key}.pet.json"
@@ -132,6 +139,7 @@ def yeni(ad, tur_adi, anahtar=None, kimlik="", asimetrik=False, profil="dengeli"
         "name": ad, "profile": profil, "tur": tur_adi,
         "icon": {"body": renk or [220, 215, 205], "mark": isaret or [110, 90, 80], "marks": []},
         "canvas": kanvas_yaz(tur, carpan),
+        "oturus_cm": cm,
     }
     if asimetrik:
         meta["asymmetric"] = True
@@ -143,7 +151,7 @@ def yeni(ad, tur_adi, anahtar=None, kimlik="", asimetrik=False, profil="dengeli"
     klasor.mkdir(parents=True, exist_ok=True)
     (klasor / "00_kimlik.md").write_text(
         f"# {ad}: kimlik sayfasi\n\nFotograflari ekle, komutu calistir, ciktiyi `uretim/ham/{key}_kimlik.jpeg` olarak kaydet.\n"
-        f"Beğenmedigin her tur icin yalniz bir seyi degistir.\n\n```\n{KIMLIK_KOMUTU.format(ad=ad, kimlik=kim, boy=boy_px or "64 to 80")}\n```\n",
+        f"Beğenmedigin her tur icin yalniz bir seyi degistir.\n\n```\n{KIMLIK_KOMUTU.format(ad=ad, kimlik=kim, boy=boy_px or f"{hedef_px - 16} to {hedef_px}")}\n```\n",
         encoding="utf-8")
     liste = ["# Yapilacaklar", "", f"- [ ] 00_kimlik.md -> `uretim/ham/{key}_kimlik.jpeg` (onayla)"]
     for i, k in enumerate(tur["klipler"], 1):
@@ -447,6 +455,11 @@ def isle(key, kok=None, paketle_calistir=True, aralik=(3.0, 12.0)):
             oturan, kay = sheet_cikar.govdeye_hizala(oturan)
             if any(kay):
                 atlanan.append(f"BILGI {etiket}: govde hizalandi, kare kaydirmalari {kay}")
+        if k["ad"] == "oturma_nefes" and meta.get("oturus_cm"):
+            ys = (oturan[0][..., 3] > 0).any(1).nonzero()[0]
+            boy, hedef = ys[-1] - ys[0] + 1, round(meta["oturus_cm"] * KEDI_PX / KEDI_CM)
+            if abs(boy - hedef) > 0.08 * hedef:
+                atlanan.append(f"UYARI boy: oturus {boy} piksel, hedef {hedef}. duzeltme > boy katsayisi {hedef / boy:.2f} (rehber/10-boy.md)")
         sheet_cikar.yaz(oturan, key, k["ad"], k["ms"], tek_yon=not k["yonlu"])
         islenen.append(k["ad"])
 
@@ -536,7 +549,8 @@ def main(argv=None):
     a.add_argument("--profil", default="dengeli", choices=PROFILLER)
     a.add_argument("--uzerine-yaz", action="store_true", dest="uzerine")
     a.add_argument("--boy-px", help="kimlik sayfasindaki sprite boyu (piksel), ornek 100 to 112")
-    a.add_argument("--carpan", type=float, default=1.0, help="tuval carpani; 1.33 = kedilerden yaklasik bir buyuk")
+    a.add_argument("--carpan", type=float, help="tuval carpani; verilmezse oturus boyundan hesaplanir")
+    a.add_argument("--oturus-cm", type=float, dest="oturus_cm", help="gercek oturus yuksekligi (yerden bas ustune); kedi 40")
     a.add_argument("--renk", help="simge ana rengi r,g,b")
     a.add_argument("--isaret", help="simge leke rengi r,g,b")
     b = sp.add_parser("isle")
@@ -559,7 +573,7 @@ def main(argv=None):
     s = ap.parse_args(argv)
     rgb = lambda v: [int(x) for x in v.split(",")] if v else None
     if s.komut == "yeni":
-        key, klasor = yeni(s.ad, s.tur, s.anahtar, s.kimlik, s.asimetrik, s.profil, rgb(s.renk), rgb(s.isaret), carpan=s.carpan, uzerine=s.uzerine, boy_px=s.boy_px)
+        key, klasor = yeni(s.ad, s.tur, s.anahtar, s.kimlik, s.asimetrik, s.profil, rgb(s.renk), rgb(s.isaret), carpan=s.carpan, uzerine=s.uzerine, boy_px=s.boy_px, oturus_cm=s.oturus_cm)
         print(f"hazir: {key}\nkomutlar: {klasor}\nYAPILACAKLAR.md dosyasindan basla.")
     elif s.komut == "isle":
         islenen, atlanan, rapor, sonuc = isle(s.anahtar, aralik=tuple(float(x) for x in s.aralik.split(",")))
