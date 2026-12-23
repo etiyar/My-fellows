@@ -126,6 +126,34 @@ fn kullanicinin(dir: &Path) -> bool {
         .is_some_and(|j| j["gomulu"] != true)
 }
 
+/// Gömülü pakette kurulu karakterde olmayan sayfalar varsa `karakterler/<anahtar>.karakter` yazar;
+/// ayarlar bunu "farklı bir sürüm geldi" diye sorar. Kurulu karakter kendiliğinden değişmez.
+/// Orada henüz uygulanmamış bir güncelleme dosyası varsa ona dokunulmaz.
+fn oner(root: &Path, key: &str, files: &[(String, Vec<u8>)]) -> std::io::Result<()> {
+    let dir = root.join(key);
+    if files.iter().all(|(n, _)| n == "karakter.json" || dir.join(n).exists()) {
+        return Ok(());
+    }
+    let klasor = root.with_file_name("karakterler");
+    let hedef = klasor.join(format!("{key}.karakter"));
+    if hedef.exists() && crate::karakter::update_info(&hedef, root).is_some() {
+        return Ok(());
+    }
+    fs::create_dir_all(&klasor)?;
+    let simdi = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    let kimlik = format!("{{\"anahtar\":\"{key}\",\"bicim\":1,\"yapim\":{simdi}}}");
+    let tmp = klasor.join(format!(".{key}.yazilan"));
+    let mut z = zip::ZipWriter::new(fs::File::create(&tmp)?);
+    let secenek = zip::write::SimpleFileOptions::default();
+    let kayitlar = files.iter().filter(|(n, _)| n != "karakter.json").map(|(n, v)| (n.as_str(), v.as_slice()));
+    for (ad, veri) in kayitlar.chain([("karakter.json", kimlik.as_bytes())]) {
+        z.start_file(ad, secenek).map_err(std::io::Error::other)?;
+        std::io::Write::write_all(&mut z, veri)?;
+    }
+    z.finish().map_err(std::io::Error::other)?;
+    fs::rename(&tmp, &hedef)
+}
+
 /// Gömülü zip'teki karakter anahtarları (kabuk bunları "kaldırılamaz" sayar).
 pub fn keys(zip_bytes: &[u8]) -> Vec<String> {
     parse(zip_bytes).map(|p| p.into_keys().collect()).unwrap_or_default()
@@ -161,7 +189,13 @@ pub fn seed(zip_bytes: &[u8], root: &Path, version: &str) -> SeedReport {
         let replace = match (&stamp, exists) {
             (None, true) => continue,       // ilk kurulum: var olana dokunma
             (None, false) => false,         // ilk kurulum: eksik olanı kur
-            (Some(_), true) if kullanicinin(&root.join(key)) => continue, // .karakter ile kurulmuş: dokunma
+            (Some(_), true) if kullanicinin(&root.join(key)) => {
+                // .karakter ile kurulmuş: dokunma. Uygulamayla yeni çizim geldiyse güncellemeyi öner.
+                if let Err(e) = oner(root, key, files) {
+                    report.failed.push((key.clone(), e.to_string()));
+                }
+                continue;
+            }
             (Some(_), true) => true,        // güncelleme: diskteki gömülüyü yenile
             (Some(_), false) if !bilinir => false, // bu sürümle yeni gelen karakter
             (Some(_), false) => continue,   // güncelleme: kullanıcı kaldırmış, geri getirme

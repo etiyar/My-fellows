@@ -137,3 +137,37 @@ fn guncelleme_yuklenen_karakteri_korur_yeni_geleni_kurar() {
     assert!(r.updated.is_empty());
     assert_eq!(fs::read_to_string(root.join("hanim/kedi.json")).unwrap(), "benim");
 }
+
+#[test]
+fn kullanicinin_karakterine_yeni_cizim_gelirse_guncelleme_onerilir() {
+    const RT: &[u8] = br#"{"clips":{"sit_breath":{}}}"#;
+    const RT2: &[u8] = br#"{"clips":{"sit_breath":{},"dive":{}}}"#;
+    let tmp = std::env::temp_dir().join(format!("kedi_oneri_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp);
+    let root = tmp.join("kediler");
+    let sheets = root.join("ejder/paketler/temel/sheets");
+    std::fs::create_dir_all(&sheets).unwrap();
+    std::fs::write(root.join("ejder/karakter.json"), r#"{"anahtar":"ejder","yapim":5}"#).unwrap();
+    std::fs::write(root.join("ejder/paketler/temel/runtime.json"), RT).unwrap();
+    std::fs::write(sheets.join("fly.png"), PNG).unwrap();
+    std::fs::write(root.join(".gomulu_surum"), "1.0.0").unwrap();
+    let dosya = tmp.join("karakterler/ejder.karakter");
+
+    // Yeni sayfa yoksa öneri yok.
+    let ayni = make_zip(&[("ejder/paketler/temel/runtime.json", RT), ("ejder/paketler/temel/sheets/fly.png", &PNG)]);
+    kedi_core::gomulu::seed(&ayni, &root, "1.0.1");
+    assert!(!dosya.exists());
+
+    let yeni = make_zip(&[
+        ("ejder/paketler/temel/runtime.json", RT2),
+        ("ejder/paketler/temel/sheets/fly.png", &PNG),
+        ("ejder/paketler/temel/sheets/dive.png", &PNG),
+    ]);
+    let r = kedi_core::gomulu::seed(&yeni, &root, "1.0.2");
+    assert!(r.failed.is_empty(), "{:?}", r.failed);
+    assert!(!sheets.join("dive.png").exists(), "kurulu karakter kendiliğinden değişmez");
+    assert!(kedi_core::karakter::update_info(&dosya, &root).is_some_and(|u| u.newer));
+    kedi_core::karakter::update_file(&dosya, &root, &tmp.join("onceki")).unwrap();
+    assert!(sheets.join("dive.png").exists());
+    let _ = std::fs::remove_dir_all(&tmp);
+}
