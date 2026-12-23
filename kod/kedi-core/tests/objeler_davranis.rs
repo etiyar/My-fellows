@@ -23,6 +23,7 @@ fn clip(name: &str, count: u32, looped: bool, facing: Facing) -> Clip {
         ground_speed: None,
         grip: None,
         frame_durations: Vec::new(),
+        mouth: Vec::new(),
         rgba: vec![255; (16 * count * 16 * 4) as usize],
     }
 }

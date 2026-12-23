@@ -46,7 +46,7 @@ fn main() {
     let deneme = |ad: &str| CatInfo::from_pack(ad, ad, &kedi_core::pack::Pack::load(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../kediler/{ad}/paketler/temel"))).0).tests;
     let cats = vec![
         CatInfo { key: "hanim".into(), name: "Hanım".into(), tests: deneme("hanim"), ..ground },
-        CatInfo { key: "ejderya".into(), name: "Ejderya".into(), can_fly: true, can_flap: true, can_fire: true, can_walk: true, can_stretch: true, can_yawn: true, tests: deneme("ejderya"), ..Default::default() },
+        CatInfo { key: "ejderya".into(), name: "Ejderya".into(), can_fly: true, can_flap: true, can_fire: true, strafe: true, can_walk: true, can_stretch: true, can_yawn: true, tests: deneme("ejderya"), ..Default::default() },
     ];
     let mut p = Panel::new(&s, &cats, true);
     p.set_character_updates(vec![("bal".into(), "Bal".into())]);

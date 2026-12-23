@@ -104,6 +104,9 @@ pub fn render_key_scene(
         c.frame_index().hash(&mut h);
         placement(c, scale.max(1), ground_px).map(|(x, y, s)| (x, y, s.to_bits())).hash(&mut h);
         c.inside().hash(&mut h);
+        if c.yangin().yaniyor() || c.ates_akisi().is_some() {
+            (c.now_ms() / 45).hash(&mut h);
+        }
         c.tilt().map(|(a, g)| (a.to_bits(), g.map(f32::to_bits))).hash(&mut h);
     }
     h.finish()
@@ -268,6 +271,23 @@ fn soft_shadow(out: &mut [u8], width: u32, height: u32, (cx, cy): (f32, f32), (r
     }
 }
 
+/// Ateş geçişinde ağızdan yere uzanan ateş akışı.
+fn draw_stream(out: &mut [u8], width: u32, height: u32, c: &Cat, scale: u32, ground_px: i32) {
+    let Some(boy) = c.ates_akisi() else { return };
+    let Some(agiz) = c.current_clip().and_then(|k| k.mouth.first()) else { return };
+    let yon = if c.facing() == crate::pack::Facing::Left { "left" } else { "right" };
+    let Some(akis) = c.pack.get(&format!("stream_{yon}")) else { return };
+    let Some(uc) = akis.mouth.first() else { return };
+    let s = draw_scale(c, scale);
+    let (mx, my) = (c.x * scale as f32 + agiz[0] * s, ground_px as f32 - (c.alt() + agiz[1]) * s);
+    let k = s * boy;
+    let frame = ((c.now_ms() / akis.frame_ms as u64) % akis.frame_count as u64) as u32;
+    let x0 = mx - (akis.frame_w as f32 / 2.0 + uc[0]) * k;
+    let y0 = my - (akis.ground_y as f32 - uc[1]) * k;
+    let boyut = ((akis.frame_w as f32 * k).round() as i32, (akis.frame_h as f32 * k).round() as i32);
+    crate::gecis::kare(out, width, height, akis, frame, (x0.round() as i32, y0.round() as i32), boyut, false);
+}
+
 /// Aynı sahne, ek olarak kedi ve objelerin altına yumuşak zemin gölgesi (`shadow_pct`: 0 kapalı, 100 en koyu).
 pub fn render_scene_with(
     cats: &[&Cat],
@@ -331,6 +351,10 @@ pub fn render_scene_with(
     for o in objs.iter().filter(|o| o.def().role == Role::Butterfly) {
         draw_obj(&mut out, width, height, o, scale, ground_px, false);
     }
+    for c in cats.iter().filter(|c| c.is_active() && c.yangin().yaniyor()) {
+        let s = draw_scale(c, scale);
+        crate::gecis::ciz(&mut out, width, height, &c.pack, c.yangin(), c.now_ms(), scale as f32, s, ground_px);
+    }
     let sira = draw_order(cats);
     let icerde = sira.iter().filter(|&&i| cats[i].inside().is_some()).count();
     for (n, i) in sira.iter().copied().enumerate() {
@@ -357,6 +381,7 @@ pub fn render_scene_with(
             100,
             &|x, y| clip.pixel(frame, x, y),
         );
+        draw_stream(&mut out, width, height, c, scale, ground_px);
     }
     if icerde == sira.len() {
         on_kenarlar(&mut out);

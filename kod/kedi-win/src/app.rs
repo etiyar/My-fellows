@@ -622,6 +622,11 @@ pub fn run() {
                     eff_dirty = true;
                     save_settings(&settings, &settings_path);
                 }
+                SettingsEvent::Strafe(f) => {
+                    settings.strafe = f;
+                    eff_dirty = true;
+                    save_settings(&settings, &settings_path);
+                }
                 SettingsEvent::BallPlay(f) => {
                     settings.ball_play = f;
                     eff_dirty = true;

@@ -2,7 +2,7 @@
 //! testlenebilir).
 use crate::behavior::Cat;
 use crate::modlar::Effective;
-use crate::settings::{FlightArea, Settings};
+use crate::settings::{Frequency, FlightArea, Settings};
 
 /// Bir karakterin çizim ölçeği (dünya ölçeğinin katı olabilir, kesirli da olabilir).
 pub fn draw_scale(settings: &Settings, eff: &Effective, key: &str) -> f32 {
@@ -35,6 +35,8 @@ pub fn apply(cats: &mut [Cat], settings: &Settings, eff: &Effective, work_h_px: 
         c.set_force_sleep(eff.sleep);
         c.set_mouse_play(eff.mouse_play);
         c.set_ball_play(eff.ball_play);
+        // İş odağında ve uyku modunda yerde ateş çıkmaz.
+        c.set_strafe(if eff.flee || eff.sleep { Frequency::Off } else { settings.strafe });
     }
 }
 

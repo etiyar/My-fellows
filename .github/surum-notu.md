@@ -1,20 +1,16 @@
 **New in this version**
-- A new character, Ejderya, a small dragon that flies and breathes fire.
-- Ejderya and Bal come switched off. Switch them on from the tray menu. Characters you already have stay as they are.
-- The tray icon opens a new dark menu with one click. Switch characters and modes there.
-- A new "Try" tab in the settings plays any move, or all of them one by one.
-- Bal can run and hit the ball. Cats sometimes take a fast lap on their own.
-- Empty bowls now refill after 2 minutes.
-- From the next version on, the app downloads and installs updates itself.
+- Ejderya can make a fire pass: it dives, breathes fire on the ground while still flying, and climbs again. The flames burn out by themselves.
+- Choose how often under Behaviour, or play it from the "Try" tab.
+- Drag a `.karakter` file onto the settings window to add it.
+- The settings window and the tray menu are dark with orange accents.
+- If you already have Ejderya, press "Update" in the settings to get the fire pass.
 
 **Bu sürümde yeni**
-- Yeni karakter Ejderya: uçan ve ateş püskürten küçük bir ejderha.
-- Ejderya ve Bal kapalı gelir. Tepsi menüsünden açabilirsin. Elindeki karakterler olduğu gibi kalır.
-- Tepsideki simge tek tıkla yeni, koyu menüyü açar. Karakter ve mod oradan değişir.
-- Ayarlardaki yeni "Dene" sekmesi istediğin hareketi ya da hepsini sırayla oynatır.
-- Bal artık koşuyor ve topa vuruyor. Kediler bazen kendiliğinden hızlı bir tur atıyor.
-- Boşalan kaplar artık 2 dakikada doluyor.
-- Bir sonraki sürümden itibaren güncellemeyi uygulama kendisi indirip kurar.
+- Ejderya artık ateş geçişi yapıyor: alçalıyor, yere konmadan uçarken yere ateş püskürtüyor ve yeniden yükseliyor. Alevler kendiliğinden sönüyor.
+- Sıklığını Davranış sekmesinden seçebilirsin. "Dene" sekmesinden hemen oynatabilirsin.
+- `.karakter` dosyasını ayarlar penceresine sürükleyip bırakarak ekleyebilirsin.
+- Ayarlar penceresi ve tepsi menüsü koyu, turuncu vurgulu.
+- Ejderya zaten kuruluysa ateş geçişi için ayarlarda "Güncelle"ye bas.
 
 **Updating from KediMasaustu:** close the old app, copy `MyFellows.exe` into your old folder, start it and delete `KediMasaustu.exe`. Your settings and characters stay.
 **KediMasaustu'dan güncelleme:** eski uygulamayı kapat, `MyFellows.exe` dosyasını eski klasörüne kopyala, onu başlat ve `KediMasaustu.exe` dosyasını sil. Ayarların ve karakterlerin kalır.

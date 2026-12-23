@@ -34,7 +34,7 @@ pub const ACTION_LIST: [(&str, &str); 6] = [
 pub const ACTION_EXTRA: [(&str, &str); 3] = [("Uçuş", "fly"), ("Kanat çırpma", "flap"), ("Ateş", "fire")];
 
 /// Tepsideki "Eylem başlat" öğeleri: (etiket, eylem adı).
-pub const TRIGGER_LIST: [(&str, &str); 21] = [
+pub const TRIGGER_LIST: [(&str, &str); 22] = [
     ("Yürü", "walk"),
     ("Koş", "run"),
     ("Pati vur", "swat"),
@@ -48,6 +48,7 @@ pub const TRIGGER_LIST: [(&str, &str); 21] = [
     ("Uyandır / okşa", "wake"),
     ("Uç", "fly"),
     ("Ateş püskürt", "fire"),
+    ("Ateş geçişi", "strafe"),
     ("Kanat çırp", "flap"),
     ("Ye", "eat"),
     ("İç", "drink"),
@@ -74,6 +75,7 @@ pub fn can_do(pack: &Pack, action: &str) -> bool {
         "sleep" | "bed" | "sun" => can_sleep(),
         "fly" => has("takeoff") && has("fly") && has("land"),
         "fire" => has("breath"),
+        "strafe" => can_do(pack, "fly") && SIDES.iter().any(|s| crate::gecis::var(pack, s)),
         "box" => pack.has("sit_breath"),
         "butterfly" => has("turn") || (has("stalk") && has("pounce")),
         "wake" => true,
@@ -114,6 +116,8 @@ pub struct CatInfo {
     pub can_fly: bool,
     pub can_flap: bool,
     pub can_fire: bool,
+    /// Ateş geçişi çizimi var.
+    pub strafe: bool,
     /// Denenebilen eylemler: (etiket, eylem adı).
     pub tests: Vec<(&'static str, &'static str)>,
 }
@@ -133,6 +137,7 @@ impl CatInfo {
             can_fly: can_do(pack, "fly"),
             can_flap: can_do(pack, "flap"),
             can_fire: can_do(pack, "fire"),
+            strafe: can_do(pack, "strafe"),
             tests: {
                 let buyuk = crate::behavior::Cat::new(key, std::sync::Arc::new(pack.clone()), crate::temperament::Params::from_temperament(&crate::temperament::Temperament::dengeli()), crate::rng::Rng::new(1), 0.0).buyuk();
                 triggers_for(pack).into_iter().filter(|t| !(buyuk && matches!(t.1, "bed" | "box"))).collect()
@@ -166,6 +171,7 @@ pub enum PanelEvent {
     Autostart(bool),
     MousePlay(Frequency),
     BallPlay(Frequency),
+    Strafe(Frequency),
     /// (kedi sırası, sürgü sırası, değer 0 ile 100)
     Trait(usize, usize, u8),
     /// (kedi sırası, masaüstünde görünsün mü)
@@ -317,19 +323,25 @@ pub struct Control {
 }
 
 type Rgb = (u8, u8, u8);
-const BG: Rgb = (236, 222, 192);
-const CARD: Rgb = (249, 241, 222);
-const INK: Rgb = (62, 44, 40);
-const INK_SOFT: Rgb = (128, 104, 88);
-const CHIP: Rgb = (230, 210, 172);
-const CHIP_SHADE: Rgb = (200, 176, 136);
-const HOVER: Rgb = (255, 247, 226);
-// ACCENT üstünde CREAM yazı en az 4,5 karşıtlık verir (ölçüm: tests/panel.rs).
-const ACCENT: Rgb = (176, 82, 50);
-const ACCENT_DARK: Rgb = (120, 50, 30);
-const ACCENT_LIGHT: Rgb = (240, 170, 130);
-const TRACK: Rgb = (214, 194, 158);
-const CREAM: Rgb = (252, 246, 232);
+const BG: Rgb = (26, 25, 24);
+const CARD: Rgb = (37, 35, 33);
+const INK: Rgb = (208, 204, 198);
+const INK_SOFT: Rgb = (152, 146, 138);
+const CHIP: Rgb = (56, 52, 48);
+const CHIP_SHADE: Rgb = (18, 17, 16);
+const HOVER: Rgb = (86, 78, 70);
+// ACCENT üstünde ON_ACCENT yazı en az 4,5 karşıtlık verir (ölçüm: tests/panel.rs).
+const ACCENT: Rgb = (242, 140, 40);
+const ACCENT_DARK: Rgb = (255, 166, 77);
+const ACCENT_LIGHT: Rgb = (255, 190, 120);
+const TRACK: Rgb = (18, 17, 16);
+const CREAM: Rgb = (255, 255, 255);
+/// Kutu kenarları.
+const EDGE: Rgb = (74, 68, 62);
+/// Turuncu dolgu üstündeki yazı (beyaz okunmaz).
+const ON_ACCENT: Rgb = (28, 20, 12);
+/// Çizim dış çizgisi (karakter simgeleri).
+const OUTLINE: Rgb = (62, 44, 40);
 
 const W: i32 = 340;
 const H: i32 = 344;
@@ -381,6 +393,7 @@ enum Kind {
     Action(usize, &'static str),
     Mouse(Frequency),
     Ball(Frequency),
+    Strafe(Frequency),
     Opacity(u8),
     GroundStep(i32),
     Autostart,
@@ -917,6 +930,10 @@ impl Panel {
         let mut ry = y + 22;
         ry = self.labeled_chips(ix, ry, "Fare", &Self::freq_items(Kind::Mouse));
         ry = self.labeled_chips(ix, ry, "Top", &Self::freq_items(Kind::Ball));
+        // Yalnız ateş geçişi çizimi olan bir karakter varsa.
+        if self.cats.iter().any(|c| c.strafe) {
+            ry = self.labeled_chips(ix, ry, "Ateş geçişi", &Self::freq_items(Kind::Strafe));
+        }
         y = self.card_end(c, ry - 4);
 
         for ci in 0..self.cats.len() {
@@ -1291,6 +1308,7 @@ impl Panel {
             Kind::Action(c, a) => self.cat_settings(*c).actions.is_enabled(a),
             Kind::Mouse(f) => self.settings.mouse_play == *f,
             Kind::Ball(f) => self.settings.ball_play == *f,
+            Kind::Strafe(f) => self.settings.strafe == *f,
             Kind::Opacity(o) => self.settings.opacity == *o,
             Kind::Autostart => self.autostart,
             Kind::ObjEnabled(id) => self.obj_settings(id).enabled,
@@ -1380,6 +1398,7 @@ impl Panel {
             PanelEvent::Autostart(on) => self.autostart = *on,
             PanelEvent::MousePlay(f) => self.settings.mouse_play = *f,
             PanelEvent::BallPlay(f) => self.settings.ball_play = *f,
+            PanelEvent::Strafe(f) => self.settings.strafe = *f,
             PanelEvent::Trait(c, i, v) => {
                 if let Some(k) = key(self, *c) {
                     self.settings.cat_mut(&k).set_trait(*i, *v);
@@ -1793,6 +1812,7 @@ impl Panel {
             }
             Kind::Mouse(f) => out.push(PanelEvent::MousePlay(f)),
             Kind::Ball(f) => out.push(PanelEvent::BallPlay(f)),
+            Kind::Strafe(f) => out.push(PanelEvent::Strafe(f)),
             Kind::Opacity(o) => out.push(PanelEvent::Opacity(o)),
             Kind::GroundStep(d) => {
                 let v = (self.settings.ground_offset + d).clamp(-60, 60);
@@ -1907,9 +1927,9 @@ impl Panel {
         for (r, row) in ROWS.iter().enumerate() {
             for (c, ch) in row.chars().enumerate() {
                 let col = match ch {
-                    'O' => Some(INK),
+                    'O' => Some(OUTLINE),
                     'b' => Some(body),
-                    'e' => Some(INK),
+                    'e' => Some(OUTLINE),
                     'n' => Some((226, 140, 150)),
                     _ => None,
                 };
@@ -1953,7 +1973,7 @@ impl Panel {
         } else {
             CHIP
         };
-        let border = if on { ACCENT_DARK } else { INK };
+        let border = if on { ACCENT_DARK } else { EDGE };
         self.pixel_box(clip, w.x, w.y, w.w, w.h, border, fill);
         if !on && !pressed {
             self.fill(clip, w.x + 1, w.y + w.h - 2, w.w - 2, 1, CHIP_SHADE);
@@ -1961,13 +1981,13 @@ impl Panel {
         let tw = text_width(&w.label);
         let tx = w.x + (w.w - tw) / 2;
         let ty = w.y + (w.h - 7) / 2 + pressed as i32;
-        let col = if on { CREAM } else { INK };
+        let col = if on { ON_ACCENT } else { INK };
         self.text_at(clip, tx, ty, &w.label, col);
     }
 
     fn draw_check(&mut self, clip: (i32, i32), w: &Widget, on: bool, hover: bool) {
-        let fill = if hover { HOVER } else { CREAM };
-        self.pixel_box(clip, w.x, w.y, 9, 9, INK, fill);
+        let fill = if hover { HOVER } else { CHIP };
+        self.pixel_box(clip, w.x, w.y, 9, 9, INK_SOFT, fill);
         if on {
             for &(dx, dy) in &[(2, 4), (3, 5), (4, 6), (5, 5), (6, 4), (7, 3), (2, 3), (3, 4), (4, 5), (5, 4), (6, 3)] {
                 self.put(clip, w.x + dx, w.y + dy, ACCENT_DARK);
@@ -1979,7 +1999,7 @@ impl Panel {
     fn draw_slider(&mut self, clip: (i32, i32), w: &Widget, value: u8, hover: bool, dragging: bool) {
         let (tx, tw) = Self::slider_geometry(w);
         let ty = w.y + 4;
-        self.pixel_box(clip, tx, ty, tw, 5, INK, TRACK);
+        self.pixel_box(clip, tx, ty, tw, 5, EDGE, TRACK);
         let span = tw - 5;
         let hx = tx + (span * value as i32 + 50) / 100;
         if hx > tx + 1 {
@@ -2009,10 +2029,10 @@ impl Panel {
         } else {
             CHIP
         };
-        let border = if on { ACCENT_DARK } else { INK };
+        let border = if on { ACCENT_DARK } else { EDGE };
         self.pixel_box(clip, w.x, w.y, w.w, w.h, border, fill);
         let tx = w.x + (w.w - text_width(&w.label)) / 2;
-        self.text_at(clip, tx, w.y + 4, &w.label, if on { CREAM } else { INK });
+        self.text_at(clip, tx, w.y + 4, &w.label, if on { ON_ACCENT } else { INK });
     }
 
     fn draw_widget(&mut self, clip: (i32, i32), w: &Widget) {
@@ -2056,7 +2076,7 @@ impl Panel {
         let off = self.vy0 - self.scroll;
         for c in self.cards.clone() {
             let y = c.y + off;
-            self.pixel_box(content, c.x, y, c.w, c.h, INK, CARD);
+            self.pixel_box(content, c.x, y, c.w, c.h, EDGE, CARD);
             match c.kind {
                 CardKind::Thumb(ci) => {
                     self.cat_icon(content, c.x + 8, y + 8, ci);

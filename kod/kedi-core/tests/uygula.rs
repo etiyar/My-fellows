@@ -23,6 +23,7 @@ fn cat(name: &str, h: u32) -> Cat {
             ground_speed: None,
             grip: None,
             frame_durations: Vec::new(),
+            mouth: Vec::new(),
             rgba: vec![255; (16 * 2 * h * 4) as usize],
         },
     );

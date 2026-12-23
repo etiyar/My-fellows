@@ -2,6 +2,7 @@ use crate::anim::Player;
 use crate::ball::BallInfo;
 use crate::tasima::{self, Beden, Tutus, YERCEKIMI};
 use crate::objeler::{ObjEvent, ObjInfo, Role};
+use crate::gecis::{self, Yangin};
 use crate::pack::{Clip, Facing, Pack};
 use crate::rng::Rng;
 use crate::ortam::Environment;
@@ -52,6 +53,18 @@ enum State {
     Sleeping {
         left_ms: i64,
     },
+    /// Ateş geçişi: dalış, alçak uçuşta ateş, yükseliş. Hiç yere konmaz.
+    Strafe {
+        t: i64,
+        pass: i64,
+        x0: f32,
+        dir: f32,
+        high: f32,
+        low: f32,
+        boy: f32,
+        /// Sıradaki alev yamasına kalan süre.
+        yama: i64,
+    },
     /// Havalanma: klip oynarken yükseklik sıfırdan `to_alt`'a çıkar.
     Rise {
         left_ms: i64,
@@ -92,6 +105,13 @@ enum Pose {
 /// Bir eylem, sıraya dizilmiş adımlardan oluşur.
 #[derive(Clone, Debug)]
 enum Step {
+    /// Ateş geçişini başlat (yön, alçak uçuş süresi, alçak yükseklik, ateş boyu).
+    Strafe {
+        dir: f32,
+        pass: i64,
+        low: f32,
+        boy: f32,
+    },
     /// Klibi bir kez oynat (ters olabilir). `hold`: doruk karesinde bekle.
     Play {
         clip: String,
@@ -277,6 +297,8 @@ pub struct Cat {
     prey: Option<(f32, f32)>,
     /// Test modu: istenen eylem bir sonraki karar anında zorla seçilir.
     forced: Option<&'static str>,
+    yangin: Yangin,
+    strafe_play: Frequency,
     rng: Rng,
     state: State,
     pose: Pose,
@@ -439,6 +461,8 @@ impl Cat {
             test_mode: false,
             prey: None,
             forced: None,
+            yangin: Yangin::default(),
+            strafe_play: Frequency::Normal,
             rng,
             state: State::Sit {
                 idle_left_ms: idle,
@@ -1101,6 +1125,82 @@ impl Cat {
         self.force_sleep = on;
     }
 
+    /// Ateş geçişi sıklığı.
+    pub fn set_strafe(&mut self, f: Frequency) {
+        self.strafe_play = f;
+    }
+
+    /// Yerdeki alevler (çizim için).
+    pub fn yangin(&self) -> &Yangin {
+        &self.yangin
+    }
+
+    /// Ateş geçişinde ateş püskürtülüyor mu; öyleyse ateş akışının boyu (kısa bir tutuşma payıyla).
+    pub fn ates_akisi(&self) -> Option<f32> {
+        let State::Strafe { t, pass, boy, .. } = self.state else { return None };
+        let gecen = t - gecis::DALIS_MS;
+        (0..pass + 180).contains(&gecen).then(|| {
+            let tutusma = (0.45 + gecen as f32 / 360.0).min(1.0);
+            let sonus = if gecen > pass { 0.6 } else { 1.0 };
+            boy * tutusma * sonus
+        })
+    }
+
+    pub fn now_ms(&self) -> u64 {
+        self.now_ms
+    }
+
+    fn gecis_mumkun(&self, lo: f32, hi: f32) -> bool {
+        let en = (gecis::DALIS_DX + gecis::YUKSELIS_DX + gecis::HIZ * gecis::GECIS_MS.0 as f32 / 1000.0) * self.size_ratio;
+        hi - lo >= en
+            && ["left", "right"].iter().any(|s| self.can_fly_side(s) && gecis::var(&self.pack, s))
+    }
+
+    /// Havalan, başlangıca uç, geçişi yap, biraz daha uçup in.
+    fn gecis_planla(&mut self, lo: f32, hi: f32, steps: &mut Vec<Step>) -> bool {
+        // Geniş tarafa doğru.
+        let mut dir: f32 = if hi - self.x >= self.x - lo { 1.0 } else { -1.0 };
+        let yon = |d: f32| if d > 0.0 { "right" } else { "left" };
+        if !(self.can_fly_side(yon(dir)) && gecis::var(&self.pack, yon(dir))) {
+            dir = -dir;
+        }
+        let s = yon(dir);
+        if !self.gecis_mumkun(lo, hi) || !gecis::var(&self.pack, s) {
+            return false;
+        }
+        let Some((low, boy)) = gecis::alcak_yukseklik(&self.pack, s, self.max_alt, &mut self.rng) else { return false };
+        let r = self.size_ratio;
+        let sabit = (gecis::DALIS_DX + gecis::YUKSELIS_DX) * r;
+        let sigan = (((hi - lo) - sabit) / (gecis::HIZ * r) * 1000.0) as i64;
+        let pass = (self.rng.range_u32(1500, gecis::GECIS_MS.1 as u32) as i64).min(sigan).max(gecis::GECIS_MS.0);
+        let yol = sabit + gecis::HIZ * r * pass as f32 / 1000.0;
+        let bas = if dir > 0.0 { self.x.clamp(lo, hi - yol) } else { self.x.clamp(lo + yol, hi) };
+        let high = (self.max_alt * (0.75 + 0.25 * self.rng.next_f32())).max(low);
+        let son = bas + dir * yol;
+        self.facing = if bas >= self.x { Facing::Right } else { Facing::Left };
+        steps.push(Step::Takeoff { to_alt: 0.0 });
+        steps.push(Step::Cruise { target: bas, alt: high, land: false });
+        steps.push(Step::Strafe { dir, pass, low, boy });
+        // Yaktıktan sonra hemen konmaz: biraz daha uçar, döner, öyle iner.
+        let ileri = (son + dir * 90.0 * r).clamp(lo, hi);
+        let geri = (ileri - dir * (260.0 + 220.0 * self.rng.next_f32()) * r).clamp(lo, hi);
+        steps.push(Step::Cruise { target: ileri, alt: high, land: false });
+        steps.push(Step::Cruise { target: geri, alt: high * 0.8, land: true });
+        steps.push(Step::Land);
+        true
+    }
+
+    /// Klip zaten oynuyorsa baştan başlatmadan sürdürür.
+    fn klip_degistir(&mut self, ad: &str) {
+        if self.clip != ad {
+            self.set_clip(ad);
+        }
+    }
+
+    pub fn facing(&self) -> Facing {
+        self.facing
+    }
+
     /// Klibi olduğu için uçabilir mi (havalanma, uçuş ve iniş klipleri ile yeterli alan).
     pub fn can_fly(&self) -> bool {
         self.max_alt >= MIN_FLIGHT_ALT
@@ -1400,6 +1500,7 @@ impl Cat {
             "sleep" => "sleep",
             "fly" => "fly",
             "fire" => "fire",
+            "strafe" => "strafe",
 "flap" => "flap",
             "eat" => "eat",
             "drink" => "drink",
@@ -1758,6 +1859,7 @@ impl Cat {
     pub fn update(&mut self, dt_ms: u32, min_x: f32, max_x: f32) {
         let dt = dt_ms as i64;
         self.now_ms += dt_ms as u64;
+        self.yangin.temizle(self.now_ms);
         self.cursor_active_ms = (self.cursor_active_ms - dt_ms as i64).max(0);
         self.mouse_cd_ms = (self.mouse_cd_ms - dt_ms as i64).max(0);
         self.treat_ms = (self.treat_ms - dt_ms as i64).max(0);
@@ -2086,6 +2188,45 @@ impl Cat {
                     self.next_step(lo, hi);
                 } else {
                     self.state = State::Fly { target, goal, base_alt: base, bob_ms: bob, land };
+                }
+            }
+            State::Strafe { t, pass, x0, dir, high, low, boy, mut yama } => {
+                let t = t + dt;
+                let r = self.size_ratio;
+                let yon = side(self.facing);
+                let dalis = gecis::DALIS_DX * r;
+                let duz = gecis::HIZ * r * pass as f32 / 1000.0;
+                let yol = if t < gecis::DALIS_MS {
+                    let u = t as f32 / gecis::DALIS_MS as f32;
+                    self.alt = high + (low - high) * smooth(u);
+                    dalis * u
+                } else if t < gecis::DALIS_MS + pass {
+                    self.alt = low;
+                    self.klip_degistir(&format!("strafe_{yon}"));
+                    dalis + duz * (t - gecis::DALIS_MS) as f32 / pass as f32
+                } else {
+                    let u = ((t - gecis::DALIS_MS - pass) as f32 / gecis::YUKSELIS_MS as f32).min(1.0);
+                    self.alt = low + (high - low) * smooth(u);
+                    self.klip_degistir(&format!("strafe_{yon}"));
+                    dalis + duz + gecis::YUKSELIS_DX * r * u
+                };
+                self.x = (x0 + dir * yol).clamp(lo, hi.max(lo));
+                self.last_moved_ms = self.now_ms;
+                if (gecis::DALIS_MS..gecis::DALIS_MS + pass).contains(&t) {
+                    yama -= dt;
+                    if yama <= 0 {
+                        yama += gecis::YAMA_MS;
+                        let agiz = self.current_clip().and_then(|c| c.mouth.first().copied()).unwrap_or([0.0, 0.0]);
+                        // Akış ağızdan ileri doğru yere iner; alev ucunun değdiği yerde tutuşur.
+                        let ileri = 120.0 * boy + (self.rng.next_f32() - 0.5) * 14.0;
+                        let x = self.x + (agiz[0] + dir * ileri) * r;
+                        self.yangin.ekle(x, self.now_ms, dir > 0.0, &mut self.rng);
+                    }
+                }
+                if t >= gecis::DALIS_MS + pass + gecis::YUKSELIS_MS {
+                    self.next_step(lo, hi);
+                } else {
+                    self.state = State::Strafe { t, pass, x0, dir, high, low, boy, yama };
                 }
             }
             State::Fall { left_ms, total_ms, from_alt } => {
@@ -2468,6 +2609,14 @@ impl Cat {
                     self.set_clip(&clip);
                     return;
                 }
+                Some(Step::Strafe { dir, pass, low, boy }) => {
+                    self.facing = if dir > 0.0 { Facing::Right } else { Facing::Left };
+                    let clip = format!("dive_{}", side(self.facing));
+                    let high = self.alt.max(low);
+                    self.state = State::Strafe { t: 0, pass, x0: self.x, dir, high, low, boy, yama: 0 };
+                    self.set_clip(&clip);
+                    return;
+                }
                 Some(Step::Land) => {
                     let clip = self.clip_for("land", side(self.facing));
                     let Some(c) = self.pack.get(&clip) else {
@@ -2758,6 +2907,15 @@ impl Cat {
         }
         if self.pack.has(&format!("breath_{s}")) {
             options.push(("fire", self.params.w_walk * 0.35));
+        }
+        let siklik = match self.strafe_play {
+            Frequency::Off => 0.0,
+            Frequency::Rare => 0.12,
+            Frequency::Normal => 0.35,
+            Frequency::Often => 1.2,
+        };
+        if (siklik > 0.0 || self.forced == Some("strafe")) && self.gecis_mumkun(lo, hi) {
+            options.push(("strafe", self.params.w_walk * siklik));
         }
         if self.pack.has(&format!("flap_{s}")) {
             options.push(("flap", self.params.w_walk * 0.5));
@@ -3263,6 +3421,12 @@ impl Cat {
             }
             "fire" => {
                 steps.push(play(self.clip_for("breath", s), false, false));
+            }
+            "strafe" => {
+                if !self.gecis_planla(lo, hi, &mut steps) {
+                    self.return_to_front(lo, hi);
+                    return;
+                }
             }
             "flap" => {
                 let n = self.rng.range_u32(2, 4);

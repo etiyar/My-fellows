@@ -36,6 +36,7 @@ fn dolu_panel() -> Panel {
     s.rules.push(Rule { when: When::Time { from: 1380, to: 420, days: 0b0000_0101 }, mode: "Uyku".into(), enabled: true });
     let hepsi = CatInfo {
         tests: Vec::new(),
+        strafe: false,
         key: "top".into(), name: "Top".into(), can_walk: true, can_run: true, can_stretch: true, can_yawn: true, can_roll: true,
         can_sleep: true, can_fly: true, can_flap: true, can_fire: true,
     };
