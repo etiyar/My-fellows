@@ -65,6 +65,7 @@ Do this at the end of every release or stage. Ask: what took us two rounds? Then
 - **Size is not place.** Bal's lifted frames had the right size and jumped 70 px. `kayma.py` now checks every character, `isle` runs it and CI fails on a jump.
 - **A check that crashes checks nothing.** The curriculum check could not fit a big dog, so CI left him out.
 - **A new built-in character appears for everyone who updates.** Say so in the release note.
+- **Give every loop a way out.** "Try one by one" never ended; only a test that hung showed it.
 
 ## Keeping things safe
 

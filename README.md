@@ -52,7 +52,7 @@ There is more: a cardboard box, a sun patch, a butterfly, a bedtime, a work-focu
 
 1. [Download the zip](https://github.com/etiyar/My-fellows/releases/latest/download/MyFellows-windows-x64.zip) and extract it (right click, **Extract All**).
 2. Double-click `MyFellows.exe`.
-3. Hanım and Refik appear on your taskbar. Settings are in the tray icon, next to the clock.
+3. Hanım and Refik appear on your taskbar. Bal the dog and Ejderya the dragon start switched off; switch them on from the tray menu. Settings are in the tray icon, next to the clock.
 
 There is no installer. To remove the app, switch off "Start with Windows" if you turned it on, then delete the folder.
 

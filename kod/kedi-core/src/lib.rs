@@ -1,6 +1,7 @@
 //! My Fellows çekirdeği: platformdan bağımsız.
 pub mod anim;
 pub mod balon;
+pub mod dene;
 pub mod ball;
 pub mod sprite_efekt;
 pub mod tasima;
@@ -13,6 +14,7 @@ pub mod gomulu;
 pub mod guncelleme;
 pub mod karakter;
 pub mod layout;
+pub mod menu;
 pub mod modlar;
 pub mod objeler;
 pub mod ortam;

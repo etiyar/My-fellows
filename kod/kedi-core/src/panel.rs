@@ -34,13 +34,16 @@ pub const ACTION_LIST: [(&str, &str); 6] = [
 pub const ACTION_EXTRA: [(&str, &str); 3] = [("Uçuş", "fly"), ("Kanat çırpma", "flap"), ("Ateş", "fire")];
 
 /// Tepsideki "Eylem başlat" öğeleri: (etiket, eylem adı).
-pub const TRIGGER_LIST: [(&str, &str); 18] = [
+pub const TRIGGER_LIST: [(&str, &str); 21] = [
     ("Yürü", "walk"),
     ("Koş", "run"),
     ("Pati vur", "swat"),
     ("Gerin", "stretch"),
     ("Esne", "yawn"),
     ("Yuvarlan", "roll"),
+    ("Yalan", "lick"),
+    ("Kuyruk salla", "tail"),
+    ("Kulak oynat", "ear"),
     ("Uyu", "sleep"),
     ("Uyandır / okşa", "wake"),
     ("Uç", "fly"),
@@ -111,6 +114,8 @@ pub struct CatInfo {
     pub can_fly: bool,
     pub can_flap: bool,
     pub can_fire: bool,
+    /// Denenebilen eylemler: (etiket, eylem adı).
+    pub tests: Vec<(&'static str, &'static str)>,
 }
 
 impl CatInfo {
@@ -128,6 +133,10 @@ impl CatInfo {
             can_fly: can_do(pack, "fly"),
             can_flap: can_do(pack, "flap"),
             can_fire: can_do(pack, "fire"),
+            tests: {
+                let buyuk = crate::behavior::Cat::new(key, std::sync::Arc::new(pack.clone()), crate::temperament::Params::from_temperament(&crate::temperament::Temperament::dengeli()), crate::rng::Rng::new(1), 0.0).buyuk();
+                triggers_for(pack).into_iter().filter(|t| !(buyuk && matches!(t.1, "bed" | "box"))).collect()
+            },
         }
     }
 
@@ -212,6 +221,12 @@ pub enum PanelEvent {
     UpdateNow,
     /// "Hareketler" kartındaki aç/kapa.
     Extra(Extra, bool),
+    /// Dene sekmesi: bu eylemleri hemen başlat.
+    Test(crate::dene::Adim),
+    /// Sırayla dene; boş liste durdurur.
+    TestCycle(Vec<crate::dene::Adim>),
+    /// Test günlüğü ve hızlı süreler.
+    TestMode(bool),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -270,10 +285,11 @@ pub enum Tab {
     Objeler,
     Modlar,
     Genel,
+    Dene,
 }
 
 impl Tab {
-    pub const ALL: [Tab; 6] = [Tab::Karakterler, Tab::Davranis, Tab::Gorunum, Tab::Objeler, Tab::Modlar, Tab::Genel];
+    pub const ALL: [Tab; 7] = [Tab::Karakterler, Tab::Davranis, Tab::Gorunum, Tab::Objeler, Tab::Modlar, Tab::Genel, Tab::Dene];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -283,6 +299,7 @@ impl Tab {
             Tab::Objeler => "Objeler",
             Tab::Modlar => "Modlar",
             Tab::Genel => "Genel",
+            Tab::Dene => "Dene",
         }
     }
 }
@@ -379,6 +396,11 @@ enum Kind {
     UpdateNow,
     Language(Language),
     Extra(Extra),
+    /// Dene: kimin deneneceği (`None` hepsi).
+    TestWho(Option<usize>),
+    TestRun(&'static str),
+    TestCycle,
+    TestMode,
     /// "Ayrıntı" aç/kapa; anahtar "kedi:<anahtar>", "obje:<kimlik>" ya da "mod".
     Details(String),
 }
@@ -458,6 +480,10 @@ pub struct Panel {
     add_status: String,
     /// Kararı bekleyen karakter güncellemeleri: (anahtar, ad).
     char_updates: Vec<(String, String)>,
+    /// Dene sekmesi: seçili karakter (`None` hepsi), döngü ve test günlüğü.
+    test_who: Option<usize>,
+    cycling: bool,
+    test_mode: bool,
     /// Açık "Ayrıntı" bölümleri.
     open_details: Vec<String>,
     dirty: bool,
@@ -494,6 +520,9 @@ impl Panel {
             update_status: String::new(),
             add_status: String::new(),
             char_updates: Vec::new(),
+            test_who: None,
+            cycling: false,
+            test_mode: false,
             open_details: Vec::new(),
             dirty: true,
             buf: vec![0; (W * H * 4) as usize],
@@ -542,7 +571,17 @@ impl Panel {
         self.thumbs = thumbs;
         self.cats = cats.to_vec();
         self.confirm = None;
+        self.test_who = None;
+        self.cycling = false;
         self.relayout();
+    }
+
+    /// Sırayla deneme bitti ya da durdu.
+    pub fn set_cycling(&mut self, on: bool) {
+        if self.cycling != on {
+            self.cycling = on;
+            self.relayout();
+        }
     }
 
     /// Kaldırılmış (geri alınabilir) karakterlerin görünen adları; `Restore` bu adı geri verir.
@@ -751,10 +790,11 @@ impl Panel {
         let bottom = self.chips(PAD, 18, W - PAD, &items);
         let tabs_y = bottom + 5;
         let mut x = PAD;
-        // Altı sekme: rahat dolgu sığmazsa daha dar dolgu ve boşlukla çubuğa sığdırılır.
+        // Yedi sekme: rahat dolgu sığmazsa dolgu ve boşluk daraltılarak çubuğa sığdırılır.
         let labels_w: i32 = Tab::ALL.iter().map(|t| text_width(t.label())).sum();
         let n = Tab::ALL.len() as i32;
-        let (tpad, gap) = if labels_w + n * 12 + (n - 1) * 3 <= W - 2 * PAD { (12, 3) } else { (8, 2) };
+        let sigar = |(p, g): (i32, i32)| labels_w + n * p + (n - 1) * g <= W - 2 * PAD;
+        let (tpad, gap) = [(12, 3), (8, 2), (5, 1)].into_iter().find(|&o| sigar(o)).unwrap_or((3, 1));
         for t in Tab::ALL {
             let w = text_width(t.label()) + tpad;
             self.add(x, tabs_y, w, TAB_H, Kind::Tab(t), t.label());
@@ -771,6 +811,7 @@ impl Panel {
             Tab::Objeler => self.layout_objects(),
             Tab::Modlar => self.layout_modes(),
             Tab::Genel => self.layout_general(),
+            Tab::Dene => self.layout_tests(),
         };
         self.scroll = self.scroll.clamp(0, self.max_scroll());
         self.dirty = true;
@@ -931,6 +972,75 @@ impl Panel {
         ry += 12;
         y = self.card_end(c, ry);
         y
+    }
+
+    /// Masaüstünde görünen karakterlerin sıraları.
+    fn shown_cats(&self) -> Vec<usize> {
+        (0..self.cats.len()).filter(|i| self.settings.cat(&self.cats[*i].key).enabled).collect()
+    }
+
+    /// Dene sekmesinde seçili olanlar.
+    fn tested(&self) -> Vec<usize> {
+        let all = self.shown_cats();
+        match self.test_who {
+            Some(i) if all.contains(&i) => vec![i],
+            _ => all,
+        }
+    }
+
+    /// Seçilenlerin hepsinin şu an yapabildiği eylemler: klibi olan, gerektirdiği obje açık olan.
+    pub fn test_actions(&self) -> Vec<(&'static str, &'static str)> {
+        use crate::objeler::{def, Role};
+        let has = |r: Role| self.settings.objects.iter().any(|o| o.enabled && def(&o.id).is_some_and(|d| d.role == r));
+        let who = self.tested();
+        let possible = |a: &str| match a {
+            "eat" => has(Role::Food),
+            "drink" => has(Role::Water),
+            "scratch" => has(Role::Scratch),
+            "bed" => has(Role::Bed),
+            "box" => has(Role::Box),
+            "sun" => has(Role::Sun),
+            "butterfly" => has(Role::Butterfly),
+            "fly" => who.iter().all(|i| self.settings.cat(&self.cats[*i].key).area != FlightArea::Ground),
+            _ => true,
+        };
+        let Some(first) = who.first() else { return Vec::new() };
+        self.cats[*first]
+            .tests
+            .iter()
+            .copied()
+            .filter(|t| possible(t.1) && who.iter().all(|i| self.cats[*i].tests.contains(t)))
+            .collect()
+    }
+
+    fn layout_tests(&mut self) -> i32 {
+        let ix = PAD + 8;
+        let shown = self.shown_cats();
+        if shown.is_empty() {
+            self.text(PAD, 4, "Hiç karakter yok.", INK_SOFT);
+            return 18;
+        }
+        let c = self.card_start(0, CardKind::Plain);
+        self.text(ix, 8, "Kim denensin?", ACCENT_DARK);
+        let mut who = vec![(Kind::TestWho(None), "Hepsi".to_string())];
+        for i in &shown {
+            who.push((Kind::TestWho(Some(*i)), self.cats[*i].name.clone()));
+        }
+        let alt = self.chips(ix, 22, RIGHT - 8, &who);
+        let y = self.card_end(c, alt);
+
+        let c = self.card_start(y, CardKind::Plain);
+        self.text(ix, y + 8, "Bir hareket seç", ACCENT_DARK);
+        let items: Vec<_> = self.test_actions().into_iter().map(|(l, a)| (Kind::TestRun(a), l.to_string())).collect();
+        let alt = self.chips(ix, y + 22, RIGHT - 8, &items);
+        let y = self.card_end(c, alt);
+
+        let c = self.card_start(y, CardKind::Plain);
+        let l = if self.cycling { "Durdur" } else { "Sırayla dene" };
+        self.add(ix, y + 8, Self::chip_w(l), CHIP_H, Kind::TestCycle, l);
+        let l = "Test günlüğü (kedi.log)";
+        self.add(ix, y + 14 + CHIP_H, 13 + text_width(l), 11, Kind::TestMode, l);
+        self.card_end(c, y + 28 + CHIP_H)
     }
 
     fn layout_general(&mut self) -> i32 {
@@ -1185,6 +1295,9 @@ impl Panel {
             Kind::Autostart => self.autostart,
             Kind::ObjEnabled(id) => self.obj_settings(id).enabled,
             Kind::UpdateCheck => self.settings.update_check,
+            Kind::TestWho(w) => self.test_who == *w,
+            Kind::TestMode => self.test_mode,
+            Kind::TestCycle => self.cycling,
             Kind::Language(l) => self.settings.language == *l,
             Kind::Extra(x) => x.get(&self.settings),
             Kind::Details(k) => self.details_open(k),
@@ -1377,7 +1490,7 @@ impl Panel {
             PanelEvent::UpdateCheck(on) => self.settings.update_check = *on,
             PanelEvent::Extra(x, on) => x.set(&mut self.settings, *on),
             PanelEvent::Language(l) => self.settings.language = *l,
-            PanelEvent::Export(_) | PanelEvent::AddCharacter | PanelEvent::EditObjects | PanelEvent::UpdateNow => {}
+            PanelEvent::Export(_) | PanelEvent::AddCharacter | PanelEvent::EditObjects | PanelEvent::UpdateNow | PanelEvent::Test(_) | PanelEvent::TestCycle(_) | PanelEvent::TestMode(_) => {}
         }
     }
 
@@ -1505,6 +1618,28 @@ impl Panel {
     fn activate(&mut self, kind: Kind, out: &mut Vec<PanelEvent>) {
         let cs = |me: &Panel, c: usize| me.cat_settings(c);
         match kind {
+            Kind::TestWho(w) => self.test_who = w,
+            Kind::TestRun(a) => {
+                if self.cycling {
+                    self.cycling = false;
+                    out.push(PanelEvent::TestCycle(Vec::new()));
+                }
+                out.push(PanelEvent::Test(self.tested().into_iter().map(|i| (i, a)).collect()));
+            }
+            Kind::TestCycle => {
+                self.cycling = !self.cycling;
+                let who = self.tested();
+                let steps = if self.cycling {
+                    self.test_actions().iter().map(|(_, a)| who.iter().map(|i| (*i, *a)).collect()).collect()
+                } else {
+                    Vec::new()
+                };
+                out.push(PanelEvent::TestCycle(steps));
+            }
+            Kind::TestMode => {
+                self.test_mode = !self.test_mode;
+                out.push(PanelEvent::TestMode(self.test_mode));
+            }
             Kind::Tab(t) => {
                 if self.tab != t {
                     self.tab = t;
@@ -1893,6 +2028,7 @@ impl Panel {
             | Kind::ModeObjects
             | Kind::ObjEnabled(_)
             | Kind::UpdateCheck
+            | Kind::TestMode
             | Kind::Extra(_)
             | Kind::RuleSwitch(_) => {
                 self.draw_check(clip, w, on, hover)

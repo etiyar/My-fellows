@@ -1,7 +1,7 @@
 //! Ana döngü: iki kediyi yükler, 20 kare/sn simüle eder ve çizer.
 use crate::settings_win::{self, SettingsEvent};
 use crate::klasor::Watcher;
-use crate::tray::{Tray, TrayCat, TrayCmd};
+use crate::tray::{Tray, TrayCmd};
 use crate::{autostart, watch, window};
 use kedi_core::ball::{self, Ball};
 use kedi_core::behavior::{Cat, CursorInfo};
@@ -10,7 +10,8 @@ use kedi_core::etkilesim::{self, Taps};
 use kedi_core::ortam::Environment;
 use kedi_core::layout::HoverTimer;
 use kedi_core::modlar::{Context, Effective};
-use kedi_core::panel::{triggers_for, CatInfo};
+use kedi_core::dene::Dongu;
+use kedi_core::panel::CatInfo;
 use kedi_core::pack::Pack;
 use kedi_core::pet::{seed_for, start_fraction, PetInfo};
 use kedi_core::rng::Rng;
@@ -263,12 +264,16 @@ fn cat_infos(cats: &[Cat], names: &[String]) -> Vec<CatInfo> {
         .collect()
 }
 
-/// Tepsinin "Eylem başlat" menüsü için: (ad, o karakterin yapabildikleri).
-fn tray_cats(cats: &[Cat], names: &[String]) -> Vec<TrayCat> {
-    cats.iter()
-        .enumerate()
-        .map(|(i, c)| (names.get(i).unwrap_or(&c.name).clone(), triggers_for(&c.pack)))
-        .collect()
+/// "Dene" sekmesinden gelen eylemleri başlatır; test günlüğü açıksa yazar.
+fn dene(cats: &mut [Cat], adim: &[(usize, &'static str)], gunluk: Option<Instant>) {
+    for &(i, a) in adim {
+        if let Some(c) = cats.get_mut(i) {
+            c.dene(a);
+            if let Some(bas) = gunluk {
+                log_test(&format!("{:8.1} s  {}  İSTEK {a}", bas.elapsed().as_secs_f32(), c.name));
+            }
+        }
+    }
 }
 
 /// Ayar panelinin karakter listesini, kaldırılanları ve simgeleri güncel durumla eşler.
@@ -419,19 +424,21 @@ pub fn run() {
         p.set_add_status(&watcher.status());
         p.set_character_updates(pending(&watcher));
     });
-    let tray_modes: Vec<String> = settings.modes.iter().map(|m| m.name.clone()).collect();
-    let tray = match Tray::new(icon_rgba, iw, ih, &tray_cats(&cats, &cat_names), &tray_modes) {
+    let tray = match Tray::new(icon_rgba, iw, ih) {
         Ok(t) => Some(t),
         Err(e) => {
             log(&format!("tepsi simgesi oluşturulamadı: {e}"));
             None
         }
     };
+    let mut tray_durum = None;
     let mut eff_dirty = true;
     let mut last_ctx = Instant::now();
 
     let mut paused = false;
     let mut test_mode = false;
+    // "Dene" sekmesindeki sırayla deneme.
+    let mut dongu: Option<Dongu> = None;
     let mut test_start = Instant::now();
     let mut test_last: Vec<String> = vec![String::new(); cats.len()];
     let mut hidden = false;
@@ -457,9 +464,45 @@ pub fn run() {
             break;
         }
         if let Some(t) = &tray {
+            // Menüdeki karakter ve mod düğmeleri güncel kalsın.
+            let durum = (
+                cats.iter().zip(&cat_names).map(|(c, ad)| (ad.clone(), settings.cat(&c.name).enabled)).collect::<Vec<_>>(),
+                settings.modes.iter().map(|m| m.name.clone()).collect::<Vec<_>>(),
+                settings.mode.as_ref().and_then(|n| settings.modes.iter().position(|m| &m.name == n)),
+                dil::is_english(),
+            );
+            if tray_durum.as_ref() != Some(&durum) {
+                t.set_state(durum.0.clone(), durum.1.clone(), durum.2);
+                tray_durum = Some(durum);
+            }
             while let Some(cmd) = t.poll() {
                 match cmd {
                     TrayCmd::Quit => break 'main,
+                    TrayCmd::Cat(i) => {
+                        if let Some(c) = cats.get(i) {
+                            let on = !settings.cat(&c.name).enabled;
+                            settings.cat_mut(&c.name.clone()).enabled = on;
+                            if let Some(c) = cats.get_mut(i) {
+                                c.apply_settings(&settings.cat(&c.name));
+                                if on {
+                                    c.x = lay.game_w * start_fraction(i);
+                                }
+                            }
+                            last_key = None;
+                            save_settings(&settings, &settings_path);
+                            let snap = settings.clone();
+                            settings_win::with_panel(settings_hwnd, |p| p.sync(&snap, autostart::is_enabled()));
+                            dongu = None;
+                            eff_dirty = true;
+                        }
+                    }
+                    TrayCmd::Mode(sel) => {
+                        settings.mode = sel.and_then(|i| settings.modes.get(i)).map(|m| m.name.clone());
+                        save_settings(&settings, &settings_path);
+                        let snap = settings.clone();
+                        settings_win::with_panel(settings_hwnd, |p| p.sync(&snap, autostart::is_enabled()));
+                        eff_dirty = true;
+                    }
                     TrayCmd::TogglePause => {
                         paused = !paused;
                         t.set_paused_label(paused);
@@ -469,35 +512,21 @@ pub fn run() {
                         t.set_hidden_label(hidden);
                         window::set_visible(hwnd, !hidden && !suspended_hidden && !eff.hidden);
                     }
-                    TrayCmd::Mode(sel) => {
-                        settings.mode = sel.and_then(|i| tray_modes.get(i).cloned()).filter(|n| settings.modes.iter().any(|m| &m.name == n));
-                        save_settings(&settings, &settings_path);
-                        let snap = settings.clone();
-                        settings_win::with_panel(settings_hwnd, |p| p.sync(&snap, autostart::is_enabled()));
-                        eff_dirty = true;
-                    }
-                    TrayCmd::OpenSettings => {
+                    TrayCmd::OpenSettings | TrayCmd::OpenTests => {
                         let apps = watch::running_apps();
-                        settings_win::with_panel(settings_hwnd, |p| p.set_running_apps(apps));
+                        let dene = matches!(cmd, TrayCmd::OpenTests);
+                        settings_win::with_panel(settings_hwnd, |p| {
+                            p.set_running_apps(apps);
+                            if dene {
+                                p.set_tab(kedi_core::panel::Tab::Dene);
+                                p.scroll(-10_000);
+                            }
+                        });
                         settings_win::open(settings_hwnd);
                     }
-                    TrayCmd::ToggleTest => {
-                        test_mode = t.test_checked();
-                        for c in cats.iter_mut() {
-                            c.set_test_mode(test_mode);
-                        }
-                        if test_mode {
-                            test_start = Instant::now();
-                            for l in test_last.iter_mut() {
-                                l.clear();
-                            }
-                            log_test("--- test modu açıldı ---");
-                        } else {
-                            log_test("--- test modu kapandı ---");
-                        }
-                    }
                     TrayCmd::ToggleEditObjects => {
-                        world.edit = t.edit_objects_checked();
+                        world.edit = !world.edit;
+                        t.set_edit_objects_checked(world.edit);
                         drag = None;
                         last_key = None;
                     }
@@ -507,19 +536,6 @@ pub fn run() {
                         } else {
                             upd_manual = true;
                             upd.baslat(version.clone(), format!("MyFellows/{version}"));
-                        }
-                    }
-                    TrayCmd::Trigger(i, action) => {
-                        if let Some(c) = cats.get_mut(i) {
-                            c.request_action(action);
-                            if test_mode {
-                                log_test(&format!(
-                                    "{:8.1} s  {}  İSTEK {}",
-                                    test_start.elapsed().as_secs_f32(),
-                                    c.name,
-                                    action
-                                ));
-                            }
                         }
                     }
                 }
@@ -628,6 +644,27 @@ pub fn run() {
                         last_key = None;
                     }
                 }
+                SettingsEvent::Test(adim) => {
+                    dene(&mut cats, &adim, test_mode.then_some(test_start));
+                }
+                SettingsEvent::TestCycle(adimlar) => {
+                    dongu = (!adimlar.is_empty()).then(|| Dongu::new(adimlar));
+                }
+                SettingsEvent::TestMode(on) => {
+                    test_mode = on;
+                    for c in cats.iter_mut() {
+                        c.set_test_mode(on);
+                    }
+                    if on {
+                        test_start = Instant::now();
+                        for l in test_last.iter_mut() {
+                            l.clear();
+                        }
+                        log_test("--- test modu açıldı ---");
+                    } else {
+                        log_test("--- test modu kapandı ---");
+                    }
+                }
                 SettingsEvent::EditObjects => {
                     world.edit = !world.edit;
                     drag = None;
@@ -693,10 +730,8 @@ pub fn run() {
                             test_last.remove(i);
                         }
                         save_settings(&settings, &settings_path);
+                        dongu = None;
                         push_panel(settings_hwnd, &cats, &cat_names, &cat_icons, &cat_thumbs);
-                        if let Some(t) = &tray {
-                            t.set_cats(&tray_cats(&cats, &cat_names));
-                        }
                         eff_dirty = true;
                         last_key = None;
                     }
@@ -709,6 +744,7 @@ pub fn run() {
                         }
                         Err(e) => {
                             log(&format!("karakter geri alınamadı ({name}): {e}"));
+                            dongu = None;
                             push_panel(settings_hwnd, &cats, &cat_names, &cat_icons, &cat_thumbs);
                         }
                     }
@@ -718,13 +754,12 @@ pub fn run() {
                     save_settings(&settings, &settings_path);
                     dil::set_english(l.is_english(window::system_is_turkish()));
                     settings_win::retitle(settings_hwnd);
+                    dongu = None;
                     push_panel(settings_hwnd, &cats, &cat_names, &cat_icons, &cat_thumbs);
                     if let Some(tr) = &tray {
-                        tr.relabel(paused, hidden);
-                        tr.set_cats(&tray_cats(&cats, &cat_names));
                         match &upd_release {
                             Some(sv) => tr.set_update_label(&tf("Yeni sürüm var: {} (indir ve kur)", &[&sv.etiket])),
-                            None => tr.set_update_label(t("Güncellemeleri denetle")),
+                            None => tr.set_update_label(""),
                         }
                     }
                     // Sürüm yazısı yeni dilde bir sonraki turda yeniden yazılır.
@@ -754,10 +789,8 @@ pub fn run() {
                                     press = None;
                                     env_at = None;
                                 }
+                                dongu = None;
                                 push_panel(settings_hwnd, &cats, &cat_names, &cat_icons, &cat_thumbs);
-                                if let Some(t) = &tray {
-                                    t.set_cats(&tray_cats(&cats, &cat_names));
-                                }
                                 eff_dirty = true;
                                 last_key = None;
                             }
@@ -824,10 +857,8 @@ pub fn run() {
                 env_at = None;
             }
             save_settings(&settings, &settings_path);
+            dongu = None;
             push_panel(settings_hwnd, &cats, &cat_names, &cat_icons, &cat_thumbs);
-            if let Some(t) = &tray {
-                t.set_cats(&tray_cats(&cats, &cat_names));
-            }
             eff_dirty = true;
             last_key = None;
         }
@@ -844,10 +875,6 @@ pub fn run() {
                 last_key = None;
                 let name = eff.mode.clone();
                 settings_win::with_panel(settings_hwnd, |p| p.set_active_mode(&name));
-                if let Some(t) = &tray {
-                    let sel = settings.mode.as_ref().and_then(|n| tray_modes.iter().position(|m| m == n));
-                    t.set_mode_checked(sel);
-                }
             }
         }
         if world_dirty {
@@ -991,6 +1018,15 @@ pub fn run() {
             etkilesim::welcome(&mut cats);
         }
         // Saat ve pil: 2 saniyede bir. Kablo yeni takıldıysa şok.
+        if let Some(d) = dongu.as_mut() {
+            if let Some(adim) = d.ilerle(dt) {
+                dene(&mut cats, &adim, test_mode.then_some(test_start));
+            }
+            if d.bitti() {
+                dongu = None;
+                settings_win::with_panel(settings_hwnd, |p| p.set_cycling(false));
+            }
+        }
         shock_ms = (shock_ms - dt as i32).max(0);
         frame_no += 1;
         if env_at.map_or(true, |t| t.elapsed() >= Duration::from_secs(2)) {

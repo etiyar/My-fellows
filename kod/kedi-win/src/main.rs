@@ -15,6 +15,8 @@ mod settings_win;
 #[cfg(windows)]
 mod tray;
 #[cfg(windows)]
+mod tray_menu;
+#[cfg(windows)]
 mod watch;
 #[cfg(windows)]
 mod window;

@@ -1429,6 +1429,23 @@ impl Cat {
         }
     }
 
+    /// "Dene" düğmesi: elindeki işi (yürüyüş, yatmaya gidiş, uyku) bırakıp eylemi hemen yapar.
+    /// Havadaki ya da tutulan karakterde sıraya alınır.
+    pub fn dene(&mut self, action: &str) {
+        if !self.is_airborne() && !self.is_carried() {
+            self.queue.clear();
+            self.asleep = false;
+            self.pose = Pose::Front;
+            self.mouse_req = None;
+            self.zoomies_ms = 0;
+            (self.obj_use, self.obj_retry) = (None, None);
+            self.lift = 0.0;
+            self.clip.clear();
+            self.state = State::Sit { idle_left_ms: 0, blink_in_ms: 3000, blinking: false };
+        }
+        self.request_action(action);
+    }
+
     /// Tüye yürüyüp pati at ya da atıl. Uyuyan ya da eylemin ortasındaki kedi şimdilik bakmaz.
     pub fn set_prey(&mut self, p: Option<(f32, f32)>) {
         self.prey = p;

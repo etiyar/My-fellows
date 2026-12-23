@@ -280,5 +280,16 @@
  "nane yeşili": "mint green",
  "açık gri": "light grey",
  "gece mavisi": "night blue",
- "böyle bir kaldırılmış karakter yok": "no such removed character"
+ "böyle bir kaldırılmış karakter yok": "no such removed character",
+ "Dene": "Try",
+ "Karakterleri dene": "Try characters",
+ "Kim denensin?": "Who should try?",
+ "Hepsi": "All",
+ "Bir hareket seç": "Pick a move",
+ "Sırayla dene": "Try one by one",
+ "Durdur": "Stop",
+ "Test günlüğü (kedi.log)": "Test log (kedi.log)",
+ "Yalan": "Lick",
+ "Kuyruk salla": "Wag tail",
+ "Kulak oynat": "Twitch ears"
 }
