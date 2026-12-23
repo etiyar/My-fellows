@@ -47,6 +47,7 @@ object Native {
     external fun featherImage(scale: Int, tilt: Int): IntArray
 
     external fun setManualRefill(h: Long, on: Boolean)
+    external fun setButterflies(h: Long, n: Int)
     external fun setDemo(h: Long, on: Boolean)
     external fun setEffects(h: Long, ring: Boolean, firework: Boolean, flower: Boolean)
     external fun takeEffect(h: Long): Long

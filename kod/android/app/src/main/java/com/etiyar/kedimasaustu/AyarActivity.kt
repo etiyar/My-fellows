@@ -230,6 +230,15 @@ class AyarActivity : Activity() {
         ).map { (id, v) -> kutucuk(v.first, v.second, { prefs.objectOn(id) }, { prefs.setObject(id, it) }) }
         kok.addView(izgara(objeler, 4), ust(dp(8)))
 
+        kok.addView(altBaslik("Kelebek sayısı"))
+        val sayilar = FlowLayout(this).apply { gap = dp(8) }
+        fun sayilariCiz() {
+            sayilar.removeAllViews()
+            for (n in 1..5) sayilar.addView(hap("$n", prefs.butterflies == n) { prefs.butterflies = n; sayilariCiz() })
+        }
+        sayilariCiz()
+        kok.addView(sayilar)
+
         kok.addView(hap("Obje yerlerini sıfırla", false) { prefs.resetObjectPos() }, ust(dp(8)))
 
         kok.addView(baslik("Ne yapsınlar"), ust(dp(22)))

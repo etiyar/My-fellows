@@ -320,6 +320,9 @@ pub struct Cat {
     swat_dwell_ms: i64,
     chase_dwell_ms: i64,
     mouse_target: f32,
+    /// Gözünü diktiği kelebek ve ona pati savurup savurmadığı.
+    bfly: Option<String>,
+    bfly_swatted: bool,
     /// Karakterden gelen fare oyunu eğilimleri (0 ile 100).
     play_drive: u8,
     play_energy: u8,
@@ -459,6 +462,8 @@ impl Cat {
             swat_dwell_ms: 0,
             chase_dwell_ms: 0,
             mouse_target: 0.0,
+            bfly: None,
+            bfly_swatted: false,
             play_drive: 50,
             play_energy: 50,
             reactions: 0,
@@ -1891,7 +1896,7 @@ impl Cat {
                 }
             }
             State::SideIdle { left_ms } => {
-                let mut left = left_ms - dt;
+                let mut left = if self.follow_butterfly() { 0 } else { left_ms - dt };
                 if self.force_sleep {
                     if self.can_sleep() {
                         left = 0;
@@ -2347,6 +2352,9 @@ impl Cat {
                     };
                     let dur = c.total_ms() as i64;
                     let jump_ms = (4 * c.frame_ms) as f32;
+                    if let Some(id) = self.bfly.take() {
+                        self.obj_events.push(ObjEvent::Startle(id, self.x as i32));
+                    }
                     self.drift_px_s = dir * POUNCE_DRIFT_PX * 1000.0 / jump_ms;
                     self.state = State::OneShot { left_ms: dur, hold_left_ms: 0, peak: None };
                     self.set_clip_dir(&clip, false);
@@ -2495,13 +2503,44 @@ impl Cat {
         ok.then_some(o)
     }
 
+    /// İzlerken gözü kelebekte: öteki yana geçince döner, yanına alçalırsa bir pati savurur.
+    /// `true`: pati savurmaya geçti.
+    fn follow_butterfly(&mut self) -> bool {
+        let Some(id) = self.bfly.clone() else { return false };
+        let Some((bx, lift)) = self.objects.iter().find(|o| o.id == id).map(|o| (o.x, o.lift)) else {
+            self.bfly = None;
+            return false;
+        };
+        self.mouse_target = bx;
+        let dx = bx - self.x;
+        let toward = if dx >= 0.0 { Facing::Right } else { Facing::Left };
+        if toward != self.facing && dx.abs() > 30.0 {
+            let clip = self.clip_for("turn", side(toward));
+            if let Some(total) = self.pack.get(&clip).map(|c| c.total_ms() as u32) {
+                self.facing = toward;
+                self.set_clip(&clip);
+                self.player.tick(total);
+            }
+        }
+        let swat = self.clip_for("swat", side(self.facing));
+        if !self.bfly_swatted && toward == self.facing && dx.abs() < SWAT_DX + 20.0 && lift < 55.0 && self.pack.has(&swat) {
+            self.bfly_swatted = true;
+            self.obj_events.push(ObjEvent::Startle(id, self.x as i32));
+            self.queue.push_front(Step::Watch { ms: 3000 });
+            self.queue.push_front(Step::Play { clip: swat, reverse: false, hold: false });
+            return true;
+        }
+        false
+    }
+
     /// Kelebek ve ona ne yapılabileceği: (kelebek x, izleyebilir, avlanabilir).
-    fn butterfly_info(&self) -> Option<(f32, bool, bool)> {
+    fn butterfly_info(&self) -> Option<(String, f32, bool, bool)> {
         let b = self
             .objects
             .iter()
             // Tüy her uzaklıktan ilgi çeker ve kelebeğin önüne geçer.
-            .filter(|o| o.role == Role::Butterfly && (o.x - self.x).abs() < BUTTERFLY_DX)
+            // "Kelebeği izle" denince uzaktakine de bakar.
+            .filter(|o| o.role == Role::Butterfly && ((o.x - self.x).abs() < BUTTERFLY_DX || self.forced == Some("butterfly")))
             .min_by_key(|o| (o.x - self.x).abs() as i32)?;
         let f = self.obj_face(b.x);
         let s = side(f);
@@ -2510,7 +2549,7 @@ impl Cat {
             && self.pack.has(&format!("stalk_{s}"))
             && self.pack.has(&format!("pounce_{s}"))
             && self.pack.has(&format!("stand_{s}"));
-        (watch || hunt).then_some((b.x, watch, hunt))
+        (watch || hunt).then_some((b.id.clone(), b.x, watch, hunt))
     }
 
     /// Objeyle ilgili eylem seçenekleri ve ağırlıkları (obje yoksa boş).
@@ -2735,13 +2774,16 @@ impl Cat {
             chosen = "bed";
         }
         self.last_action = chosen;
+        self.bfly = None;
         // Kelebek: izleme ya da pusuya çevrilir (mevcut fare oyunu kodu çalışır), hedef kelebeğin x'i.
         if chosen == "butterfly" {
-            let Some((bx, watch, hunt)) = self.butterfly_info() else {
+            let Some((id, bx, watch, hunt)) = self.butterfly_info() else {
                 self.return_to_front(lo, hi);
                 return;
             };
             self.mouse_target = bx;
+            self.bfly = Some(id);
+            self.bfly_swatted = false;
             chosen = if hunt && (!watch || self.rng.next_f32() >= 0.65) { "hunt" } else { "watch" };
             if chosen == "watch" {
                 let f = self.obj_face(bx);
@@ -3062,7 +3104,9 @@ impl Cat {
                 steps.push(play(self.clip_for("swat", s), false, false));
             }
             "watch" => {
-                let ms = self.rng.range_u32(2500, 6000) as i64;
+                // Kelebek hareketli: daha uzun izlenir.
+                let (a, b) = if self.bfly.is_some() { (7000, 14000) } else { (2500, 6000) };
+                let ms = self.rng.range_u32(a, b) as i64;
                 steps.push(Step::Watch { ms });
             }
             "lick" | "tail" | "ear" | "shock" => {

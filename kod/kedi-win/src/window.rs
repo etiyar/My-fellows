@@ -79,13 +79,6 @@ pub fn create_overlay(w: i32, h: i32, x: i32, y: i32) -> HWND {
     }
 }
 
-/// Pencereyi taşır ve boyutlandırır, her zaman üstte tutar.
-pub fn place(hwnd: HWND, x: i32, y: i32, w: i32, h: i32) {
-    unsafe {
-        SetWindowPos(hwnd, HWND_TOPMOST, x, y, w, h, SWP_NOACTIVATE);
-    }
-}
-
 /// Görev çubuğunun üstüne çıkmasına karşı: boyutu ve yeri değiştirmeden üstte tut.
 pub fn keep_on_top(hwnd: HWND) {
     unsafe {
@@ -125,43 +118,6 @@ pub fn cursor_pos() -> (i32, i32) {
         GetCursorPos(&mut p);
     }
     (p.x, p.y)
-}
-
-/// BGRA (önceden çarpılmış alfa) tamponu pencereye basar.
-pub fn present(hwnd: HWND, bgra: &[u8], w: i32, h: i32) {
-    if hwnd == 0 || bgra.len() < (w * h * 4) as usize {
-        return;
-    }
-    unsafe {
-        let screen = GetDC(0);
-        let mem = CreateCompatibleDC(screen);
-        let mut bmi: BITMAPINFO = std::mem::zeroed();
-        bmi.bmiHeader.biSize = std::mem::size_of::<BITMAPINFOHEADER>() as u32;
-        bmi.bmiHeader.biWidth = w;
-        bmi.bmiHeader.biHeight = -h; // yukarıdan aşağıya
-        bmi.bmiHeader.biPlanes = 1;
-        bmi.bmiHeader.biBitCount = 32;
-        bmi.bmiHeader.biCompression = BI_RGB;
-        let mut bits: *mut c_void = null_mut();
-        let bmp = CreateDIBSection(screen, &bmi, DIB_RGB_COLORS, &mut bits, 0, 0);
-        if bmp != 0 && !bits.is_null() {
-            std::ptr::copy_nonoverlapping(bgra.as_ptr(), bits as *mut u8, (w * h * 4) as usize);
-            let old = SelectObject(mem, bmp);
-            let size = SIZE { cx: w, cy: h };
-            let src = POINT { x: 0, y: 0 };
-            let blend = BLENDFUNCTION {
-                BlendOp: AC_SRC_OVER as u8,
-                BlendFlags: 0,
-                SourceConstantAlpha: 255,
-                AlphaFormat: AC_SRC_ALPHA as u8,
-            };
-            UpdateLayeredWindow(hwnd, screen, null(), &size, mem, &src, 0, &blend, ULW_ALPHA);
-            SelectObject(mem, old);
-            DeleteObject(bmp);
-        }
-        DeleteDC(mem);
-        ReleaseDC(0, screen);
-    }
 }
 
 /// Sol fare düğmesi şu anda basılı mı (herhangi bir pencerede).

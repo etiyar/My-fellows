@@ -343,6 +343,7 @@ impl Engine {
             for ev in c.take_object_events() {
                 match ev {
                     ObjEvent::Consumed(id) => self.world.consume(&id),
+                    ObjEvent::Startle(id, x) => self.world.startle(&id, x as f32),
                 }
             }
         }
@@ -596,6 +597,13 @@ impl Engine {
         if self.fx_on[0] {
             self.queue_rings();
         }
+    }
+
+    /// Kelebek açıkken kaç tane uçsun (1 ile 5).
+    pub fn set_butterflies(&mut self, n: u8) {
+        self.settings.butterflies = n;
+        let (mn, mx) = Self::range(self.game_w);
+        self.world.sync(&self.settings, self.world.visible, mn, mx);
     }
 
     /// Açıkken boş kap dokununca dolar; kendiliğinden dolması saatler sürer.

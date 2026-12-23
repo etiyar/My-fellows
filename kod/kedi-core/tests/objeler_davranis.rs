@@ -427,3 +427,50 @@ fn kutudaki_kedi_iceride_oksanir() {
     assert_eq!(oksandi, 2);
     assert_eq!(c.inside(), None, "sonunda çıkar");
 }
+
+fn ucan(n: u8) -> kedi_core::objeler::World {
+    let mut s = kedi_core::settings::Settings::default();
+    s.ensure_objects();
+    for o in s.objects.iter_mut() {
+        o.enabled = o.id == "kelebek";
+    }
+    s.butterflies = n;
+    let mut w = kedi_core::objeler::World::new();
+    w.sync(&s, true, LO, HI);
+    w
+}
+
+/// Kelebek ekranın öbür ucuna gidecek olsa da fırlamaz; birkaç kelebek ayrı ayrı uçar.
+#[test]
+fn kelebekler_yumusak_ve_bagimsiz_ucar() {
+    let mut w = ucan(3);
+    assert_eq!(w.objs.len(), 3);
+    let mut prev: Vec<(f32, f32)> = w.objs.iter().map(|o| (o.x, o.lift)).collect();
+    let mut yol = 0.0;
+    for _ in 0..10_000 {
+        w.update(33, LO, HI);
+        for (o, p) in w.objs.iter().zip(prev.iter_mut()) {
+            let adim = ((o.x - p.0).powi(2) + (o.lift - p.1).powi(2)).sqrt();
+            assert!(adim / 0.033 < 60.0, "hızlı: {}", adim / 0.033);
+            assert!((LO..=HI).contains(&o.x) && (10.0..=115.0).contains(&o.lift));
+            yol += adim;
+            *p = (o.x, o.lift);
+        }
+    }
+    assert!(yol > 3000.0, "uçmuyor: {yol}");
+    assert!((w.objs[0].x - w.objs[1].x).abs() + (w.objs[0].lift - w.objs[1].lift).abs() > 1.0);
+}
+
+/// İzlenen kelebek öteki yana geçince karakter de döner.
+#[test]
+fn izlerken_kelebege_doner() {
+    let mut c = cat(1);
+    let mut b = obj("kelebek", Role::Butterfly, c.x + 60.0);
+    b.lift = 80.0;
+    c.request_action("butterfly");
+    run(&mut c, std::slice::from_ref(&b), 3000, |_, _| {});
+    assert_eq!(c.clip_name(), "turn_right");
+    b.x = c.x - 80.0;
+    run(&mut c, std::slice::from_ref(&b), 500, |_, _| {});
+    assert_eq!(c.clip_name(), "turn_left");
+}

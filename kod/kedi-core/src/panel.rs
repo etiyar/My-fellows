@@ -200,6 +200,8 @@ pub enum PanelEvent {
     ObjectReset(String),
     /// Oyun topunun boyutu, yüzde (50 ile 300).
     BallSize(u16),
+    /// Uçan kelebek sayısı.
+    Butterflies(u8),
     /// "Objeleri düzenle" düğmesi: kabuk sürükleyerek yerleştirme kipini açar.
     EditObjects,
     /// "Güncellemeleri denetle (açılışta bir kez)" anahtarı.
@@ -368,6 +370,7 @@ enum Kind {
     ObjEnabled(String),
     /// (obje kimliği, yön: -1 küçült, 1 büyüt)
     ObjSizeStep(String, i8),
+    ButterflyStep(i8),
     ObjOpacityStep(String, i8),
     ObjReset(String),
     BallStep(i8),
@@ -994,6 +997,11 @@ impl Panel {
             let rw = Self::chip_w(rl);
             self.add(RIGHT - 8 - rw, y + 6, rw, CHIP_H, Kind::ObjReset(d.id.clone()), rl);
             let mut ry = y + 26;
+            if d.role == objeler::Role::Butterfly {
+                let n = self.settings.butterflies.to_string();
+                self.stepper(ix, ry, "Sayı", Kind::ButterflyStep(-1), Kind::ButterflyStep(1), &n);
+                ry += CHIP_H + 3;
+            }
             self.stepper(ix, ry, "Boyut", Kind::ObjSizeStep(d.id.clone(), -1), Kind::ObjSizeStep(d.id.clone(), 1), &format!("{}%", o.size_pct));
             ry += CHIP_H + 3;
             if self.details_chip(ix, ry, format!("obje:{}", d.id)) {
@@ -1364,6 +1372,7 @@ impl Panel {
                     o.lift = def.lift;
                 }
             }
+            PanelEvent::Butterflies(n) => self.settings.butterflies = *n,
             PanelEvent::BallSize(p) => self.settings.ball_size_pct = (*p).clamp(50, 300),
             PanelEvent::UpdateCheck(on) => self.settings.update_check = *on,
             PanelEvent::Extra(x, on) => x.set(&mut self.settings, *on),
@@ -1680,6 +1689,10 @@ impl Panel {
                 }
             }
             Kind::ObjReset(id) => out.push(PanelEvent::ObjectReset(id)),
+            Kind::ButterflyStep(dir) => {
+                let n = (self.settings.butterflies as i8 + dir).clamp(1, objeler::MAX_BUTTERFLIES as i8) as u8;
+                out.push(PanelEvent::Butterflies(n));
+            }
             Kind::BallStep(dir) => {
                 let cur = self.settings.ball_size_pct;
                 let next = if dir > 0 {

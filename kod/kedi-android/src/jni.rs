@@ -212,6 +212,15 @@ pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_setManualRefill(_env:
 }
 
 #[no_mangle]
+pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_setButterflies(_env: JNIEnv, _this: JObject, h: jlong, n: jint) {
+    if let Some(e) = motor(h) {
+        if let Err(p) = catch_unwind(AssertUnwindSafe(|| e.set_butterflies(n.clamp(1, 5) as u8))) {
+            hata_yaz(panik_metni(p));
+        }
+    }
+}
+
+#[no_mangle]
 pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_setDemo(_env: JNIEnv, _this: JObject, h: jlong, on: jboolean) {
     if let Some(e) = motor(h) {
         if let Err(p) = catch_unwind(AssertUnwindSafe(|| e.set_demo(on != 0))) {

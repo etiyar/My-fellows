@@ -191,7 +191,7 @@ fn draw_obj(out: &mut [u8], width: u32, height: u32, o: &Obj, scale: u32, ground
         (None, false) => (0, d.frame_h),
         (None, true) => (0, 0),
     };
-    blit(out, width, height, (x0, y0), s, (d.frame_w, d.frame_h), rows, o.opacity as u32, &|x, y| d.pixel(frame, x, y));
+    blit(out, width, height, (x0, y0), s, (d.frame_w, d.frame_h), rows, o.opacity as u32, &|x, y| o.pixel(frame, if o.left { d.frame_w - 1 - x } else { x }, y));
 }
 
 /// Düzenleme modunda tutulabilir objelerin çevresine ince çerçeve.

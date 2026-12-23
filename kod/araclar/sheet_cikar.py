@@ -39,6 +39,24 @@ def kutular(a, n):
     return sorted(buyuk, key=lambda o: o[1].start), fg
 
 
+def duz_cizimi_pikselle(im, olcek, kat=4):
+    """Sert piksel olmayan (yumusak kenarli) cizimi oyun boyuna indirip sert piksele cevirir, sonra `kat`
+    ile buyutur; boylece izgara periyodu tam `kat` olur. Kenar rengi zeminle karismasin diye renk, yalniz
+    on plan piksellerinin agirligiyla ortalanir."""
+    a = np.asarray(im.convert("RGB")).astype(np.float32)
+    # Yumusak kenarda zeminle karisan pembe pikseller de zemin sayilir.
+    on = (np.minimum(a[..., 0], a[..., 2]) - a[..., 1] < 40).astype(np.float32)
+    w, h = round(im.width * olcek), round(im.height * olcek)
+
+    def kucult(k):
+        return np.asarray(Image.fromarray(k.astype(np.float32), mode="F").resize((w, h), Image.LANCZOS))
+
+    alfa = kucult(on)
+    renk = np.stack([kucult(a[..., i] * on) for i in range(3)], -1) / np.maximum(alfa, 1e-3)[..., None]
+    c = np.where((alfa > 0.5)[..., None], renk.clip(0, 255), np.array([255, 0, 255], np.float32))
+    return Image.fromarray(c.astype(np.uint8).repeat(kat, 0).repeat(kat, 1))
+
+
 def satirlara_bol(yol, n_satir):
     """Macenta zeminli bir sayfayi ustten alta n_satir seride boler. Doner: [PIL.Image].
     Satirlar, en cok icerik tasiyan n_satir yatay seritten alinir; birbirine 8 pikselden yakin seritler birlesir."""
@@ -148,14 +166,15 @@ def ayak_x(g):
     return xs[ys >= ys.max() - 3].mean()
 
 
-def tuvale_oturt(kareler, altlar, W, H, havada=False):
-    """Ayak noktasi tuvalin ortasinda, zemin cizgisi H-2. `havada`: karenin zemine gore kalkikligi korunur."""
+def tuvale_oturt(kareler, altlar, W, H, havada=False, govde_ortasi=False):
+    """Ayak noktasi tuvalin ortasinda, zemin cizgisi H-2. `havada`: karenin zemine gore kalkikligi korunur.
+    `govde_ortasi`: ayak yerine cizimin yatay ortasi hizalanir (yandan yuruyuste ayaklar oynar, boy sabittir)."""
     zemin = H - 2
     en_alt = max(altlar)
     cikti = []
     for g, alt in zip(kareler, altlar):
         kal = int(round(en_alt - alt)) if havada else 0
-        x0 = int(round(W / 2 - ayak_x(g)))
+        x0 = (W - g.shape[1]) // 2 if govde_ortasi else int(round(W / 2 - ayak_x(g)))
         y0 = zemin - kal - (g.shape[0] - 1)
         cv = np.zeros((H, W, 4), np.uint8)
         for y in range(g.shape[0]):

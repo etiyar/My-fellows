@@ -359,6 +359,7 @@ class KediWallpaperService : WallpaperService() {
                         buffer = ByteBuffer.allocateDirect(screenW * sh * 4)
                             .order(ByteOrder.nativeOrder())
                         Native.setManualRefill(h, prefs.manualRefill)
+                        Native.setButterflies(h, prefs.butterflies)
                         Native.setDemo(h, prefs.testMode)
                         handle = h
                         tuy = Tuy(scale.coerceIn(2, 6))

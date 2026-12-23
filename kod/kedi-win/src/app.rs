@@ -608,12 +608,14 @@ pub fn run() {
                 | SettingsEvent::ObjectSize(..)
                 | SettingsEvent::ObjectOpacity(..)
                 | SettingsEvent::ObjectReset(_)
-                | SettingsEvent::BallSize(_) => {
+                | SettingsEvent::BallSize(_)
+                | SettingsEvent::Butterflies(_) => {
                     let mut snap: Option<Settings> = None;
                     settings_win::with_panel(settings_hwnd, |p| snap = Some(p.settings().clone()));
                     if let Some(sn) = snap {
                         settings.objects = sn.objects;
                         settings.ball_size_pct = sn.ball_size_pct;
+                        settings.butterflies = sn.butterflies;
                         save_settings(&settings, &settings_path);
                         world_dirty = true;
                         last_key = None;
@@ -853,7 +855,8 @@ pub fn run() {
         if window::LAYOUT_DIRTY.swap(false, Ordering::Relaxed) {
             uygula::apply(&mut cats, &settings, &eff, work_height());
             lay = compute_layout(scale, ov_h(&cats, &settings, &eff, &world, scale));
-            window::place(hwnd, lay.x, lay.y, lay.w, lay.h);
+            // Pencere burada taşınmaz: eski resim bir an yeni yerde görünürdü. Yer, boy ve resim
+            // aşağıda `present_at` ile tek seferde verilir.
             world_dirty = true; // genişlik değişmiş olabilir, objeler yeniden yerleşsin
             last_key = None;
         }
@@ -1115,6 +1118,7 @@ pub fn run() {
             for ev in c.take_object_events() {
                 match ev {
                     ObjEvent::Consumed(id) => world.consume(&id),
+                    ObjEvent::Startle(id, x) => world.startle(&id, x as f32),
                 }
             }
         }
@@ -1219,7 +1223,7 @@ pub fn run() {
                 let xs: Vec<f32> = cats.iter().filter(|c| c.is_active()).map(|c| c.x).collect();
                 efekt::sparks(&mut buf, lay.w, lay.h, scale, ground, &xs, frame_no, shock_ms, true);
             }
-            window::present(hwnd, &buf, lay.w, lay.h);
+            window::present_at(hwnd, &buf, lay.w, lay.h, lay.x, lay.y);
             // Efekt biter bitmez temiz kare çizilsin.
             last_key = if shock_ms > 0 { None } else { Some(key) };
         }

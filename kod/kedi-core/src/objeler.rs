@@ -234,6 +234,8 @@ impl ObjInfo {
 pub enum ObjEvent {
     /// Kedi kabı boşalttı (obje kimliği).
     Consumed(String),
+    /// Karakter kelebeğe hamle etti: (kelebek kimliği, karakterin x'i).
+    Startle(String, i32),
 }
 
 /// Boşalan kabın yeniden dolma süresi.
@@ -261,6 +263,17 @@ pub struct Obj {
     tx: f32,
     ty: f32,
     retarget_ms: i64,
+    // Kelebeğin hızı (piksel/sn), dinlenme ve ürkme süreleri, sola mı baktığı.
+    vx: f32,
+    vy: f32,
+    pause_ms: i64,
+    startle_ms: i64,
+    /// Peşinden dolandığı kelebek (sırası) ve kalan süre.
+    friend: Option<usize>,
+    friend_ms: i64,
+    pub left: bool,
+    /// Renk: 0 asıl, sonrakiler ek kelebekler.
+    pub variant: u8,
     rng: Rng,
 }
 
@@ -272,11 +285,26 @@ impl Obj {
     pub fn draw_scale(&self, world_scale: u32) -> f32 {
         world_scale.max(1) as f32 * self.def.scale * self.size_pct as f32 / 100.0
     }
+    /// Çizilecek piksel: ek kelebeklerde kanat rengi değişir, koyu çizgiler kalır.
+    pub fn pixel(&self, frame: u32, x: u32, y: u32) -> [u8; 4] {
+        let [r, g, b, a] = self.def.pixel(frame, x, y);
+        let luma = (r as u32 * 30 + g as u32 * 59 + b as u32 * 11) / 100;
+        if self.variant == 0 || a == 0 || luma < 90 {
+            return [r, g, b, a];
+        }
+        let tint = BUTTERFLY_TINTS[(self.variant as usize - 1) % BUTTERFLY_TINTS.len()];
+        // Açıklık korunur: orta tonlar renge, açık benekler beyaza yaklaşır.
+        let ton = |c: u8| {
+            let v = if luma < 180 { c as u32 * luma / 180 } else { c as u32 + (255 - c as u32) * (luma - 180) / 90 };
+            v.min(255) as u8
+        };
+        [ton(tint[0]), ton(tint[1]), ton(tint[2]), a]
+    }
     /// Gösterilecek kare.
     pub fn frame(&self) -> u32 {
         match self.def.role {
             Role::Food | Role::Water => (self.fill as u32).min(self.def.frame_count - 1),
-            Role::Butterfly => ((self.anim_ms / self.def.frame_ms as i64) as u32) % self.def.frame_count,
+            Role::Butterfly => (((self.anim_ms + self.variant as i64 * 170) / self.def.frame_ms as i64) as u32) % self.def.frame_count,
             _ => 0,
         }
     }
@@ -290,6 +318,88 @@ impl Obj {
         let k = self.def.scale * self.size_pct as f32 / 100.0;
         let giris = self.def.front_y.zip(self.def.seat).map(|(f, s)| ((self.def.frame_h - f) as f32 * k, s as f32 * k));
         ObjInfo { giris, id: self.id.clone(), role: self.def.role, x: self.x, half_w: w / 2.0, h, lift: self.lift, fill: self.fill, bekle: self.hold_ms > 0 }
+    }
+}
+
+/// Kelebeğin uçuş yüksekliği (oyun pikseli) ve hızları (piksel/sn).
+const BUTTERFLY_LOW: f32 = 24.0;
+const BUTTERFLY_HIGH: f32 = 92.0;
+const BUTTERFLY_CRUISE: f32 = 26.0;
+const BUTTERFLY_FLEE: f32 = 75.0;
+/// En çok kelebek sayısı.
+pub const MAX_BUTTERFLIES: u8 = 5;
+/// Ek kelebeklerin renkleri: mavi, sarı, leylak, yeşil.
+const BUTTERFLY_TINTS: [[u8; 3]; 4] = [[120, 176, 240], [244, 204, 72], [184, 140, 232], [128, 204, 140]];
+
+impl Obj {
+    /// Bir uçuş adımı. Hız sınırlı ve yumuşak değişir; uzak hedefe de aynı hızla gidilir.
+    fn fly(&mut self, me: usize, dt_ms: u32, min_x: f32, max_x: f32, others: &[Option<(f32, f32)>]) {
+        let dt = dt_ms as i64;
+        let sec = dt_ms as f32 / 1000.0;
+        let (lo, hi) = (min_x + 16.0, (max_x - 16.0).max(min_x + 17.0));
+        self.retarget_ms -= dt;
+        self.pause_ms = (self.pause_ms - dt).max(0);
+        self.startle_ms = (self.startle_ms - dt).max(0);
+        self.friend_ms = (self.friend_ms - dt).max(0);
+        if self.friend_ms == 0 {
+            self.friend = None;
+        }
+        // Arkadaşının çevresinde dolanır: karşılıklı yarım tur.
+        if let Some((fx, fy)) = self.friend.and_then(|j| others.get(j).copied().flatten()) {
+            let t = self.anim_ms as f32 / 520.0 + me as f32 * std::f32::consts::PI;
+            self.tx = fx + t.cos() * 18.0;
+            self.ty = fy + t.sin() * 11.0;
+        } else if self.retarget_ms <= 0 || ((self.tx - self.bx).abs() < 6.0 && (self.ty - self.by).abs() < 6.0 && self.pause_ms == 0) {
+            let arrived = self.retarget_ms > 0;
+            self.retarget_ms = self.rng.range_u32(3500, 8000) as i64;
+            if arrived && self.rng.next_f32() < 0.35 {
+                self.pause_ms = self.rng.range_u32(700, 1800) as i64;
+            }
+            let near: Vec<usize> = others
+                .iter()
+                .enumerate()
+                .filter(|(j, p)| *j != me && p.is_some_and(|(x, _)| (x - self.bx).abs() < 220.0))
+                .map(|(j, _)| j)
+                .collect();
+            if !near.is_empty() && self.rng.next_f32() < 0.35 {
+                self.friend = Some(near[self.rng.range_u32(0, near.len() as u32 - 1) as usize]);
+                self.friend_ms = self.rng.range_u32(2500, 5500) as i64;
+            }
+            // Yakın bir nokta; kenara yaklaşınca içeri döner.
+            let step = 45.0 + self.rng.next_f32() * 140.0;
+            let mut dir = if self.rng.next_f32() < 0.5 { -1.0 } else { 1.0 };
+            if self.bx + dir * step < lo || self.bx + dir * step > hi {
+                dir = -dir;
+            }
+            self.tx = self.bx + dir * step;
+            self.ty = BUTTERFLY_LOW + self.rng.next_f32() * (BUTTERFLY_HIGH - BUTTERFLY_LOW);
+        }
+        self.tx = self.tx.clamp(lo, hi);
+        let (dx, dy) = (self.tx - self.bx, self.ty - self.by);
+        let dist = (dx * dx + dy * dy).sqrt().max(0.001);
+        let speed = if self.startle_ms > 0 {
+            BUTTERFLY_FLEE
+        } else if self.pause_ms > 0 {
+            3.0
+        } else {
+            // Arkadaşını kovalarken biraz hızlanır; hedefe yaklaşırken yavaşlar.
+            let c = if self.friend.is_some() { BUTTERFLY_CRUISE * 1.4 } else { BUTTERFLY_CRUISE };
+            c * (dist / 20.0).clamp(0.25, 1.0)
+        };
+        let ease = (sec * if self.startle_ms > 0 { 6.0 } else { 2.0 }).min(1.0);
+        self.vx += (dx / dist * speed - self.vx) * ease;
+        self.vy += (dy / dist * speed - self.vy) * ease;
+        self.bx = (self.bx + self.vx * sec).clamp(min_x, max_x.max(min_x));
+        self.by = (self.by + self.vy * sec).clamp(BUTTERFLY_LOW - 6.0, BUTTERFLY_HIGH + 14.0);
+        // Baktığı yön gittiği yön; küçük salınımda dönüp durmaz.
+        if self.vx > 5.0 {
+            self.left = false;
+        } else if self.vx < -5.0 {
+            self.left = true;
+        }
+        self.x = self.bx;
+        // Kanat çırpışıyla hafif iniş çıkış.
+        self.lift = self.by + (self.anim_ms as f32 / 240.0 + me as f32 * 1.7).sin() * 2.0;
     }
 }
 
@@ -316,22 +426,32 @@ impl World {
         let mut next = Vec::new();
         for os in s.objects.iter().filter(|o| o.enabled) {
             let Some(d) = def(&os.id) else { continue };
-            let x = min_x + os.x.clamp(0.0, 1.0) * (max_x - min_x).max(0.0);
-            if let Some(mut old) = self.objs.iter().find(|o| o.id == os.id).cloned() {
+            let count = if d.role == Role::Butterfly { s.butterflies.clamp(1, MAX_BUTTERFLIES) } else { 1 };
+            for n in 0..count {
+            let id = if n == 0 { os.id.clone() } else { format!("{}{}", os.id, n + 1) };
+            // Ek kelebekler aralığa dağılarak gelir.
+            let oran = (os.x.clamp(0.0, 1.0) + n as f32 * 0.23).fract();
+            let oran = if n == 0 { os.x.clamp(0.0, 1.0) } else { oran };
+            let x = min_x + oran * (max_x - min_x).max(0.0);
+            let lift = if d.role == Role::Butterfly { os.lift.clamp(BUTTERFLY_LOW, BUTTERFLY_HIGH) } else { os.lift };
+            if let Some(mut old) = self.objs.iter().find(|o| o.id == id).cloned() {
                 if d.role != Role::Butterfly {
                     old.x = x;
                 }
-                old.lift = os.lift;
+                if d.role != Role::Butterfly {
+                    old.lift = os.lift;
+                }
+                old.friend = None;
                 old.size_pct = os.size_pct;
                 old.opacity = os.opacity;
                 next.push(old);
             } else {
-                let seed = os.id.bytes().fold(7u64, |a, b| a.wrapping_mul(31).wrapping_add(b as u64));
+                let seed = id.bytes().fold(7u64, |a, b| a.wrapping_mul(31).wrapping_add(b as u64));
                 next.push(Obj {
-                    id: os.id.clone(),
+                    id: id.clone(),
                     def: d,
                     x,
-                    lift: os.lift,
+                    lift,
                     size_pct: os.size_pct,
                     opacity: os.opacity,
                     fill: 0,
@@ -339,12 +459,21 @@ impl World {
                     hold_ms: 0,
                     anim_ms: 0,
                     bx: x,
-                    by: os.lift,
+                    by: lift,
                     tx: x,
-                    ty: os.lift,
+                    ty: lift,
                     retarget_ms: 0,
+                    vx: 0.0,
+                    vy: 0.0,
+                    pause_ms: 0,
+                    startle_ms: 0,
+                    friend: None,
+                    friend_ms: 0,
+                    left: n % 2 == 1,
+                    variant: n,
                     rng: Rng::new(seed),
                 });
+            }
             }
         }
         self.objs = next;
@@ -353,7 +482,6 @@ impl World {
     /// Zamanı ilerletir: kap dolumu, kelebek uçuşu.
     pub fn update(&mut self, dt_ms: u32, min_x: f32, max_x: f32) {
         let dt = dt_ms as i64;
-        let sec = dt_ms as f32 / 1000.0;
         let edit = self.edit;
         for o in self.objs.iter_mut() {
             o.anim_ms += dt;
@@ -364,20 +492,29 @@ impl World {
                     o.fill = 0;
                 }
             }
-            if o.def.role == Role::Butterfly && !edit {
-                o.retarget_ms -= dt;
-                if o.retarget_ms <= 0 {
-                    o.retarget_ms = o.rng.range_u32(2500, 6500) as i64;
-                    let span = (max_x - min_x).max(1.0);
-                    o.tx = min_x + 20.0 + o.rng.next_f32() * (span - 40.0).max(1.0);
-                    o.ty = 30.0 + o.rng.next_f32() * 70.0;
-                }
-                let k = (sec * 0.8).min(1.0);
-                o.bx += (o.tx - o.bx) * k * 0.5;
-                o.by += (o.ty - o.by) * k * 0.5;
-                o.x = o.bx;
-                o.lift = o.by + (o.anim_ms as f32 / 380.0).sin() * 3.0;
+        }
+        if edit {
+            return;
+        }
+        // Kelebekler birbirini görür: konumlar adım başında alınır.
+        let others: Vec<Option<(f32, f32)>> = self.objs.iter().map(|o| (o.def.role == Role::Butterfly).then_some((o.bx, o.by))).collect();
+        for (i, o) in self.objs.iter_mut().enumerate() {
+            if o.def.role == Role::Butterfly {
+                o.fly(i, dt_ms.min(100), min_x, max_x, &others);
             }
+        }
+    }
+
+    /// Kedi üstüne atladı: kelebek yukarı ve öteye kaçar.
+    pub fn startle(&mut self, id: &str, from_x: f32) {
+        if let Some(o) = self.objs.iter_mut().find(|o| o.id == id && o.def.role == Role::Butterfly) {
+            let dir = if o.bx >= from_x { 1.0 } else { -1.0 };
+            o.startle_ms = 1600;
+            o.pause_ms = 0;
+            o.friend = None;
+            o.tx = o.bx + dir * 130.0;
+            o.ty = BUTTERFLY_HIGH + 10.0;
+            o.retarget_ms = 2500;
         }
     }
 
@@ -467,7 +604,7 @@ impl World {
         if self.visible {
             for o in &self.objs {
                 o.id.hash(&mut h);
-                (o.x.round() as i32, o.lift.round() as i32, o.size_pct, o.opacity, o.frame()).hash(&mut h);
+                (o.x.round() as i32, o.lift.round() as i32, o.size_pct, o.opacity, o.frame(), o.left).hash(&mut h);
             }
         }
         h.finish()
