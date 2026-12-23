@@ -2,7 +2,7 @@
 use kedi_core::dil::t;
 use std::cell::RefCell;
 use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu, CheckMenuItem};
-use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
+use tray_icon::{Icon, MouseButton, TrayIcon, TrayIconBuilder, TrayIconEvent};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TrayCmd {
@@ -106,6 +106,8 @@ impl Tray {
         .map_err(|e| e.to_string())?;
         let tray = TrayIconBuilder::new()
             .with_menu(Box::new(menu))
+            // Sol çift tık ayarları açar; menü sağ tıkta.
+            .with_menu_on_left_click(false)
             .with_tooltip("My Fellows")
             .with_icon(icon)
             .build()
@@ -179,6 +181,11 @@ impl Tray {
     }
 
     pub fn poll(&self) -> Option<TrayCmd> {
+        while let Ok(e) = TrayIconEvent::receiver().try_recv() {
+            if let TrayIconEvent::DoubleClick { button: MouseButton::Left, .. } = e {
+                return Some(TrayCmd::OpenSettings);
+            }
+        }
         let ev = MenuEvent::receiver().try_recv().ok()?;
         let id = ev.id;
         if id == *self.pause.id() {

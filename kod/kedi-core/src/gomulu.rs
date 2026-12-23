@@ -76,6 +76,11 @@ fn write_pack(root: &Path, key: &str, files: &[(String, Vec<u8>)], replace: bool
             }
             fs::write(p, data)?;
         }
+        // Yapım zamanı: bundan eski bir .karakter dosyası "güncelleme" diye önerilmez (karakter::update_info).
+        if !files.iter().any(|(n, _)| n == "karakter.json") {
+            let simdi = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+            fs::write(tmp.join("karakter.json"), format!("{{\"anahtar\":\"{key}\",\"yapim\":{simdi}}}"))?;
+        }
         Ok(())
     };
     if let Err(e) = build() {

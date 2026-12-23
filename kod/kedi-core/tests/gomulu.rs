@@ -101,3 +101,19 @@ fn izin_verilmeyen_dosya_turu_reddedilir() {
     let kotu = make_zip(&[("hanim/foto.jpg", b"x")]);
     assert_eq!(seed(&kotu, &root, "0.1.0").failed.len(), 1);
 }
+
+#[test]
+fn eski_karakter_dosyasi_gomulu_karakterin_guncellemesi_sayilmaz() {
+    let d = tempfile::tempdir().unwrap();
+    let root = d.path().join("kediler");
+    seed(&two_pets("yeni"), &root, "0.1.0");
+    let eski = d.path().join("hanim.karakter");
+    fs::write(&eski, make_zip(&[
+        ("kedi.json", br#"{"name":"eski"}"#),
+        ("karakter.json", br#"{"anahtar":"hanim","yapim":1}"#),
+        ("paketler/temel/runtime.json", br#"{"clips":{}}"#),
+    ]))
+    .unwrap();
+    // Açılışta yalnız "kesin yeni" sorulur; eski dosya ne yeni ne de sorulacak bir güncelleme.
+    assert!(kedi_core::karakter::update_info(&eski, &root).is_none_or(|u| !u.newer));
+}
