@@ -27,7 +27,7 @@ They walk along your taskbar, sit, stretch, nap and get up to things while you w
 </tr>
 </table>
 
-There is more: a cardboard box, a sun patch, a butterfly, a bedtime, a work-focus mode in which they run from your mouse, and a size for each pet.
+There is more: a cardboard box, a sun patch, a butterfly, a bedtime, a work-focus mode in which they run from your mouse, and a size for each pet. On Windows they also wander onto the screens beside your main one.
 
 <details>
 <summary><b>See more moves</b></summary>

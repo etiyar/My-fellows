@@ -251,10 +251,11 @@ pub enum Extra {
     Greet,
     Pairs,
     Care,
+    Screens,
 }
 
 impl Extra {
-    pub const ALL: [(Extra, &'static str); 7] = [
+    pub const ALL: [(Extra, &'static str); 8] = [
         (Extra::Shadow, "Zemin gölgesi"),
         (Extra::Shock, "Şarja takınca elektrik çarpsın"),
         (Extra::Clock, "Saate ve pile uysunlar"),
@@ -262,6 +263,7 @@ impl Extra {
         (Extra::Greet, "Dönünce karşılasınlar"),
         (Extra::Pairs, "Birlikte oynasınlar"),
         (Extra::Care, "Kendi bakımları"),
+        (Extra::Screens, "Yan ekranlarda da dolaşsınlar"),
     ];
 
     pub fn get(self, s: &Settings) -> bool {
@@ -273,6 +275,7 @@ impl Extra {
             Extra::Greet => s.greet,
             Extra::Pairs => s.pair_play,
             Extra::Care => s.self_care,
+            Extra::Screens => s.side_screens,
         }
     }
 
@@ -285,6 +288,7 @@ impl Extra {
             Extra::Greet => s.greet = on,
             Extra::Pairs => s.pair_play = on,
             Extra::Care => s.self_care = on,
+            Extra::Screens => s.side_screens = on,
         }
     }
 }
@@ -1062,7 +1066,7 @@ impl Panel {
         let c = self.card_start(y, CardKind::Plain);
         let l = if self.cycling { "Durdur" } else { "Sırayla dene" };
         self.add(ix, y + 8, Self::chip_w(l), CHIP_H, Kind::TestCycle, l);
-        let l = "Test günlüğü (kedi.log)";
+        let l = "Test günlüğünü dosyaya yaz";
         self.add(ix, y + 14 + CHIP_H, 13 + text_width(l), 11, Kind::TestMode, l);
         self.card_end(c, y + 28 + CHIP_H)
     }

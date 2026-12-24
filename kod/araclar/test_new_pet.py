@@ -391,3 +391,15 @@ def test_size_warning_ends_when_the_correction_is_written(kok):
     meta["duzeltme"] = {"sit_breath": {"boy": 1.33}}
     pet.write_text(json.dumps(meta), encoding="utf-8")
     assert uyari() == []
+
+
+@pytest.mark.parametrize("kind, expected, absent", [
+    ("nesne", "SAME object", "natural anatomy"),
+    ("iki_ayak", "SAME person", "like a real animal"),
+    ("dort_ayak", "like a real animal", "SAME object"),
+])
+def test_look_message_speaks_of_what_the_pet_is(kok, kind, expected, absent):
+    key, _ = ke.yeni("Toto", kind, kimlik="x")
+    text = ke.sayfa(key, "look")[0].read_text(encoding="utf-8")
+    assert expected.lower() in text.lower()
+    assert absent.lower() not in text.lower()

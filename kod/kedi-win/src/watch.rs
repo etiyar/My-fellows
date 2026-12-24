@@ -21,11 +21,11 @@ pub fn session_locked() -> bool {
 }
 
 /// Öndeki pencere (masaüstü ve kendimiz hariç) bir monitörü tamamen kaplıyor mu?
-pub fn foreground_is_fullscreen(own: HWND) -> bool {
+pub fn fullscreen_monitor(own: HWND) -> Option<(i32, i32)> {
     unsafe {
         let hw = GetForegroundWindow();
         if hw == 0 || hw == own {
-            return false;
+            return None;
         }
         let mut name = [0u16; 64];
         let n = GetClassNameW(hw, name.as_mut_ptr(), 64);
@@ -34,7 +34,7 @@ pub fn foreground_is_fullscreen(own: HWND) -> bool {
             class.as_str(),
             "Progman" | "WorkerW" | "Shell_TrayWnd" | "Shell_SecondaryTrayWnd"
         ) {
-            return false;
+            return None;
         }
         let mut r = RECT {
             left: 0,
@@ -43,16 +43,16 @@ pub fn foreground_is_fullscreen(own: HWND) -> bool {
             bottom: 0,
         };
         if GetWindowRect(hw, &mut r) == 0 {
-            return false;
+            return None;
         }
         let mon = MonitorFromWindow(hw, MONITOR_DEFAULTTONEAREST);
         let mut mi: MONITORINFO = std::mem::zeroed();
         mi.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
         if GetMonitorInfoW(mon, &mut mi) == 0 {
-            return false;
+            return None;
         }
         let m = mi.rcMonitor;
-        r.left <= m.left && r.top <= m.top && r.right >= m.right && r.bottom >= m.bottom
+        (r.left <= m.left && r.top <= m.top && r.right >= m.right && r.bottom >= m.bottom).then_some((m.left, m.right))
     }
 }
 

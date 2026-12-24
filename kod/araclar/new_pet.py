@@ -382,6 +382,31 @@ Draw the SAME character five times in one row, all feet on the same ground line,
 Natural anatomy, like a real animal observed from life, not a toy and not a cartoon. Identical colours, markings and proportions in every pose. Markings that are on one side of the body stay on that side.
 {stil}"""
 
+# The sheet above speaks of an animal (sitting, side view, natural anatomy): an object or a person needs other words.
+KIMLIK_OBJECT = """Create one pixel-art reference sheet of {ad}, a wide landscape image. Look at every attached photo of {ad} first. If there is no photo, design {ad} from this description.
+{ad}: {kimlik}.
+Draw the SAME object five times in one row, all standing on the same ground line, all at the same scale, with clear empty space between them:
+1. Seen from the front.
+2. Seen from the side, facing right.
+3. Seen from the side again, resting as it usually stands.
+4. Three-quarter view from the front.
+5. Seen from behind.
+Keep it the real object: do not add a face, legs or arms that it does not have. Identical colours, markings and proportions in every view. Markings that are on one side stay on that side.
+{stil}"""
+
+KIMLIK_PERSON = """Create one pixel-art reference sheet of {ad}, a wide landscape image. Look at every attached photo of {ad} first. If there is no photo, design {ad} from this description.
+{ad}: {kimlik}.
+Draw the SAME person five times in one row, all feet on the same ground line, all at the same scale, with clear empty space between them:
+1. Sitting, facing the viewer.
+2. Sitting, side view, facing right.
+3. Standing, relaxed, side view, facing right.
+4. Standing, three-quarter view from the front.
+5. Standing, seen from behind.
+Natural human proportions. Identical face, hair, clothes, colours and proportions in every pose.
+{stil}"""
+
+KIMLIK_BY_KIND = {"nesne": KIMLIK_OBJECT, "iki_ayak": KIMLIK_PERSON}
+
 STIL = """Style: hard square pixels of one constant size, a 1 pixel dark outline, a few flat shades, no anti-aliasing, no blur, no gradient, no shadow.
 Background: one flat colour, pure magenta #FF00FF, also between the legs. No text, no numbers, no lines, no extra objects. Nothing touches the edge of the image."""
 
@@ -431,7 +456,7 @@ def sayfa(key, paket_adi, kok=None):
     klasor.mkdir(parents=True, exist_ok=True)
     mesaj = klasor / f"page_{paket_adi}.txt"
     if paket_adi == "look":
-        mesaj.write_text(KIMLIK_SAYFASI.format(ad=ad, kimlik=kim, stil=STIL) + "\n", encoding="utf-8")
+        mesaj.write_text(KIMLIK_BY_KIND.get(meta.get("tur"), KIMLIK_SAYFASI).format(ad=ad, kimlik=kim, stil=STIL) + "\n", encoding="utf-8")
         return [mesaj]
     sablon = tur_oku(meta.get("tur", "dort_ayak"), kok)
     if paket_adi not in sablon.get("paketler", {}):

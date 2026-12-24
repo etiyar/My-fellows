@@ -27,7 +27,7 @@ Sen çalışırken görev çubuğunda gezerler, oturur, gerinir, uyur ve kendi i
 </tr>
 </table>
 
-Dahası da var: karton kutu, güneş lekesi, kelebek, uyku saati, fareden kaçtıkları iş odağı modu ve her karaktere ayrı boy.
+Dahası da var: karton kutu, güneş lekesi, kelebek, uyku saati, fareden kaçtıkları iş odağı modu ve her karaktere ayrı boy. Windows'ta ana ekranın yanındaki ekranlara da geçerler.
 
 <details>
 <summary><b>Başka hareketler</b></summary>

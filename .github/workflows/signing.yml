@@ -1,0 +1,31 @@
+name: Signing scripts
+
+# Proves that a key made by make-signing-key.ps1 can really sign the APK. Uses a throwaway key.
+on:
+  pull_request:
+    paths:
+      - "kod/android/make-signing-key.ps1"
+      - "kod/android/sign-rotated.sh"
+      - ".github/workflows/signing.yml"
+  workflow_dispatch:
+
+jobs:
+  windows-key:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make a throwaway key
+        shell: powershell
+        run: ./kod/android/make-signing-key.ps1 -OutDir "$env:RUNNER_TEMP\key" -TestPassword ThrowawayPassword1234
+      - name: Rotate and sign the released APK with it
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ANDROID_KEYSTORE_PASSWORD: ThrowawayPassword1234
+        run: |
+          gh release download android-v0.10.0 --pattern '*.apk' --output app.apk
+          export ANDROID_KEYSTORE_BASE64="$(cat "$RUNNER_TEMP/key/keystore-base64.txt")"
+          tools="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)"
+          APKSIGNER="${tools}apksigner.bat" bash kod/android/sign-rotated.sh app.apk
