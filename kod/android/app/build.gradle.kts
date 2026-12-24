@@ -18,14 +18,16 @@ android {
         }
     }
 
-    // Herkese acik hobi anahtari: guvenlik degil, guncelleme ustune yuklensin diye.
+    // Releases are signed with a private key held in CI secrets (MF_KEYSTORE, MF_KEYSTORE_PASSWORD).
+    // Without them (local and pull request builds) the old public key is used; those are not published.
+    val privateKey = System.getenv("MF_KEYSTORE")?.takeIf { it.isNotBlank() }
     signingConfigs {
         create("kedi") {
-            storeFile = rootProject.file("kedi-imza.jks")
+            storeFile = if (privateKey != null) file(privateKey) else rootProject.file("kedi-imza.jks")
             storeType = "pkcs12"
-            storePassword = "kedikedi"
-            keyAlias = "kedi"
-            keyPassword = "kedikedi"
+            storePassword = if (privateKey != null) System.getenv("MF_KEYSTORE_PASSWORD") else "kedikedi"
+            keyAlias = if (privateKey != null) "myfellows" else "kedi"
+            keyPassword = storePassword
         }
     }
 
