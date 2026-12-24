@@ -140,6 +140,43 @@ jobs:
           if ($hata) { throw ($hata -join ' ') }
           "Tamam: temiz klasorde acildi, Hanim, Refik, Bal ve Ejderya kuruldu, uygulama 10 sn boyunca calisti."
 
+      - name: Update from the last release keeps settings and pets
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $t = Join-Path $env:RUNNER_TEMP "update"
+          New-Item -ItemType Directory -Path $t | Out-Null
+          gh release download -R $env:GITHUB_REPOSITORY -p MyFellows-windows-x64.zip -D $t
+          if ($LASTEXITCODE) { throw "Could not download the last release." }
+          Expand-Archive -Path "$t/MyFellows-windows-x64.zip" -DestinationPath $t
+          $dir = Join-Path $t "MyFellows"
+          $exe = Join-Path $dir "MyFellows.exe"
+          function Start-For($seconds) {
+            $p = Start-Process -FilePath $exe -WorkingDirectory $dir -PassThru
+            Start-Sleep -Seconds $seconds
+            if ($p.HasExited) { throw "The app closed (exit code $($p.ExitCode))." }
+            Stop-Process -Id $p.Id -Force
+            $p.WaitForExit()
+          }
+          Start-For 10
+          # What a user has: changed settings and a pet of their own.
+          $settings = Join-Path $dir "kedi_ayarlar.json"
+          Set-Content -Path $settings -Value '{"scale":2}' -Encoding ascii
+          Copy-Item (Join-Path $dir "kediler/bal") (Join-Path $dir "kediler/mypet") -Recurse
+          # Swap the program the way the updater does.
+          Rename-Item $exe "MyFellows.exe.old"
+          Copy-Item kod/target/release/kedi-win.exe $exe
+          Start-For 30
+          Start-For 10
+          $log = Join-Path $dir "kedi.log"
+          if (Test-Path $log) { Get-Content $log }
+          if ((Get-Content $settings -Raw | ConvertFrom-Json).scale -ne 2) { throw "The settings were lost." }
+          if (Test-Path "$settings.bozuk") { throw "The old settings file was rejected." }
+          if (Test-Path "$dir/kediler/mypet/paketler/temel/runtime.json") { "Own pet kept." } else { throw "The user's own pet is gone." }
+          if (Test-Path "$exe.old") { throw "The old program was not removed." }
+          if ((Test-Path $log) -and ((Get-Content $log -Raw) -match 'PANIC|bulunamad')) { throw "kedi.log holds an error." }
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
