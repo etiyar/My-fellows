@@ -444,7 +444,9 @@ def govde_hizasi_gerekir(dosya, tur):
 
 def ham_dosyalar(key, kok=None):
     """Files <key>_<name>.(jpeg|jpg|png) in uretim/ham: {name in the new spelling: path}.
-    When the same sheet exists under its old and its new name, the new name wins."""
+    When the same sheet exists under its old and its new name, the new name wins.
+    Later sheets overwrite clips of earlier ones, so the order is part of the result: it follows the old spelling
+    (a repair page `turn` comes after `start`) and does not depend on how the files are named."""
     ham = yollar(kok)["ham"]
     if not ham.exists():
         return {}
@@ -455,7 +457,12 @@ def ham_dosyalar(key, kok=None):
             eski = m.group(1).lower()
             yeni_ad = sheet_name(eski)
             bulunan.append((eski == yeni_ad, yeni_ad, p))
-    return {ad: p for _, ad, p in sorted(bulunan, key=lambda b: b[0])}
+    secilen = {ad: p for _, ad, p in sorted(bulunan, key=lambda b: b[0])}
+    eski_sayfa, eski_tek = {v: k for k, v in OLD_PAGES.items()}, {v: k for k, v in OLD_SHEETS.items()}
+
+    def sira(ad):
+        return "paket_" + eski_sayfa.get(ad[5:], ad[5:]) if ad.startswith("page_") else eski_tek.get(ad, ad)
+    return {ad: secilen[ad] for ad in sorted(secilen, key=sira)}
 
 
 def _duz_satir(satir, k, hedef, sayfa_olcegi):

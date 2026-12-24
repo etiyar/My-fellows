@@ -269,3 +269,68 @@ def test_the_old_script_name_works():
     import subprocess
     s = subprocess.run([sys.executable, str(KOK / "kod" / "araclar" / "karakter_ekle.py"), "liste"], capture_output=True, text=True)
     assert s.returncode == 0 and "dort_ayak" in s.stdout, s.stderr
+
+
+def test_sheet_order_does_not_depend_on_the_spelling(kok):
+    """Later sheets overwrite clips of earlier ones: a repair page must come after the start page under any name."""
+    ham = kok / "uretim" / "ham"
+    ham.mkdir(parents=True)
+    eski = ["don", "kimlik", "paket_baslangic", "paket_gecis", "yat"]
+    yeni = ["don", "look", "page_start", "page_turn", "yat"]
+    for karisim in (eski, yeni, eski[:3] + yeni[3:], yeni[:3] + eski[3:]):
+        for p in ham.iterdir():
+            p.unlink()
+        for ad in karisim:
+            (ham / f"bal_{ad}.png").write_bytes(b"")
+        assert list(ke.ham_dosyalar("bal")) == yeni
+
+
+def test_every_option_reaches_its_function(kok, monkeypatch):
+    """Old and new spelling of every option of new, process and export arrive with the same value."""
+    gelen = []
+    monkeypatch.setattr(ke, "yeni", lambda *a, **k: gelen.append((a, k)) or ("x", "y"))
+    monkeypatch.setattr(ke, "isle", lambda *a, **k: gelen.append((a, k)) or ([], [], [], []))
+    monkeypatch.setattr(ke, "disa_aktar", lambda *a, **k: gelen.append((a, k)))
+    for eski, yeni in (
+        (["yeni", "Bal", "--carpan", "1.5", "--uzerine-yaz"], ["new", "Bal", "--scale", "1.5", "--overwrite"]),
+        (["isle", "bal", "--aralik", "2.8,3.8", "--duz-cizim", "--olcek", "0.4"], ["process", "bal", "--period", "2.8,3.8", "--smooth", "--ratio", "0.4"]),
+        (["disa-aktar", "bal", "--hedef", "a.karakter"], ["export", "bal", "--to", "a.karakter"]),
+    ):
+        gelen.clear()
+        ke.main(eski), ke.main(yeni)
+        assert gelen[0] == gelen[1]
+        if yeni[0] == "new":
+            assert gelen[0][1]["carpan"] == 1.5 and gelen[0][1]["uzerine"] is True
+        if yeni[0] == "process":
+            assert gelen[0][1] == {"aralik": (2.8, 3.8), "duz_cizim": True, "olcek": 0.4}
+        if yeni[0] == "export":
+            assert gelen[0][0] == ("bal", "a.karakter")
+    gelen.clear()
+    ke.main(["process", "bal"])
+    assert gelen[0][1] == {"aralik": (3.0, 12.0), "duz_cizim": False, "olcek": None}
+
+
+def test_smooth_page_is_scaled_from_its_first_sitting_frame(kok):
+    """start, rest and turn need no --ratio. Other pages say that they do."""
+    key, _ = ke.yeni("Bal", "dog", kimlik="x")
+    ham = kok / "uretim" / "ham"
+    sayfa = Image.new("RGB", (1600, 900), (255, 0, 255))
+    d = ImageDraw.Draw(sayfa)
+    for r in range(2):  # page turn: don and yat, 4 frames each
+        for c in range(4):
+            d.ellipse((100 + c * 380, 60 + r * 440, 300 + c * 380, 360 + r * 440), fill=(220, 170, 100))
+    sayfa.save(ham / "bal_page_turn.png")
+    sayfa.save(ham / "bal_page_held.png")
+    islenen, atlanan, _, _ = ke.isle(key, duz_cizim=True, paketle_calistir=False)
+    assert islenen == ["don", "yat"], atlanan
+    assert [a for a in atlanan if "bal_page_held.png" in a and "--ratio" in a]
+
+
+def test_the_sheet_cutter_runs_from_the_command_line(kok, monkeypatch):
+    ham = kok / "uretim" / "ham"
+    ham.mkdir(parents=True)
+    (kok / "uretim" / "onayli").mkdir()
+    sahte_sayfa(ham / "x_yurume.png")
+    monkeypatch.setattr(sys, "argv", ["sheet_cikar.py", str(ham / "x_yurume.png"), "x", "yurume", "2", "--aralik", "3,12"])
+    sheet_cikar.main()
+    assert (kok / "uretim" / "onayli" / "x_yurume_sag_sheet.png").exists()
