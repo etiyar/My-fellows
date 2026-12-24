@@ -38,7 +38,7 @@ If some scratching frames make the hind feet slide, leave them out. The frame or
 
 ### A feather
 
-The same tool makes a page for a feather toy: add `--what feather` to both commands. The stand-ins are a floor bar and a small square where the paw must land. The app does not use these clips yet.
+The same tool makes a page for a feather toy: add `--what feather` to both commands. The stand-ins are a floor bar and a small square where the paw must land. The Android app uses these clips when a paw goes for the feather.
 
 ### The post itself
 

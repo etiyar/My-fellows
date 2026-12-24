@@ -74,7 +74,7 @@ Senin kedin, köpeğin ya da tavşanın da burada yaşayabilir.
 Evet. Uygulama imzalı değil, çünkü sertifika paralı. **Ek bilgi**, sonra **Yine de çalıştır** de. Kodun tamamı burada, her sürümde sağlama kodu da var.
 
 **İnternete bağlanıyor mu?**<br>
-Açılışta bir kez GitHub'a yeni sürüm var mı diye sorar. Senden habersiz bir şey kurmaz, bu denetimi kapatabilirsin.
+Windows'ta açılışta bir kez GitHub'a yeni sürüm var mı diye sorar, bu denetimi kapatabilirsin. Android'de yalnızca **Güncellemeyi denetle** düğmesine basınca sorar. Senden habersiz bir şey kurmaz.
 
 **Hanım'ın bir gözü neden kapalı?**<br>
 Gerçek Hanım'ın sol gözü görmüyor. Onu olduğu gibi çizdik.
