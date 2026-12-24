@@ -1,12 +1,8 @@
 **New in this version**
-- With screens side by side, everyone can now wander over to the other screen (Windows). Switch it off in the settings if you prefer one screen.
-- When Ejderya sets the ground on fire, those nearby flinch, run off and groom at a safe distance.
-- Android: the licences are listed in the settings.
+- Android: **Check for updates** in the settings downloads and installs a new version. The phone asks you to confirm.
 
 **Bu sürümde yeni**
-- Yan yana ekranlarda herkes artık öteki ekrana geçebiliyor (Windows). Tek ekran istersen ayarlardan kapat.
-- Ejderya yeri tutuşturunca yakındakiler irkiliyor, kaçıyor ve uzakta yalanıyor.
-- Android: lisanslar ayarlarda.
+- Android: ayarlardaki **Güncellemeyi denetle** yeni sürümü indirip kurar. Telefon onayını ister.
 
 **Updating from KediMasaustu:** close the old app, copy `MyFellows.exe` into your old folder, start it and delete `KediMasaustu.exe`. Your settings and characters stay.
 **KediMasaustu'dan güncelleme:** eski uygulamayı kapat, `MyFellows.exe` dosyasını eski klasörüne kopyala, onu başlat ve `KediMasaustu.exe` dosyasını sil. Ayarların ve karakterlerin kalır.

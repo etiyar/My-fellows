@@ -301,5 +301,13 @@
   "Uygulama kapanıp yeniden açılacak": "The app will close and reopen",
   "v{} sürümüne güncellendi": "Updated to v{}",
   "Neler değişti? Tıkla": "What changed? Click",
-  "Kuruluyor...": "Installing..."
+  "Kuruluyor...": "Installing...",
+  "Güncellemeyi denetle": "Check for updates",
+  "Önce bu uygulamaya yükleme izni ver, sonra tekrar dokun": "First allow this app to install updates, then tap again",
+  "Güncellenemedi: {}": "Update failed: {}",
+  "Uygulama güncel": "The app is up to date",
+  "İndirilen dosya doğrulanamadı": "The downloaded file could not be verified",
+  "v{} kuruluyor: ekrandaki soruyu onayla": "Installing v{}: confirm the question on screen",
+  "Sürümde beklenen paket yok": "The release has no package for this app",
+  "Paketin doğrulama özeti yok": "The package has no checksum"
 }

@@ -254,3 +254,5 @@ Her hayvanın ayar panelinde "Masaüstünde" şalteri var (`CatSettings.enabled`
 - Android releases move to a private signing key by key rotation (`kod/android/README.md`). The owner creates and keeps the key.
 - The scratching post will be 130 px. Scratching and the feather are for Hanım and Refik only (planned for 0.11).
 
+## Next version (not released)
+- The Android app has the internet and install permissions for one thing: the **Check for updates** button. It never checks by itself.

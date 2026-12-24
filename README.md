@@ -56,7 +56,7 @@ There is more: a cardboard box, a sun patch, a butterfly, a bedtime, a work-focu
 
 There is no installer. To remove the app, switch off "Start with Windows" if you turned it on, then delete the folder.
 
-**Android:** download the APK from [Releases](https://github.com/etiyar/My-fellows/releases?q=android&expanded=true), open it and set it as your live wallpaper.
+**Android:** download the APK from [Releases](https://github.com/etiyar/My-fellows/releases?q=android&expanded=true), open it and set it as your live wallpaper. Later versions can be installed from the settings screen with **Check for updates**.
 
 ## Make your own pet
 
