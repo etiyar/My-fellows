@@ -117,6 +117,8 @@ def unmix(a):
     f = a.astype(np.float32)
     r, g, b = f[..., 0], f[..., 1], f[..., 2]
     m, c = np.clip(np.minimum(r, b) - g, 0, 255), np.clip(np.minimum(g, b) - r, 0, 255)
+    # A colour is mixed only next to its background. Inside the body, teal or pink is the pet's own colour.
+    m, c = (np.where(ndimage.binary_dilation(v > 224, iterations=5), v, 0) for v in (m, c))
     part = np.maximum(m, c) / 255
     # A few points of tint are the pet's own colour (pink, blue grey) or JPEG noise.
     part = np.where(part < 0.07, 0, part)
@@ -294,8 +296,8 @@ def anchors(a, key, side, what):
 def sample(on, clean, box, size):
     """The part `box` of the picture as game pixels, RGBA. `on`, `clean`: from unmix."""
     def small(k, n=1):
-        big = Image.fromarray(np.pad(k, 200).astype(np.float32), mode="F")
-        return np.asarray(big.resize((size[0] * n, size[1] * n), Image.BOX, box=tuple(v + 200 for v in box)))
+        big = Image.fromarray(np.pad(k, 600).astype(np.float32), mode="F")
+        return np.asarray(big.resize((size[0] * n, size[1] * n), Image.BOX, box=tuple(v + 600 for v in box)))
 
     # The middle third of each pixel gives the colour, so eyes and outline stay sharp; else the whole pixel.
     alpha, core = small(on), small(on, 3)[1::3, 1::3]

@@ -297,23 +297,25 @@ SCENES = {
                       ball=(110, (0,)), ball_text="In cell 1 it is finished. In the other cells draw it where the text says."),
     "bal_refik_play": dict(cols=2, body=PLAY, eyes=AS_FINISHED, bar=330, done="cell 1", pets="dog and cat", who=f"{BAL}. {REFIK}",
                            draw={0: [("refik", "stand", 3, -122, "right"), ("bal", "stand", 3, 38, "left")]}),
-    "pair_box_quarrel": dict(cols=2, body=QUARREL, eyes="EYES of the white cat: strict side view of the head, only its right eye is visible: olive green with a black pupil.",
+    "pair_box_quarrel": dict(cols=2, cool=True, body=QUARREL, eyes="EYES of the white cat: strict side view of the head, only its right eye is visible: olive green with a black pupil.",
                              bar=0, box_dx=50, done="cell 1", pets="two cats", who=f"{HANIM}. {REFIK}",
                              draw={0: [("refik", "sit_breath", 0, 50, ""), ("hanim", "stand", 3, -78, "right")]}),
-    "trio_sleep": dict(cols=2, body=TRIO, eyes="EYES: closed in all cells.", bar=340, done="cell 1", pets="three pets", who=f"{BAL}. {HANIM}. {REFIK}",
+    "trio_sleep": dict(cols=2, shrink=0.75, body=TRIO, eyes="EYES: closed in all cells.", bar=340, done="cell 1", pets="three pets", who=f"{BAL}. {HANIM}. {REFIK}",
                        draw={0: [("bal", "sleep", 0, -56, "right"), ("hanim", "sleep", 0, 36, "right"), ("refik", "sleep", 0, 130, "right")]}),
-    "refik_tail_chase": single("refik", "right", CHASE, AS_FINISHED, {0: [("refik", "stand", 3, 0, "right")]}, who=REFIK, done="row 1 cell 1"),
-    "refik_fright": single("refik", "right", FRIGHT, AS_FINISHED, {0: [("refik", "stand", 3, 0, "right")]}, who=REFIK, done="row 1 cell 1"),
-    "hanim_butterfly": dict(single("hanim", "right", JUMP, HANIM_RIGHT, {0: [("hanim", "stand", 3, -20, "right")]}, who=HANIM, done="row 1 cell 1"), tag=(24, 134)),
+    "refik_tail_chase": dict(single("refik", "right", CHASE, AS_FINISHED, {0: [("refik", "stand", 3, 0, "right")]}, who=REFIK, done="row 1 cell 1"), cool=True),
+    "refik_fright": dict(single("refik", "right", FRIGHT, AS_FINISHED, {0: [("refik", "stand", 3, 0, "right")]}, who=REFIK, done="row 1 cell 1"), cool=True),
+    "hanim_butterfly": dict(single("hanim", "right", JUMP, HANIM_RIGHT, {0: [("hanim", "stand", 3, -20, "right")]}, who=HANIM, done="row 1 cell 1"), tag=(24, 134),
+                            # The far eye is the blind one: closed by the cut (cell: box inside the frame).
+                            close={5: (101, 52, 104, 56), 6: (125, 101, 129, 108), 7: (130, 147, 133, 154), 8: (116, 135, 121, 141)}),
     "hanim_butterfly_left": dict(single("hanim", "left", JUMP.replace("eyes on the square", "nose towards the square").replace("and looking under them", "and sniffing at them"),
                                         HANIM_LEFT, {0: [("hanim", "stand", 3, 20, "left")]}, who=HANIM, done="row 1 cell 1"), tag=(-24, 134)),
     "ejderya_meal": single("ejderya", "right", DRAGON_MEAL, AS_FINISHED, {i: [("ejderya", "stand", 3, 0, "right")] for i in (0, 4)}, who=EJDERYA, pets="dragon"),
     "ejderya_care_roll": single("ejderya", "right", DRAGON_CARE, AS_FINISHED, {0: [("ejderya", "stand", 0, 0, "right")], 4: [("ejderya", "lie", 3, 0, "right")]}, who=EJDERYA, pets="dragon"),
-    "ejderya_hoard": dict(single("ejderya", "right", DRAGON_HOARD, AS_FINISHED, {0: [("ejderya", "stand", 3, -20, "right")]}, who=EJDERYA, done="row 1 cell 1", pets="dragon"),
+    "ejderya_hoard": dict(smoke=True, **single("ejderya", "right", DRAGON_HOARD, AS_FINISHED, {0: [("ejderya", "stand", 3, -20, "right")]}, who=EJDERYA, done="row 1 cell 1", pets="dragon"),
                           ball=(48, range(8)), ball_text="Keep it in cells 1 to 7 exactly where it is. The dragon may cover a part of it."),
     "ejderya_refik_wing": dict(cols=2, body=DRAGON_WING, eyes="EYES: like in the finished cell where they are open.", bar=240, done="cell 1", pets="dragon and cat", who=f"{EJDERYA}. {REFIK}",
                                draw={0: [("ejderya", "sleep", 0, -58, "right"), ("refik", "sleep", 0, 58, "right")]}),
-    "ejderya_hanim_smoke": dict(cols=2, body=DRAGON_SMOKE, eyes="The eye of the dragon is like in the finished cell.", bar=240, done="cell 1", pets="dragon and cat", who=f"{EJDERYA}. {HANIM}",
+    "ejderya_hanim_smoke": dict(cols=2, smoke=True, body=DRAGON_SMOKE, eyes="The eye of the dragon is like in the finished cell.", bar=240, done="cell 1", pets="dragon and cat", who=f"{EJDERYA}. {HANIM}",
                                 draw={0: [("hanim", "stand", 0, -58, "right"), ("ejderya", "stand", 0, 48, "left")]}),
 }
 
@@ -380,7 +382,14 @@ def cut(name, picture):
     if len(colours) > 96:
         q = Image.fromarray(colours[None]).quantize(96, method=Image.Quantize.MEDIANCUT)
         colours = np.unique(np.array(q.getpalette()[:288], np.uint8).reshape(-1, 3), axis=0)
+    if s.get("smoke"):
+        colours = np.concatenate([colours, np.uint8([[v, v + 2, v + 6] for v in (130, 155, 175, 195)])])
     cover, clean = pp.unmix(a)
+    if s.get("cool"):
+        # The generator drew the grey tabby brown: the fur gets back the grey of the approved cat.
+        light = clean.mean(-1)
+        brown = (clean[..., 0] - clean[..., 2] > 8) & (clean[..., 0] - clean[..., 2] < 60) & (light < 165)
+        clean = np.where(brown[..., None], light[..., None] * np.float32((0.97, 0.98, 1.05)), clean)
     frames = []
     for i, (x, ground, k) in enumerate(places):
         mask = np.zeros((H, W), bool)
@@ -394,6 +403,12 @@ def cut(name, picture):
         g[~np.isin(lab, big)] = 0
         g = sheet_cikar.palete_yuvarla(g, colours)
         g[g[..., 3] == 0] = 0
+        if i + 1 in s.get("close", {}):
+            x0, y0, x1, y1 = s["close"][i + 1]
+            eye, fur = g[y0:y1, x0:x1], g[y0 - 3, x0 - 1].copy()
+            eye[eye[..., 3] > 0] = fur
+            line = eye[(y1 - y0) // 2, :3]
+            line[line[..., 3] > 0] = (214, 140, 134, 255)
         frames.append(g)
         ys = np.where(g[..., 3].any(1))[0]
         if s["bar"] and len(ys) and abs(pp.CELL_GROUND - int(ys.max())) > 3:
