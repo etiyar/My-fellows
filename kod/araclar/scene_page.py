@@ -121,6 +121,32 @@ EYES of the cat: strict side view of the head, only its right eye is visible: ol
 BALL = """THE CYAN BALL: a small flat cyan ball stands for the toy. It is a stand-in: 14 pixels of the original pixel size, one flat colour #00FFFF, no shading, no outline, no yarn. {ball}
 
 """
+EDGE = """THE CYAN WALL: every cell also has one thin upright cyan strip on the right, which is the edge of the screen. It is a stand-in. Keep it exactly as it is in all 8 cells. The cat never crosses it.
+
+SCENE: side view, facing right. The cat stands at the wall, rises on its hind legs and takes a long stretch upwards, like a cat stretching against a door frame.
+ 1. Finished: standing and looking at the wall.
+ 2. The weight goes back onto the hind legs, the chest is lifted, the front paws leave the floor, eyes looking up.
+ 3. Half upright on the hind legs, both front paws touch the wall at the height of its own head.
+ 4. Higher: the body is nearly upright, both front paws slide up the wall.
+ 5. The full stretch: the body is one long curve, the hips a little back, both front paws high above the head flat on the wall, toes spread, tail low.
+ 6. The same as 5, the head tipped back, eyes closed with pleasure.
+ 7. The same stretch, the near paw is 8 pixels higher than the far paw, the claws are out.
+ 8. The same stretch, the far paw is 8 pixels higher than the near paw.
+The hind feet are flat on the floor and on exactly the same place in cells 2 to 8. The front paws touch the left side of the wall without a gap in cells 3 to 8.
+"""
+WATCH = """SCENE: side view, facing right. The cat sits and follows a feather with its head. Every cell has one small cyan square, which stands for the tip of the feather. Keep it exactly as it is, do not draw a feather.
+ROW 1, the head follows the square:
+ 1. Finished: sitting.
+ 2. The square is low in front: the head is lowered, the nose points down to it.
+ 3. The square is level with the head: the head is stretched a little forward, the nose points straight at it.
+ 4. The square is high above: the chin is lifted, the nose points steeply up.
+ROW 2, the same three looks, more excited: the ears point forward, the eye is wide open with a large pupil.
+ 5. Finished: sitting.
+ 6. Looking low.
+ 7. Looking straight ahead.
+ 8. Looking high up.
+The body, legs, paws and tail are exactly the same in all 8 cells, not one pixel moved. Only the neck, head and ears move.
+"""
 BAL_ROLL = """SCENE: side view, facing {side}. The dog rolls on its back and wants its belly rubbed.
  1. Finished: lying, head up.
  2. It leans over to its side, the upper legs leave the floor, the head sinks to the floor.
@@ -276,6 +302,8 @@ def loaf(key, side):
 
 
 SCENES = {
+    "refik_watch_feather": dict(single("refik", "right", WATCH, AS_FINISHED, {i: [("refik", "turn", 3, -20, "right")] for i in (0, 4)}, who=REFIK), cool=True, marks={1: (45, 25), 2: (50, 70), 3: (30, 125), 5: (45, 25), 6: (50, 70), 7: (30, 125)}),
+    "refik_edge_stretch": dict(single("refik", "right", EDGE, AS_FINISHED, {0: [("refik", "stand", 3, -22, "right")]}, who=REFIK, done="row 1 cell 1"), cool=True, wall=50),
     "refik_loaf_knead": single("refik", "right", LOAF, AS_FINISHED, loaf("refik", "right"), who=REFIK),
     "hanim_loaf_knead": single("hanim", "right", LOAF, HANIM_RIGHT, loaf("hanim", "right"), who=HANIM),
     "hanim_loaf_knead_left": single("hanim", "left", LOAF.replace("only the open eye is now half closed", "only the ears are turned a little to the back"),
@@ -339,6 +367,11 @@ def page(name, out=None):
         if "ball" in s and i in s["ball"][1]:
             bx = x + s["ball"][0]
             ImageDraw.Draw(im).ellipse((bx - 7, ground - 13, bx + 6, ground), fill=pp.CYAN)
+        if "wall" in s:
+            im.paste(pp.CYAN, (x + s["wall"], ground - 165, x + s["wall"] + 6, ground + 1))
+        if i in s.get("marks", ()):
+            tx, ty, t = x + s["marks"][i][0], ground + 1 - s["marks"][i][1], pp.TAG // 2
+            im.paste(pp.CYAN, (tx - t, ty - t, tx + t, ty + t))
         if "tag" in s:
             tx, ty, t = x + s["tag"][0], ground + 1 - s["tag"][1], pp.TAG // 2
             im.paste(pp.CYAN, (tx - t, ty - t, tx + t, ty + t))
