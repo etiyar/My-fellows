@@ -12,7 +12,7 @@ The app has desktop objects: a bed, a box, two bowls, a scratching post, a sun p
 
 A pet that touches an object all over must be drawn together with it. The tool `prop_page.py` does this with a **stand-in**: a flat cyan post in every box of the page. The generator draws the pet against it, so the paws touch something. The tool then removes the cyan like the background. The stand-in has a known height, so it also gives the size and the place of every frame.
 
-**Limit:** today this works only for a cat that already has a standing clip and a scratching clip, such as Hanım and Refik. The page is built from those frames. A new character cannot use it yet.
+**Limit:** today this works only for a cat that already has a standing clip (`stand`) and a rearing clip (`reach`), such as Hanım and Refik. The page is built from those frames. A new character cannot use it yet.
 
 ### Steps
 
@@ -29,12 +29,16 @@ A pet that touches an object all over must be drawn together with it. The tool `
    python3 kod/araclar/prop_page.py cut refik uretim/ham/refik_page_post.png --approve --mirror
    ```
 
-   Leave out `--mirror` if the two sides of your pet differ, and draw the left side too.
+   If the two sides of your pet differ, leave out `--mirror` and draw the left side too. Add `--side left` to both commands.
 4. Put the printed contact distance into `"contact"` in the pet file, and pack with `paketle.py`.
 
 A good result: in the two-legged and scratching frames the paws reach 0 to 6 pixels over the edge, and the feet are at most 2 pixels above the ground. A line marked `CHECK` needs a new drawing or a good look.
 
 If some scratching frames make the hind feet slide, leave them out. The frame order is set in the pet file.
+
+### A feather
+
+The same tool makes a page for a feather toy: add `--what feather` to both commands. The stand-ins are a floor bar and a small square where the paw must land. The app does not use these clips yet.
 
 ### The post itself
 

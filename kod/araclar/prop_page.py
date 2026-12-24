@@ -1,6 +1,8 @@
 """Art of a pet that touches an object (scratching post): one picture and one message, then the cut.
 
     python prop_page.py page refik          # uretim/promptlar/post/refik_post.png and .txt
+    python prop_page.py page hanim --side left      # a pet whose two sides differ needs one page per side
+    python prop_page.py page refik --what feather   # uretim/promptlar/feather/refik_feather.png and .txt
     python prop_page.py cut refik uretim/ham/refik_page_post.png --approve --mirror
     python prop_page.py object uretim/ham/post_object.png direk --height 130
 
@@ -30,7 +32,9 @@ CELL = (190, 214)  # the page is 16:9, a shape generators return without changin
 CELL_GROUND = 186
 CANVAS = (176, 140)
 ZOOM = 3
-CLIPS = (("scratchin", "direge_kalkma"), ("scratch", "tirmalama"))
+# Per page: the clip and the file name of each row.
+CLIPS = {"post": (("scratchin", "direge_kalkma"), ("scratch", "tirmalama")),
+         "feather": (("bat", "tuye_vurma"), ("pin", "tuyu_tutma"))}
 
 MESSAGE = """Fill in the attached picture and return it as one pixel-art sprite sheet with the same size and layout: 4 columns and 2 rows, 8 cells.
 
@@ -38,7 +42,7 @@ THE CAT: {identity}. The two finished cells (row 1 cell 1 and row 1 cell 4) show
 
 THE CYAN SHAPE: every cell has a flat cyan scratching post: a column with a flat base and a small cap. It is a stand-in. Keep it in all 8 cells exactly as it is: same place, same size, one flat colour #00FFFF, no shading, no outline, no rope texture. Only the cat may cover parts of it.
 
-SCENE: side view, facing RIGHT. The cat walks up to the post, rises on its hind legs and scratches the column.
+SCENE: side view, facing {side}. The cat walks up to the post, rises on its hind legs and scratches the column.
 ROW 1, rising:
  1. Finished: standing on four legs, nose close to the column.
  2. The front paws leave the ground, the chest is raised about 30 degrees, the weight goes to the bent hind legs, one front paw reaches for the lower half of the column.
@@ -66,6 +70,38 @@ Straight side view: the base and the cap are flat bars, no top surface is visibl
 Only the new post, once, in the middle. No cat, no cyan.
 {style}
 """
+
+
+FEATHER_MESSAGE = """Fill in the attached picture and return it as one pixel-art sprite sheet with the same size and layout: 4 columns and 2 rows, 8 cells.
+
+THE CAT: {identity}. The finished cells (row 1 cell 1 and row 2 cell 1) show the approved cat. They define the exact look, colours, pixel size, head size and level of realism. Keep these two poses. Draw the same cat in the 6 empty cells.
+
+THE CYAN SHAPES: every cell has a flat cyan bar under the cat, which is the floor, and one small cyan square, which stands for a feather toy. Keep both in all 8 cells exactly as they are: same place, same size, one flat colour #00FFFF, no shading, no outline. Do not draw a feather. Only the paws may cover parts of the square. Nothing covers the bar.
+
+SCENE: side view, facing {side}. The cat plays with the feather.
+ROW 1, the feather hangs at head height and the cat hits it while sitting:
+ 1. Finished: sitting, looking at the square.
+ 2. Still sitting. The near front paw leaves the floor, the elbow is bent, the weight goes to the hips and the far front leg.
+ 3. The hit: the near front leg is stretched out, the toes are spread and the paw touches the square. The shoulder and the chest lean forward.
+ 4. Follow through: the paw swings down past the square, the body leans back to the sitting pose.
+ROW 2, the feather lies on the floor and the cat catches it:
+ 5. Finished: the front of the body goes down.
+ 6. The chest is low, the elbows are bent, the hips stay up, one front paw is raised above the square. The head is low and looks at it.
+ 7. The catch: both front paws press on the square, the head is right above the paws, the ears point forward.
+ 8. The near paw is lifted a little and the cat looks under it. The far paw stays on the square.
+The hind feet, hips and tail base stay on exactly the same place within each row: the feet do not slide by a single pixel.
+
+CONTACT, very important: in cell 3 the paw overlaps the edge of the square by 2 to 4 pixels, no gap. In cell 7 both paws lie on the square. All feet that carry weight stand exactly on the top edge of the cyan bar.
+ANATOMY: a real cat observed from life. Bent elbows, visible wrists, thick thighs, long hind feet. Not a toy and not a human pose.
+{eyes}
+SIZE RULE: the head has the same size in all 8 cells. The cat never grows or shrinks.
+{style}
+The space between the cat and the square is magenta too. Ears, paws, whiskers and tail tips are complete.
+"""
+# Feather page: a floor bar of known width gives the scale and the place, the square is where the paw must land.
+BAR_W, BAR_H, TAG = 150, 8, 10
+SIT_BACK = 12  # the cat sits this far behind the middle of the bar
+TAG_AT = ((46, 50), (50, 5))  # per row: middle of the square, game pixels from the middle of the bar and above the floor
 
 
 def background(a):
@@ -115,36 +151,89 @@ def right_edge(im):
     return int(np.where((np.asarray(im)[..., 3] > 0).any(0))[0].max())
 
 
-def nose_gap(key):
+def facing_right(key, clip, index, side="right"):
+    """A frame of the wanted side, always turned to face right: the page and the cut have one layout for both sides."""
+    im, ground = frame(key, f"{clip}_{side}", index)
+    return (im.transpose(Image.FLIP_LEFT_RIGHT) if side == "left" else im), ground
+
+
+def flip_cells(im):
+    """Mirror every cell in its own place, so the reading order stays."""
+    out, w = im.copy(), im.width // COLS
+    for i in range(COLS):
+        out.paste(im.crop((i * w, 0, (i + 1) * w, im.height)).transpose(Image.FLIP_LEFT_RIGHT), (i * w, 0))
+    return out
+
+
+def pet_words(key):
+    return json.loads((ROOT / "uretim" / "onayli" / f"{key}.pet.json").read_text(encoding="utf-8")).get("page_words", {})
+
+
+def words(key, side):
+    """What the message says about this pet: `page_words` in the pet file, `eyes` per side."""
+    meta = json.loads((ROOT / "uretim" / "onayli" / f"{key}.pet.json").read_text(encoding="utf-8"))
+    w = pet_words(key)
+    return {"identity": w.get("identity", f"{meta['name']}, exactly as in the finished cells"), "side": side.upper(),
+            "eyes": w.get(f"eyes_{side}", "EYES: exactly like in the finished cells."), "style": art_standard.STYLE}
+
+
+def save_page(im, text, out, name, side):
+    im = flip_cells(im) if side == "left" else im
+    im.resize((im.width * ZOOM, im.height * ZOOM), Image.NEAREST).save(out / f"{name}.png")
+    (out / f"{name}.txt").write_text(text, encoding="utf-8")
+
+
+def file_name(key, what, side):
+    return f"{key}_{what}" + ("_left" if side == "left" else "")
+
+
+def feather_page(key, out=None, side="right"):
+    out = Path(out) if out else ROOT / "uretim" / "promptlar" / "feather"
+    out.mkdir(parents=True, exist_ok=True)
+    im = Image.new("RGB", (CELL[0] * COLS, CELL[1] * ROWS), MAGENTA)
+    middle = CELL[0] // 2
+    for i in range(COLS * ROWS):
+        cx, cy = (i % COLS) * CELL[0], (i // COLS) * CELL[1]
+        im.paste(CYAN, (cx + middle - BAR_W // 2, cy + CELL_GROUND + 1, cx + middle + BAR_W // 2, cy + CELL_GROUND + 1 + BAR_H))
+        dx, up = TAG_AT[i // COLS]
+        x, y = cx + middle + dx, cy + CELL_GROUND + 1 - up
+        im.paste(CYAN, (x - TAG // 2, y - TAG // 2, x + TAG // 2, y + TAG // 2))
+        if i % COLS == 0:
+            f, ground = facing_right(key, "stand", i // COLS, side)
+            im.paste(f, (cx + middle - SIT_BACK - f.width // 2, cy + CELL_GROUND - ground), f)
+    save_page(im, FEATHER_MESSAGE.format(**words(key, side)), out, file_name(key, "feather", side), side)
+    return out
+
+
+def nose_gap(key, side="right"):
     """Distance from the middle of the standing cat to the middle of the column (nose 2 px from the column)."""
-    im, _ = frame(key, "stand_right", 3)
+    im, _ = facing_right(key, "stand", 3, side)
     return right_edge(im) - im.width // 2 + 3 + COLUMN_W // 2
 
 
-def page(key, out=None):
+def page(key, out=None, side="right"):
     out = Path(out) if out else ROOT / "uretim" / "promptlar" / "post"
     out.mkdir(parents=True, exist_ok=True)
-    meta = json.loads((ROOT / "uretim" / "onayli" / f"{key}.pet.json").read_text(encoding="utf-8"))
     im = Image.new("RGB", (CELL[0] * COLS, CELL[1] * ROWS), MAGENTA)
     post = CELL[0] - BASE_W // 2 - 12
     for i in range(COLS * ROWS):
         cx, cy = (i % COLS) * CELL[0], (i // COLS) * CELL[1]
         draw_post(im, cx + post, cy + CELL_GROUND)
         if i == 0:
-            f, ground = frame(key, "stand_right", 3)
-            x = post - nose_gap(key) - f.width // 2
+            f, ground = facing_right(key, "stand", 3, side)
+            x = post - nose_gap(key, side) - f.width // 2
         elif i == 3:
-            f, ground = frame(key, "scratch_right", 0)
+            # The old scratching clips have a smaller head, `reach` has the right size.
+            f, ground = facing_right(key, "reach", 3, side)
+            # `hide_left`: a box to paint over in the example, such as a far eye that the message says is not visible.
+            box = pet_words(key).get(f"hide_{side}")
+            if box:
+                f.paste(f.getpixel((box[0] - 4, box[1] + 2)), tuple(box))
             x = post - COLUMN_W // 2 + 3 - right_edge(f)
         else:
             continue
         im.paste(f, (cx + x, cy + CELL_GROUND - ground), f)
-    im = im.resize((im.width * ZOOM, im.height * ZOOM), Image.NEAREST)
-    im.save(out / f"{key}_post.png")
-    prompt = meta.get("post_page", {})
-    text = MESSAGE.format(style=art_standard.STYLE, identity=prompt.get("identity", f"{meta['name']}, exactly as in the finished cells"),
-                          eyes=prompt.get("eyes", "EYES: exactly like in the finished cells."))
-    (out / f"{key}_post.txt").write_text(text, encoding="utf-8")
+    save_page(im, MESSAGE.format(**words(key, side)), out, file_name(key, "post", side), side)
     # The object itself: the old one for its materials, the stand-in for the new shape.
     old = Image.open(ROOT / "kod" / "uretim" / "objeler" / "obje_direk.png").convert("RGBA")
     ob = Image.new("RGB", (200, 150), MAGENTA)
@@ -173,32 +262,62 @@ def find_posts(a):
     return [cells[k] for k in sorted(cells)]
 
 
-def cut(key, picture):
-    """Returns ({clip: [frames]}, report). The middle of the canvas is the middle of the standing cat."""
-    a = np.asarray(Image.open(picture).convert("RGB"))
+def find_bars(a):
+    """The floor bars, row by row: (first column, last column, first row) in picture pixels. The square is much
+    narrower than the bar, so only the wide cyan rows count."""
+    on, (H, W) = cyan(a), a.shape[:2]
+    out = []
+    for i in range(COLS * ROWS):
+        top, left = int((i // COLS) * H / ROWS), int((i % COLS) * W / COLS)
+        cell = on[top:int((i // COLS + 1) * H / ROWS), left:int((i % COLS + 1) * W / COLS)]
+        count = cell.sum(1)
+        rows = np.where(count > cell.shape[1] * 0.5)[0]
+        if not len(rows):
+            raise SystemExit(f"Cell {i + 1} has no cyan floor bar. Ask for the picture again with the bar in every cell.")
+        cols = np.where(cell[rows].mean(0) > 0.5)[0]
+        out.append((left + cols.min(), left + cols.max() + 1, top + rows.min()))
+    return out
+
+
+def anchors(a, key, side, what):
+    """Per cell: (middle of the canvas, the ground line, game pixels per picture pixel)."""
+    if what == "feather":
+        return [((b[0] + b[1]) / 2 - SIT_BACK * (b[1] - b[0]) / BAR_W, b[2], BAR_W / (b[1] - b[0])) for b in find_bars(a)]
+    out = []
+    for c in find_posts(a):
+        s = POST_H / (c[3] - c[2])
+        # The right edge of the base is never behind the cat; the left one can be.
+        out.append((c[1] - (BASE_W / 2 + nose_gap(key, side)) / s, c[3], s))
+    return out
+
+
+def cut(key, picture, side="right", what="post"):
+    """Returns ({clip: [frames]}, report). The middle of the canvas is the middle of the standing cat.
+    A left page is cut as if it faced right, and the frames are turned back at the end."""
+    im = Image.open(picture).convert("RGB")
+    a = np.asarray(flip_cells(im) if side == "left" else im)
     H, W = a.shape[:2]
-    posts = find_posts(a)
-    scales = np.array([POST_H / (c[3] - c[2]) for c in posts])
+    places = anchors(a, key, side, what)
+    scales = np.array([p[2] for p in places])
     if scales.max() / scales.min() > 1.05:
-        raise SystemExit(f"The posts differ in height by {scales.max() / scales.min() - 1:.0%}. Ask for the picture again.")
+        raise SystemExit(f"The cyan shapes differ in size by {scales.max() / scales.min() - 1:.0%}. Ask for the picture again.")
     pack = ROOT / "kediler" / key / "paketler" / "temel" / "sheets"
     ref = np.concatenate([np.asarray(Image.open(p).convert("RGBA")).reshape(-1, 4) for p in
-                          (pack / "stand_right.png", pack / "scratch_right.png")])
+                          (pack / f"stand_{side}.png", pack / f"reach_{side}.png")])
     palette = np.unique(ref[ref[:, 3] > 0][:, :3], axis=0)
     if len(palette) > 48:
         q = Image.fromarray(ref[ref[:, 3] > 0][:, :3][None]).quantize(48, method=Image.Quantize.MEDIANCUT)
         palette = np.unique(np.array(q.getpalette()[:144], np.uint8).reshape(-1, 3), axis=0)
     cover, clean = unmix(a)
-    gap, frames, report = nose_gap(key), [], []
-    for i, (c, s) in enumerate(zip(posts, scales)):
+    gap, frames, report = nose_gap(key, side), [], []
+    for i, (middle, ground, s) in enumerate(places):
         # Cut a window that is exactly one canvas around the post.
-        middle = c[1] - BASE_W / 2 / s  # the right edge of the base is never behind the cat; the left one can be
-        x0 = middle - (CANVAS[0] / 2 + gap) / s
-        y0 = c[3] - (CANVAS[1] - 1) / s
+        x0 = middle - CANVAS[0] / 2 / s
+        y0 = ground - (CANVAS[1] - 1) / s
         x1 = min(x0 + CANVAS[0] / s, ((i % COLS) + 1) * W / COLS)
         mask = np.zeros(a.shape[:2], bool)
         left, top = max(int(x0), int((i % COLS) * W / COLS)), max(int(y0), int((i // COLS) * H / ROWS))
-        mask[top:c[3] + int(2 / s), left:int(x1)] = True
+        mask[top:ground + int(2 / s), left:int(x1)] = True
         on = cover * mask
         box = (x0, y0, x0 + CANVAS[0] / s, y0 + CANVAS[1] / s)
 
@@ -221,12 +340,17 @@ def cut(key, picture):
         g[g[..., 3] == 0] = 0
         frames.append(g)
         ys, xs = np.where(g[..., 3] > 0)
-        edge = CANVAS[0] // 2 + gap - COLUMN_W // 2
-        # Contact: how far the paws (above the middle of the post) reach over the near edge of the column.
-        high = ys < CANVAS[1] - POST_H // 2
+        # Contact: how far the paws reach over the near edge of the column (above its middle) or of the square.
+        if what == "post":
+            edge, high = CANVAS[0] // 2 + gap - COLUMN_W // 2, ys < CANVAS[1] - POST_H // 2
+        else:
+            dx, up = TAG_AT[i // COLS]
+            edge, high = CANVAS[0] // 2 + SIT_BACK + dx - TAG // 2, abs(ys - (CANVAS[1] - 1 - up)) <= TAG // 2
         report.append({"cell": i + 1, "contact": int(xs[high].max() - edge + 1) if high.any() else None,
                        "feet": int(CANVAS[1] - 1 - ys.max())})
-    return {"scratchin": frames[:COLS], "scratch": frames[COLS:]}, report
+    if side == "left":
+        frames = [f[:, ::-1] for f in frames]
+    return {CLIPS[what][0][0]: frames[:COLS], CLIPS[what][1][0]: frames[COLS:]}, report
 
 
 def cut_object(picture, height, colours=24):
@@ -262,12 +386,16 @@ def main(argv=None):
     p = sub.add_parser("page")
     p.add_argument("key")
     p.add_argument("--out")
+    p.add_argument("--what", choices=("post", "feather"), default="post")
+    p.add_argument("--side", choices=("right", "left"), default="right")
     p = sub.add_parser("cut")
     p.add_argument("key")
     p.add_argument("picture")
     p.add_argument("--out", default=str(ROOT / "uretim" / "taslak"))
     p.add_argument("--approve", action="store_true", help="write to uretim/onayli, where paketle.py reads")
     p.add_argument("--draft", action="store_true", help="cut a picture that is too small, only to try the movement")
+    p.add_argument("--side", choices=("right", "left"), default="right")
+    p.add_argument("--what", choices=("post", "feather"), default="post")
     p.add_argument("--mirror", action="store_true", help="also write the left side as a mirror image. Not for a pet whose sides differ")
     p = sub.add_parser("object")
     p.add_argument("picture")
@@ -281,20 +409,25 @@ def main(argv=None):
         print("wrote:", path, im.size)
         return 0
     if a.command == "page":
-        print("wrote:", page(a.key, a.out))
+        print("wrote:", (feather_page if a.what == "feather" else page)(a.key, a.out, a.side))
         return 0
     small = art_standard.picture_problem(a.picture, CELL[0] * COLS)
     if small and (a.approve or not a.draft):
         raise SystemExit(small)
-    clips, report = cut(a.key, a.picture)
+    clips, report = cut(a.key, a.picture, a.side, a.what)
     out = ROOT / "uretim" / "onayli" if a.approve else Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    for clip, name in CLIPS:
-        for side, flip in (("sag", 1), ("sol", -1))[:2 if a.mirror else 1]:
+    for clip, name in CLIPS[a.what]:
+        own, other = ("sag", "sol") if a.side == "right" else ("sol", "sag")
+        for side, flip in ((own, 1), (other, -1))[:2 if a.mirror else 1]:
             path = out / f"{a.key}_{name}_{side}_sheet.png"
             Image.fromarray(np.concatenate([f[:, ::flip] for f in clips[clip]], axis=1)).save(path)
             print("wrote:", path)
-    print(f"contact: {nose_gap(a.key) - COLUMN_W // 2} px. Put it into \"contact\" in {a.key}.pet.json")
+    if a.what == "post":
+        print(f"contact: {nose_gap(a.key, a.side) - COLUMN_W // 2} px. Put it into \"contact\" in {a.key}.pet.json")
+    else:
+        print("the paw lands (px in front of the middle, px above the floor):",
+              ", ".join(f"{c[0]} {SIT_BACK + dx} {up}" for c, (dx, up) in zip(CLIPS["feather"], TAG_AT)))
     bad = 0
     reference = art_standard.approved(a.key)
     for clip, frames in clips.items():
@@ -302,10 +435,10 @@ def main(argv=None):
             print(f"{clip}: {text}  <- CHECK")
             bad += 1
     for r in report:
-        needs = r["cell"] == 3 or r["cell"] > 4
-        ok = r["feet"] <= 2 and (not needs or (r["contact"] is not None and 0 <= r["contact"] <= 6))
+        needs = r["cell"] == 3 or (r["cell"] > 4 if a.what == "post" else r["cell"] == 7)
+        ok = r["feet"] <= 2 and (not needs or (r["contact"] is not None and 0 <= r["contact"] <= (6 if a.what == "post" else 2 * TAG)))
         bad += not ok
-        print(f"cell {r['cell']}: paw over the column edge {r['contact']} px, feet {r['feet']} px above the ground{'' if ok else '  <- CHECK'}")
+        print(f"cell {r['cell']}: paw over the edge {r['contact']} px, feet {r['feet']} px above the ground{'' if ok else '  <- CHECK'}")
     return 1 if bad else 0
 
 

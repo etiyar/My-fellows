@@ -159,5 +159,11 @@
       "pusu": ["stalk_right", 0, [100, 45, 132, 75]],
       "on": ["sit_breath", 0, [31, 1, 63, 31]]
     }
+  },
+  "page_words": {
+    "hide_left": [64, 26, 67, 29],
+    "identity": "Hanım, a white cat with two dark patches on the head, a dark ringed tail, pink ears and a small pink nose, exactly as in the finished cells",
+    "eyes_right": "EYES: strict side view of the head in all cells, only ONE eye is visible. It is her right eye: open, olive green with a black pupil.",
+    "eyes_left": "EYES: strict side view of the head in all cells, only ONE eye is visible. It is her left eye, which is blind: closed in all 8 cells, only a short thin pink line. Never draw an open eye."
   }
 }
