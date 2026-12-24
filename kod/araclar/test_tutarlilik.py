@@ -150,3 +150,10 @@ def test_wizard_tools_speak_english():
     for path in ["rehber/mufredat.json", *sorted(p.relative_to(ROOT).as_posix() for p in ROOT.glob("rehber/turler/*.json"))]:
         texts(json.loads(read(path)), "", path)
     assert not found, "Turkish text left:\n" + "\n".join(found)
+
+
+def test_no_leftovers_of_a_merge():
+    marker = re.compile(r"^(<{7}|>{7}) ", re.M)
+    files = [p for ext in ("md", "py", "json", "yml", "rs", "kt", "kts", "toml") for p in ROOT.rglob(f"*.{ext}")
+             if not {"target", "build", ".git"} & set(p.parts)]
+    assert files and not [p.relative_to(ROOT).as_posix() for p in files if marker.search(p.read_text(encoding="utf-8", errors="replace"))]

@@ -288,7 +288,7 @@ def test_sheet_order_does_not_depend_on_the_spelling(kok):
 def test_every_option_reaches_its_function(kok, monkeypatch):
     """Old and new spelling of every option of new, process and export arrive with the same value."""
     gelen = []
-    monkeypatch.setattr(ke, "yeni", lambda *a, **k: gelen.append((a, k)) or ("x", "y"))
+    monkeypatch.setattr(ke, "yeni", lambda *a, **k: gelen.append((a, k)) or ("x", Path("y")))
     monkeypatch.setattr(ke, "isle", lambda *a, **k: gelen.append((a, k)) or ([], [], [], []))
     monkeypatch.setattr(ke, "disa_aktar", lambda *a, **k: gelen.append((a, k)))
     for eski, yeni in (
