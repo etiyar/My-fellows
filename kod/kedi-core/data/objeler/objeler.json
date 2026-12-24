@@ -55,11 +55,11 @@
       "label": "Tırmalama direği",
       "role": "scratch",
       "sheet": "direk.png",
-      "frame_w": 40,
-      "frame_h": 63,
+      "frame_w": 47,
+      "frame_h": 130,
       "frame_count": 1,
       "frame_ms": 1000,
-      "scale": 1.5,
+      "scale": 1.0,
       "front_y": null
     },
     {

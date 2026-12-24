@@ -10,7 +10,23 @@
     "speed": 120.0,
     "frame_ms": 80
   },
+  "canvas": {
+    "scratch": [176, 140],
+    "scratchin": [176, 140]
+  },
+  "contact": {
+    "scratch": 44,
+    "scratchin": 44
+  },
   "duzeltme": {
+    "scratchin": {
+      "sira": [1, 2, 3],
+      "sure": [110, 150, 130]
+    },
+    "scratch": {
+      "sira": [3, 2, 4, 2],
+      "sure": [190, 90, 170, 110]
+    },
     "yawn": {
       "sira": [1, 2, 3, 4, 4, 3, 2, 1]
     },

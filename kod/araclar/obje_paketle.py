@@ -32,21 +32,24 @@ def sayfa(kareler, hiza="alt"):
 
 NESNELER = [
     # id, etiket, rol, kareler, kare_ms, olcek, front_y, hiza
-    ("yatak", "Yatak", "bed", ["yatak"], 1000, 0.75, 20, "alt"),
-    ("kutu", "Karton kutu", "box", ["kutu"], 1000, 0.65, 14, "alt"),
-    ("mama", "Mama kabi", "food", ["mama_dolu", "mama_bos"], 1000, 0.6, None, "alt"),
-    ("su", "Su kabi", "water", ["su_dolu", "su_bos"], 1000, 0.6, None, "alt"),
-    ("direk", "Tırmalama direği", "scratch", ["direk"], 1000, 1.5, None, "alt"),
+    ("yatak", "Yatak", "bed", ["yatak"], 1000, 1.0, 20, "alt"),
+    ("kutu", "Karton kutu", "box", ["kutu"], 1000, 1.0, 14, "alt"),
+    ("mama", "Mama kabı", "food", ["mama_dolu", "mama_bos"], 1000, 0.6, None, "alt"),
+    ("su", "Su kabı", "water", ["su_dolu", "su_bos"], 1000, 0.6, None, "alt"),
+    ("direk", "Tırmalama direği", "scratch", ["direk"], 1000, 1.0, None, "alt"),
     ("gunes", "Güneş lekesi", "sun", ["gunes"], 1000, 1.0, None, "alt"),
     ("kelebek", "Kelebek", "butterfly", ["kelebek1", "kelebek2", "kelebek3", "kelebek4"], 140, 0.8, None, "orta"),
     ("yumak", "Yumak (top)", "ball", ["yumak"], 1000, 0.36, None, "alt"),
 ]
+
+# How high the pet stands inside the object (game pixels above the ground).
+SEAT = {"yatak": 17, "kutu": 21}
 
 liste = []
 for id_, etiket, rol, kareler, ms, olcek, front_y, hiza in NESNELER:
     s, w, h = sayfa([yukle(k) for k in kareler], hiza)
     s.save(OUT / f"{id_}.png")
     liste.append({"id": id_, "label": etiket, "role": rol, "sheet": f"{id_}.png", "frame_w": w, "frame_h": h,
-                  "frame_count": len(kareler), "frame_ms": ms, "scale": olcek, "front_y": front_y})
+                  "frame_count": len(kareler), "frame_ms": ms, "scale": olcek, "front_y": front_y, **({"seat": SEAT[id_]} if id_ in SEAT else {})})
     print(id_, w, h, len(kareler))
 json.dump({"objects": liste}, open(OUT / "objeler.json", "w"), indent=2, ensure_ascii=False)

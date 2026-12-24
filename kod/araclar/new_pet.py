@@ -21,6 +21,9 @@ import time
 import zipfile
 from pathlib import Path
 
+
+import art_standard  # noqa: E402  (same folder)
+
 KOK = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -74,14 +77,13 @@ KLIP_KOMUTU = """Generate an image (wide landscape). The attached image is the a
 Create a {klip} sprite sheet of {ad}: exactly {kare} frames in one single row, evenly spaced, each frame the same size{yon}.
 Motion: {hareket}
 The body stays in place in every frame (no travel across the sheet), all feet on the same ground line, same scale in every frame, same colours and markings as the attached sprite.
-Style: hard square pixels, 1 pixel dark outline, no anti-aliasing, no blur.
-Background: flat pure magenta #FF00FF, no text, no numbers."""
+{stil}"""
 
 KIMLIK_KOMUTU = """Generate an image. If photos of {ad} are attached, use them; otherwise invent the design from the identity below.
 Draw ONE pixel-art sprite of {ad}: side view, facing right, sitting, full body.
 Identity: {kimlik}.
-Style: hard square pixels, 1 pixel dark outline, no anti-aliasing, no blur, no gradient, no shadow, about {boy} pixels tall at 1:1.
-Background: flat pure magenta #FF00FF, no text, no numbers."""
+The sprite is about {boy} pixels tall at 1:1.
+{stil}"""
 
 
 def clip_name(part):
@@ -247,12 +249,12 @@ def yeni(ad, tur_adi, anahtar=None, kimlik="", asimetrik=False, profil="dengeli"
     boy = boy_px or f"{hedef_px - 16} to {hedef_px}"
     (klasor / "00_look.md").write_text(
         f"# {ad}: look sheet\n\nAttach your photos, send the request below and save the picture as `uretim/ham/{key}_look.jpeg`.\n"
-        f"If you do not like it, change only one thing each time you try again.\n\n```\n{KIMLIK_KOMUTU.format(ad=ad, kimlik=kim, boy=boy)}\n```\n",
+        f"If you do not like it, change only one thing each time you try again.\n\n```\n{KIMLIK_KOMUTU.format(stil=STIL, ad=ad, kimlik=kim, boy=boy)}\n```\n",
         encoding="utf-8")
     liste = ["# To do", "", f"- [ ] 00_look.md -> `uretim/ham/{key}_look.jpeg` (check that you like it)"]
     for i, k in enumerate(tur["klipler"], 1):
         yon = ", facing right" if k["yonlu"] else ""
-        komut = KLIP_KOMUTU.format(ad=ad, kimlik=kim, klip=clip_name(k["ad"]), kare=k["kare"], yon=yon, hareket=k["hareket"])
+        komut = KLIP_KOMUTU.format(stil=STIL, ad=ad, kimlik=kim, klip=clip_name(k["ad"]), kare=k["kare"], yon=yon, hareket=k["hareket"])
         zor = "REQUIRED" if k["zorunlu"] else "optional"
         (klasor / f"{i:02d}_{k['ad']}.md").write_text(
             f"# {ad}: {k['ad']}, {clip_name(k['ad'])} ({zor})\n\nAttach the look sheet, send the request below and save the picture as "
@@ -268,7 +270,8 @@ def yeni(ad, tur_adi, anahtar=None, kimlik="", asimetrik=False, profil="dengeli"
 PAKET_KOMUTU = """Generate an image (wide landscape). The attached image 1 is the approved pixel-art look sheet of {ad} ({kimlik}). Attached image 2 is {ikinci}.
 Fill the grid with {n} animation rows of {ad}, top to bottom. Every row is ONE clip, drawn left to right in the exact number of equal frames shown by the boxes in that row:
 {satirlar}
-{ornek_notu}Rules: the same character, the same colours and markings in every frame and every row; the body stays in place inside its box, all feet on the same ground line, the same scale in every frame; hard square pixels, 1 pixel dark outline, no anti-aliasing, no blur. Keep the flat pure magenta #FF00FF background, no text, no numbers, no box lines in the result."""
+{ornek_notu}Rules: the same character, the same colours and markings in every frame and every row; the body stays in place inside its box, all feet on the same ground line, the same scale in every frame. No box lines in the result.
+{stil}"""
 
 
 ACILAR_KOMUTU = """Generate an image (wide landscape). The attached image 1 is the approved pixel-art look sheet of {ad} ({kimlik}). Attached image 2 is an empty grid of 5 equal square cells in one row.
@@ -278,8 +281,8 @@ Cell 2: three-quarter view facing front-left.
 Cell 3: side view, facing right.
 Cell 4: three-quarter view facing back-right (seen from behind, slightly from the side).
 Cell 5: back view, facing away from the viewer.
-CRITICAL: identical design, colours, proportions and markings in every cell, matching image 1 exactly. Hard square pixels, 1 pixel dark outline, no anti-aliasing, no blur.
-CRITICAL BACKGROUND REQUIREMENT: the entire background must be solid flat magenta, EXACT hex #FF00FF (RGB 255, 0, 255), with NO gradients, NO noise, NO texture, NO shadows. No magenta inside the character. No text, no numbers, no box lines in the result."""
+CRITICAL: identical design, colours, proportions and markings in every cell, matching image 1 exactly. No magenta inside the character. No box lines in the result.
+{stil}"""
 
 
 def acilar(key, kok=None):
@@ -297,7 +300,7 @@ def acilar(key, kok=None):
     md = klasor / "angles.md"
     md.write_text(
         f"These are the instructions for ONE image generation. Attached with this file, in this order: Image 1: the approved look sheet of {ad} "
-        f"(uretim/ham/{key}_look.jpeg). Image 2: {izg.name}.\n\n" + ACILAR_KOMUTU.format(ad=ad, kimlik=kim) + "\n", encoding="utf-8")
+        f"(uretim/ham/{key}_look.jpeg). Image 2: {izg.name}.\n\n" + ACILAR_KOMUTU.format(stil=STIL, ad=ad, kimlik=kim) + "\n", encoding="utf-8")
     return [izg, md]
 
 
@@ -365,7 +368,7 @@ def toplu(key, paket_adi=None, kok=None, cikar=()):
             ek.append(f"Image 3: the turnaround reference (uretim/ham/{key}_angles.jpeg).")
         md.write_text(
             "These are the instructions for ONE image generation. Attached with this file, in this order: " + " ".join(ek) + "\n\n"
-            + PAKET_KOMUTU.format(ad=ad, kimlik=kim, n=len(satirlar), satirlar=liste, ikinci=ikinci, ornek_notu=ornek_notu) + "\n",
+            + PAKET_KOMUTU.format(stil=STIL, ad=ad, kimlik=kim, n=len(satirlar), satirlar=liste, ikinci=ikinci, ornek_notu=ornek_notu) + "\n",
             encoding="utf-8")
         yazilan += [ornek or izg, md]
     return yazilan
@@ -407,8 +410,7 @@ Natural human proportions. Identical face, hair, clothes, colours and proportion
 
 KIMLIK_BY_KIND = {"nesne": KIMLIK_OBJECT, "iki_ayak": KIMLIK_PERSON}
 
-STIL = """Style: hard square pixels of one constant size, a 1 pixel dark outline, a few flat shades, no anti-aliasing, no blur, no gradient, no shadow.
-Background: one flat colour, pure magenta #FF00FF, also between the legs. No text, no numbers, no lines, no extra objects. Nothing touches the edge of the image."""
+STIL = art_standard.STYLE
 
 TEK_SAYFA = """Create one pixel-art sprite sheet of {ad}, a wide landscape image. {ad}: {kimlik}.
 The attached image has two parts.
@@ -714,6 +716,10 @@ def isle(key, kok=None, paketle_calistir=True, aralik=(3.0, 12.0), duz_cizim=Fal
                     continue
                 ys = fg[kutu[0]].any(1).nonzero()[0]
                 sayfa_olcegi = float(hedef / (ys[-1] - ys[0] + 1))
+            if 1 / sayfa_olcegi < art_standard.MIN_DENSITY:
+                atlanan.append(f"{yol.name}: too small, {1 / sayfa_olcegi:.1f} picture pixels for one game pixel (at least {art_standard.MIN_DENSITY}). "
+                               "Use the file from the Download button of the generator, not a copied preview")
+                continue
             if not ad.startswith("page_"):
                 from PIL import Image
                 piksel = Path(gecici_klasor.name) / f"{key}_{ad}.png"

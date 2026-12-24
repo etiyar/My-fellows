@@ -27,6 +27,8 @@ Do this at the end of every release or stage. Ask: what took us two rounds? Then
 - **A smooth painting is fine.** Some pages come back without hard pixels. `process --smooth` turns them into pixels; do not ask again only for that.
 - **Size is never right.** The same character comes back larger or smaller on every page. Cut first, then measure and correct ([Chapter 10](10-size.md)).
 
+- **Save the picture with the Download button.** A copied preview is about half the size, and the 1 px outline is gone before you cut. The tools refuse small pictures.
+
 ## Movement
 
 - **Look at the change between clips, not only at the clips.** Two good clips can still jump when one follows the other. Most of our faults were there.

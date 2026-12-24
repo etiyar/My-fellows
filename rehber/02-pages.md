@@ -18,6 +18,7 @@ Make the pages in this order: `look`, `start`, `rest`, `held`, then any others. 
 | `play` | dog | kosma, top_vurus | running and playing |
 | `meal` | cat | mama_yeme, su_yeme, top_vurus | eating, drinking and the like |
 | `meal` | dog | mama_yeme, su_yeme | eating, drinking and the like |
+| `fall` | dog | kaldirma, dusus, konma | it is lifted, dropped and lands on four feet |
 | `landing` | dragon | suzulme, frenleme, degme | it glides and lands after a throw |
 | `fire` | dragon | sinsi_yuruyus, kanat_cirpma, ates_ufleme | stalking, flapping and breathing fire |
 | `flight` | dragon | havalanma, ucus, inis | it can fly |

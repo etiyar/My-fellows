@@ -59,3 +59,13 @@ def test_no_cyan_or_magenta_is_left(tmp_path):
 def test_a_missing_post_is_an_error(tmp_path):
     with pytest.raises(SystemExit, match="found 7"):
         pp.cut("refik", finished("refik", tmp_path, drop_post=5))
+
+
+def test_an_object_is_cut_to_its_height(tmp_path):
+    im = Image.new("RGB", (400, 600), pp.MAGENTA)
+    im.paste((180, 120, 60), (150, 50, 250, 550))
+    im.save(tmp_path / "o.jpeg", quality=85)
+    got = pp.cut_object(tmp_path / "o.jpeg", 130)
+    assert got.height == 130 and abs(got.width - 26) <= 1
+    a = np.asarray(got)
+    assert not pp.background(a[a[..., 3] > 0][:, :3]).any()

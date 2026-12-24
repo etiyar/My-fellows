@@ -28,6 +28,8 @@ pub struct Clip {
     pub grip: Option<[f32; 2]>,
     /// Kare başına ağız (ya da akışın ağza bağlanan ucu): karenin ortasından sağa uzaklık ve `ground_y` üstü yükseklik.
     pub mouth: Vec<[f32; 2]>,
+    /// Clips that touch an object: distance from the middle of the frame to the edge the paws press on.
+    pub contact: Option<f32>,
     /// Kare başına süre (ms). Boşsa her kare `frame_ms` sürer. Doluysa uzunluğu `frame_count` kadardır.
     pub frame_durations: Vec<u32>,
     /// Tüm kareler yan yana, RGBA8, genişlik = frame_w * frame_count.
@@ -87,6 +89,8 @@ struct RawClip {
     grip: Option<[f32; 2]>,
     #[serde(default, rename = "mouth_px")]
     mouth: Vec<[f32; 2]>,
+    #[serde(default, rename = "contact_px")]
+    contact: Option<f32>,
     #[serde(default)]
     frame_durations: Vec<u32>,
 }
@@ -163,6 +167,7 @@ impl Pack {
             grip: rc.grip.filter(|[x, h]| x.abs() < rc.frame_w as f32 / 2.0 && *h >= 1.0 && *h < rc.frame_h as f32),
             frame_durations: rc.frame_durations.clone(),
             mouth: rc.mouth.clone(),
+            contact: rc.contact.filter(|c| *c > 0.0 && *c < rc.frame_w as f32 / 2.0),
             rgba: img.into_raw(),
         })
     }

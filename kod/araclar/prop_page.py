@@ -1,7 +1,8 @@
 """Art of a pet that touches an object (scratching post): one picture and one message, then the cut.
 
     python prop_page.py page refik          # uretim/promptlar/post/refik_post.png and .txt
-    python prop_page.py cut refik ham/refik_page_post.jpeg
+    python prop_page.py cut refik uretim/ham/refik_page_post.png --approve --mirror
+    python prop_page.py object uretim/ham/post_object.png direk --height 130
 
 The object is a flat cyan stand-in in every cell. The generator draws the pet against it, so the paws really
 touch something. `cut` removes the cyan like the background. The stand-in has a known height, so it also gives
@@ -17,6 +18,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage
 
+import art_standard
 import sheet_cikar
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -42,7 +44,7 @@ ROW 1, rising:
  2. The front paws leave the ground, the chest is raised about 30 degrees, the weight goes to the bent hind legs, one front paw reaches for the lower half of the column.
  3. The body is raised about 60 degrees, both front paws lie on the column at half height, the hind feet have made one small step towards the post.
  4. Finished: upright on the hind legs, front paws high.
-ROW 2, scratching, a loop. The hind feet, hips and tail base are identical in all 4 cells and equal to row 1 cell 4. Only the front legs, shoulders and head move.
+ROW 2, scratching, a loop. The hind feet, hips and tail base are on exactly the same place in cells 4, 5, 6, 7 and 8: the feet do not slide by a single pixel. Only the front legs, shoulders and head move.
  5. Both front paws flat on the column, spread toes, claws hooked in: near paw at the highest point, far paw 12 pixels lower.
  6. The near paw drags down a little, the far paw lifts. The back stretches.
  7. The far paw is at the highest point, the near paw 12 pixels lower.
@@ -52,9 +54,8 @@ CONTACT, very important: in cells 3, 5, 6, 7 and 8 the paws press on the side of
 ANATOMY: a real cat observed from life. Bent elbows, visible wrists, thick thighs, visible hocks, long hind feet. The back is a soft curve, never a straight tube. Not a toy and not a human pose.
 {eyes}
 SIZE RULE: the head has the same size in all 8 cells. The cat never grows or shrinks.
-STYLE: hard square pixels of one constant size, a 1-pixel dark outline, a few flat shades, no anti-aliasing, no blur, no gradients.
-BACKGROUND: one flat colour, pure magenta #FF00FF, also between the legs and between the cat and the post. No grid lines, no text, no numbers, no shadow, no extra objects.
-Ears, paws, whiskers and tail tips are complete and stay inside their cell.
+{style}
+The background between the cat and the post is magenta too. Ears, paws, whiskers and tail tips are complete.
 """
 
 POST_MESSAGE = """Draw one single object as pixel art: a cat scratching post, seen straight from the side. The attached picture shows the old post (left) and the exact shape of the new one as a flat cyan stand-in (right).
@@ -62,8 +63,8 @@ POST_MESSAGE = """Draw one single object as pixel art: a cat scratching post, se
 SHAPE: exactly the outline of the cyan shape: a tall round column, a flat base, a small flat cap. Same height, same widths. Much taller and slimmer than the old post.
 LOOK: the materials and warm colours of the old post. The column is wound with natural sisal rope in thin even rings, slightly frayed at cat height. Base and cap are light wood. Light comes from the upper left.
 Straight side view: the base and the cap are flat bars, no top surface is visible.
-STYLE: hard square pixels of one constant size, equal to the pixel size of the old post, a 1-pixel dark brown outline, a few flat shades, no anti-aliasing, no blur.
-BACKGROUND: one flat colour, pure magenta #FF00FF. Only the new post, once, in the middle. No cat, no shadow, no text, no cyan.
+Only the new post, once, in the middle. No cat, no cyan.
+{style}
 """
 
 
@@ -72,6 +73,22 @@ def background(a):
     a = a.astype(int)
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
     return (np.minimum(r, b) - g >= 40) | (np.minimum(g, b) - r >= 40) | ((b > 200) & (r + g < 340))
+
+
+def unmix(a):
+    """(coverage 0..1, colour without the background). An outline pixel on a soft edge is part outline, part magenta
+    or cyan. Throwing it away eats the 1 px outline, so the background part is taken out of it instead."""
+    f = a.astype(np.float32)
+    r, g, b = f[..., 0], f[..., 1], f[..., 2]
+    m, c = np.clip(np.minimum(r, b) - g, 0, 255), np.clip(np.minimum(g, b) - r, 0, 255)
+    part = np.maximum(m, c) / 255
+    # A few points of tint are the pet's own colour (pink, blue grey) or JPEG noise.
+    part = np.where(part < 0.07, 0, part)
+    cover = np.where(part > 0.88, 0, 1 - part)
+    cover = np.where((b > 200) & (r + g < 340), 0, cover)
+    back = np.where((m >= c)[..., None], np.float32(MAGENTA), np.float32(CYAN))
+    colour = (f - part[..., None] * back) / np.maximum(cover, 0.05)[..., None]
+    return cover, np.where((cover > 0)[..., None], colour, 0).clip(0, 255)
 
 
 def cyan(a):
@@ -125,7 +142,7 @@ def page(key, out=None):
     im = im.resize((im.width * ZOOM, im.height * ZOOM), Image.NEAREST)
     im.save(out / f"{key}_post.png")
     prompt = meta.get("post_page", {})
-    text = MESSAGE.format(identity=prompt.get("identity", f"{meta['name']}, exactly as in the finished cells"),
+    text = MESSAGE.format(style=art_standard.STYLE, identity=prompt.get("identity", f"{meta['name']}, exactly as in the finished cells"),
                           eyes=prompt.get("eyes", "EYES: exactly like in the finished cells."))
     (out / f"{key}_post.txt").write_text(text, encoding="utf-8")
     # The object itself: the old one for its materials, the stand-in for the new shape.
@@ -134,7 +151,7 @@ def page(key, out=None):
     ob.paste(old, (30, 140 - old.height), old)
     draw_post(ob, 145, 139)
     ob.resize((1000, 750), Image.NEAREST).save(out / "post_object.png")
-    (out / "post_object.txt").write_text(POST_MESSAGE, encoding="utf-8")
+    (out / "post_object.txt").write_text(POST_MESSAGE.format(style=art_standard.STYLE), encoding="utf-8")
     return out
 
 
@@ -171,7 +188,7 @@ def cut(key, picture):
     if len(palette) > 48:
         q = Image.fromarray(ref[ref[:, 3] > 0][:, :3][None]).quantize(48, method=Image.Quantize.MEDIANCUT)
         palette = np.unique(np.array(q.getpalette()[:144], np.uint8).reshape(-1, 3), axis=0)
-    fg = ~background(a)
+    cover, clean = unmix(a)
     gap, frames, report = nose_gap(key), [], []
     for i, (c, s) in enumerate(zip(posts, scales)):
         # Cut a window that is exactly one canvas around the post.
@@ -179,10 +196,10 @@ def cut(key, picture):
         x0 = middle - (CANVAS[0] / 2 + gap) / s
         y0 = c[3] - (CANVAS[1] - 1) / s
         x1 = min(x0 + CANVAS[0] / s, ((i % COLS) + 1) * W / COLS)
-        mask = np.zeros_like(fg)
+        mask = np.zeros(a.shape[:2], bool)
         left, top = max(int(x0), int((i % COLS) * W / COLS)), max(int(y0), int((i // COLS) * H / ROWS))
         mask[top:c[3] + int(2 / s), left:int(x1)] = True
-        on = (fg & mask).astype(np.float32)
+        on = cover * mask
         box = (x0, y0, x0 + CANVAS[0] / s, y0 + CANVAS[1] / s)
 
         def small(k, n=1):
@@ -191,11 +208,10 @@ def cut(key, picture):
 
         # The middle third of each pixel gives the colour, so eyes and outline stay sharp; else the whole pixel.
         alpha, core = small(on), small(on, 3)[1::3, 1::3]
-        whole = np.stack([small(a[..., j] * on) for j in range(3)], -1) / np.maximum(alpha, 1e-3)[..., None]
-        middle_third = np.stack([small(a[..., j] * on, 3)[1::3, 1::3] for j in range(3)], -1) / np.maximum(core, 1e-3)[..., None]
+        whole = np.stack([small(clean[..., j] * on) for j in range(3)], -1) / np.maximum(alpha, 1e-3)[..., None]
+        middle_third = np.stack([small(clean[..., j] * on, 3)[1::3, 1::3] for j in range(3)], -1) / np.maximum(core, 1e-3)[..., None]
         rgb = np.where((core > 0.5)[..., None], middle_third, whole)
-        # Blended edge pixels count as background, so a covered outline pixel is a little less than half full.
-        g = np.dstack([rgb.clip(0, 255), np.where(alpha > 0.4, 255, 0)]).astype(np.uint8)
+        g = np.dstack([rgb.clip(0, 255), np.where(alpha > 0.5, 255, 0)]).astype(np.uint8)
         lab, n = ndimage.label(g[..., 3] > 0, np.ones((3, 3)))
         if not n:
             raise SystemExit(f"Cell {i + 1} is empty.")
@@ -213,6 +229,33 @@ def cut(key, picture):
     return {"scratchin": frames[:COLS], "scratch": frames[COLS:]}, report
 
 
+def cut_object(picture, height, colours=24):
+    """A single object on magenta, `height` game pixels tall."""
+    a = np.asarray(Image.open(picture).convert("RGB"))
+    lab, n = ndimage.label(~background(a), np.ones((3, 3)))
+    if not n:
+        raise SystemExit("There is no object in the picture.")
+    on = lab == 1 + np.argmax(ndimage.sum(lab > 0, lab, range(1, n + 1)))
+    ys, xs = np.where(on)
+    y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+    k = height / (y1 - y0)
+    size = (round((x1 - x0) * k), height)
+    cover, clean = unmix(a[y0:y1, x0:x1])
+    on = cover * ndimage.binary_dilation(on, iterations=2)[y0:y1, x0:x1]
+
+    def small(v):
+        return np.asarray(Image.fromarray(v.astype(np.float32), mode="F").resize(size, Image.BOX))
+
+    alpha = small(on)
+    rgb = np.stack([small(clean[..., j] * on) for j in range(3)], -1) / np.maximum(alpha, 1e-3)[..., None]
+    solid = alpha > 0.5
+    flat = Image.fromarray(rgb.clip(0, 255).astype(np.uint8)[solid][None]).quantize(colours, method=Image.Quantize.MEDIANCUT).convert("RGB")
+    out = np.zeros((size[1], size[0], 4), np.uint8)
+    out[solid, :3] = np.asarray(flat)[0]
+    out[solid, 3] = 255
+    return Image.fromarray(out)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="command", required=True)
@@ -223,18 +266,41 @@ def main(argv=None):
     p.add_argument("key")
     p.add_argument("picture")
     p.add_argument("--out", default=str(ROOT / "uretim" / "taslak"))
+    p.add_argument("--approve", action="store_true", help="write to uretim/onayli, where paketle.py reads")
+    p.add_argument("--draft", action="store_true", help="cut a picture that is too small, only to try the movement")
+    p.add_argument("--mirror", action="store_true", help="also write the left side as a mirror image. Not for a pet whose sides differ")
+    p = sub.add_parser("object")
+    p.add_argument("picture")
+    p.add_argument("name")
+    p.add_argument("--height", type=int, required=True, help="game pixels, 2 px = 1 cm")
     a = ap.parse_args(argv)
+    if a.command == "object":
+        path = ROOT / "kod" / "uretim" / "objeler" / f"obje_{a.name}.png"
+        im = cut_object(a.picture, a.height)
+        im.save(path)
+        print("wrote:", path, im.size)
+        return 0
     if a.command == "page":
         print("wrote:", page(a.key, a.out))
         return 0
+    small = art_standard.picture_problem(a.picture, CELL[0] * COLS)
+    if small and (a.approve or not a.draft):
+        raise SystemExit(small)
     clips, report = cut(a.key, a.picture)
-    out = Path(a.out)
+    out = ROOT / "uretim" / "onayli" if a.approve else Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     for clip, name in CLIPS:
-        path = out / f"{a.key}_{name}_sag_sheet.png"
-        Image.fromarray(np.concatenate(clips[clip], axis=1)).save(path)
-        print("wrote:", path)
+        for side, flip in (("sag", 1), ("sol", -1))[:2 if a.mirror else 1]:
+            path = out / f"{a.key}_{name}_{side}_sheet.png"
+            Image.fromarray(np.concatenate([f[:, ::flip] for f in clips[clip]], axis=1)).save(path)
+            print("wrote:", path)
+    print(f"contact: {nose_gap(a.key) - COLUMN_W // 2} px. Put it into \"contact\" in {a.key}.pet.json")
     bad = 0
+    reference = art_standard.approved(a.key)
+    for clip, frames in clips.items():
+        for text in art_standard.problems(frames, reference):
+            print(f"{clip}: {text}  <- CHECK")
+            bad += 1
     for r in report:
         needs = r["cell"] == 3 or r["cell"] > 4
         ok = r["feet"] <= 2 and (not needs or (r["contact"] is not None and 0 <= r["contact"] <= 6))
