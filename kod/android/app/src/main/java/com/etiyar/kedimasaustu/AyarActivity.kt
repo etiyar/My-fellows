@@ -51,6 +51,7 @@ class AyarActivity : Activity() {
     private var karakterKapsayici: LinearLayout? = null
     private var altYazi: TextView? = null
     private var testSatiri: View? = null
+    private var updateState: ((Boolean, String?) -> Unit)? = null
     private var surumDokunma = 0
     /** Anahtar ve kutucuklari kayitli ayara gore yeniden boyayanlar (ayar disaridan degisebilir). */
     private val tazeleyiciler = mutableListOf<() -> Unit>()
@@ -153,6 +154,12 @@ class AyarActivity : Activity() {
     override fun onResume() {
         super.onResume()
         tazele()
+        Updater.resumed(this)
+    }
+
+    override fun onPause() {
+        Updater.paused(this)
+        super.onPause()
     }
 
     /** Bildirim panelindeki kutucuk onResume cagirmadan ayari degistirebilir. */
@@ -166,7 +173,7 @@ class AyarActivity : Activity() {
     }
 
     override fun onDestroy() {
-        Updater.listen(null)
+        Updater.unlisten(updateState)
         handler.removeCallbacksAndMessages(null)
         super.onDestroy()
     }
@@ -349,10 +356,12 @@ class AyarActivity : Activity() {
         }, ust(dp(14)))
         val update = hap("Güncellemeyi denetle", false) {}
         update.setOnClickListener { Updater.start(this, surum()) }
-        Updater.listen { busy, label ->
+        val state: (Boolean, String?) -> Unit = { busy, label ->
             update.isEnabled = !busy
             update.text = label ?: Dil.t("Güncellemeyi denetle")
         }
+        updateState = state
+        Updater.listen(state)
         kok.addView(update, ust(dp(4)))
         kok.addView(yazi("Lisanslar", 12f, t.yaziSoluk, false).apply {
             gravity = Gravity.CENTER

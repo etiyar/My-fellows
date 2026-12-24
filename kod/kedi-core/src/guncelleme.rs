@@ -97,6 +97,8 @@ struct Release {
     #[serde(default)]
     draft: bool,
     #[serde(default)]
+    prerelease: bool,
+    #[serde(default)]
     assets: Vec<Asset>,
 }
 
@@ -113,7 +115,7 @@ pub fn android_update(json: &str, current: &str) -> Result<Option<AndroidUpdate>
     let list: Vec<Release> =
         serde_json::from_str(json).map_err(|e| tf("Yanıt çözümlenemedi: {}", &[&e.to_string()]))?;
     let mut best: Option<(&Release, &str)> = None;
-    for release in list.iter().filter(|r| !r.draft) {
+    for release in list.iter().filter(|r| !r.draft && r.prerelease) {
         let Some(version) = release.tag_name.strip_prefix("android-v") else { continue };
         if daha_yeni(best.map_or(current, |b| b.1), version) {
             best = Some((release, version));

@@ -32,10 +32,35 @@ object Updater {
     private var busy = false
     private var label: String? = null
 
-    /** The screen that shows the button. It gets the current state at once; null detaches. */
-    fun listen(l: ((Boolean, String?) -> Unit)?) {
+    /** The screen that is in front, and Android's question if it arrived while no screen was. */
+    private var front: Activity? = null
+    private var pending: Intent? = null
+
+    /** The screen that shows the button. It gets the current state at once. */
+    fun listen(l: (Boolean, String?) -> Unit) {
         listener = l
-        l?.invoke(busy, label)
+        l(busy, label)
+    }
+
+    /** Detaches only the screen's own listener: a second settings screen may have taken over. */
+    fun unlisten(l: ((Boolean, String?) -> Unit)?) {
+        if (listener === l) listener = null
+    }
+
+    fun resumed(activity: Activity) {
+        front = activity
+        pending?.let { activity.startActivity(it) }
+        pending = null
+    }
+
+    fun paused(activity: Activity) {
+        if (front === activity) front = null
+    }
+
+    /** Android blocks screens opened from the background without saying so: keep the question until then. */
+    fun confirm(question: Intent) {
+        val screen = front
+        if (screen != null) screen.startActivity(question) else pending = question
     }
 
     private fun show(working: Boolean, text: String?) = main.post {
@@ -169,7 +194,7 @@ class UpdateReceiver : BroadcastReceiver() {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 @Suppress("DEPRECATION")
                 val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
-                context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                Updater.confirm(confirm)
             }
             PackageInstaller.STATUS_SUCCESS -> {}
             else -> Updater.fail(context, intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE))

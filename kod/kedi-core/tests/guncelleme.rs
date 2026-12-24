@@ -126,5 +126,7 @@ fn drafts_foreign_addresses_and_missing_digests_are_refused() {
     assert!(android_update(&format!("[{foreign}]"), "0.10.3").is_err());
     let bare = release("android-v9.0.0", false, "MyFellows-android-v9.0.0.apk", "android-v9.0.0", "null");
     assert!(android_update(&format!("[{bare}]"), "0.10.3").is_err());
+    let full = android("android-v9.0.0").replace("\"prerelease\":true", "\"prerelease\":false");
+    assert_eq!(android_update(&format!("[{full}]"), "0.10.3").unwrap(), None);
     assert!(android_update("{\"message\":\"rate limit\"}", "0.10.3").is_err());
 }
