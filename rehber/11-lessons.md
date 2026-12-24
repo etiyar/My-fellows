@@ -44,6 +44,7 @@ Do this at the end of every release or stage. Ask: what took us two rounds? Then
 ## Objects
 
 - **An action with an object must be drawn with that object.** We reused the normal sleeping clip for the bed and the box. The cat floats on them instead of sinking in. Eating looks right because it was drawn for a bowl.
+- **Give the generator a flat cyan stand-in for the object.** The paws touch something real, and `prop_page.py` removes the stand-in and reads scale and place from it.
 - **Climb over the rim, do not fade in.** The bed and the box now have a rim height and a seat height. The pet hops over the rim by the laws of gravity, and moves behind the front edge only while it is above it. No new drawing was needed.
 - **Art pixels of objects and pets must have the same size.** Scaling an object by 0.6 or 1.5 makes its pixels finer or coarser than the pet's, and the eye sees it at once.
 

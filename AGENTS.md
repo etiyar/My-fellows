@@ -6,7 +6,7 @@ Short map of the repository. Start with `README.md`, then `SKILL.md` if the task
 - `kod/kedi-win`: Windows shell. Cannot be built on Linux; type-check with `gonder_oncesi.py`. The full Windows build runs in `release.yml`.
 - `kod/kedi-android` and `kod/android`: Android live wallpaper (Rust bridge and Kotlin shell).
 - `kod/kedi-onizleme`: headless frame renderer, handy to try a pack without the desktop.
-- `kod/araclar`: Python tools. `ikon_uret.py` makes the app icon. `new_pet.py` is the new-character wizard (`new`, `process`, `export`; templates in `rehber/turler/`). `kedi-core/src/karakter.rs` installs `.karakter` files at startup. `sheet_cikar.py` (generated sheet to frames), `paketle.py` (frames to runtime pack), `dogrula.py` (clip checks), `test_paketle.py` (`python3 -m pytest -q kod/araclar`).
+- `kod/araclar`: Python tools. `ikon_uret.py` makes the app icon. `new_pet.py` is the new-character wizard (`new`, `process`, `export`; templates in `rehber/turler/`). `kedi-core/src/karakter.rs` installs `.karakter` files at startup. `sheet_cikar.py` (generated sheet to frames), `paketle.py` (frames to runtime pack), `dogrula.py` (clip checks), `prop_page.py` (art of a pet that touches an object: cyan stand-in, cut and contact check), `test_paketle.py` (`python3 -m pytest -q kod/araclar`).
 - `uretim/onayli`: approved sheets and `<pet>.pet.json`. `uretim/promptlar`: prompts that made them.
 - `kediler/<pet>`: generated packs. Do not edit by hand, run `paketle.py`.
 - `rehber`: the guide and templates. `docs`: design notes and decisions (`docs/kararlar.md`).
