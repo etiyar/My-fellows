@@ -13,4 +13,4 @@ for our own pipeline. Thank you to the DeskLoaf author, freakme83, for showing t
 The sprite sheets of the built-in characters were generated with Google Gemini. Hanım and Refik are
 drawn after the author's own cats. Bal is a generic golden retriever. Ejderya is an original dragon.
 
-The ring, fireworks and flower effect sheets are third-party work (see `LICENSE-ART.md`).
+The ring, fireworks and flower effects are from PVFX Foundry by Studio Deimos (CC0, see `LICENSE-ART.md`).
