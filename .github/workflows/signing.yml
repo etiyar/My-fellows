@@ -25,6 +25,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ANDROID_KEYSTORE_PASSWORD: ThrowawayPassword1234
         run: |
+          # The pinned fingerprint belongs to the owner's key, not to the throwaway one (this is a runner copy).
+          rm -f kod/android/new-cert.sha256
           gh release download android-v0.10.0 --pattern '*.apk' --output app.apk
           export ANDROID_KEYSTORE_BASE64="$(cat "$RUNNER_TEMP/key/keystore-base64.txt")"
           tools="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)"
