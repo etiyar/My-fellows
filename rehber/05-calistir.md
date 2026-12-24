@@ -1,6 +1,6 @@
 # Chapter 5: Run it
 
-You do not have to build anything to try a finished pet. Download the app from [Releases](https://github.com/etiyar/My-fellows/releases/latest), pack your pet into a `.karakter` file ([Chapter 8](08-karakter-ekle.md)) and drop it into the `karakterler` folder next to the app.
+You do not have to build anything to try a finished pet. Download the app from [Releases](https://github.com/etiyar/My-fellows/releases/latest), pack your pet into a `.karakter` file ([Chapter 8](08-karakter-ekle.md)) and drop it into the `karakterler` folder next to the app, or drag it onto the settings window.
 
 ## Build it yourself
 

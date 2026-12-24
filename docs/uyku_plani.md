@@ -1,5 +1,7 @@
 # Uyku planı (9 Aralık 2026)
 
+> Archived 24 December 2026. This is a dated plan, not the current state: parts have shipped or changed since. Decisions are in `docs/kararlar.md`.
+
 Amaç: kediler ara sıra, uzun süre ve birkaç farklı tarzda uyusun. Sağa ve sola bakan sürümleri olsun. İleride fareyle rahatsız etme gibi özelliklere zemin hazırlasın.
 
 Referans fotoğraflar (Che gönderdi, başka kedilerin, depoya konmaz): sıkı kıvrık "simit", yarım ay kıvrık (baş patilerin üstünde, kuyruk sarmış), yan yatış ayaklar uzatılmış, yan yatış baş yukarıda yarı uykulu.

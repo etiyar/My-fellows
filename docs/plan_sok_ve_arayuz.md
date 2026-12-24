@@ -1,5 +1,7 @@
 # Şarj şoku ve Android arayüzü planı (17 Aralık 2026)
 
+> Archived 24 December 2026. This is a dated plan, not the current state: parts have shipped or changed since. Decisions are in `docs/kararlar.md`.
+
 Durum: plan. Kod ve çizimler onaydan sonra eklenir, hepsi tek Android sürümünde (0.3.0) çıkar.
 
 ## 1. Şarj şoku

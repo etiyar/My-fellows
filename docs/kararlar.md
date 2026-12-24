@@ -230,3 +230,13 @@ Her hayvanın ayar panelinde "Masaüstünde" şalteri var (`CatSettings.enabled`
 - Onaylı çizimde piksel onarımı (kör göz): `hanim_sinsi_yuruyus_sol`, `hanim_atlama_sol`, `hanim_top_vurus_sol` sağ sayfadan `goz_kapat.py` ile üretildi. Top vuruşunun 1, 7 ve 8. kareleri `don_sol` son karesinden alındı (aynı poz).
 - `hanim_mama_yeme_sol` ve `hanim_su_yeme_sol` kaynağı, yayındaki paketteki göz kapalı sürümle değiştirildi. `*_sol_kapali.png` dosyaları gerçek kaynak oldu, Refik'in `rmama`/`rsu` adları düzeltildi.
 - Kaydırma ve kare sırası düzeltmeleri `hanim.pet.json` ve `refik.pet.json` içindeki `duzeltme` bölümünde. Çizimler değişmedi.
+
+## 23 and 24 December 2026
+- The app is called My Fellows. The Android application id keeps its first name, so updates install over old versions.
+- Hanım, Refik, Bal and Ejderya ship inside the Windows app. Only Hanım and Refik start switched on. Updates keep settings, object places and the user's own characters.
+- The app updates itself. A release is published when a new version number reaches `main`.
+- A macOS version comes later. New behaviour goes into `kedi-core`.
+- No side view for the pose of a pet held by the mouse.
+- The ring, fireworks and flower effects are optional extras.
+- Everything new in the repository is in English. The app keeps its Turkish option. The guide is written for a stranger anywhere and has no second language.
+- Artwork credit: "My Fellows artwork by etiyar".

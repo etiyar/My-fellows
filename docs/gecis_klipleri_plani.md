@@ -1,5 +1,7 @@
 # Geçiş klipleri planı (9 Aralık 2026)
 
+> Archived 24 December 2026. This is a dated plan, not the current state: parts have shipped or changed since. Decisions are in `docs/kararlar.md`.
+
 Amaç: oturma, yürüme ve gerinme arasındaki ani poz kesmelerini kaldırmak (Che'nin 50 sn kayıt incelemesi).
 
 ## Tasarım (en az çizimle en çok kazanç)

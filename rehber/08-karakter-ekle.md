@@ -63,7 +63,7 @@ It cuts frames, snaps colours to the look sheet, places every frame on the same 
 python3 kod/araclar/karakter_ekle.py disa-aktar pamuk
 ```
 
-This writes `pamuk.karakter` (a zip with only the finished pack). To install a `.karakter` file, put it in the `karakterler` folder next to the app. The "Karakter ekle" (add character) button in the settings panel opens that folder. The pet appears within seconds, without a restart. If the pet is already installed and the file holds a different version, the settings panel asks "Update?". Your settings stay, and the previous version is kept in the `onceki` folder. The app refuses files with unexpected contents, never overwrites a character without asking, and logs the reason when it refuses.
+This writes `pamuk.karakter` (a zip with only the finished pack). To install a `.karakter` file, put it in the `karakterler` folder next to the app. The "Karakter ekle" (add character) button in the settings panel opens that folder. On Windows you can also drag the file onto the settings window. The pet appears within seconds, without a restart. If the pet is already installed and the file holds a different version, the settings panel asks "Update?". Your settings stay, and the previous version is kept in the `onceki` folder. The app refuses files with unexpected contents, never overwrites a character without asking, and logs the reason when it refuses.
 
 Only install `.karakter` files from people you trust. The check is strict, but the pictures inside are still someone else's work: respect their licence.
 

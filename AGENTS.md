@@ -11,6 +11,19 @@ Short map of the repository. Start with `README.md`, then `SKILL.md` if the task
 - `kediler/<pet>`: generated packs. Do not edit by hand, run `paketle.py`.
 - `rehber`: the guide and templates. `docs`: design notes and decisions (`docs/kararlar.md`).
 
+When you change one thing, update the others in the same pull request. `test_tutarlilik.py` checks the rows marked "test".
+
+| Change | Also update |
+|---|---|
+| New clip | `rehber/mufredat.json`, `paketle.py`, `rehber/06` (test), `rehber/turler` (`sablonlar`), `SURUM` in `kedi-android` if the shared pack changes |
+| New built-in character | `.gitignore`, `README.md`, `README.tr.md`, `LICENSE-ART.md`, `NOTICE.md` (all test), release note |
+| New kind or wizard command | `rehber/08` and `SKILL.md` (test) |
+| New object | `kod/uretim/objeler`, `kedi-core/data/objeler`, UI texts in `en.json` |
+| New feature a user can see | `README.md` and `README.tr.md`, `.github/surum-notu.md`, the guide chapter that covers it, `docs/kararlar.md` if it settles a choice |
+| New rule or decision | this file and `docs/kararlar.md` |
+
+Write a fact in one place and link to it from elsewhere.
+
 Rules that matter:
 - Write everything new in English: code, comments, tool messages, generated instructions, docs and commit messages. When you touch Turkish text nearby, translate it. The app stays bilingual, and the guide has no second language. Existing command and file names change only as a planned step, with the old commands still working.
 - Before every push run `python3 kod/araclar/gonder_oncesi.py` (clean copy, Rust, Python, curriculum, Windows type check). Red means do not push.
