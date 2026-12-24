@@ -25,3 +25,15 @@ def test_page_and_message(name, tmp_path):
         assert (~pp.background(cell)).any() == (i in s["draw"])
     text = (tmp_path / f"{name}.txt").read_text(encoding="utf-8")
     assert art_standard.STYLE in text and "{" not in text
+
+
+@pytest.mark.parametrize("name", ["refik_loaf_knead", "refik_box", "bal_roll", "bal_hanim_hello"])
+def test_the_cut_gives_back_the_finished_cell(name, tmp_path):
+    """The page itself as the picture: the finished pet comes back in its own size and place."""
+    frames, notes = sp.cut(name, sp.page(name, tmp_path))
+    im = np.asarray(Image.open(tmp_path / f"{name}.png").resize(sp.PAGE, Image.NEAREST))
+    h, w = frames[0].shape[:2]
+    want = ~pp.background(im[:h, :w])
+    got = frames[0][..., 3] > 0
+    assert (want & got).sum() >= 0.97 * want.sum() and got.sum() <= 1.03 * want.sum()
+    assert not notes

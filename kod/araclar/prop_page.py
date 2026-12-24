@@ -262,20 +262,20 @@ def find_posts(a):
     return [cells[k] for k in sorted(cells)]
 
 
-def find_bars(a):
+def find_bars(a, cols=COLS):
     """The floor bars, row by row: (first column, last column, first row) in picture pixels. The square is much
     narrower than the bar, so only the wide cyan rows count."""
     on, (H, W) = cyan(a), a.shape[:2]
     out = []
-    for i in range(COLS * ROWS):
-        top, left = int((i // COLS) * H / ROWS), int((i % COLS) * W / COLS)
-        cell = on[top:int((i // COLS + 1) * H / ROWS), left:int((i % COLS + 1) * W / COLS)]
+    for i in range(cols * ROWS):
+        top, left = int((i // cols) * H / ROWS), int((i % cols) * W / cols)
+        cell = on[top:int((i // cols + 1) * H / ROWS), left:int((i % cols + 1) * W / cols)]
         count = cell.sum(1)
-        rows = np.where(count > cell.shape[1] * 0.5)[0]
+        rows = np.where(count > cell.shape[1] * 0.4)[0]
         if not len(rows):
             raise SystemExit(f"Cell {i + 1} has no cyan floor bar. Ask for the picture again with the bar in every cell.")
-        cols = np.where(cell[rows].mean(0) > 0.5)[0]
-        out.append((left + cols.min(), left + cols.max() + 1, top + rows.min()))
+        xs = np.where(cell[rows].mean(0) > 0.5)[0]
+        out.append((left + xs.min(), left + xs.max() + 1, top + rows.min()))
     return out
 
 
@@ -289,6 +289,20 @@ def anchors(a, key, side, what):
         # The right edge of the base is never behind the cat; the left one can be.
         out.append((c[1] - (BASE_W / 2 + nose_gap(key, side)) / s, c[3], s))
     return out
+
+
+def sample(on, clean, box, size):
+    """The part `box` of the picture as game pixels, RGBA. `on`, `clean`: from unmix."""
+    def small(k, n=1):
+        big = Image.fromarray(np.pad(k, 200).astype(np.float32), mode="F")
+        return np.asarray(big.resize((size[0] * n, size[1] * n), Image.BOX, box=tuple(v + 200 for v in box)))
+
+    # The middle third of each pixel gives the colour, so eyes and outline stay sharp; else the whole pixel.
+    alpha, core = small(on), small(on, 3)[1::3, 1::3]
+    whole = np.stack([small(clean[..., j] * on) for j in range(3)], -1) / np.maximum(alpha, 1e-3)[..., None]
+    middle_third = np.stack([small(clean[..., j] * on, 3)[1::3, 1::3] for j in range(3)], -1) / np.maximum(core, 1e-3)[..., None]
+    rgb = np.where((core > 0.5)[..., None], middle_third, whole)
+    return np.dstack([rgb.clip(0, 255), np.where(alpha > 0.5, 255, 0)]).astype(np.uint8)
 
 
 def cut(key, picture, side="right", what="post"):
@@ -321,16 +335,7 @@ def cut(key, picture, side="right", what="post"):
         on = cover * mask
         box = (x0, y0, x0 + CANVAS[0] / s, y0 + CANVAS[1] / s)
 
-        def small(k, n=1):
-            big = Image.fromarray(np.pad(k, 200).astype(np.float32), mode="F")
-            return np.asarray(big.resize((CANVAS[0] * n, CANVAS[1] * n), Image.BOX, box=tuple(v + 200 for v in box)))
-
-        # The middle third of each pixel gives the colour, so eyes and outline stay sharp; else the whole pixel.
-        alpha, core = small(on), small(on, 3)[1::3, 1::3]
-        whole = np.stack([small(clean[..., j] * on) for j in range(3)], -1) / np.maximum(alpha, 1e-3)[..., None]
-        middle_third = np.stack([small(clean[..., j] * on, 3)[1::3, 1::3] for j in range(3)], -1) / np.maximum(core, 1e-3)[..., None]
-        rgb = np.where((core > 0.5)[..., None], middle_third, whole)
-        g = np.dstack([rgb.clip(0, 255), np.where(alpha > 0.5, 255, 0)]).astype(np.uint8)
+        g = sample(on, clean, box, CANVAS)
         lab, n = ndimage.label(g[..., 3] > 0, np.ones((3, 3)))
         if not n:
             raise SystemExit(f"Cell {i + 1} is empty.")

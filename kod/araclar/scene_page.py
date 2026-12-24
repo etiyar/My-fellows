@@ -3,6 +3,7 @@
     python scene_page.py list
     python scene_page.py page refik_loaf_knead        # uretim/promptlar/scenes/refik_loaf_knead.png and .txt
     python scene_page.py page all --out FOLDER
+    python scene_page.py cut refik_box uretim/ham/scenes/refik_box.jpg   # uretim/taslak/scenes/refik_box_sheet.png
 
 Every cell has a flat cyan stand-in of known size (a floor bar or the front of the box), as in prop_page.py:
 it gives the scale and the place of the cut. Finished cells come from the approved packs.
@@ -13,9 +14,11 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw
+from scipy import ndimage
 
 import art_standard
 import prop_page as pp
+import sheet_cikar
 
 ROOT = pp.ROOT
 PAGE = (760, 428)
@@ -280,7 +283,7 @@ SCENES = {
     "refik_box": single("refik", "front", BOX, AS_FINISHED, {0: [("refik", "sit_breath", 0, 0, "")]}, who=REFIK, done="row 1 cell 1", box=True),
     "hanim_box": single("hanim", "front", BOX, HANIM_FRONT, {0: [("hanim", "sit_breath", 0, 0, "")]}, who=HANIM, done="row 1 cell 1", box=True),
     "refik_butterfly": dict(single("refik", "right", JUMP, AS_FINISHED, {0: [("refik", "stand", 3, -20, "right")]}, who=REFIK, done="row 1 cell 1"), tag=(24, 138)),
-    "pair_yinyang": dict(cols=2, body=YINYANG, eyes="EYES: closed in all cells.", bar=240, done="cell 1", pets="two cats", who=f"{HANIM}. {REFIK}",
+    "pair_yinyang": dict(cols=2, shrink=0.8, body=YINYANG, eyes="EYES: closed in all cells.", bar=240, done="cell 1", pets="two cats", who=f"{HANIM}. {REFIK}",
                          draw={0: [("hanim", "sleep", 0, -58, "right"), ("refik", "sleep", 0, 58, "right")]}),
     "pair_tails": dict(cols=2, body=TAILS, eyes="EYES: not visible in cells 2, 3 and 4.", bar=240, done="cell 1", pets="two cats", who=f"{HANIM}. {REFIK}",
                        draw={0: [("hanim", "sit_breath", 0, -40, ""), ("refik", "sit_breath", 0, 40, "")]}),
@@ -347,10 +350,62 @@ def page(name, out=None):
     return out / f"{name}.png"
 
 
+def cut(name, picture):
+    """Every cell at game size: ([RGBA], [text]). One frame is one whole cell, the ground is CELL_GROUND, so the
+    place of a pet inside the cell is kept. Scale and place come from the bar or the box."""
+    s, im = SCENES[name], Image.open(picture).convert("RGB")
+    small = art_standard.picture_problem(picture, PAGE[0])
+    if small:
+        raise SystemExit(small)
+    a = np.asarray(im)
+    cols, (H, W) = s["cols"], a.shape[:2]
+    size = (PAGE[0] // cols, PAGE[1] // 2)
+    if s["bar"]:
+        places = [((b[0] + b[1]) / 2, b[2], s["bar"] / (b[1] - b[0])) for b in pp.find_bars(a, cols)]
+    else:
+        places, front = [], np.where(box_front().any(0))[0]
+        wide = front.max() - front.min() + 1
+        for i in range(cols * 2):
+            top, left = int((i // cols) * H / 2), int((i % cols) * W / cols)
+            on = pp.cyan(a[top:int((i // cols + 1) * H / 2), left:int((i % cols + 1) * W / cols)])
+            xs, ys = np.where(on.sum(0) > 3)[0], np.where(on.sum(1) > 3)[0]
+            k = wide / (xs.max() - xs.min() + 1)
+            places.append((left + (xs.max() + xs.min() + 1) / 2 - s.get("box_dx", 0) / k, top + ys.max() + 1, k))
+    k = [p[2] for p in places]
+    notes = [f"the cyan shapes differ in size by {max(k) / min(k) - 1:.0%}"] if max(k) / min(k) > 1.02 else []
+    pets = {d[0] for draws in s["draw"].values() for d in draws}
+    colours = np.concatenate([np.asarray(f).reshape(-1, 4) for p in pets for c in ("stand_right", "sleep_right", "sit_breath")
+                              for f in art_standard.pack_frames(p, c)])
+    colours = np.unique(colours[colours[:, 3] > 0][:, :3], axis=0)
+    if len(colours) > 96:
+        q = Image.fromarray(colours[None]).quantize(96, method=Image.Quantize.MEDIANCUT)
+        colours = np.unique(np.array(q.getpalette()[:288], np.uint8).reshape(-1, 3), axis=0)
+    cover, clean = pp.unmix(a)
+    frames = []
+    for i, (x, ground, k) in enumerate(places):
+        mask = np.zeros((H, W), bool)
+        mask[int((i // cols) * H / 2):int((i // cols + 1) * H / 2), int((i % cols) * W / cols):int((i % cols + 1) * W / cols)] = True
+        # `shrink`: the generator drew the pets of the empty cells too big, measured by the heads.
+        k *= 1 if i in s["draw"] else s.get("shrink", 1)
+        x0, y0 = x - size[0] / 2 / k, ground - (pp.CELL_GROUND + 1) / k
+        g = pp.sample(cover * mask, clean, (x0, y0, x0 + size[0] / k, y0 + size[1] / k), size)
+        lab, n = ndimage.label(g[..., 3] > 0, np.ones((3, 3)))
+        big = [j + 1 for j, v in enumerate(ndimage.sum(g[..., 3] > 0, lab, range(1, n + 1))) if v >= 6]
+        g[~np.isin(lab, big)] = 0
+        g = sheet_cikar.palete_yuvarla(g, colours)
+        g[g[..., 3] == 0] = 0
+        frames.append(g)
+        ys = np.where(g[..., 3].any(1))[0]
+        if s["bar"] and len(ys) and abs(pp.CELL_GROUND - int(ys.max())) > 3:
+            notes.append(f"cell {i + 1}: lowest pixel {pp.CELL_GROUND - int(ys.max())} px above the ground")
+    return frames, notes
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("command", choices=("list", "page"))
+    ap.add_argument("command", choices=("list", "page", "cut"))
     ap.add_argument("name", nargs="?")
+    ap.add_argument("picture", nargs="?")
     ap.add_argument("--out")
     a = ap.parse_args(argv)
     if a.command == "list":
@@ -358,6 +413,13 @@ def main(argv=None):
         return 0
     if a.name != "all" and a.name not in SCENES:
         raise SystemExit(f"Unknown page. Use one of: all, {', '.join(SCENES)}")
+    if a.command == "cut":
+        frames, notes = cut(a.name, a.picture)
+        out = Path(a.out) if a.out else ROOT / "uretim" / "taslak" / "scenes"
+        out.mkdir(parents=True, exist_ok=True)
+        Image.fromarray(np.concatenate(frames, axis=1)).save(out / f"{a.name}_sheet.png")
+        print("wrote:", out / f"{a.name}_sheet.png", *notes, sep="\n  ")
+        return 0
     for name in SCENES if a.name == "all" else [a.name]:
         print("wrote:", page(name, a.out))
     return 0
