@@ -53,7 +53,7 @@ Dogs have an extra page, `turn`, which redraws only the turn and the lie down.
 
 The app draws the bowl and the ball. The message therefore asks for the pose made for the object, without the object itself. Keep it that way: a clip that was made for something else looks wrong next to an object.
 
-A bed, a box or a scratching post is different. The pet touches it all over, so it must be drawn together with it. No page does this yet.
+A scratching post is different. The pet touches it all over, so it must be drawn together with it: see [Chapter 12](12-objects.md). The bed and the box use the normal clips for now.
 
 ## Being carried
 
