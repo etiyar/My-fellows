@@ -53,6 +53,11 @@ They use the same lessons 1 and 2, and these:
 | 7 | takeoff | havalanma | 5 | taking off |
 | 7 | fly | ucus | 6 | flying |
 | 7 | land | inis | 3 | landing |
+| 7 | dive | ates_dalis | 4 | diving down to breathe fire |
+| 7 | strafe | ates_tarama | 4 | flying low while breathing fire |
+| 7 | stream | ates_akisi | 4 | the stream of fire. Effect, no body |
+| 7 | blaze | alev | 6 | flames on what was hit. Effect, no body |
+| 7 | smoke | duman | 4 | smoke afterwards. Effect, no body |
 | 8 | glide | suzulme | 1 | gliding sideways after a throw |
 | 8 | brake | frenleme | 1 | braking close to the ground |
 | 8 | touch | degme | 1 | reaching for the ground |

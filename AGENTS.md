@@ -12,6 +12,7 @@ Short map of the repository. Start with `README.md`, then `SKILL.md` if the task
 - `rehber`: the guide and templates. `docs`: design notes and decisions (`docs/kararlar.md`).
 
 Rules that matter:
+- Write everything new in English: code, comments, tool messages, generated instructions, docs and commit messages. When you touch Turkish text nearby, translate it. The app stays bilingual, and the guide has no second language. Existing command and file names change only as a planned step, with the old commands still working.
 - Before every push run `python3 kod/araclar/gonder_oncesi.py` (clean copy, Rust, Python, curriculum, Windows type check). Red means do not push.
 - New behaviour goes into `kedi-core`. Shells hold only what a platform forces on them (window, mouse, tray), because a macOS shell is planned.
 - `README.md` and `README.tr.md` have the same layout. Change both; `test_sayfa.py` compares them. Images on that page come from `kod/araclar/vitrin.py`. Record them again when a character or a movement changes.

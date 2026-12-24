@@ -80,7 +80,7 @@ Once at startup it asks GitHub whether there is a newer version. Nothing is inst
 The real Hanım is blind in her left eye. We drew her as she is.
 
 **Which language are the menus in?**<br>
-Yes. The menus follow the language of your computer or phone. You can also choose English or Turkish in the settings.
+The menus follow the language of your computer or phone. You can also choose English or Turkish in the settings.
 
 **Is there a Mac version?**<br>
 Not yet. The engine is shared between platforms, so it is on the list for later.
@@ -119,6 +119,6 @@ Working with an AI assistant? [SKILL.md](SKILL.md) walks it through making a pet
 
 **Thank you, [DeskLoaf](https://github.com/freakme83/deskloaf)** by freakme83. This macOS desktop pet gave us the idea of turning a real pet into a desktop companion, step by step. The clip format started there too. No DeskLoaf artwork is included. See [NOTICE.md](NOTICE.md).
 
-Code: [MIT](LICENSE). Cat artwork: [CC BY-NC 4.0](LICENSE-ART.md).
+Code: [MIT](LICENSE). Artwork: [CC BY-NC 4.0](LICENSE-ART.md).
 
 The sprite sheets were made with Google Gemini from my own reference art. Parts of the code and the docs were written with an AI assistant (Claude). I direct the design and review the results.
