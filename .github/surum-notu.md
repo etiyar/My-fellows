@@ -1,10 +1,8 @@
 **New in this version**
 - Android: **Check for updates** in the settings downloads and installs a new version. The phone asks you to confirm.
-- A character with no landing drawing, such as Bal, now crouches when you drop it.
 
 **Bu sürümde yeni**
 - Android: ayarlardaki **Güncellemeyi denetle** yeni sürümü indirip kurar. Telefon onayını ister.
-- Konma çizimi olmayan karakter, örneğin Bal, bırakınca artık çömeliyor.
 
 **Updating from KediMasaustu:** close the old app, copy `MyFellows.exe` into your old folder, start it and delete `KediMasaustu.exe`. Your settings and characters stay.
 **KediMasaustu'dan güncelleme:** eski uygulamayı kapat, `MyFellows.exe` dosyasını eski klasörüne kopyala, onu başlat ve `KediMasaustu.exe` dosyasını sil. Ayarların ve karakterlerin kalır.

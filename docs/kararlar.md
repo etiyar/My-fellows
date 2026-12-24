@@ -256,4 +256,3 @@ Her hayvanın ayar panelinde "Masaüstünde" şalteri var (`CatSettings.enabled`
 
 ## Next version (not released)
 - The Android app has the internet and install permissions for one thing: the **Check for updates** button. It never checks by itself.
-- A character without a landing or pounce drawing borrows the first frames of its stretch to crouch when it lands.
