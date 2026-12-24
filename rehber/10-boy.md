@@ -48,8 +48,8 @@ Each character starts at its real sitting height (ground to top of head). The me
 | Cat | 40 cm |
 | Dog | 60 cm (medium) |
 
-For another breed use `karakter_ekle.py yeni ... --oturus-cm 75`. The canvas and the request for art follow this number. If the sitting frame is more than 8 percent off, the tool prints the `duzeltme` > `boy` factor. The size slider in the settings is a personal choice on top of this.
+For another breed use `new_pet.py new ... --sitting-cm 75`. The canvas and the request for art follow this number. If the sitting frame is more than 8 percent off, the tool prints the `duzeltme` > `boy` factor. The size slider in the settings is a personal choice on top of this.
 
 ## Art without hard pixels
 
-The generator sometimes returns a smooth painting. The tool finds no pixel grid and says the frame is a very small part of the canvas. `karakter_ekle.py isle <pet> --duz-cizim` shrinks it to real size and makes hard pixels. The scale comes from the first sitting frame on the `baslangic`, `dinlenme` and `gecis` pages; other pages need `--olcek`. A long body that does not fit gets a wider canvas.
+The generator sometimes returns a smooth painting. The tool finds no pixel grid and says the frame is a very small part of the canvas. `new_pet.py process <pet> --smooth` shrinks it to real size and makes hard pixels. The scale comes from the first sitting frame on the `start`, `rest` and `turn` pages; other pages need `--ratio`. A long body that does not fit gets a wider canvas.

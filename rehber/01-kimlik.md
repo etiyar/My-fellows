@@ -12,7 +12,7 @@ Everything else copies from this one image, so spend your time here.
 1. Write down the **identity facts** in words before you generate anything: fur colour and pattern, eye colour, tail shape, ear shape, anything special (a missing eye, a notch in an ear, white socks). Put them in `uretim/promptlar/00_<name>_kimlik.md`. The same words go into every later prompt.
 2. Use [`sablon/prompt-kimlik.md`](sablon/prompt-kimlik.md) with your photos attached. Ask for **one sprite, side view, facing right, sitting**, on flat magenta (`#FF00FF`).
 3. Look at it next to your photo. Fix one thing per round (colour, tail, markings). Stop when you would recognise your animal in 2 seconds at small size.
-4. Save the approved image as `uretim/ham/<name>_kimlik.jpeg`. This is the reference you attach to every clip prompt.
+4. Save the approved image as `uretim/ham/<name>_look.jpeg`. This is the reference you attach to every clip prompt.
 
 ## Why magenta
 

@@ -24,7 +24,7 @@ Do this at the end of every release or stage. Ask: what took us two rounds? Then
 - **Say what the body does not do.** The dog stood up on the way to lying down until the message said "the rump stays on the ground and the dog never stands up".
 - **Hand back the approved poses.** Boxes that already hold an approved frame fix the scale and make the clips join.
 - **Redraw only the bad clips.** A two row page repaired the turn and the lie down. The rest stayed.
-- **A smooth painting is fine.** Some pages come back without hard pixels. `isle --duz-cizim` turns them into pixels; do not ask again only for that.
+- **A smooth painting is fine.** Some pages come back without hard pixels. `process --smooth` turns them into pixels; do not ask again only for that.
 - **Size is never right.** The same character comes back larger or smaller on every page. Cut first, then measure and correct ([Chapter 10](10-boy.md)).
 
 ## Movement
@@ -62,7 +62,7 @@ Do this at the end of every release or stage. Ask: what took us two rounds? Then
 - **Test what the build machine sees.** Private files on your computer can hide a failing test, or cause one. Move them aside and run the tests again.
 - **A lying dog has no feet to stand on.** Lining the frames up by the feet made Bal slide while lying down. The tool now lines up the rear.
 - **Watch every new clip move before a release.** The still frames looked right and the slide did not show.
-- **Size is not place.** Bal's lifted frames had the right size and jumped 70 px. `kayma.py` now checks every character, `isle` runs it and CI fails on a jump.
+- **Size is not place.** Bal's lifted frames had the right size and jumped 70 px. `kayma.py` now checks every character, `process` runs it and CI fails on a jump.
 - **A check that crashes checks nothing.** The curriculum check could not fit a big dog, so CI left him out.
 - **A new built-in character appears for everyone who updates.** Say so in the release note.
 - **Give every loop a way out.** "Try one by one" never ended; only a test that hung showed it.

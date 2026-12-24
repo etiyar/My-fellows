@@ -44,10 +44,19 @@ def test_every_chapter_is_listed():
 
 
 def test_wizard_commands_are_in_the_guide():
-    commands = re.findall(r'add_parser\(\s*"([\w-]+)"', read("kod/araclar/karakter_ekle.py"))
+    commands = re.findall(r'add_parser\(\s*"([\w-]+)"', read("kod/araclar/new_pet.py"))
     guide = read("rehber/08-karakter-ekle.md")
     assert commands
-    assert not [c for c in commands if c not in guide]
+    assert not [c for c in commands if f"new_pet.py {c}" not in guide]
+
+
+def test_documents_use_the_english_names():
+    """Old names keep working, but nobody should learn them. docs/ is the decision log and may name them."""
+    import new_pet
+    old = ["karakter_ekle.py", "YAPILACAKLAR", "_kimlik.jpeg", "_acilar.jpeg", "_paket_", "--tur ", "--kimlik ", "--duz-cizim", "--oturus-cm", "--olcek", "--aralik"]
+    old += [f"`{name}`" for name in new_pet.OLD_PAGES] + [f"`{c}`" for c in ("yeni", "isle", "sayfa", "toplu", "acilar", "disa-aktar", "sablonlar")]
+    for doc in ["AGENTS.md", "SKILL.md", *(p.relative_to(ROOT).as_posix() for p in ROOT.glob("rehber/*.md"))]:
+        assert not [n for n in old if n in read(doc)], f"{doc} uses an old name"
 
 
 def test_links_between_documents_work():

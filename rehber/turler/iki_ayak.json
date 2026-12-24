@@ -57,7 +57,7 @@
     }
   ],
   "paketler": {
-    "temel": [
+    "basic": [
       "oturma_nefes",
       "yurume",
       "esneme",

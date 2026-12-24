@@ -240,3 +240,4 @@ Her hayvanın ayar panelinde "Masaüstünde" şalteri var (`CatSettings.enabled`
 - The ring, fireworks and flower effects are optional extras.
 - Everything new in the repository is in English. The app keeps its Turkish option. The guide is written for a stranger anywhere and has no second language.
 - Artwork credit: "My Fellows artwork by etiyar".
+- The wizard is `new_pet.py` with English commands, options, kinds, page names and sheet names. The old Turkish spelling keeps working. Clip names, `uretim` subfolders, `kediler` and values stored in `pet.json` stay as they are, because installed characters use them.

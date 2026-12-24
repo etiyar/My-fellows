@@ -1,7 +1,7 @@
 {
   "tur": "kopek",
   "baslik": "Köpek",
-  "not": "Bu dosya rehber/mufredat.json dosyasindan uretilir: `karakter_ekle.py sablonlar`. Elle degistirme.",
+  "not": "Bu dosya rehber/mufredat.json dosyasindan uretilir: `new_pet.py templates`. Elle degistirme.",
   "klipler": [
     {
       "ad": "oturma_nefes",
@@ -320,39 +320,39 @@
     }
   ],
   "paketler": {
-    "gecis": [
+    "turn": [
       "don",
       "yat"
     ],
-    "baslangic": [
+    "start": [
       "oturma_nefes",
       "oturma_goz_kirpma",
       "don",
       "kalk",
       "yurume"
     ],
-    "dinlenme": [
+    "rest": [
       "yat",
       "uyku_kivrik_kopru",
       "uyku_kivrik_nefes",
       "esneme"
     ],
-    "kucak": [
+    "held": [
       "tutulma",
       "kaldirma",
       "dusus"
     ],
-    "bakim": [
+    "care": [
       "gerinme",
       "yalanma",
       "kuyruk",
       "kulak"
     ],
-    "oyun": [
+    "play": [
       "kosma",
       "top_vurus"
     ],
-    "sofra": [
+    "meal": [
       "mama_yeme",
       "su_yeme"
     ]

@@ -606,37 +606,37 @@
     "baslik": "Dört ayaklı (kedi ve benzeri)",
     "oturus_cm": 40,
     "paketler": {
-     "baslangic": [
+     "start": [
       "oturma_nefes",
       "oturma_goz_kirpma",
       "don",
       "kalk",
       "yurume"
      ],
-     "dinlenme": [
+     "rest": [
       "yat",
       "uyku_kivrik_kopru",
       "uyku_kivrik_nefes",
       "esneme"
      ],
-     "kucak": [
+     "held": [
       "tutulma",
       "kaldirma",
       "dusus"
      ],
-     "bakim": [
+     "care": [
       "gerinme",
       "yalanma",
       "kuyruk",
       "kulak"
      ],
-     "oyun": [
+     "play": [
       "kosma",
       "sinsi_yuruyus",
       "atlama",
       "pati_vurma"
      ],
-     "sofra": [
+     "meal": [
       "mama_yeme",
       "su_yeme",
       "top_vurus"
@@ -1017,36 +1017,36 @@
     "baslik": "Köpek",
     "oturus_cm": 60,
     "paketler": {
-     "gecis": ["don", "yat"],
-     "baslangic": [
+     "turn": ["don", "yat"],
+     "start": [
       "oturma_nefes",
       "oturma_goz_kirpma",
       "don",
       "kalk",
       "yurume"
      ],
-     "dinlenme": [
+     "rest": [
       "yat",
       "uyku_kivrik_kopru",
       "uyku_kivrik_nefes",
       "esneme"
      ],
-     "kucak": [
+     "held": [
       "tutulma",
       "kaldirma",
       "dusus"
      ],
-     "bakim": [
+     "care": [
       "gerinme",
       "yalanma",
       "kuyruk",
       "kulak"
      ],
-     "oyun": [
+     "play": [
       "kosma",
       "top_vurus"
      ],
-     "sofra": [
+     "meal": [
       "mama_yeme",
       "su_yeme"
      ]
@@ -1530,40 +1530,40 @@
     "dosya": "ejderha",
     "baslik": "Ejderha (dört ayaklı, kanatlı)",
     "paketler": {
-     "baslangic": [
+     "start": [
       "oturma_nefes",
       "oturma_goz_kirpma",
       "don",
       "kalk",
       "yurume"
      ],
-     "dinlenme": [
+     "rest": [
       "yat",
       "uyku_kivrik_kopru",
       "uyku_kivrik_nefes",
       "esneme"
      ],
-     "kucak": [
+     "held": [
       "tutulma",
       "kaldirma",
       "dusus"
      ],
-     "konma": [
+     "landing": [
       "suzulme",
       "frenleme",
       "degme"
      ],
-     "ejderha_a": [
+     "fire": [
       "sinsi_yuruyus",
       "kanat_cirpma",
       "ates_ufleme"
      ],
-     "ejderha_b": [
+     "flight": [
       "havalanma",
       "ucus",
       "inis"
      ],
-     "bakim": [
+     "care": [
       "gerinme"
      ]
     }

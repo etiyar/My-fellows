@@ -8,7 +8,7 @@ import pytest
 from PIL import Image, ImageDraw
 
 sys.path.insert(0, str(Path(__file__).parent))
-import karakter_ekle as ke  # noqa: E402
+import new_pet as ke  # noqa: E402
 import dogrula  # noqa: E402
 import paketle  # noqa: E402
 import sheet_cikar  # noqa: E402
@@ -57,7 +57,7 @@ def test_yeni_writes_pet_json_and_prompts(kok):
     meta = json.loads((kok / "uretim" / "onayli" / "pamuk.pet.json").read_text(encoding="utf-8"))
     assert meta["name"] == "Pamuk" and meta["asymmetric"] is True
     assert meta["canvas"]["swat"] == [96, 128] and meta["canvas"]["walk"] == [96, 96]
-    assert (klasor / "00_kimlik.md").exists() and (klasor / "YAPILACAKLAR.md").exists()
+    assert (klasor / "00_look.md").exists() and (klasor / "TODO.md").exists()
     assert "cream tabby" in (klasor / "05_yurume.md").read_text(encoding="utf-8")
     with pytest.raises(SystemExit):
         ke.yeni("Pamuk", "dort_ayak")  # ayni anahtar iki kez olmaz
@@ -103,9 +103,9 @@ def sahte_paket(yol, kareler_per_satir, P=7, fw=20, fh=16):
 
 def test_toplu_writes_grid_and_prompt(kok):
     key, _ = ke.yeni("Pamuk", "dort_ayak")
-    yazilan = ke.toplu(key, "baslangic")
+    yazilan = ke.toplu(key, "start")
     adlar = [p.name for p in yazilan]
-    assert "izgara_2-3-4-4-8.png" in adlar and "toplu_baslangic.md" in adlar
+    assert "izgara_2-3-4-4-8.png" in adlar and "grid_start.md" in adlar
     ig = [p for p in yazilan if p.name == "izgara_2-3-4-4-8.png"][0]
     assert ig.parent.name == "_izgaralar"  # izgaralar karakterden bagimsiz, ortak klasorde
     izg = Image.open(ig)
@@ -113,14 +113,14 @@ def test_toplu_writes_grid_and_prompt(kok):
     md = [p for p in yazilan if p.suffix == ".md"][0].read_text(encoding="utf-8")
     assert "Row 5: yurume, 8 frames" in md and md.startswith("These are the instructions")
     assert "uretim/ham" in md.split("\n")[0] or "izgara_2-3-4-4-8.png" in md.split("\n")[0]
-    assert "paket_baslangic.jpeg" not in md  # md yalniz prompt: kaydetme talimati icermez
+    assert "page_start.jpeg" not in md  # md yalniz prompt: kaydetme talimati icermez
     with pytest.raises(SystemExit):
         ke.toplu(key, "yok")
 
 
 def test_isle_cuts_a_multi_row_sheet_into_clips(kok):
     key, _ = ke.yeni("Pamuk", "nesne")  # nesne/temel: oturma_nefes 2 kare, yurume 6 kare
-    sahte_paket(kok / "uretim" / "ham" / "pamuk_paket_temel.png", [2, 6])
+    sahte_paket(kok / "uretim" / "ham" / "pamuk_page_basic.png", [2, 6])
     islenen, atlanan, rapor, sonuc = ke.isle(key)
     assert islenen == ["oturma_nefes", "yurume"], atlanan
     rt = json.loads((kok / "kediler" / "pamuk" / "paketler" / "temel" / "runtime.json").read_text())["clips"]
@@ -129,13 +129,13 @@ def test_isle_cuts_a_multi_row_sheet_into_clips(kok):
 
 def test_isle_reports_wrong_row_count(kok):
     key, _ = ke.yeni("Pamuk", "nesne")
-    sahte_paket(kok / "uretim" / "ham" / "pamuk_paket_temel.png", [2])  # 2 satir bekleniyor, 1 var
+    sahte_paket(kok / "uretim" / "ham" / "pamuk_page_basic.png", [2])  # 2 satir bekleniyor, 1 var
     islenen, atlanan, rapor, sonuc = ke.isle(key)
     assert islenen == [] and any("satir" in a for a in atlanan)
 
 
 def test_sablonlar_mufredatla_ayni(tmp_path):
-    """rehber/turler mufredattan uretilir. Kirilirsa: python kod/araclar/karakter_ekle.py sablonlar"""
+    """rehber/turler mufredattan uretilir. Kirilirsa: python kod/araclar/new_pet.py templates"""
     for p in ke.sablonlar(tmp_path):
         assert p.read_text(encoding="utf-8") == (KOK / "rehber" / "turler" / p.name).read_text(encoding="utf-8"), p.name
 
@@ -143,7 +143,7 @@ def test_sablonlar_mufredatla_ayni(tmp_path):
 def test_dort_sayfa_yasayan_karaktere_yeter():
     """Motorun istedigi butun zorunlu klipler ve tasima, ilk uc pakette."""
     for t in json.loads(ke.MUFREDAT.read_text(encoding="utf-8"))["turler"].values():
-        ilk = {a for p in ("baslangic", "dinlenme", "kucak") for a in t["sablon"]["paketler"][p]}
+        ilk = {a for p in ("start", "rest", "held") for a in t["sablon"]["paketler"][p]}
         uc = {"havalanma", "ucus", "inis"}  # ucanin kendi sayfasi
         assert {k["dosya"] for k in t["klipler"] if k["zorunlu"]} - uc <= ilk
         assert {"tutulma", "kaldirma", "dusus"} <= ilk
@@ -187,19 +187,85 @@ def test_duz_cizim_donuste_her_kare_ayni_boya_gelir():
 def test_tek_resim_tek_mesaj(kok):
     # carpan 1: asagida kopru karesi olarak kedi kareleri kullaniliyor.
     key, _ = ke.yeni("Bal", "kopek", kimlik="golden retriever", carpan=1.0)
-    (mesaj,) = ke.sayfa(key, "kimlik")
+    (mesaj,) = ke.sayfa(key, "look")
     assert "golden retriever" in mesaj.read_text(encoding="utf-8")
     with pytest.raises(SystemExit):
-        ke.sayfa(key, "baslangic")  # once kimlik
-    Image.new("RGB", (640, 200), (255, 0, 255)).save(kok / "uretim" / "ham" / "bal_kimlik.png")
-    resim, mesaj = ke.sayfa(key, "baslangic")
+        ke.sayfa(key, "start")  # once kimlik
+    Image.new("RGB", (640, 200), (255, 0, 255)).save(kok / "uretim" / "ham" / "bal_look.png")
+    resim, mesaj = ke.sayfa(key, "start")
     yazi = mesaj.read_text(encoding="utf-8")
     assert "Row 5: 8 frames" in yazi and "already hold" not in yazi
     # Onayli paket varsa kopru kliplerin iki ucu hazir gelir.
     import shutil
     shutil.copytree(KOK / "kediler" / "refik", kok / "kediler" / "bal")
-    resim, mesaj = ke.sayfa(key, "dinlenme")
+    resim, mesaj = ke.sayfa(key, "rest")
     yazi = mesaj.read_text(encoding="utf-8")
     assert "row 1 box 1, row 1 box 4, row 2 box 1, row 2 box 4" in yazi
     im = np.asarray(Image.open(resim))
     assert im.shape[1] == 2048 and (im[430:] != (255, 0, 255)).any(-1).mean() > 0.02
+
+
+def agac(kok):
+    """{path: bytes} of everything below kok except the copied templates."""
+    return {p.relative_to(kok).as_posix(): p.read_bytes() for p in kok.rglob("*") if p.is_file() and "turler" not in p.parts}
+
+
+def test_old_and_new_spelling_write_the_same_files(kok):
+    """Every old command and option gives the same result as the new one."""
+    import shutil
+    look = kok.parent / "look.png"
+    Image.new("RGB", (640, 200), (255, 0, 255)).save(look)
+
+    def calistir(yeni, look_adi, *devam):
+        for d in ("uretim", "kediler"):
+            shutil.rmtree(kok / d, ignore_errors=True)
+        ke.main(yeni)
+        shutil.copy(look, kok / "uretim" / "ham" / look_adi)
+        for komut in devam:
+            ke.main(komut)
+        sonuc = agac(kok)
+        sonuc.pop(f"uretim/ham/{look_adi}")
+        return sonuc
+    eski = calistir(["yeni", "Bal", "--tur", "kopek", "--anahtar", "bal", "--kimlik", "golden", "--asimetrik", "--profil", "enerjik_deli",
+                     "--boy-px", "90 to 100", "--oturus-cm", "70", "--renk", "1,2,3", "--isaret", "4,5,6"], "bal_kimlik.png",
+                    ["sayfa", "bal", "kimlik"], ["sayfa", "bal", "baslangic"], ["acilar", "bal"],
+                    ["toplu", "bal", "--paket", "oyun", "--cikar", "top_vurus"])
+    yeni = calistir(["new", "Bal", "--kind", "dog", "--key", "bal", "--identity", "golden", "--asymmetric", "--profile", "wild",
+                     "--height-px", "90 to 100", "--sitting-cm", "70", "--color", "1,2,3", "--mark", "4,5,6"], "bal_look.png",
+                    ["page", "bal", "look"], ["page", "bal", "start"], ["angles", "bal"],
+                    ["grid", "bal", "--page", "play", "--skip", "top_vurus"])
+    assert eski == yeni
+    assert {"uretim/promptlar/bal/page_start.png", "uretim/promptlar/bal/grid_play.md"} <= set(yeni)
+    meta = json.loads(yeni["uretim/onayli/bal.pet.json"])
+    assert (meta["tur"], meta["profile"]) == ("kopek", "enerjik_deli")  # stored values keep the spelling the engine reads
+
+
+def test_art_saved_under_old_names_is_still_read(kok):
+    key, _ = ke.yeni("Pamuk", "object")
+    ham = kok / "uretim" / "ham"
+    sahte_paket(ham / "pamuk_paket_temel.png", [2, 6])
+    assert ke.isle(key)[0] == ["oturma_nefes", "yurume"]
+    for ad in ("pamuk_kimlik.png", "pamuk_look.png", "pamuk_paket_kucak.jpeg", "pamuk_acilar.jpg"):
+        (ham / ad).write_bytes(b"")
+    bulunan = {a: p.name for a, p in ke.ham_dosyalar(key).items()}
+    assert bulunan == {"page_basic": "pamuk_paket_temel.png", "look": "pamuk_look.png", "page_held": "pamuk_paket_kucak.jpeg",
+                       "angles": "pamuk_acilar.jpg"}
+
+
+def test_own_template_with_old_page_names_works(kok):
+    yol = kok / "rehber" / "turler" / "nesne.json"
+    t = json.loads(yol.read_text(encoding="utf-8"))
+    t["paketler"] = {"temel": t["paketler"]["basic"]}
+    yol.write_text(json.dumps(t), encoding="utf-8")
+    assert list(ke.tur_oku("object")["paketler"]) == ["basic"]
+
+
+def test_every_kind_has_an_english_name():
+    assert set(ke.KINDS.values()) == {p.stem for p in (KOK / "rehber" / "turler").glob("*.json")}
+    assert set(ke.PROFILE_NAMES.values()) == set(ke.PROFILLER)
+
+
+def test_the_old_script_name_works():
+    import subprocess
+    s = subprocess.run([sys.executable, str(KOK / "kod" / "araclar" / "karakter_ekle.py"), "liste"], capture_output=True, text=True)
+    assert s.returncode == 0 and "dort_ayak" in s.stdout, s.stderr
