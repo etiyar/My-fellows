@@ -1,5 +1,7 @@
 # My Fellows: Kimlik Özetleri
 
+> Archived 24 December 2026. A record from the start of the project, not the current process.
+
 Tarih: 8 Aralık 2026. Durum: taslak, Che'nin onayı bekleniyor.
 Kaynak: 52 fotoğraf ve 2 kısa video (Refik masada temizleniyor, Hanım sola yürüyor). Yüklenen dosyalarda konum bilgisi (GPS) yok.
 

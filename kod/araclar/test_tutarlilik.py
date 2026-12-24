@@ -1,6 +1,7 @@
 """Consistency between the repository and its documents. A red test means one place was updated and another was not."""
 import json
 import re
+import subprocess
 from pathlib import Path
 
 import paketle
@@ -58,3 +59,15 @@ def test_links_between_documents_work():
             if "://" not in link and not (doc.parent / link).exists():
                 broken.append(f"{doc.relative_to(ROOT)}: {link}")
     assert not broken
+
+
+def test_every_picture_has_a_stated_licence():
+    text = read("LICENSE-ART.md")
+    covered = [path for path in re.findall(r"`([\w./-]+/)`", text)]
+    listed = subprocess.run(["git", "ls-files", "*.png", "*.jpg", "*.jpeg", "*.gif"], cwd=ROOT, capture_output=True, text=True)
+    if listed.returncode == 0:
+        pictures = listed.stdout.splitlines()
+    else:  # the clean copy of gonder_oncesi.py has no .git and holds only tracked files
+        pictures = [p.relative_to(ROOT).as_posix() for ext in ("png", "jpg", "jpeg", "gif") for p in ROOT.rglob(f"*.{ext}")]
+    stray = [p for p in pictures if "target" not in p.split("/") and not p.startswith(tuple(covered))]
+    assert covered and not stray, f"LICENSE-ART.md does not cover: {stray[:5]}"

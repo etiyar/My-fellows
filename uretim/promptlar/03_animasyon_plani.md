@@ -1,5 +1,7 @@
 # Animasyon Planı ve PixelLab Hak Bütçesi
 
+> Archived 24 December 2026. A record from the start of the project, not the current process.
+
 Tarih: 8 Aralık 2026. Başlangıçta kalan hak: 39 (deneme hesabı, 40 haktan 1'i kullanılmıştı).
 
 ## Ölçülen maliyet
