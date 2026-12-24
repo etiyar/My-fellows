@@ -1,7 +1,7 @@
 {
   "tur": "nesne",
-  "baslik": "Nesne (bitki, oyuncak, eşya...)",
-  "not": "Tek klip yeter. Nesne yerinde durur, nefes alır gibi hafifçe kıpırdar. İstersen yürüme klibi ekleyip zıplayarak gezen bir nesne yapabilirsin.",
+  "baslik": "Object (plant, toy, thing...)",
+  "not": "One clip is enough. The object stays in place and moves a little, as if it breathes. You can add a walk clip to make an object that hops around.",
   "klipler": [
     {
       "ad": "oturma_nefes",

@@ -133,7 +133,7 @@ def test_unknown_pet_is_packaged_with_generic_defaults(tmp_path, monkeypatch):
     assert clips["walk_right"]["frame_count"] == 8
     bilgi = json.loads((kediler / "pamuk" / "kedi.json").read_text(encoding="utf-8"))
     assert bilgi == {"name": "Pamuk"}
-    assert any("EKSIK" in r for r in rapor)  # eksik klipler raporlanir, hata vermez
+    assert any("MISSING" in r for r in rapor)  # missing clips are reported, not an error
 
 
 def test_pet_json_overrides_canvas_run_speed_and_info(tmp_path, monkeypatch):
@@ -211,14 +211,14 @@ def test_dogrula_flags_partial_alpha_edge_contact_islands_and_hard_loops():
     temiz = [kare(), kare(), kare()]
     assert dogrula.klip_denetle("walk_right", klip, temiz) == []
     sev = {(s, c) for s, c, _ in dogrula.klip_denetle("walk_right", klip, [kare(al=128), kare(), kare()])}
-    assert ("HATA", "saydamlik") in sev
+    assert ("ERROR", "saydamlik") in sev
     sev = {(s, c) for s, c, _ in dogrula.klip_denetle("walk_right", klip, [kare(kenar=True), kare(), kare()])}
-    assert ("UYARI", "kenar") in sev
+    assert ("WARN", "kenar") in sev
     sev = {(s, c) for s, c, _ in dogrula.klip_denetle("walk_right", klip, [kare(ada=True), kare(), kare()])}
-    assert ("UYARI", "adacik") in sev
+    assert ("WARN", "adacik") in sev
     sert = [kare(x0=2), kare(x0=3), kare(x0=4), kare(x0=5)]  # her adim kucuk, son->ilk 3 piksellik ziplama
     sev = {(s, c) for s, c, _ in dogrula.klip_denetle("walk_right", klip, sert)}
-    assert ("UYARI", "dongu") in sev
+    assert ("WARN", "dongu") in sev
 
 
 def test_asymmetric_pet_gets_a_warning_for_mirrored_left_clips(tmp_path):

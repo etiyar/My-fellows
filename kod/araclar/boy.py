@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""Karakter boyu: standart boy, ölçüm ve boylama.
+"""Character size: the standard size, measuring and resizing.
 
-Kural: karakterin başı her harekette aynı boydadır. Standart boy, oturan karakterin başıdır (1.00).
-Gövdenin kapladığı yer poza göre değişir (pusuda alçalır, kanat açınca genişler), baş değişmez.
-Çizim pikseli hep 1 oyun pikselidir: boy çalışırken değil, paketlenirken düzeltilir.
+Rule: the head of a character has the same size in every movement. The standard size is the head of the
+sitting character (1.00). The space the body takes changes with the pose (lower when sneaking, wider with
+open wings), the head does not. One drawn pixel is always one game pixel, so size is fixed while packing,
+not while the app runs.
 
-Boy kartı <karakter>.pet.json > "boy" içindedir:
-  "olculer": {"oturan": ["turn_right", 3, [x0, y0, x1, y1]], ...}   başın kare içindeki kutusu (kare pikseli)
-Düzeltme <karakter>.pet.json > "duzeltme" > klip > "boy": 1.1 ya da kare başına [1, 1, 1.1, 1.1]
+The size card is in <character>.pet.json > "boy":
+  "olculer": {"oturan": ["turn_right", 3, [x0, y0, x1, y1]], ...}   box around the head in a frame (frame pixels)
+The correction is in <character>.pet.json > "duzeltme" > clip > "boy": 1.1 or per frame [1, 1, 1.1, 1.1]
 
-  python boy.py olc hanim refik          her klibin boyunu yazar, sapan varsa 1 döner
-  python boy.py olc ejderya --kok <karakter klasörünün üstü> --kart <pet.json>
+  python boy.py olc hanim refik          prints the size of every clip; returns 1 if one is off
+  python boy.py olc ejderya --kok <folder that holds the character folder> --kart <pet.json>
 """
 import argparse
 import hashlib
@@ -24,12 +25,12 @@ import numpy as np
 
 import mufredat
 
-TOLERANS = 0.05   # kural: baş en çok yüzde 5 oynar
-OLCUM_PAYI = 0.02  # ölçünün kendi hatası için pay: yüzde 7'yi geçen sapma bulgudur
+TOLERANS = 0.05   # rule: the head changes by 5 percent at most
+OLCUM_PAYI = 0.02  # room for the error of the measurement itself: more than 7 percent off is a finding
 ZEMIN_RENK = (255, 0, 255)
 
 
-# --- boylama -------------------------------------------------------------------------------------
+# --- resizing ------------------------------------------------------------------------------------
 def _kodla(a):
     a = a.astype(np.int64)
     return np.where(a[..., 3] > 30, (a[..., 0] << 16) | (a[..., 1] << 8) | a[..., 2], -1)
@@ -43,7 +44,7 @@ def _coz(o):
 
 
 def _uc_kat(E):
-    """Kenara duyarlı 3 kat büyütme (Scale3x): çizgiler basamaklanmaz, yeni renk doğmaz."""
+    """Edge aware 3x enlarging (Scale3x): lines do not turn into stairs and no new colour appears."""
     p = np.pad(E, 1, mode="edge")
     A, B, C = p[:-2, :-2], p[:-2, 1:-1], p[:-2, 2:]
     D, F = p[1:-1, :-2], p[1:-1, 2:]
@@ -62,8 +63,8 @@ def _uc_kat(E):
 
 
 def boyla(kare, s, W, H, zemin_eski, zemin_yeni):
-    """Kareyi (RGBA) zemin noktası ve yatay orta sabit kalacak biçimde s katına boylar; W x H kareye koyar.
-    Her yeni piksel, düştüğü alanın en sık rengidir: ara renk ve yarı saydam piksel oluşmaz."""
+    """Resizes an RGBA frame by s, keeping the ground point and the horizontal middle, into a W x H frame.
+    Each new pixel takes the most common colour of its area: no mixed colours and no half transparent pixels."""
     h, w = kare.shape[:2]
     if s == 1:
         b, kat = _kodla(kare), 1
@@ -71,7 +72,7 @@ def boyla(kare, s, W, H, zemin_eski, zemin_yeni):
         b, kat = _uc_kat(_uc_kat(_kodla(kare))), 9
     n = 1 if s == 1 else 7
     pay = (np.arange(n) + 0.5) / n
-    # yeni piksel (x, y) alanının kaynak karedeki karşılığı; zemin satırının alt kenarı sabit
+    # where the area of the new pixel (x, y) is in the source frame; the lower edge of the ground row stays put
     ky = (((np.arange(H)[:, None] + pay) - (zemin_yeni + 1)) / s + zemin_eski + 1) * kat
     kx = (((np.arange(W)[:, None] + pay) - W / 2) / s + w / 2) * kat
     iy, ix = np.floor(ky).astype(int).ravel(), np.floor(kx).astype(int).ravel()
@@ -86,7 +87,7 @@ def boyla(kare, s, W, H, zemin_eski, zemin_yeni):
         say = np.where(g[..., i] == g[..., i - 1], say + 1, 1)
         yeni = say > iyi
         iyi, en = np.where(yeni, say, iyi), np.where(yeni, g[..., i], en)
-    if s < 1:  # küçültürken ince koyu kontur silinmesin
+    if s < 1:  # keep the thin dark outline when shrinking
         dolu = g >= 0
         isik = np.where(dolu, ((g >> 16) & 255) + ((g >> 8) & 255) + (g & 255), 9999)
         k = np.argsort(isik, axis=2, kind="stable")
@@ -98,7 +99,7 @@ def boyla(kare, s, W, H, zemin_eski, zemin_yeni):
 
 
 def klip_boyla(kareler, oranlar, ground_y):
-    """(kareler, yeni genişlik, yeni yükseklik, yeni ground_y). Kare, büyüyen çizimi kesmeyecek kadar büyür."""
+    """(frames, new width, new height, new ground_y). The frame grows enough not to cut the larger drawing."""
     h, w = kareler[0].shape[:2]
     alt = h - 1 - ground_y
     ust = yan = 0
@@ -115,7 +116,7 @@ def klip_boyla(kareler, oranlar, ground_y):
     return [boyla(k, s, W2, H2, ground_y, g2) for k, s in zip(kareler, oranlar)], W2, H2, g2
 
 
-# --- ölçüm ---------------------------------------------------------------------------------------
+# --- measuring -----------------------------------------------------------------------------------
 def _duz(k):
     return np.where(k[..., 3:4] > 30, k[..., :3], ZEMIN_RENK).astype(np.float32)
 
@@ -126,11 +127,11 @@ class Olcu:
         for ad, (klip, i, (x0, y0, x1, y1)) in kart["olculer"].items():
             k = paket.ham(klip, i)
             if klip.endswith("_left"):
-                raise SystemExit("boy kartı sağa bakan kare ister")
+                raise SystemExit("The size card needs a frame that faces right. Point it at a clip that ends in _right.")
             p = 3
             k = np.pad(k, ((p, p), (p, p), (0, 0)))[y0:y1 + 2 * p, x0:x1 + 2 * p]
             self.sablon[ad] = _duz(k), k[..., 3] > 30
-        # Kimlik; ölçü kareleri ile bu dosyanın kendisidir: kart ya da yöntem değişirse kasadaki sonuç kullanılmaz.
+        # Identity: the reference frames and this file itself. If the card or the method changes, cached results are not used.
         h = hashlib.sha256(Path(__file__).read_bytes())
         for t, _ in self.sablon.values():
             h.update(repr(t.shape).encode() + t.tobytes())
@@ -154,7 +155,7 @@ class Olcu:
         return np.array(e)
 
     def kare(self, k):
-        """(boy, hata): başın standart başa oranı. Hata büyükse baş farklı çizilmiş ya da dönüktür: sayıya güvenilmez."""
+        """(size, error): head compared with the standard head. A large error means a turned or different head: do not trust the number."""
         import cv2
         ys, xs = np.where(k[..., 3] > 30)
         if not len(ys):
@@ -174,7 +175,7 @@ class Olcu:
         return en
 
     def klip(self, p, ad):
-        """Klibin güvenilir karelerinin boyları: {kare no: boy}. Aynı görüntü ikinci kez ölçülmez."""
+        """Sizes of the reliable frames of a clip: {frame number: size}. The same picture is not measured twice."""
         yon = "sol" if ad.endswith("_left") else "sag"
         dosya = _KASA / f"{self.kimlik}-{yon}-{p.ozet(ad)}.json"
         try:
@@ -184,11 +185,11 @@ class Olcu:
         o = self._klip(p, ad)
         try:
             _KASA.mkdir(parents=True, exist_ok=True)
-            gecici = dosya.with_suffix(f".{os.getpid()}")  # paralel testler yarım dosya okumasın
+            gecici = dosya.with_suffix(f".{os.getpid()}")  # so parallel tests never read a half written file
             gecici.write_text(json.dumps(o), encoding="utf-8")
             gecici.replace(dosya)
         except OSError:
-            pass  # kasa yalnız hızlandırır, yazılamazsa ölçüm yine doğrudur
+            pass  # the cache only saves time; if it cannot be written the measurement is still right
         return o
 
     def _klip(self, p, ad):
@@ -201,9 +202,9 @@ class Olcu:
         return o
 
 
-# Ölçüm kasası: aynı görüntü, aynı kart ve aynı yöntem ikinci kez ölçülmez.
+# Measurement cache: the same picture, card and method are not measured twice.
 _KASA = Path(os.environ.get("BOY_KASA") or Path(tempfile.gettempdir()) / "kedi-boy-kasa")
-GUVEN = 58  # bu hatanın üstünde baş "aynı baş" sayılmaz
+GUVEN = 58  # above this error the head does not count as "the same head"
 
 
 def kart_oku(ad, yol=None):
@@ -212,7 +213,7 @@ def kart_oku(ad, yol=None):
 
 
 def denetle(p, kart=None):
-    """[(klip, boy, kareler)] sapanlar, [klip] ölçülemeyenler, {klip: ortanca}."""
+    """[(clip, size, frames)] that are off, [clip] that could not be measured, {clip: median}."""
     kart = kart or kart_oku(p.ad)
     if not kart:
         return [], sorted(p.klipler), {}
@@ -231,17 +232,17 @@ def denetle(p, kart=None):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("komut", choices=["olc"])
-    ap.add_argument("hedef", nargs="+")
-    ap.add_argument("--kok", default=str(mufredat.KOK / "kediler"))
-    ap.add_argument("--kart")
+    ap.add_argument("komut", choices=["olc"], metavar="command", help="olc: measure the head size in every clip")
+    ap.add_argument("hedef", nargs="+", metavar="character")
+    ap.add_argument("--kok", default=str(mufredat.KOK / "kediler"), help="folder that holds the character folders")
+    ap.add_argument("--kart", help="pet.json file that has the size card")
     a = ap.parse_args(argv)
     kotu = 0
     for h in a.hedef:
         sapan, yok, orta = denetle(mufredat.Paket(Path(a.kok) / h), kart_oku(h, a.kart))
-        print(f"{h}: {len(orta)} klip ölçüldü, {len(sapan)} sapan; ölçülemeyen (gözle bak): {', '.join(yok) or 'yok'}")
+        print(f"{h}: clips measured: {len(orta)}, wrong size: {len(sapan)}, could not be measured (look at them): {', '.join(yok) or 'none'}")
         for ad, s, kareler in sapan:
-            print(f"  BOY {h}/{ad}: baş {s:.2f} (kare {', '.join(map(str, kareler))}); duzeltme önerisi \"boy\": {1 / s:.2f} (yazmadan önce gözle bak)")
+            print(f"  SIZE {h}/{ad}: the head is {s:.2f} times the standard (frames {', '.join(map(str, kareler))}). Suggested \"duzeltme\" value: \"boy\": {1 / s:.2f}. Look at the frames before you write it")
         kotu += len(sapan)
     return 1 if kotu else 0
 

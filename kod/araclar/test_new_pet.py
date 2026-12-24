@@ -129,9 +129,9 @@ def test_isle_cuts_a_multi_row_sheet_into_clips(kok):
 
 def test_isle_reports_wrong_row_count(kok):
     key, _ = ke.yeni("Pamuk", "nesne")
-    sahte_paket(kok / "uretim" / "ham" / "pamuk_page_basic.png", [2])  # 2 satir bekleniyor, 1 var
+    sahte_paket(kok / "uretim" / "ham" / "pamuk_page_basic.png", [2])  # 2 rows expected, 1 present
     islenen, atlanan, rapor, sonuc = ke.isle(key)
-    assert islenen == [] and any("satir" in a for a in atlanan)
+    assert islenen == [] and any("rows" in a for a in atlanan)
 
 
 def test_sablonlar_mufredatla_ayni(tmp_path):

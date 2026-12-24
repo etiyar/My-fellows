@@ -1,4 +1,5 @@
 """Consistency between the repository and its documents. A red test means one place was updated and another was not."""
+import ast
 import json
 import re
 import subprocess
@@ -80,3 +81,44 @@ def test_every_picture_has_a_stated_licence():
         pictures = [p.relative_to(ROOT).as_posix() for ext in ("png", "jpg", "jpeg", "gif") for p in ROOT.rglob(f"*.{ext}")]
     stray = [p for p in pictures if "target" not in p.split("/") and not p.startswith(tuple(covered))]
     assert covered and not stray, f"LICENSE-ART.md does not cover: {stray[:5]}"
+
+
+WIZARD_TOOLS = ("new_pet", "sheet_cikar", "paketle", "dogrula", "kayma", "boy", "mufredat", "gonder_oncesi")
+TURKISH_LETTERS = set("çğıöşüÇĞİÖŞÜ")
+# Words as whole words: finding slugs like "klip-yok" and file names like "_paket_" do not count.
+TURKISH_WORDS = re.compile(
+    r"(?<![\w-])(yok|var|yazildi|bekleniyor\w*|beklenen|bulunamadi|kare|degil|gerekir|henuz|eksik|hazir|komutlar|islenen|"
+    r"atlandi|paket|sayfa|satir|tuval|klibi|klip|kaydirma|piksel|hata|uyari|olmali|bilinmeyen|zaten|icin|bu|ve)(?![\w-])", re.I)
+# Real data: the letter table of anahtar_yap, keys read from JSON, names of commands and files, stored values.
+ALLOWED = {"ığüşöçİĞÜŞÖÇ", "kare", "klip", "sayfa", "var", "tuval", "satir.png", "EKSIK"}
+# Inside longer texts: format placeholders, the finding type EKSIK and the command name "sayfa".
+NAMES = re.compile(r"\{\w*\}|\bEKSIK\b|\bsayfa(?=:| hanim)")
+
+
+def turkish(text):
+    return text not in ALLOWED and bool(TURKISH_LETTERS & set(text) or TURKISH_WORDS.search(NAMES.sub(" ", text)))
+
+
+def test_wizard_tools_speak_english():
+    """Everything a stranger can read from the character tools is English: messages, help, docstrings and data texts."""
+    found = []
+    for name in WIZARD_TOOLS:
+        for node in ast.walk(ast.parse(read(f"kod/araclar/{name}.py"))):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str) and turkish(node.value):
+                found.append(f"{name}.py:{node.lineno}: {node.value[:60]!r}")
+
+    def texts(value, key, where):
+        if isinstance(value, dict):
+            for k, v in value.items():
+                texts(v, k, f"{where}.{k}")
+        elif isinstance(value, list):
+            for i, v in enumerate(value):
+                texts(v, key, f"{where}[{i}]")
+        elif isinstance(value, str) and (key in ("aciklama", "baslik", "not", "turetilen", "hareket")
+                                         or ".dersler." in where or ".pozlar." in where):
+            # Hanım is the name of a built-in character, written the same in every language.
+            if turkish(value.replace("Hanım", "")):
+                found.append(f"{where}: {value[:60]!r}")
+    for path in ["rehber/mufredat.json", *sorted(p.relative_to(ROOT).as_posix() for p in ROOT.glob("rehber/turler/*.json"))]:
+        texts(json.loads(read(path)), "", path)
+    assert not found, "Turkish text left:\n" + "\n".join(found)

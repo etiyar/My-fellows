@@ -1,15 +1,15 @@
-"""Bir gorsel uretici sayfasindan (macenta zeminli, tek satir, n kare) piksel kareleri cikarir
-ve uretim/onayli/<hayvan>_<ek>_sag_sheet.png (+ aynalanmis _sol_sheet.png) olarak yazar.
+"""Cuts pixel frames out of a sheet from an image generator (magenta background, one row, n frames)
+and writes them as uretim/onayli/<character>_<part>_sag_sheet.png (and a mirrored _sol_sheet.png).
 
-Ornek:
+Examples:
   python sheet_cikar.py ham/Pamuk_yurume.jpeg pamuk yurume 8 --tuval 96x96
   python sheet_cikar.py ham/Pamuk_atlama.jpeg pamuk atlama 8 --tuval 112x96 --havada
   python sheet_cikar.py ham/Pamuk_oturma.jpeg pamuk oturma_nefes 2 --yonsuz --palet ham/Pamuk_look.jpeg
 
-Adimlar: macenta zemini sil, piksel buyuklugunu (periyot) bul, her kareyi bir piksel
-izgarasina ornekle, (istenirse) renkleri bir referans sayfasindaki renklere yuvarla, kareleri
-ayni zemin cizgisine ve ayni ayak noktasina oturt, onizleme GIF'i yaz.
-Cikan sheet'i GOZLE kontrol et: burada yalnizca mekanik is yapilir.
+Steps: remove the magenta background, find the pixel size (period), sample each frame on a pixel grid,
+round the colours to a reference sheet (if asked), put all frames on the same ground line and foot point,
+and write a preview GIF.
+Look at the result yourself: this tool only does the mechanical work.
 """
 import argparse
 import sys
@@ -29,22 +29,22 @@ def macenta(a):
 
 
 def kutular(a, n):
-    """Macenta olmayan en buyuk n parcanin kutulari, soldan saga."""
+    """Boxes of the n largest parts that are not magenta, left to right."""
     fg = ndimage.binary_opening(~macenta(a), iterations=2)
     lab, _ = ndimage.label(ndimage.binary_dilation(fg, iterations=3))
     objs = ndimage.find_objects(lab)
     buyuk = sorted(objs, key=lambda o: -fg[o].sum())[:n]
     if len(buyuk) < n:
-        raise SystemExit(f"{n} kare bekleniyordu, {len(buyuk)} parca bulundu (zemin macenta mi?)")
+        raise SystemExit(f"Expected {n} frames. Pieces found: {len(buyuk)}. Check that the background is flat magenta, then make the picture again.")
     return sorted(buyuk, key=lambda o: o[1].start), fg
 
 
 def duz_cizimi_pikselle(im, olcek, kat=4):
-    """Sert piksel olmayan (yumusak kenarli) cizimi oyun boyuna indirip sert piksele cevirir, sonra `kat`
-    ile buyutur; boylece izgara periyodu tam `kat` olur. Kenar rengi zeminle karismasin diye renk, yalniz
-    on plan piksellerinin agirligiyla ortalanir."""
+    """Shrinks a drawing with soft edges to game size, turns it into hard pixels, then enlarges it `kat` times,
+    so the grid period is exactly `kat`. Colours are averaged over foreground pixels only, so the background
+    does not bleed into the edges."""
     a = np.asarray(im.convert("RGB")).astype(np.float32)
-    # Yumusak kenarda zeminle karisan pembe pikseller de zemin sayilir.
+    # Pink pixels that blend with the background on a soft edge also count as background.
     on = (np.minimum(a[..., 0], a[..., 2]) - a[..., 1] < 40).astype(np.float32)
     w, h = round(im.width * olcek), round(im.height * olcek)
 
@@ -58,8 +58,8 @@ def duz_cizimi_pikselle(im, olcek, kat=4):
 
 
 def satirlara_bol(yol, n_satir):
-    """Macenta zeminli bir sayfayi ustten alta n_satir seride boler. Doner: [PIL.Image].
-    Satirlar, en cok icerik tasiyan n_satir yatay seritten alinir; birbirine 8 pikselden yakin seritler birlesir."""
+    """Splits a sheet with a magenta background into n_satir strips, top to bottom. Returns [PIL.Image].
+    The rows are the horizontal strips with content; strips closer than 8 pixels are joined."""
     im = Image.open(yol).convert("RGB")
     a = np.asarray(im).astype(float)
     fg = ndimage.binary_opening(~macenta(a), iterations=2)
@@ -81,7 +81,7 @@ def satirlara_bol(yol, n_satir):
             birlesik.append([s0, s1])
     birlesik = [b for b in birlesik if fg[b[0]:b[1]].sum() > 30]
     if len(birlesik) != n_satir:
-        raise SystemExit(f"{n_satir} satir bekleniyordu, {len(birlesik)} seri bulundu")
+        raise SystemExit(f"Expected {n_satir} rows but found {len(birlesik)}. Ask for the picture again with exactly {n_satir} rows and clear space between them.")
     return [im.crop((0, max(b[0] - 6, 0), im.width, min(b[1] + 6, im.height))) for b in birlesik]
 
 
@@ -102,7 +102,7 @@ def periyot_bul(parcalar, pmin, pmax):
 
 
 def kareleri_cikar(yol, n, pmin=3.0, pmax=12.0, periyot=None):
-    """Doner: (kareler [HxWx4 uint8], alt_kenar [kare basina, piksel cinsinden], periyot)."""
+    """Returns (frames [HxWx4 uint8], bottom edge [per frame, in pixels], period)."""
     a = np.asarray(Image.open(yol).convert("RGB")).astype(float)
     kutu, fg = kutular(a, n)
     kirpik = []
@@ -129,7 +129,7 @@ def kareleri_cikar(yol, n, pmin=3.0, pmax=12.0, periyot=None):
                 g[j, i, 3] = 0 if (m[0] > 170 and m[2] > 170 and m[1] < 130) else 255
         yy, xx = np.where(g[..., 3] > 0)
         g = g[yy.min():yy.max() + 1, xx.min():xx.max() + 1]
-        lab, k = ndimage.label(g[..., 3] > 0)  # 3 pikselden kucuk lekeleri at
+        lab, k = ndimage.label(g[..., 3] > 0)  # drop specks smaller than 3 pixels
         boy = ndimage.sum(g[..., 3] > 0, lab, range(1, k + 1))
         g[~np.isin(lab, [i + 1 for i, v in enumerate(boy) if v >= 3]), 3] = 0
         kareler.append(g)
@@ -138,8 +138,8 @@ def kareleri_cikar(yol, n, pmin=3.0, pmax=12.0, periyot=None):
 
 
 def palet_oku(yol, n=32):
-    """Bir referans sayfasindan (macenta zeminli) renk paleti. JPEG gurultusu binlerce benzer renk
-    uretir; bu yuzden en fazla n renge indirilir (ortanca kesme). Az renkli temiz sayfalar oldugu gibi kalir."""
+    """Colour palette from a reference sheet (magenta background). JPEG noise makes thousands of near equal
+    colours, so they are reduced to at most n (median cut). Clean sheets with few colours stay as they are."""
     a = np.asarray(Image.open(yol).convert("RGB"))
     px = a.reshape(-1, 3)
     px = px[~macenta(px.astype(float))]
@@ -167,8 +167,8 @@ def ayak_x(g):
 
 
 def tuvale_oturt(kareler, altlar, W, H, havada=False, govde_ortasi=False):
-    """Ayak noktasi tuvalin ortasinda, zemin cizgisi H-2. `havada`: karenin zemine gore kalkikligi korunur.
-    `govde_ortasi`: ayak yerine cizimin yatay ortasi hizalanir (yandan yuruyuste ayaklar oynar, boy sabittir)."""
+    """Foot point in the middle of the canvas, ground line at H-2. `havada`: keep the height above the ground.
+    `govde_ortasi`: line up the middle of the drawing, not the feet (in a side walk the feet move)."""
     zemin = H - 2
     en_alt = max(altlar)
     cikti = []
@@ -186,9 +186,9 @@ def tuvale_oturt(kareler, altlar, W, H, havada=False, govde_ortasi=False):
 
 
 def govdeye_hizala(kareler, esik=5):
-    """Ayak hizasi yanildiginda duzeltir: en altta kanat ucu, kuyruk ya da tek ayak varken govde yana firlar.
-    Her kare, renk eslesmesiyle bir oncekine oturtulur. Yalniz sicrama buyukse (>= esik px) ve eslesme belirgin
-    artiyorsa kaydirilir; cizimi kesecek kaydirma yapilmaz. (kareler, kaydirmalar) doner."""
+    """Fixes frames where lining up by the feet fails: with a wing tip, tail or single foot lowest, the body flies sideways.
+    Each frame is matched to the one before by colour. It moves only for a large jump (>= esik px) and a clearly
+    better match, and never so far that the drawing is cut. Returns (frames, shifts)."""
     import mufredat
     cikti, kay = [kareler[0]], [0]
     for k in kareler[1:]:
@@ -211,7 +211,7 @@ def yaz(kareler, kedi, ek, ms, tek_yon=False):
     sag = np.concatenate(kareler, axis=1)
     sol = np.concatenate([k[:, ::-1] for k in kareler], axis=1)
     cikti = []
-    if tek_yon:  # yonsuz klipler (oturma): <hayvan>_<ek>_sheet.png
+    if tek_yon:  # clips without a direction (sitting): <character>_<part>_sheet.png
         yol = ONAYLI / f"{kedi}_{ek}_sheet.png"
         Image.fromarray(sag).save(yol)
         cikti.append(yol)
@@ -233,39 +233,39 @@ def yaz(kareler, kedi, ek, ms, tek_yon=False):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("gorsel")
-    ap.add_argument("hayvan")
-    ap.add_argument("ek", help="klip eki, ornek: yurume, atlama, oturma_nefes (sag/sol ve _sheet otomatik eklenir)")
-    ap.add_argument("kare", type=int)
-    ap.add_argument("--tuval", default="96x96", help="kare boyutu GENISLIKxYUKSEKLIK (varsayilan 96x96)")
-    ap.add_argument("--palet", help="renkleri bu referans sayfasinin renklerine yuvarla")
-    ap.add_argument("--periyot", type=float, help="piksel buyuklugu (otomatik bulunamazsa elle)")
-    ap.add_argument("--period", default="3,12", help="otomatik periyot arama araligi, ornek 3,12")
-    ap.add_argument("--havada", action="store_true", help="havadaki kareler zeminden kalkik kalsin (atlama)")
+    ap.add_argument("gorsel", metavar="picture", help="the sheet from the image generator")
+    ap.add_argument("hayvan", metavar="character")
+    ap.add_argument("ek", metavar="part", help="clip file name, for example yurume, atlama, oturma_nefes (_sag, _sol and _sheet are added)")
+    ap.add_argument("kare", metavar="frames", type=int, help="number of frames in the row")
+    ap.add_argument("--tuval", default="96x96", help="frame size WIDTHxHEIGHT (default 96x96)")
+    ap.add_argument("--palet", help="round colours to the colours of this reference sheet")
+    ap.add_argument("--periyot", type=float, help="pixel size, if it is not found automatically")
+    ap.add_argument("--period", default="3,12", help="search range for the pixel size, for example 3,12")
+    ap.add_argument("--havada", action="store_true", help="keep frames in the air above the ground (jumps)")
     ap.add_argument("--hiza", choices=["govde", "ayak"], default="ayak",
-                    help="govde: kareler arasi yan sicramayi giderir (ucus, inis, yurume); ayak: varsayilan. Pozda baslayip biten kliplerde govde KULLANMA")
-    ap.add_argument("--yonsuz", action="store_true", help="oturma gibi yonsuz klip: tek dosya yaz, aynalama yok")
-    ap.add_argument("--ms", type=int, default=130, help="onizleme GIF kare suresi")
+                    help="govde (body): removes sideways jumps between frames (flight, landing, walk). ayak (feet): the default. Do NOT use govde for clips that start and end in a pose")
+    ap.add_argument("--yonsuz", action="store_true", help="clip without a direction, like sitting: write one file, no mirror")
+    ap.add_argument("--ms", type=int, default=130, help="time per frame in the preview GIF, in milliseconds")
     a = ap.parse_args(argv)
     W, H = (int(x) for x in a.tuval.lower().split("x"))
     pmin, pmax = (float(x) for x in a.aralik.split(","))
     kareler, altlar, P = kareleri_cikar(a.gorsel, a.kare, pmin, pmax, a.periyot)
-    print(f"periyot {P:.3f}; kare boyutlari {[k.shape[:2] for k in kareler]}")
+    print(f"period {P:.3f}; frame sizes {[k.shape[:2] for k in kareler]}")
     if a.palet:
         pal = palet_oku(a.palet)
         kareler = [palete_yuvarla(k, pal) for k in kareler]
     kb = max(max(k.shape[0] for k in kareler), 1)
     kg = max(k.shape[1] for k in kareler)
     if kb > H or kg > W:
-        print(f"UYARI: en buyuk kare {kg}x{kb}, tuval {W}x{H}: tasar. --tuval degerini buyut ya da --periyot kontrol et.",
+        print(f"WARNING: the largest frame is {kg}x{kb} and does not fit the {W}x{H} canvas. Make --tuval larger or check --periyot.",
               file=sys.stderr)
     oturan = tuvale_oturt(kareler, altlar, W, H, a.havada)
     if a.hiza == "govde":
         oturan, kay = govdeye_hizala(oturan)
         if any(kay):
-            print(f"govde hizasi: kare kaydirmalari {kay}")
+            print(f"body lined up: frame shifts {kay}")
     for yol in yaz(oturan, a.hayvan, a.ek, a.ms, a.yonsuz):
-        print("yazildi:", yol)
+        print("wrote:", yol)
     return 0
 
 

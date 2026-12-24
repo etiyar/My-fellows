@@ -49,23 +49,23 @@ def sheet_name(name):
 
 
 def _klip_adlari():
-    """(dosya eki -> motorun eylem adi, dosya eki -> paketteki sag klip). Tek kaynak mufredat.json."""
+    """(file name part -> action name in the app, file name part -> right clip in the pack). The only source is mufredat.json."""
     eylem, rt = {}, {}
     for t in json.loads(MUFREDAT.read_text(encoding="utf-8"))["turler"].values():
         for k in t["klipler"]:
             if "turetilen" in k:
                 continue
             parca = k["ad"].split("_")
-            # Tuval anahtari: sit_breath -> sit, pair_greet -> pair, uyku tarzlari ayri kalir (sleep_head).
+            # Canvas key: sit_breath -> sit, pair_greet -> pair, sleep styles stay separate (sleep_head).
             eylem[k["dosya"]] = k["ad"] if parca[0] in ("sleep", "sleepin") else parca[0]
             rt[k["dosya"]] = k["ad"] if k.get("yonsuz") else f"{k['ad']}_right"
     return eylem, rt
 
 
 EYLEM, RT_KLIP = _klip_adlari()
-ORNEK_KARAKTER = "refik"  # ornek sayfalar bu karakterin gercek karelerinden kurulur
-# Boy olcusu: her karakter gercek oturus yuksekligiyle (yerden bas ustune, cm) baslar. Olcu kedidir:
-# 40 cm oturan kedi 80 oyun pikselidir. Turun varsayilani mufredattadir, cins farkliysa --oturus-cm verilir.
+ORNEK_KARAKTER = "refik"  # example sheets are built from the real frames of this character
+# Size measure: every character starts from its real sitting height (ground to top of head, cm). The measure is a cat:
+# a cat sitting 40 cm tall is 80 game pixels. The default per kind is in the curriculum; give --sitting-cm for another breed.
 KEDI_CM, KEDI_PX = 40, 80
 PROFILLER = ("sakin_nazli", "enerjik_deli", "dengeli", "tembel", "hareketli")
 
@@ -96,7 +96,7 @@ def tur_oku(tur, kok=None):
     p = yollar(kok)["turler"] / f"{tur}.json"
     if not p.exists():
         adlar = sorted(KINDS) + sorted(x.stem for x in yollar(kok)["turler"].glob("*.json") if x.stem not in KINDS.values())
-        raise SystemExit(f"bilinmeyen tur '{tur}'. Turler: {', '.join(adlar)}")
+        raise SystemExit(f"Unknown kind '{tur}'. Use one of these with --kind: {', '.join(adlar)}")
     t = json.loads(p.read_text(encoding="utf-8"))
     if "paketler" in t:  # a template of your own may still use the old page names
         t["paketler"] = {page_name(a): v for a, v in t["paketler"].items()}
@@ -107,12 +107,12 @@ def anahtar_yap(ad):
     tablo = str.maketrans("ığüşöçİĞÜŞÖÇ", "igusocIGUSOC")
     s = re.sub(r"[^a-z0-9]+", "", ad.translate(tablo).lower())
     if not s:
-        raise SystemExit("ad harf ya da rakam icermeli; --anahtar ile elle ver")
+        raise SystemExit("The name needs at least one letter from a to z or a number. Or choose a folder name yourself with --key.")
     return s
 
 
 def sablon_yap(tur):
-    """Mufredattaki bir turden `rehber/turler/<dosya>.json` icerigi. Hareket cumlesi olmayan klip sablona girmez."""
+    """Content of `rehber/turler/<file>.json` for one kind in the curriculum. A clip without a motion sentence is left out."""
     s = tur["sablon"]
     klipler = [{
         "ad": k["dosya"], "kare": k["kare"], "tuval": k["tuval"], "yonlu": not k.get("yonsuz", False),
@@ -121,14 +121,14 @@ def sablon_yap(tur):
     } for k in tur["klipler"] if "hareket" in k]
     return {
         "tur": s["dosya"], "baslik": s["baslik"],
-        "not": "Bu dosya rehber/mufredat.json dosyasindan uretilir: `new_pet.py templates`. Elle degistirme.",
+        "not": "This file is made from rehber/mufredat.json by `new_pet.py templates`. Do not edit it by hand.",
         "klipler": klipler, "paketler": s["paketler"],
         **({"oturus_cm": s["oturus_cm"]} if "oturus_cm" in s else {}),
     }
 
 
 def sablonlar(hedef=None):
-    """Mufredattaki her turun sablonunu yazar; sablon ile mufredat ayri dusemez (test karsilastirir)."""
+    """Writes the template of every kind in the curriculum; a test keeps templates and curriculum the same."""
     hedef = Path(hedef) if hedef else KOK / "rehber" / "turler"
     yazilan = []
     for t in json.loads(MUFREDAT.read_text(encoding="utf-8"))["turler"].values():
@@ -140,8 +140,8 @@ def sablonlar(hedef=None):
 
 
 def kanvas_yaz(tur, carpan=1.0):
-    """Tur sablonundaki tuvalleri motorun eylem adlarina cevirir (ilk klip kazanir).
-    `carpan` > 1: karakter kedilerden buyuk olsun; olculer 16'nin katina yuvarlanir."""
+    """Turns the canvases of a kind template into the action names of the app (the first clip wins).
+    `carpan` > 1: a character larger than the cats; sizes are rounded to multiples of 16."""
     def b(v):
         return max(16, int(round(v * carpan / 16.0)) * 16) if carpan != 1.0 else v
     cv = {}
@@ -155,15 +155,15 @@ def yeni(ad, tur_adi, anahtar=None, kimlik="", asimetrik=False, profil="dengeli"
     tur_adi, profil = KINDS.get(tur_adi, tur_adi), PROFILE_NAMES.get(profil, profil)
     tur = tur_oku(tur_adi, kok)
     key = anahtar or anahtar_yap(ad)
-    # Olcusu olmayan turde (ejderha gibi) boy yazilmaz, islemede de uyari verilmez.
+    # A kind without a measure (like a dragon) gets no height stored and no size warning while processing.
     cm = oturus_cm or (carpan * KEDI_CM if carpan else tur.get("oturus_cm"))
     hedef_px = round((cm or KEDI_CM) * KEDI_PX / KEDI_CM)
     carpan = carpan or (cm or KEDI_CM) / KEDI_CM
     if profil not in PROFILLER:
-        raise SystemExit(f"profil su olmali: {', '.join(PROFILE_NAMES)}")
+        raise SystemExit(f"Unknown temperament. Use one of these with --profile: {', '.join(PROFILE_NAMES)}")
     pet = y["onayli"] / f"{key}.pet.json"
     if pet.exists() and not uzerine:
-        raise SystemExit(f"{key} zaten var: {pet} (komutlari yeniden yazmak icin --overwrite)")
+        raise SystemExit(f"{key} already exists: {pet}. To write its art requests again, add --overwrite. For a new character, pick another name.")
     y["onayli"].mkdir(parents=True, exist_ok=True)
     meta = {
         "name": ad, "profile": profil, "tur": tur_adi,
@@ -181,20 +181,20 @@ def yeni(ad, tur_adi, anahtar=None, kimlik="", asimetrik=False, profil="dengeli"
     klasor = y["promptlar"] / key
     klasor.mkdir(parents=True, exist_ok=True)
     (klasor / "00_look.md").write_text(
-        f"# {ad}: kimlik sayfasi\n\nFotograflari ekle, komutu calistir, ciktiyi `uretim/ham/{key}_look.jpeg` olarak kaydet.\n"
-        f"Beğenmedigin her tur icin yalniz bir seyi degistir.\n\n```\n{KIMLIK_KOMUTU.format(ad=ad, kimlik=kim, boy=boy_px or f"{hedef_px - 16} to {hedef_px}")}\n```\n",
+        f"# {ad}: look sheet\n\nAttach your photos, send the request below and save the picture as `uretim/ham/{key}_look.jpeg`.\n"
+        f"If you do not like it, change only one thing each time you try again.\n\n```\n{KIMLIK_KOMUTU.format(ad=ad, kimlik=kim, boy=boy_px or f"{hedef_px - 16} to {hedef_px}")}\n```\n",
         encoding="utf-8")
-    liste = ["# Yapilacaklar", "", f"- [ ] 00_look.md -> `uretim/ham/{key}_look.jpeg` (onayla)"]
+    liste = ["# To do", "", f"- [ ] 00_look.md -> `uretim/ham/{key}_look.jpeg` (check that you like it)"]
     for i, k in enumerate(tur["klipler"], 1):
         yon = ", facing right" if k["yonlu"] else ""
         komut = KLIP_KOMUTU.format(ad=ad, kimlik=kim, klip=k["ad"].replace("_", " "), kare=k["kare"], yon=yon, hareket=k["hareket"])
-        zor = "ZORUNLU" if k["zorunlu"] else "isteğe bağlı"
+        zor = "REQUIRED" if k["zorunlu"] else "optional"
         (klasor / f"{i:02d}_{k['ad']}.md").write_text(
-            f"# {ad}: {k['ad']} ({zor})\n\nKimlik sayfasini ekle, komutu calistir, ciktiyi "
-            f"`uretim/ham/{key}_{k['ad']}.jpeg` olarak kaydet.\nKare: {k['kare']}, tuval: {meta['canvas'].get(EYLEM.get(k['ad'], k['ad']), k['tuval'])[0]}x{meta['canvas'].get(EYLEM.get(k['ad'], k['ad']), k['tuval'])[1]}.\n\n```\n{komut}\n```\n",
+            f"# {ad}: {k['ad']} ({zor})\n\nAttach the look sheet, send the request below and save the picture as "
+            f"`uretim/ham/{key}_{k['ad']}.jpeg`.\nFrames: {k['kare']}, canvas: {meta['canvas'].get(EYLEM.get(k['ad'], k['ad']), k['tuval'])[0]}x{meta['canvas'].get(EYLEM.get(k['ad'], k['ad']), k['tuval'])[1]}.\n\n```\n{komut}\n```\n",
             encoding="utf-8")
         liste.append(f"- [ ] {i:02d}_{k['ad']}.md ({zor}) -> `uretim/ham/{key}_{k['ad']}.jpeg`")
-    liste += ["", f"Sonra: `python kod/araclar/new_pet.py process {key}`"]
+    liste += ["", f"Then run: `python kod/araclar/new_pet.py process {key}`"]
     (klasor / "TODO.md").write_text("\n".join(liste) + "\n", encoding="utf-8")
     y["ham"].mkdir(parents=True, exist_ok=True)
     return key, klasor
@@ -218,7 +218,7 @@ CRITICAL BACKGROUND REQUIREMENT: the entire background must be solid flat magent
 
 
 def acilar(key, kok=None):
-    """Karakterin ayni anda 5 acisini gosteren tutarlilik referansi icin prompt ve bos izgara."""
+    """Request and empty grid for a reference that shows the character from 5 angles at once."""
     y = yollar(kok)
     meta = json.loads((y["onayli"] / f"{key}.pet.json").read_text(encoding="utf-8"))
     ad, kim = meta.get("name", key), meta.get("identity") or "describe the character"
@@ -237,7 +237,7 @@ def acilar(key, kok=None):
 
 
 def izgara_yaz(hedef, satirlar, hucre=(160, 160)):
-    """Macenta zeminli bos izgara: satir basina klibin kare sayisi kadar soluk kutu."""
+    """Empty grid on magenta: in each row one faint box per frame of the clip."""
     from PIL import Image, ImageDraw
     cols = max(n for _, n in satirlar)
     W, H = cols * hucre[0], len(satirlar) * hucre[1]
@@ -252,7 +252,7 @@ def izgara_yaz(hedef, satirlar, hucre=(160, 160)):
 
 
 def toplu(key, paket_adi=None, kok=None, cikar=()):
-    """`yeni` ile acilmis bir karakter icin toplu sayfa komutlari ve izgara sablonu yazar."""
+    """Writes page requests and grid templates for a character made with `new`."""
     y = yollar(kok)
     meta = json.loads((y["onayli"] / f"{key}.pet.json").read_text(encoding="utf-8"))
     tur = tur_oku(meta.get("tur", "dort_ayak"), kok)
@@ -260,7 +260,7 @@ def toplu(key, paket_adi=None, kok=None, cikar=()):
     paketler = tur.get("paketler", {})
     paket_adi = page_name(paket_adi)
     if paket_adi and paket_adi not in paketler:
-        raise SystemExit(f"paket yok: {paket_adi}. Paketler: {', '.join(paketler)}")
+        raise SystemExit(f"There is no page called '{paket_adi}'. Use one of these: {', '.join(paketler)}")
     secilen = {paket_adi: paketler[paket_adi]} if paket_adi else paketler
     ad = meta.get("name", key)
     kim = meta.get("identity") or "describe the character"
@@ -336,7 +336,7 @@ Your result is ONLY the bottom part, filled in: {n} rows, from top to bottom, le
 
 
 def _onayli_kare(paket, tur, poz):
-    """Pakette `poz` icin onayli kare (RGBA dizi) ya da None."""
+    """Approved frame (RGBA array) for the pose `poz` in the pack, or None."""
     klip, i = tur.get("poz_ref", {}).get(poz, (None, 0))
     for ad in (klip, f"{klip}_right"):
         if ad in paket.klipler:
@@ -351,15 +351,15 @@ def _kirp(a):
 
 
 def sayfa(key, paket_adi, kok=None):
-    """Bir Gemini turu icin TEK resim ve TEK mesaj. `look` icin yalniz mesaj (kisi fotograflarini ekler).
+    """ONE picture and ONE message for one round with Gemini. For `look` only a message (the person adds photos).
 
-    Resmin ustunde onayli gorunum, altinda bos kutular durur. Baslangic ya da bitis pozu daha once onaylandiysa
-    o kare kutusunda hazir gelir: klipler birbirine ayni kareden baglanir ve boy degismez."""
+    The picture has the approved look on top and empty boxes below. If the start or end pose was approved before,
+    that frame is already in its box: clips then connect through the same frame and keep the same size."""
     from PIL import Image, ImageDraw
     y, paket_adi = yollar(kok), page_name(paket_adi)
     meta_yol = y["onayli"] / f"{key}.pet.json"
     if not meta_yol.exists():
-        raise SystemExit(f"{key} yok. Once: new_pet.py new")
+        raise SystemExit(f"There is no character called '{key}'. Make it first with: new_pet.py new \"Name\"")
     meta = json.loads(meta_yol.read_text(encoding="utf-8"))
     ad, kim = meta.get("name", key), meta.get("identity") or "see the reference"
     klasor = y["promptlar"] / key
@@ -370,10 +370,10 @@ def sayfa(key, paket_adi, kok=None):
         return [mesaj]
     sablon = tur_oku(meta.get("tur", "dort_ayak"), kok)
     if paket_adi not in sablon.get("paketler", {}):
-        raise SystemExit(f"paket yok: {paket_adi}. Paketler: look, {', '.join(sablon.get('paketler', {}))}")
+        raise SystemExit(f"There is no page called '{paket_adi}'. Use one of these: look, {', '.join(sablon.get('paketler', {}))}")
     kimlik = ham_dosyalar(key, kok).get("look")
     if kimlik is None:
-        raise SystemExit(f"once kimlik sayfasi: uretim/ham/{key}_look.jpeg yok")
+        raise SystemExit(f"Make the look sheet first. The file uretim/ham/{key}_look.jpeg is missing. Run: new_pet.py page {key} look")
     klipler = {k["ad"]: k for k in sablon["klipler"]}
     satirlar = [klipler[a] for a in sablon["paketler"][paket_adi]]
     muf = next((t for t in json.loads(MUFREDAT.read_text(encoding="utf-8"))["turler"].values()
@@ -386,14 +386,14 @@ def sayfa(key, paket_adi, kok=None):
     def tuval(k):
         v = meta.get("canvas", {}).get(EYLEM.get(k["ad"], k["ad"]), k["tuval"])
         return v[-1] if isinstance(v[0], list) else v
-    # Butun kutular ayni piksel katiyla: genislik en genis satira, yukseklik satirlarin toplamina sigar.
+    # All boxes use the same pixel factor: the widest row fits the width, the sum of rows fits the height.
     GENIS, ALT, UST, PAY = 2048, 1152, 420, 12
     kat = min((GENIS - PAY) // max(k["kare"] * tuval(k)[0] for k in satirlar), (ALT - PAY) // sum(tuval(k)[1] for k in satirlar))
     kat = max(kat, 1)
     im = Image.new("RGB", (GENIS, UST + ALT), (255, 0, 255))
     d = ImageDraw.Draw(im)
     ref = Image.open(kimlik).convert("RGB")
-    # Kenar boslugunu at: karakter referansta olabildigince buyuk gorunsun.
+    # Cut away the empty border so the character looks as large as possible in the reference.
     import numpy as np
     import sheet_cikar
     dolu = ~sheet_cikar.macenta(np.asarray(ref).astype(float))
@@ -433,7 +433,7 @@ def sayfa(key, paket_adi, kok=None):
 
 
 def govde_hizasi_gerekir(dosya, tur):
-    """Yalniz gidis dongulerinde ve havadaki kliplerde: digerleri poza basip bittigi icin kaydirilmaz."""
+    """Only for walking loops and clips in the air: the others start and end in a pose, so they are not moved."""
     import mufredat
     t = mufredat.mufredat_oku()["turler"]
     for k in next((v for v in t.values() if v["sablon"]["dosya"] == tur), t["kedi"])["klipler"]:
@@ -459,9 +459,9 @@ def ham_dosyalar(key, kok=None):
 
 
 def _duz_satir(satir, k, hedef, sayfa_olcegi):
-    """Duz cizimin bir satirini sert piksele cevirir. Oturarak baslayan satir kendi ilk karesinden
-    olceklenir (Gemini satirdan satira boy degistirir); donuste butun kareler oturustur, her biri ayri
-    olceklenir."""
+    """Turns one row of a smooth drawing into hard pixels. A row that starts sitting is scaled from its own
+    first frame (Gemini changes size from row to row); in the turn every frame is sitting, so each one is
+    scaled on its own."""
     import numpy as np
     from PIL import Image
 
@@ -490,15 +490,15 @@ YATMA_ZINCIRI = ("yat", "uyku_kivrik_kopru", "uyku_kivrik_nefes")
 
 
 def yatma_zincirini_hizala(zincir, boylar=None):
-    """Yatan ve kivrilan hayvanin ayak noktasi yoktur: ayaktan hizalanirsa govde her karede saga sola kayar.
-    Saga bakan karelerde arka uc (soldaki en uc piksel) yatmanin ilk karesindeki yerde sabit kalir.
-    `boylar`: paketlerken uygulanacak boy katsayilari; boylama tuval ortasina gore oldugu icin onceden telafi edilir."""
+    """A lying or curled up animal has no foot point: lined up by the feet, the body slides left and right.
+    In frames facing right the back end (leftmost pixel) stays where it is in the first lying frame.
+    `boylar`: size factors applied while packing; resizing works from the canvas middle, so they are undone here first."""
     import numpy as np
 
     def sol(f):
         return int(np.nonzero(f[..., 3].any(0))[0][0])
     ilk = zincir["yat"][0]
-    kayma = sol(ilk) - ilk.shape[1] // 2  # tuval ortasina gore: kliplerin tuval eni farkli olabilir
+    kayma = sol(ilk) - ilk.shape[1] // 2  # relative to the canvas middle: clips may have different canvas widths
     cikti = {}
     for ad, kareler in zincir.items():
         cikti[ad] = []
@@ -523,7 +523,7 @@ def isle(key, kok=None, paketle_calistir=True, aralik=(3.0, 12.0), duz_cizim=Fal
     y = yollar(kok)
     meta_yol = y["onayli"] / f"{key}.pet.json"
     if not meta_yol.exists():
-        raise SystemExit(f"{key} yok. Once: new_pet.py new")
+        raise SystemExit(f"There is no character called '{key}'. Make it first with: new_pet.py new \"Name\"")
     meta = json.loads(meta_yol.read_text(encoding="utf-8"))
     tur = tur_oku(meta.get("tur", "dort_ayak"), kok)
     klipler = {k["ad"]: k for k in tur["klipler"]}
@@ -532,7 +532,7 @@ def isle(key, kok=None, paketle_calistir=True, aralik=(3.0, 12.0), duz_cizim=Fal
     if "look" in ham:
         palet = sheet_cikar.palet_oku(str(ham["look"]))
     islenen, atlanan = [], []
-    zincir = {}  # duz cizimde yatma zinciri: {klip: (kareler, klip tanimi)}
+    zincir = {}  # lying chain in smooth mode: {clip: (frames, clip definition)}
 
     def klip_isle(k, kareler, altlar, P, etiket):
         if palet is not None:
@@ -540,9 +540,9 @@ def isle(key, kok=None, paketle_calistir=True, aralik=(3.0, 12.0), duz_cizim=Fal
         w, h = meta.get("canvas", {}).get(EYLEM.get(k["ad"], k["ad"]), k["tuval"])
         buyuk = (max(f.shape[1] for f in kareler), max(f.shape[0] for f in kareler))
         if buyuk[1] < 0.35 * h and buyuk[0] < 0.35 * w:
-            atlanan.append(f"UYARI {etiket}: kare {buyuk[0]}x{buyuk[1]}, tuvalin ({w}x{h}) cok kucuk kismi. Piksel periyodu yanlis bulunmus olabilir (bulunan {P:.2f}); --period ile daralt, ornek --period 2.8,3.8; cizim sert piksel degilse --smooth")
-        # Yandan duran uzun govdeli hayvan (kopek) sablon tuvaline sigmayabilir: yukseklik sigiyorsa tuval genisler.
-        # Kare ayak noktasindan ortalanir: kuyrugu uzun karede gereken genislik kare eninden fazladir.
+            atlanan.append(f"WARNING {etiket}: the drawing is {buyuk[0]}x{buyuk[1]}, very small for the {w}x{h} canvas. The pixel size may be wrong (found {P:.2f}). Narrow it, for example --period 2.8,3.8. If the drawing has no hard pixels, use --smooth")
+        # A long animal standing sideways (dog) may not fit the template canvas: if the height fits, the canvas gets wider.
+        # Frames are centred on the foot point: with a long tail the width needed is more than the frame width.
         if duz_cizim and EYLEM.get(k["ad"]) != "walk":
             gerek = max(int(2 * max(sheet_cikar.ayak_x(f), f.shape[1] - sheet_cikar.ayak_x(f))) for f in kareler)
         else:
@@ -551,21 +551,21 @@ def isle(key, kok=None, paketle_calistir=True, aralik=(3.0, 12.0), duz_cizim=Fal
             w = (gerek + 48 + 15) // 16 * 16
             meta["canvas"][EYLEM.get(k["ad"], k["ad"])] = [w, h]
             meta_yol.write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-            atlanan.append(f"BILGI {etiket}: tuval genisletildi, {w}x{h}")
+            atlanan.append(f"NOTE {etiket}: the canvas was made wider, {w}x{h}")
         if buyuk[0] > w or buyuk[1] > h:
-            atlanan.append(f"{etiket}: kare {buyuk[0]}x{buyuk[1]} tuvale ({w}x{h}) sigmiyor (periyot {P:.2f}); istegi ya da --period degerini gozden gecir")
+            atlanan.append(f"{etiket}: the drawing is {buyuk[0]}x{buyuk[1]} and does not fit the {w}x{h} canvas (pixel size {P:.2f}). Ask for the picture again or change --period")
             return
         yuruyus = duz_cizim and EYLEM.get(k["ad"]) == "walk"
         oturan = sheet_cikar.tuvale_oturt(kareler, altlar, w, h, k["havada"], govde_ortasi=yuruyus)
         if not yuruyus and govde_hizasi_gerekir(k["ad"], meta.get("tur")):
             oturan, kay = sheet_cikar.govdeye_hizala(oturan)
             if any(kay):
-                atlanan.append(f"BILGI {etiket}: govde hizalandi, kare kaydirmalari {kay}")
+                atlanan.append(f"NOTE {etiket}: the body was lined up, frame shifts {kay}")
         if k["ad"] == "oturma_nefes" and meta.get("oturus_cm"):
             ys = (oturan[0][..., 3] > 0).any(1).nonzero()[0]
             boy, hedef = ys[-1] - ys[0] + 1, round(meta["oturus_cm"] * KEDI_PX / KEDI_CM)
             if abs(boy - hedef) > 0.08 * hedef:
-                atlanan.append(f"UYARI boy: oturus {boy} piksel, hedef {hedef}. duzeltme > boy katsayisi {hedef / boy:.2f} (rehber/10-boy.md)")
+                atlanan.append(f"WARNING size: sitting is {boy} pixels tall but should be {hedef}. In the pet.json file set \"duzeltme\" > \"boy\" to {hedef / boy:.2f} (rehber/10-boy.md)")
         if duz_cizim and k["ad"] in YATMA_ZINCIRI:
             zincir[k["ad"]] = (oturan, k)
         sheet_cikar.yaz(oturan, key, k["ad"], k["ms"], tek_yon=not k["yonlu"])
@@ -574,25 +574,25 @@ def isle(key, kok=None, paketle_calistir=True, aralik=(3.0, 12.0), duz_cizim=Fal
     paketler = tur.get("paketler", {})
     periyot = None
     if duz_cizim:
-        # Gemini her sayfayi baska olcekte verir: olcek, sayfanin ilk karesindeki oturustan bulunur.
-        # Baslangic ve dinlenme sayfalari oturarak baslar; digerleri icin --ratio gerekir.
+        # Gemini gives every sheet in a different scale: the scale comes from the sitting in the first frame of the sheet.
+        # The start and rest pages begin sitting; the others need --ratio.
         hedef = (meta.get("oturus_cm") or KEDI_CM) * KEDI_PX / KEDI_CM
         periyot = 4
     gecici_klasor = tempfile.TemporaryDirectory()
     for ad, yol in ham.items():
-        if ad in ("look", "angles"):  # referans sayfalari, klip degil
+        if ad in ("look", "angles"):  # reference sheets, not clips
             continue
         sayfa_olcegi = olcek
         if duz_cizim:
-            if palet is not None:  # kimlik sayfasinin kenarindan gelen pembe tonlar paletten atilir
+            if palet is not None:  # drop the pink shades from the edges of the look sheet from the palette
                 palet = palet[np.minimum(palet[:, 0], palet[:, 2]).astype(int) - palet[:, 1] <= 40]
             if sayfa_olcegi is None:
                 if ad not in ("page_start", "page_rest", "page_turn"):
-                    atlanan.append(f"{yol.name}: duz cizimde bu sayfa icin --ratio gerekir")
+                    atlanan.append(f"{yol.name}: with --smooth this page also needs --ratio. Run process again and add it")
                     continue
                 pk = paketler.get(ad[len("page_"):])
                 if not pk:
-                    atlanan.append(f"{yol.name}: bu turde '{ad[len('page_'):]}' sayfasi yok")
+                    atlanan.append(f"{yol.name}: this kind has no page called '{ad[len('page_'):]}'. Check the file name")
                     continue
                 try:
                     satir = sheet_cikar.satirlara_bol(str(yol), len(pk))[0]
@@ -607,10 +607,10 @@ def isle(key, kok=None, paketle_calistir=True, aralik=(3.0, 12.0), duz_cizim=Fal
                 piksel = Path(gecici_klasor.name) / f"{key}_{ad}.png"
                 sheet_cikar.duz_cizimi_pikselle(Image.open(yol), sayfa_olcegi).save(piksel)
                 yol = piksel
-        if ad.startswith("page_"):  # toplu sayfa: satir = klip
+        if ad.startswith("page_"):  # page sheet: one row is one clip
             pk = paketler.get(ad[len("page_"):])
             if not pk:
-                atlanan.append(f"{yol.name}: bu turde '{ad[len('page_'):]}' sayfasi yok")
+                atlanan.append(f"{yol.name}: this kind has no page called '{ad[len('page_'):]}'. Check the file name")
                 continue
             try:
                 satirlar = sheet_cikar.satirlara_bol(str(yol), len(pk))
@@ -635,7 +635,7 @@ def isle(key, kok=None, paketle_calistir=True, aralik=(3.0, 12.0), duz_cizim=Fal
             continue
         k = klipler.get(ad)
         if not k:
-            atlanan.append(f"{yol.name}: bu turde '{ad}' klibi yok")
+            atlanan.append(f"{yol.name}: this kind has no clip called '{ad}'. Check the file name (see: new_pet.py list)")
             continue
         kareler, altlar, P = sheet_cikar.kareleri_cikar(str(yol), k["kare"], aralik[0], aralik[1], periyot)
         klip_isle(k, kareler, altlar, P, yol.name)
@@ -648,10 +648,10 @@ def isle(key, kok=None, paketle_calistir=True, aralik=(3.0, 12.0), duz_cizim=Fal
     rapor = []
     if paketle_calistir and islenen:
         paketle.paketle(key, rapor)
-        # Havadaki klipler yerine oturtulur; duzeltilemeyen sicrama yuksek sesle soylenir (kayma.py).
+        # Clips in the air are moved into place; a jump that cannot be fixed is reported loudly (kayma.py).
         kd = y["kediler"] / key
-        rapor += [f"{key}/{ad}: {d:+d} px yana kaydirildi" for ad, d in kayma.duzelt(kd)]
-        rapor += [f"KAYMA {key}/{ad}: {ref} klibine gore {d:+d} px sicriyor, cizime bak" for ad, ref, d in kayma.sapmalar(kd)]
+        rapor += [f"{key}/{ad}: moved {d:+d} px sideways" for ad, d in kayma.duzelt(kd)]
+        rapor += [f"JUMP {key}/{ad}: jumps {d:+d} px compared with {ref}. Check the drawing" for ad, ref, d in kayma.sapmalar(kd)]
     sonuc = []
     if paketle_calistir and islenen:
         sonuc, _ = dogrula.hayvan_denetle(key)
@@ -659,12 +659,12 @@ def isle(key, kok=None, paketle_calistir=True, aralik=(3.0, 12.0), duz_cizim=Fal
 
 
 def disa_aktar(key, hedef=None, kok=None):
-    """kediler/<key>/ klasorunu <key>.karakter (zip) dosyasina yazar."""
+    """Writes the folder kediler/<key>/ into the file <key>.karakter (a zip)."""
     y = yollar(kok)
     kd = y["kediler"] / key
     rt = kd / "paketler" / "temel" / "runtime.json"
     if not rt.exists():
-        raise SystemExit(f"{key} paketlenmemis (once isle ya da paketle.py)")
+        raise SystemExit(f"{key} is not packed yet. Run this first: new_pet.py process {key}")
     hedef = Path(hedef) if hedef else y["kok"] / f"{key}.karakter"
     with zipfile.ZipFile(hedef, "w", zipfile.ZIP_DEFLATED) as z:
         ad = key
@@ -686,7 +686,7 @@ def liste_yaz(kok=None):
         t = json.loads(p.read_text(encoding="utf-8"))
         print(f"{t['tur']}: {t['baslik']}")
         for k in t["klipler"]:
-            print(f"   {'*' if k['zorunlu'] else ' '} {k['ad']:20} {k['kare']:2} kare  {k['tuval'][0]}x{k['tuval'][1]}")
+            print(f"   {'*' if k['zorunlu'] else ' '} {k['ad']:20} {k['kare']:2} frames  {k['tuval'][0]}x{k['tuval'][1]}")
         print(f"   ({t['not']})")
 
 
@@ -749,35 +749,35 @@ def main(argv=None):
     if s.command == "new":
         key, klasor = yeni(s.name, s.kind, s.key, s.identity, s.asymmetric, s.profile, rgb(s.color), rgb(s.mark), carpan=s.scale,
                            uzerine=s.overwrite, boy_px=s.height_px, oturus_cm=s.sitting_cm)
-        print(f"hazir: {key}\nkomutlar: {klasor}\nTODO.md dosyasindan basla.")
+        print(f"Ready: {key}\nYour art requests are in: {klasor}\nStart with the file TODO.md there.")
     elif s.command == "process":
         islenen, atlanan, rapor, sonuc = isle(s.key, aralik=tuple(float(x) for x in s.period.split(",")),
                                              duz_cizim=s.smooth, olcek=s.ratio)
-        print("islenen:", ", ".join(islenen) or "yok")
+        print("processed:", ", ".join(islenen) or "none")
         for t in atlanan:
-            print("ATLANDI:", t)
+            print("SKIPPED:", t)
         for r in rapor:
-            print("paket:", r)
+            print("pack:", r)
         for sev, klip, kod, msg in sonuc:
             print(f"  {sev:6} {klip:20} {kod:10} {msg}")
         if not islenen:
-            print("uretim/ham/ icinde islenecek dosya yok (ad bicimi: <anahtar>_<klip>.jpeg)")
+            print("Nothing was processed. Save your pictures in uretim/ham/ with names like <key>_<clip>.jpeg, then run process again.")
     elif s.command == "grid":
         for p in toplu(s.key, s.page, cikar=tuple(x for x in s.skip.split(",") if x)):
-            print("yazildi:", p)
+            print("wrote:", p)
     elif s.command == "page":
         for p in sayfa(s.key, s.page):
-            print("yazildi:", p)
+            print("wrote:", p)
         ad = page_name(s.page)
-        print(f"Gemini ciktisi: uretim/ham/{s.key}_{'look' if ad == 'look' else 'page_' + ad}.jpeg")
+        print(f"Send the message and the picture to Gemini. Save its result as uretim/ham/{s.key}_{'look' if ad == 'look' else 'page_' + ad}.jpeg")
     elif s.command == "templates":
         for p in sablonlar():
-            print("yazildi:", p)
+            print("wrote:", p)
     elif s.command == "angles":
         for p in acilar(s.key):
-            print("yazildi:", p)
+            print("wrote:", p)
     elif s.command == "export":
-        print("yazildi:", disa_aktar(s.key, s.to))
+        print("wrote:", disa_aktar(s.key, s.to))
     else:
         liste_yaz()
     return 0

@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
-"""Hareket müfredatı denetçisi. Kurallar rehber/mufredat.json içindedir.
+"""Checks the movements against the curriculum. The rules are in rehber/mufredat.json.
 
-  python mufredat.py denetle hanim refik            bütün bulguları yazar
+  python mufredat.py denetle hanim refik            prints every finding
   python mufredat.py denetle hanim refik --borc rehber/mufredat_borc.json
-                                                    yalnız YENİ bulguda hata verir (CI kapısı)
-  python mufredat.py sayfa hanim                    ana sprite sheet (müfredat sırasında) ve json
-  python mufredat.py gecis gecisler.tsv             gerçekten oynanan geçişleri ölçer
+                                                    fails only on a NEW finding (the CI gate)
+  python mufredat.py sayfa hanim                    one main sprite sheet (curriculum order) and a json file
+  python mufredat.py gecis gecisler.tsv             measures the transitions that are really played
 
-Yalnız okur: paketlere dokunmaz. Düzeltme ayrı adımdır.
-Türler: KOD (kaydırma ya da ölçekle düzelir), CIZIM (yeni kare ister), BAK (göz ister), EKSIK (klip yok).
+It only reads: the packs are not changed. Fixing is a separate step.
+Finding types:
+  KOD    fixable by shifting or scaling the drawing
+  CIZIM  needs a new drawing
+  BAK    look at it
+  EKSIK  a clip is missing
 """
 import argparse, collections, hashlib, json, sys
 from pathlib import Path
@@ -17,7 +21,7 @@ import numpy as np
 from PIL import Image
 
 KOK = Path(__file__).resolve().parents[2]
-GEN, YUK, ZEMIN = 340, 260, 210  # ortak tuval: her kare motorun çizdiği yere konur
+GEN, YUK, ZEMIN = 340, 260, 210  # shared canvas: every frame is put where the app draws it
 
 
 def mufredat_oku(yol=None):
@@ -34,12 +38,12 @@ class Paket:
         self.tur = meta.get("tur") or ("ejderha" if any(c.startswith("fly") for c in self.klipler) else "kedi")
         bilgi = KOK / "uretim/onayli" / f"{self.ad}.pet.json"
         bilgi = json.loads(bilgi.read_text(encoding="utf-8")) if bilgi.exists() else {}
-        # Sihirbazla açılan karakterin türü şablon adıdır (dort_ayak, kopek); müfredattaki adına çevrilir.
+        # For a character made with the wizard the kind is the template name (dort_ayak, kopek); turn it into the curriculum name.
         if "tur" in bilgi and not meta.get("tur"):
             self.tur = next((t for t, v in mufredat_oku()["turler"].items() if v["sablon"]["dosya"] == bilgi["tur"]), self.tur)
         self.asimetrik = bilgi.get("asymmetric", False)
         self.boy_karti = bilgi.get("boy")
-        self.kusur = bilgi.get("bilinen_kusur", {})  # gözle bulunan, ölçüyle yakalanamayan kusurlar
+        self.kusur = bilgi.get("bilinen_kusur", {})  # faults found by eye that measuring cannot catch
         self._s, self._k = {}, {}
 
     def ham(self, klip, i):
@@ -50,7 +54,7 @@ class Paket:
         return self._s[klip][: v["frame_h"], i * v["frame_w"]:(i + 1) * v["frame_w"]]
 
     def ozet(self, klip):
-        """Klibin görüntüsünün ve zamanlamasının özeti: borçtaki klip değişirse borç geçersiz olur."""
+        """Fingerprint of the picture and timing of a clip: if a clip in the debt file changes, the debt ends."""
         if klip not in self.klipler:
             return "-"
         v = self.klipler[klip]
@@ -60,14 +64,14 @@ class Paket:
         return h.hexdigest()[:10]
 
     def tuval(self):
-        """Ortak tuval; buyuk karakterde (Bal) kareler sigacak kadar buyur."""
+        """Shared canvas; grows for a large character (Bal) so the frames fit."""
         v = self.klipler.values()
         zemin = max(ZEMIN, max(k["ground_y"] for k in v))
         return (max(GEN, max(k["frame_w"] for k in v)),
                 max(YUK, zemin + max(k["frame_h"] - k["ground_y"] for k in v)), zemin)
 
     def kare(self, klip, i):
-        """Kare, motorun koyduğu yerde: yatayda kare ortası, dikeyde ground_y."""
+        """A frame where the app puts it: middle of the frame left to right, ground_y top to bottom."""
         v = self.klipler[klip]
         i %= v["frame_count"]
         if (klip, i) not in self._k:
@@ -85,8 +89,8 @@ def _kutu(m):
 
 
 def en_iyi_kayma(a, b, menzil=30):
-    """(yerinde, en iyi, dx): b'yi a'ya oturtmak için gereken yatay kaydırma.
-    Eşleşme 0..1: iki karede aynı yerde yakın renk oranı."""
+    """(as is, best, dx): the sideways shift that fits b onto a.
+    Match from 0 to 1: the share of pixels with a close colour at the same place in both frames."""
     ma, mb = a[..., 3] > 30, b[..., 3] > 30
     if not ma.any() or not mb.any():
         return 0.0, 0.0, 0
@@ -108,7 +112,7 @@ def en_iyi_kayma(a, b, menzil=30):
 
 
 def olcekle(k, s):
-    """Kareyi zemin noktasına göre büyütür ya da küçültür (en yakın komşu)."""
+    """Enlarges or shrinks a frame around the ground point (nearest neighbour)."""
     yy = np.round((np.arange(YUK) - ZEMIN) / s + ZEMIN).astype(int)
     xx = np.round((np.arange(GEN) - GEN / 2) / s + GEN / 2).astype(int)
     o = k[np.clip(yy, 0, YUK - 1)][:, np.clip(xx, 0, GEN - 1)].copy()
@@ -123,7 +127,7 @@ def ayni_siluet(a, b):
 
 
 def olcek_bul(a, b):
-    """b'nin a'ya göre boyu: (oran, bu oranla eşleşme). 1.30 = b yüzde 30 büyük çizilmiş."""
+    """Size of b compared with a: (factor, match at that factor). 1.30 = b is drawn 30 percent larger."""
     e = (0, 1.0)
     for s in np.arange(0.70, 1.451, 0.03):
         e = max(e, (en_iyi_kayma(a, olcekle(b, 1 / s), 14)[1], round(float(s), 2)))
@@ -131,7 +135,7 @@ def olcek_bul(a, b):
 
 
 def adlar(k):
-    if k.get("sol_ek"):  # yana bakan oturuş: sağ yönsüz adla, sol ayrı klip
+    if k.get("sol_ek"):  # sitting that faces sideways: right has the name without direction, left is a separate clip
         return [k["ad"], f"{k['ad']}_left"]
     return [k["ad"]] if k.get("yonsuz") else [f"{k['ad']}_right", f"{k['ad']}_left"]
 
@@ -143,13 +147,13 @@ def poz_karesi(p, tur, poz, yon):
     for ad in (f"{r[0]}_{yon}", r[0]):
         if ad in p.klipler:
             if ad == r[0] and yon == "left" and poz != "on_oturma":
-                return None  # yönsüz referans yalnız sağa bakar
+                return None  # a reference without direction only faces right
             return ad, r[1] % p.klipler[ad]["frame_count"]
     return None
 
 
 def denetle(p, m, yalniz=None):
-    """Bütün bulgular. `yalniz`: yalnız bu klibin karelerine bak (testler için hızlı yol)."""
+    """All findings. `yalniz`: look only at the frames of this clip (a fast path for tests)."""
     t, o, b = m["turler"][p.tur], m["olcu"], []
 
     def ekle(tur, kod, klip, mesaj):
@@ -160,18 +164,18 @@ def denetle(p, m, yalniz=None):
         var = [a for a in adlar(k) if a in p.klipler]
         bilinen |= set(adlar(k))
         if not var:
-            ekle("EKSIK", "klip-yok" if k["zorunlu"] else "istege-bagli-yok", k["ad"], f"ders {k['ders']}: {k['bas']} > {k['son']}")
+            ekle("EKSIK", "klip-yok" if k["zorunlu"] else "istege-bagli-yok", k["ad"], f"clip not drawn yet (lesson {k['ders']}): {k['bas']} > {k['son']}")
             continue
         for a in set(adlar(k)) - set(var):
-            ekle("EKSIK", "yon-yok", a, "öteki yönü var, bu yönü yok")
+            ekle("EKSIK", "yon-yok", a, "the other direction exists but this one is missing. Draw it")
         for a in var:
             if yalniz in (None, a):
                 klip_denetle(p, t, o, k, a, ekle)
     for a, mesaj in p.kusur.items():
         ekle("CIZIM", "gozle", a, mesaj)
     for a in sorted(set(p.klipler) - bilinen):
-        ekle("BAK", "mufredatta-yok", a, "klip pakette var, müfredatta yok")
-    # Ulaşılabilirlik: her poza köprüyle gidilip dönülebilmeli (köprüler ters de oynar).
+        ekle("BAK", "mufredatta-yok", a, "the pack has this clip but the curriculum does not")
+    # Reachability: every pose needs a bridge clip into it and back (bridges also play backwards).
     komsu = collections.defaultdict(set)
     kullanilan = set()
     for k in t["klipler"]:
@@ -194,42 +198,42 @@ def denetle(p, m, yalniz=None):
         for y in ys:
             ters[y].add(x)
     ulasan, donen = erisim("yan_oturma", komsu), erisim("yan_oturma", ters)
-    for q in sorted(kullanilan - set(m.get("elle_pozlar", []))):  # fareyle girilen poza köprü gerekmez, fizik taşır
+    for q in sorted(kullanilan - set(m.get("elle_pozlar", []))):  # a pose entered with the mouse needs no bridge, physics carries it
         if q not in ulasan:
-            ekle("CIZIM", "kopru-yok", q, "bu poza giren köprü klip yok, geçiş sert kesilir")
+            ekle("CIZIM", "kopru-yok", q, "no bridge clip leads into this pose, so the change is a hard cut")
         if q not in donen:
-            ekle("CIZIM", "donus-koprusu-yok", q, "bu pozdan oturuşa dönen köprü klip yok")
+            ekle("CIZIM", "donus-koprusu-yok", q, "no bridge clip leads from this pose back to sitting")
     if p.tur != "kedi" and "sit_breath" in p.klipler and t["poz_ref"]["yan_oturma"][0] == "sit_breath" and "sit_breath_left" not in p.klipler:
-        ekle("CIZIM", "yonlu-oturma", "sit_breath", "oturma yana bakıyor ama tek yönlü: sola yürüyüp oturunca yüz ters döner")
+        ekle("CIZIM", "yonlu-oturma", "sit_breath", "sitting faces sideways but has one direction only: after walking left the face turns around")
     return b
 
 
 def boy_denetle(p, kart):
-    """Baş her klipte standart boyda mı (kod/araclar/boy.py). Ölçülemeyen klip burada sayı almaz."""
+    """Is the head the standard size in every clip (kod/araclar/boy.py)? A clip that cannot be measured gets no number."""
     if not kart:
         return [dict(karakter=p.ad, tur="BAK", kod="boy-karti-yok", klip="-", ozet="-",
-                     mesaj="boy kartı yok: karakterin standart boyu tanımsız, boy denetlenemiyor (rehber/10-boy.md)")]
+                     mesaj="there is no size card, so head size cannot be checked. Add \"boy\" to the pet.json file (rehber/10-boy.md)")]
     import boy
     sapan, yok, _ = boy.denetle(p, kart)
-    # Ölçülemeyen klip gözle onaylanır ve görüntüsüne kilitlenir: değişirse borç anahtarı tutmaz, yeniden bakılır.
+    # A clip that cannot be measured is approved by eye and tied to its picture: if it changes, the debt key no longer matches and you look again.
     return [dict(karakter=p.ad, tur="BAK", kod="boy-gozle", klip=ad, ozet=p.ozet(ad),
-                 mesaj="baş ölçülemiyor (dönük, eğik ya da gözü kapalı): boyuna gözle bak") for ad in yok] + [dict(karakter=p.ad, tur="KOD", kod="boy", klip=ad, ozet=p.ozet(ad),
-                 mesaj=f"baş standart boyun {s:.2f} katı (kare {', '.join(map(str, kareler))}); duzeltme > boy ile düzelir")
+                 mesaj="the head cannot be measured (turned, tilted or eyes closed): check its size by eye") for ad in yok] + [dict(karakter=p.ad, tur="KOD", kod="boy", klip=ad, ozet=p.ozet(ad),
+                 mesaj=f"the head is {s:.2f} times the standard size (frames {', '.join(map(str, kareler))}). Fix it with \"duzeltme\" > \"boy\"")
             for ad, s, kareler in sapan]
 
 
 def klip_denetle(p, t, o, k, a, ekle):
     v = p.klipler[a]
     n, yon = v["frame_count"], "left" if a.endswith("_left") else "right"
-    if k["tip"] == "efekt":  # govde yok (ates, duman): bos kare, poz, kayma ve kenar kurali uygulanmaz
+    if k["tip"] == "efekt":  # no body (fire, smoke): the empty frame, pose, shift and edge rules do not apply
         return
     bos = [i + 1 for i in range(n) if not (p.ham(a, i)[..., 3] > 30).any()]
     if bos:
-        ekle("CIZIM", "bos-kare", a, f"boş kare: {', '.join(map(str, bos))} (karakter bir an kaybolur)")
+        ekle("CIZIM", "bos-kare", a, f"empty frames: {', '.join(map(str, bos))}. The character vanishes for a moment, draw them")
         return
     for uc, i in (("bas", 0), ("son", n - 1)):
         if uc == "son" and k["tip"] == "gidis":
-            continue  # gidiş döngüsünde son kare ilk kareye bağlanır; poz karesine değil döngüye bakılır
+            continue  # in a walking loop the last frame connects to the first; check the loop, not the pose frame
         r = poz_karesi(p, t, k[uc], yon)
         if not r or r == (a, i):
             continue
@@ -238,48 +242,48 @@ def klip_denetle(p, t, o, k, a, ekle):
         dikey = max((en_iyi_kayma(ref, np.roll(kare, dy, 0), 4)[1] if abs(dx) <= 4 else
                      en_iyi_kayma(ref, np.roll(np.roll(kare, dy, 0), dx, 1), 4)[1], -abs(dy), dy) for dy in range(-12, 13, 2))
         if abs(dikey[2]) >= 4 and dikey[0] >= o["farkli"] and dikey[0] - iyi >= 0.10:
-            ekle("KOD", f"dikey-{uc}", a, f"{k[uc]} karesine göre yaklaşık {dikey[2]:+d} px dikey kaydırılmalı (eşleşme {iyi:.2f} > {dikey[0]:.2f})")
+            ekle("KOD", f"dikey-{uc}", a, f"move about {dikey[2]:+d} px up or down to fit the {k[uc]} pose (match {iyi:.2f} > {dikey[0]:.2f})")
             continue
         if iyi < o["ayni"]:
             s, si = olcek_bul(ref, kare)
             if abs(s - 1) > o["olcek_tolerans"] and si - iyi >= 0.10:
-                ekle("KOD", f"olcek-{uc}", a, f"{r[0]} karesine göre %{(s - 1) * 100:+.0f} boyda (eşleşme {iyi:.2f} > {si:.2f})")
+                ekle("KOD", f"olcek-{uc}", a, f"size differs by {(s - 1) * 100:+.0f}% from the {r[0]} frame (match {iyi:.2f} > {si:.2f})")
                 continue
         if iyi >= o["farkli"] and abs(dx) >= o["kayma_px"] and iyi - yer >= 0.10:
-            ekle("KOD", f"kayma-{uc}", a, f"{k[uc]} karesine göre {dx:+d} px kaydırılmalı (eşleşme {yer:.2f} > {iyi:.2f})")
+            ekle("KOD", f"kayma-{uc}", a, f"move {dx:+d} px sideways to fit the {k[uc]} pose (match {yer:.2f} > {iyi:.2f})")
         elif iyi < o["farkli"]:
-            ekle("CIZIM", f"poz-{uc}", a, f"{k[uc]} karesine benzemiyor (en iyi {iyi:.2f}, kayma {dx:+d})")
+            ekle("CIZIM", f"poz-{uc}", a, f"does not look like the {k[uc]} pose (best match {iyi:.2f}, shift {dx:+d})")
         elif iyi < o["ayni"]:
-            ekle("BAK", f"poz-{uc}", a, f"{k[uc]} karesine yakın ama aynı değil ({iyi:.2f})")
+            ekle("BAK", f"poz-{uc}", a, f"close to the {k[uc]} pose but not the same ({iyi:.2f})")
     if not k.get("yer_degistirir"):
         for i in range(n if v["loop"] and n > 2 and k["tip"] in ("dongu", "gidis") else n - 1):
             yer, iyi, dx = en_iyi_kayma(p.kare(a, i), p.kare(a, i + 1))
             if k["tip"] == "gidis" and ayni_siluet(p.kare(a, i), p.kare(a, i + 1)):
-                ekle("BAK", f"olu-kare-{i + 1}", a, f"kare {i + 1} ile {(i + 1) % n + 1} neredeyse aynı: hareket takılır")
+                ekle("BAK", f"olu-kare-{i + 1}", a, f"frames {i + 1} and {(i + 1) % n + 1} are almost the same: the movement stutters")
             if abs(dx) >= o["sicrama_px"] and iyi >= 0.30 and iyi - yer >= 0.08:
-                ekle("KOD", f"sicrama-{i + 1}", a, f"kare {i + 1} > {(i + 1) % n + 1}: gövde {-dx:+d} px sıçrıyor (eşleşme {yer:.2f} > {iyi:.2f})")
+                ekle("KOD", f"sicrama-{i + 1}", a, f"frame {i + 1} > {(i + 1) % n + 1}: the body jumps {-dx:+d} px (match {yer:.2f} > {iyi:.2f})")
     for ad, sut in (("sol", np.s_[:, 0]), ("sag", np.s_[:, -1]), ("ust", np.s_[0])):
         kareler = [i + 1 for i in range(n) if int((p.ham(a, i)[..., 3][sut] > 30).sum()) >= o["kenar_px"]]
-        kareler = sorted(set(kareler) | set(v.get("kesik", {}).get(ad, [])))  # boylanmadan önce kesik olanlar
+        kareler = sorted(set(kareler) | set(v.get("kesik", {}).get(ad, [])))  # frames that were cut before resizing
         if kareler:
-            ekle("CIZIM", f"kesik-{ad}", a, f"çizim kare kenarında kesik: kare {', '.join(map(str, kareler))}")
+            ekle("CIZIM", f"kesik-{ad}", a, f"the drawing is cut at the frame edge in frames {', '.join(map(str, kareler))}. Draw it smaller or wider")
     es = a[:-5] + "_right"
     if p.asimetrik and yon == "left" and es in p.klipler and not k["bas"].startswith("uyku") \
             and all(np.array_equal(p.ham(a, i), p.ham(es, i)[:, ::-1]) for i in range(n)):
-        ekle("CIZIM", "ayna", a, "sağ klibin birebir aynası: tek taraflı işaret (kör göz) yanlış tarafta")
+        ekle("CIZIM", "ayna", a, "exact mirror of the right clip: a marking on one side (blind eye) is on the wrong side")
     if k["tip"] == "dongu" and n == 2:
         d, (x, y) = sum(v.get("frame_durations") or [v["frame_ms"] * n]), o["nefes_dongu_ms"]
         if not x <= d <= y:
-            ekle("BAK", "nefes-hizi", a, f"nefes döngüsü {d} ms, beklenen {x} ile {y}")
+            ekle("BAK", "nefes-hizi", a, f"one breath takes {d} ms but should take {x} to {y}. Change the frame time")
 
 
 def anahtar(x):
-    """Özet anahtarın parçasıdır: borçtaki klip herhangi biçimde değişirse 'yeni' sayılır ve yeniden karar ister."""
+    """The fingerprint is part of the key: a clip in the debt file that changes in any way counts as 'new' again."""
     return f"{x['karakter']}/{x['klip']}/{x['kod']}/{x['tur']}@{x['ozet']}"
 
 
 def sayfa(p, m, cikti):
-    """Ana sprite sheet: satır = klip (müfredat sırası), sabit sütun genişliği, ortak zemin."""
+    """Main sprite sheet: one row per clip (curriculum order), fixed column width, shared ground."""
     sira = [a for k in m["turler"][p.tur]["klipler"] for a in adlar(k) if a in p.klipler]
     W = max(p.klipler[a]["frame_w"] for a in sira)
     H = max(p.klipler[a]["frame_h"] - p.klipler[a]["ground_y"] for a in sira) + max(p.klipler[a]["ground_y"] for a in sira)
@@ -298,7 +302,7 @@ def sayfa(p, m, cikti):
 
 
 def gecis(paketler, yol, m):
-    """TSV: karakter, önceki klip#kare, sonraki klip#kare, adet. Görülen sıçramaları sıklığa göre dizer."""
+    """TSV: character, previous clip#frame, next clip#frame, count. Sorts the jumps by how often they are seen."""
     top = collections.defaultdict(lambda: [0, 0.0, 0.0, 0])
     for l in Path(yol).read_text(encoding="utf-8").splitlines():
         q = [x for x in l.split("\t") if x != "GEC"]
@@ -314,7 +318,7 @@ def gecis(paketler, yol, m):
 
 
 def boy_gecisleri(paketler, yol, kartlar=None):
-    """Sanal oyunda GERÇEKTEN oynanan geçişlerde başın boyu sıçrıyor mu? (ölçülen, sıçrayan, ölçülemeyen, liste)"""
+    """Does the head size jump in transitions that are REALLY played in the simulated app? (measured, jumping, not measured, list)"""
     import boy
     olcu, bellek, say, liste = {}, {}, [0, 0, 0], collections.Counter()
 
@@ -346,26 +350,27 @@ def boy_gecisleri(paketler, yol, kartlar=None):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("komut", choices=["denetle", "sayfa", "gecis"])
-    ap.add_argument("hedef", nargs="+")
-    ap.add_argument("--kok", default=str(KOK / "kediler"))
-    ap.add_argument("--borc", help="bilinen bulgular dosyası: yalnız yenisi hata sayılır")
-    ap.add_argument("--borc-yaz", action="store_true", help="bugünkü bulguları borç dosyasına yazar (bilinçli karar)")
-    ap.add_argument("--json")
-    ap.add_argument("--cikti", default=".")
+    ap.add_argument("komut", choices=["denetle", "sayfa", "gecis"], metavar="command",
+                    help="denetle: check characters. sayfa: make a main sheet. gecis: measure transitions")
+    ap.add_argument("hedef", nargs="+", metavar="target", help="character names, or the TSV file for gecis")
+    ap.add_argument("--kok", default=str(KOK / "kediler"), help="folder that holds the character folders")
+    ap.add_argument("--borc", help="file of known findings: only new ones count as failures")
+    ap.add_argument("--borc-yaz", action="store_true", help="write today's findings into the debt file (only as a deliberate decision)")
+    ap.add_argument("--json", help="also write all findings to this file")
+    ap.add_argument("--cikti", default=".", help="output folder for the main sheet")
     a = ap.parse_args(argv)
     m, kok = mufredat_oku(), Path(a.kok)
     if a.komut == "gecis":
         pk = {d.name: Paket(d) for d in kok.iterdir() if (d / "paketler/temel/runtime.json").exists()}
         r, n = gecis(pk, a.hedef[0], m)
         kotu = sum(x[1] for x in r if x[2] < m["olcu"]["farkli"])
-        print(f"{n} geçiş, {kotu} tanesi (%{100 * kotu / max(1, n):.1f}) eşiğin altında")
+        print(f"transitions: {n}, below the limit: {kotu} ({100 * kotu / max(1, n):.1f}%)")
         for (k, x, y), c, yer, iyi, d in r[:40]:
-            print(f"{c:7} {k:8} {x} > {y}: {yer:.2f}, kaydırınca {iyi:.2f} ({d:+d} px)")
+            print(f"{c:7} {k:8} {x} > {y}: {yer:.2f}, after shifting {iyi:.2f} ({d:+d} px)")
         olculen, sicrayan, olculemeyen, liste = boy_gecisleri(pk, a.hedef[0])
-        print(f"BOY: {olculen} geçiş ölçüldü, {sicrayan} tanesinde (%{100 * sicrayan / max(1, olculen):.1f}) baş yüzde 8'den çok boy değiştiriyor; {olculemeyen} geçiş ölçülemedi")
+        print(f"SIZE: transitions measured: {olculen}. The head size changes more than 8% in {sicrayan} ({100 * sicrayan / max(1, olculen):.1f}%). Not measured: {olculemeyen}")
         for (ad, x, y, s), c in liste:
-            print(f"  {c:7} {ad:8} {x} > {y}: {s:.2f} kat")
+            print(f"  {c:7} {ad:8} {x} > {y}: {s:.2f} times")
         return 1 if sicrayan > 0.01 * max(1, olculen) else 0
     if a.komut == "sayfa":
         for h in a.hedef:
@@ -376,19 +381,21 @@ def main(argv=None):
         Path(a.json).write_text(json.dumps(hepsi, ensure_ascii=False, indent=1), encoding="utf-8")
     if a.borc and a.borc_yaz:
         eski = json.loads(Path(a.borc).read_text(encoding="utf-8")) if Path(a.borc).exists() else []
-        kalan = [x for x in eski if x.split("/")[0] not in a.hedef]  # öteki karakterlerin borcuna dokunma
+        kalan = [x for x in eski if x.split("/")[0] not in a.hedef]  # do not touch the debt of other characters
         Path(a.borc).write_text(json.dumps(sorted(kalan + list(map(anahtar, hepsi))), ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-        print(f"borç dosyası yazıldı: {len(hepsi)} bulgu")
+        print(f"wrote the debt file, findings: {len(hepsi)}")
         return 0
     borc = set(json.loads(Path(a.borc).read_text(encoding="utf-8"))) if a.borc else set()
     yeni = [x for x in hepsi if anahtar(x) not in borc]
     for x in yeni:
         print(f"{x['tur']:6} {x['karakter']}/{x['klip']:20} {x['kod']:18} {x['mesaj']}")
     say = collections.Counter(x["tur"] for x in hepsi)
-    print(f"toplam {len(hepsi)} ({', '.join(f'{k} {v}' for k, v in sorted(say.items()))}); yeni {len(yeni)}")
+    print(f"total {len(hepsi)} ({', '.join(f'{k} {v}' for k, v in sorted(say.items()))}); new {len(yeni)}")
+    if yeni:
+        print("KOD = fixable by shift or scale, CIZIM = needs a new drawing, BAK = look at it, EKSIK = clip missing")
     kapanan = {x for x in borc if x.split("/")[0] in a.hedef} - {anahtar(x) for x in hepsi}
     if kapanan:
-        print("DÜZELMİŞ ya da DEĞİŞMİŞ, borç dosyası yenilenmeli:", *sorted(kapanan), sep="\n  ")
+        print("FIXED or CHANGED. Update the debt file with --borc-yaz. These entries are out of date:", *sorted(kapanan), sep="\n  ")
     return 1 if yeni or kapanan else 0
 
 

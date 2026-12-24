@@ -1,11 +1,11 @@
-"""Karakter yerinde dururken klip degisince yana siciyor mu? Her karakter icin ayni kurallar.
+"""Does a character jump sideways when it stays in place and the clip changes? Same rules for every character.
 
-  python kod/araclar/kayma.py                 # kediler/ altindaki herkes
-  python kod/araclar/kayma.py <klasor> ...    # yerel karakter (ornek: dagitim/kediler/ejderya)
-  python kod/araclar/kayma.py --duzelt <klasor>   # havadaki klipleri yerine kaydirir
+  python kod/araclar/kayma.py                  # everyone in kediler/
+  python kod/araclar/kayma.py <folder> ...     # a local character (for example dagitim/kediler/ejderya)
+  python kod/araclar/kayma.py --duzelt <folder>   # moves the clips in the air back into place
 
-Motor her kareyi ortasindan yerlestirir; bu yuzden bedenin agirlik merkezi klipten klibe yer degistirirse
-karakter ekranda sicrar. Yatis zincirinde poz cok degistigi icin agirlik merkezi yerine arka kenar olculur.
+The app places every frame by its middle. So if the middle of the body moves from one clip to the next,
+the character jumps on screen. While lying down the pose changes a lot, so the back edge is measured instead.
 """
 import json
 import sys
@@ -15,11 +15,11 @@ import numpy as np
 from PIL import Image
 
 KOK = Path(__file__).resolve().parents[2]
-PAY = 16  # piksel: kedilerde en buyuk dogal fark 11
-# (klipler, neye gore): tutulan karakter oturusa, ucusun sonu ucus dongusune gore durur.
+PAY = 16  # pixels: the largest natural difference in the cats is 11
+# (clips, compared with): a held character is compared with sitting, the end of a flight with the flying loop.
 GRUPLAR = ((("lift", "held", "drop"), "sit_breath"), (("glide", "brake", "touch"), "fly"))
 YATIS = ("lie", "sleepin", "sleep")
-YATIS_PAYI = 24  # arka kenarin bir kareden otekine en buyuk adimi: kedilerde 17, hatali Bal'da 85
+YATIS_PAYI = 24  # largest step of the back edge from one frame to the next: 17 in the cats, 85 in the faulty Bal
 
 
 def _klipler(dip):
@@ -36,12 +36,12 @@ def _bul(klipler, ad, yon):
 
 
 def merkez(dip, k):
-    """Klibin bedeninin kare ortasina gore yatay yeri (karelerin ortancasi)."""
+    """Where the body sits left to right, compared with the middle of the frame (median over the frames)."""
     return float(np.median([np.nonzero(f[..., 3])[1].mean() - k["frame_w"] / 2 for f in _kareler(dip, k)]))
 
 
 def sapmalar(klasor):
-    """[(klip, referans, piksel)]: PAY'i asan her sicrama."""
+    """[(clip, compared with, pixels)]: every jump larger than PAY."""
     dip = Path(klasor) / "paketler/temel"
     klipler, sonuc = _klipler(dip), []
     for yon in ("right", "left"):
@@ -55,7 +55,7 @@ def sapmalar(klasor):
                     continue
                 m = merkez(dip, klipler[r])
                 if ref == "sit_breath" and r == ref and yon == "left":
-                    m = -m  # yonsuz oturus saga bakar; sola bakan klip onun aynasiyla karsilastirilir
+                    m = -m  # the sitting clip without a direction faces right; a clip facing left is compared with its mirror
                 fark = merkez(dip, klipler[a]) - m
                 if abs(fark) > PAY:
                     sonuc.append((a, r, round(fark)))
@@ -69,7 +69,7 @@ def sapmalar(klasor):
                 xs = np.nonzero(f[..., 3])[1]
                 kenar = xs.min() if yon == "right" else k["frame_w"] - 1 - xs.max()
                 kenarlar.append((a, int(kenar) - k["frame_w"] // 2))
-        # Zincir boyunca arka kenar bir kareden otekine sicramamali.
+        # Along the chain the back edge must not jump from one frame to the next.
         for (a0, v0), (a1, v1) in zip(kenarlar, kenarlar[1:]):
             if abs(v1 - v0) > YATIS_PAYI:
                 sonuc.append((a1, a0, v1 - v0))
@@ -78,7 +78,7 @@ def sapmalar(klasor):
 
 
 def duzelt(klasor):
-    """Havadaki klipleri referansin yerine kaydirir (kare tuvali gerekirse genisler). Doner: duzelen klipler."""
+    """Moves clips in the air to where the compared clip is (the frame gets wider if needed). Returns the fixed clips."""
     dip = Path(klasor) / "paketler/temel"
     rt = json.loads((dip / "runtime.json").read_text(encoding="utf-8"))
     duzelen = []
@@ -111,11 +111,11 @@ def main(argv):
     for k in klasorler:
         if onar:
             for a, d in duzelt(k):
-                print(f"{k.name}/{a}: {d:+d} px kaydirildi")
+                print(f"{k.name}/{a}: moved {d:+d} px")
         for a, r, f in sapmalar(k):
-            print(f"KAYMA {k.name}/{a}: {r} klibine gore {f:+d} px sicriyor")
+            print(f"JUMP {k.name}/{a}: jumps {f:+d} px compared with {r}. Check the drawing or run with --duzelt")
             kotu += 1
-    print(f"{len(klasorler)} karakter, {kotu} kayma")
+    print(f"characters: {len(klasorler)}, jumps: {kotu}")
     return 1 if kotu else 0
 
 

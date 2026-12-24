@@ -1,7 +1,7 @@
 {
   "tur": "dort_ayak",
-  "baslik": "Dört ayaklı (kedi ve benzeri)",
-  "not": "Bu dosya rehber/mufredat.json dosyasindan uretilir: `new_pet.py templates`. Elle degistirme.",
+  "baslik": "Four legs (cat and similar)",
+  "not": "This file is made from rehber/mufredat.json by `new_pet.py templates`. Do not edit it by hand.",
   "klipler": [
     {
       "ad": "oturma_nefes",
