@@ -64,6 +64,7 @@ jobs:
       - name: APK boyutu ve yerel kutuphane denetimi
         run: |
           unzip -l kod/android/app/build/outputs/apk/release/*.apk | grep -q 'lib/arm64-v8a/libkedi_android.so' || { echo "APK'da libkedi_android.so yok"; exit 1; }
+          for f in LICENSE LICENSE-ART.md NOTICE.md; do unzip -l kod/android/app/build/outputs/apk/release/*.apk | grep -q "assets/licences/$f$" || { echo "$f is not in the APK"; exit 1; }; done
           ls -l kod/android/app/build/outputs/apk/release/*.apk
           du -h kod/android/app/build/outputs/apk/release/*.apk
 

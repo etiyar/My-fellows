@@ -3,6 +3,14 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// The licence texts of the repository travel inside the app. The settings screen shows them.
+val licenceAssets = layout.buildDirectory.dir("licence-assets")
+val copyLicences by tasks.registering(Copy::class) {
+    from(listOf("LICENSE", "LICENSE-ART.md", "NOTICE.md").map { rootProject.file("../../$it") })
+    into(licenceAssets.map { it.dir("licences") })
+}
+tasks.named("preBuild") { dependsOn(copyLicences) }
+
 android {
     namespace = "com.etiyar.kedimasaustu"
     compileSdk = 35
@@ -51,6 +59,7 @@ android {
     sourceSets {
         getByName("main") {
             jniLibs.srcDirs("src/main/jniLibs")
+            assets.srcDir(licenceAssets)
         }
     }
 }
