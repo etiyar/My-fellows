@@ -19,7 +19,7 @@ Once the first two clips run, follow the [movement curriculum](09-mufredat.md). 
 
 Add more clips later, one at a time. The engine plays only the clips a pet has, so a pet with just sitting and walking already works. [What each clip is used for](06-klip-listesi.md)
 
-**Shortcut:** `python3 kod/araclar/karakter_ekle.py yeni "Pamuk" --tur dort_ayak` prepares the pet file and a prompt for every clip, and `isle` processes what you bring back. A finished character can be packed into one `.karakter` file. See [Chapter 8](08-karakter-ekle.md).
+**Shortcut:** `python3 kod/araclar/new_pet.py new "Pamuk" --kind cat` prepares the pet file and a prompt for every clip, and `process` processes what you bring back. A finished character can be packed into one `.karakter` file. See [Chapter 8](08-karakter-ekle.md).
 
 ## Chapters
 

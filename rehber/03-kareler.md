@@ -3,7 +3,7 @@
 Image generators do not draw on a perfect pixel grid, so a script has to find the grid and snap to it.
 
 ```
-python3 kod/araclar/sheet_cikar.py uretim/ham/Pamuk_yurume.jpeg pamuk yurume 8 --tuval 96x96 --palet uretim/ham/pamuk_kimlik.jpeg
+python3 kod/araclar/sheet_cikar.py uretim/ham/Pamuk_yurume.jpeg pamuk yurume 8 --tuval 96x96 --palet uretim/ham/pamuk_look.jpeg
 ```
 
 | Argument | Meaning |

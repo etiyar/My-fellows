@@ -4,7 +4,7 @@ ve uretim/onayli/<hayvan>_<ek>_sag_sheet.png (+ aynalanmis _sol_sheet.png) olara
 Ornek:
   python sheet_cikar.py ham/Pamuk_yurume.jpeg pamuk yurume 8 --tuval 96x96
   python sheet_cikar.py ham/Pamuk_atlama.jpeg pamuk atlama 8 --tuval 112x96 --havada
-  python sheet_cikar.py ham/Pamuk_oturma.jpeg pamuk oturma_nefes 2 --yonsuz --palet ham/Pamuk_kimlik.jpeg
+  python sheet_cikar.py ham/Pamuk_oturma.jpeg pamuk oturma_nefes 2 --yonsuz --palet ham/pamuk_look.jpeg
 
 Adimlar: macenta zemini sil, piksel buyuklugunu (periyot) bul, her kareyi bir piksel
 izgarasina ornekle, (istenirse) renkleri bir referans sayfasindaki renklere yuvarla, kareleri

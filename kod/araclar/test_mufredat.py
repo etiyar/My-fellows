@@ -233,8 +233,8 @@ def test_borc_yazmak_oteki_karakteri_silmez(kopya, tmp_path):
 
 
 def test_govde_hizasi_yalniz_gidis_ve_havadaki_kliplerde():
-    import karakter_ekle
-    g = karakter_ekle.govde_hizasi_gerekir
+    import new_pet
+    g = new_pet.govde_hizasi_gerekir
     assert g("ucus", "ejderha") and g("inis", "ejderha") and g("yurume", "dort_ayak")
     assert not g("pati_vurma", "dort_ayak") and not g("don", "dort_ayak")
 

@@ -6,7 +6,7 @@ Short map of the repository. Start with `README.md`, then `SKILL.md` if the task
 - `kod/kedi-win`: Windows shell. Cannot be built on Linux; type-check with `gonder_oncesi.py`. The full Windows build runs in `release.yml`.
 - `kod/kedi-android` and `kod/android`: Android live wallpaper (Rust bridge and Kotlin shell).
 - `kod/kedi-onizleme`: headless frame renderer, handy to try a pack without the desktop.
-- `kod/araclar`: Python tools. `ikon_uret.py` makes the app icon. `karakter_ekle.py` is the new-character wizard (`yeni`, `isle`, `disa-aktar`; templates in `rehber/turler/`). `kedi-core/src/karakter.rs` installs `.karakter` files at startup. `sheet_cikar.py` (generated sheet to frames), `paketle.py` (frames to runtime pack), `dogrula.py` (clip checks), `test_paketle.py` (`python3 -m pytest -q kod/araclar`).
+- `kod/araclar`: Python tools. `ikon_uret.py` makes the app icon. `new_pet.py` is the new-character wizard (`new`, `process`, `export`; templates in `rehber/turler/`). `kedi-core/src/karakter.rs` installs `.karakter` files at startup. `sheet_cikar.py` (generated sheet to frames), `paketle.py` (frames to runtime pack), `dogrula.py` (clip checks), `test_paketle.py` (`python3 -m pytest -q kod/araclar`).
 - `uretim/onayli`: approved sheets and `<pet>.pet.json`. `uretim/promptlar`: prompts that made them.
 - `kediler/<pet>`: generated packs. Do not edit by hand, run `paketle.py`.
 - `rehber`: the guide and templates. `docs`: design notes and decisions (`docs/kararlar.md`).
@@ -15,7 +15,7 @@ When you change one thing, update the others in the same pull request. `test_tut
 
 | Change | Also update |
 |---|---|
-| New clip | `rehber/mufredat.json`, `paketle.py`, `rehber/06` (test), `rehber/turler` (`sablonlar`), `SURUM` in `kedi-android` if the shared pack changes |
+| New clip | `rehber/mufredat.json`, `paketle.py`, `rehber/06` (test), `rehber/turler` (`templates`), `SURUM` in `kedi-android` if the shared pack changes |
 | New built-in character | `.gitignore`, `README.md`, `README.tr.md`, `LICENSE-ART.md`, `NOTICE.md` (all test), release note |
 | New kind or wizard command | `rehber/08` and `SKILL.md` (test) |
 | New object | `kod/uretim/objeler`, `kedi-core/data/objeler`, UI texts in `en.json` |
@@ -25,7 +25,7 @@ When you change one thing, update the others in the same pull request. `test_tut
 Write a fact in one place and link to it from elsewhere.
 
 Rules that matter:
-- Write everything new in English: code, comments, tool messages, generated instructions, docs and commit messages. When you touch Turkish text nearby, translate it. The app stays bilingual, and the guide has no second language. Existing command and file names change only as a planned step, with the old commands still working.
+- Write everything new in English: code, comments, tool messages, generated instructions, docs and commit messages. When you touch Turkish text nearby, translate it. The app stays bilingual, and the guide has no second language. A command or file name that people already use changes only as a planned step, and the old one keeps working (`new_pet.py` lists the old names in one place).
 - Before every push run `python3 kod/araclar/gonder_oncesi.py` (clean copy, Rust, Python, curriculum, Windows type check). Red means do not push.
 - New behaviour goes into `kedi-core`. Shells hold only what a platform forces on them (window, mouse, tray), because a macOS shell is planned.
 - `README.md` and `README.tr.md` have the same layout. Change both; `test_sayfa.py` compares them. Images on that page come from `kod/araclar/vitrin.py`. Record them again when a character or a movement changes.
@@ -34,7 +34,7 @@ Rules that matter:
 - `rehber/mufredat.json` is the single list of clips: order, start pose, end pose, frames, timing. Add a clip there first. Check with `kod/araclar/mufredat.py denetle hanim refik --borc rehber/mufredat_borc.json`. Never add to the debt file just to make CI green; that needs an explicit decision by the owner.
 - Never patch `kediler/` by hand. Corrections go into `duzeltme` in `<pet>.pet.json`; a test rebuilds the packs and compares every pixel.
 - UI text is Turkish in the source and goes through `dil::t` / `dil::tf` (Rust) or `Dil.t` (Kotlin). The English lives in one file for all platforms: `kod/kedi-core/data/dil/en.json`. `tests/dil.rs` fails when a text is missing or does not fit.
-- `rehber/turler/*.json` of the animals is generated from `rehber/mufredat.json` (`karakter_ekle.py sablonlar`).
+- `rehber/turler/*.json` of the animals is generated from `rehber/mufredat.json` (`new_pet.py templates`).
 - Pets are data. Never hard code a pet name in engine or shell code.
 - The engine plays only the clips a pet has. Keep it that way.
 - Never commit anything from `ozel/` (real photos and videos of the animals).

@@ -1,7 +1,7 @@
 {
   "tur": "ejderha",
   "baslik": "Ejderha (dört ayaklı, kanatlı)",
-  "not": "Bu dosya rehber/mufredat.json dosyasindan uretilir: `karakter_ekle.py sablonlar`. Elle degistirme.",
+  "not": "Bu dosya rehber/mufredat.json dosyasindan uretilir: `new_pet.py templates`. Elle degistirme.",
   "klipler": [
     {
       "ad": "oturma_nefes",
@@ -335,40 +335,40 @@
     }
   ],
   "paketler": {
-    "baslangic": [
+    "start": [
       "oturma_nefes",
       "oturma_goz_kirpma",
       "don",
       "kalk",
       "yurume"
     ],
-    "dinlenme": [
+    "rest": [
       "yat",
       "uyku_kivrik_kopru",
       "uyku_kivrik_nefes",
       "esneme"
     ],
-    "kucak": [
+    "held": [
       "tutulma",
       "kaldirma",
       "dusus"
     ],
-    "konma": [
+    "landing": [
       "suzulme",
       "frenleme",
       "degme"
     ],
-    "ejderha_a": [
+    "fire": [
       "sinsi_yuruyus",
       "kanat_cirpma",
       "ates_ufleme"
     ],
-    "ejderha_b": [
+    "flight": [
       "havalanma",
       "ucus",
       "inis"
     ],
-    "bakim": [
+    "care": [
       "gerinme"
     ]
   }

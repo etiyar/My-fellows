@@ -1,7 +1,7 @@
 {
   "tur": "dort_ayak",
   "baslik": "Dört ayaklı (kedi ve benzeri)",
-  "not": "Bu dosya rehber/mufredat.json dosyasindan uretilir: `karakter_ekle.py sablonlar`. Elle degistirme.",
+  "not": "Bu dosya rehber/mufredat.json dosyasindan uretilir: `new_pet.py templates`. Elle degistirme.",
   "klipler": [
     {
       "ad": "oturma_nefes",
@@ -365,37 +365,37 @@
     }
   ],
   "paketler": {
-    "baslangic": [
+    "start": [
       "oturma_nefes",
       "oturma_goz_kirpma",
       "don",
       "kalk",
       "yurume"
     ],
-    "dinlenme": [
+    "rest": [
       "yat",
       "uyku_kivrik_kopru",
       "uyku_kivrik_nefes",
       "esneme"
     ],
-    "kucak": [
+    "held": [
       "tutulma",
       "kaldirma",
       "dusus"
     ],
-    "bakim": [
+    "care": [
       "gerinme",
       "yalanma",
       "kuyruk",
       "kulak"
     ],
-    "oyun": [
+    "play": [
       "kosma",
       "sinsi_yuruyus",
       "atlama",
       "pati_vurma"
     ],
-    "sofra": [
+    "meal": [
       "mama_yeme",
       "su_yeme",
       "top_vurus"
