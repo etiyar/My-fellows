@@ -245,3 +245,5 @@ Her hayvanın ayar panelinde "Masaüstünde" şalteri var (`CatSettings.enabled`
 ## The guide teaches one main way
 - The main way is one picture and one message per page (`new_pet.py page`). Making clips one at a time, grid pages and own templates are in an appendix.
 - The clip and page tables in the guide are generated from `rehber/mufredat.json`, so they cannot drift from it.
+- The guide teaches one main way (`page`, `process`, `export`). Chapter 8 holds the others. Its clip and page tables come from `rehber/mufredat.json`.
+- When a clip is on a page and also in its own picture, the single picture wins, and the wizard says so.

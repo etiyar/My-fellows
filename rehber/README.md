@@ -85,15 +85,15 @@ python3 kod/araclar/new_pet.py process pamuk
 pamuk sit_breath: 96x96 x2
 ...
 processed: oturma_nefes, oturma_goz_kirpma, don, kalk, yurume
-pack: pamuk/run_right: not drawn yet (kosma_sag_sheet)
+not drawn yet: yawn, stretch, ...
 ...
 ```
 
-`processed` lists the clips that worked. Lines with `not drawn yet` name clips that you have not drawn. That is normal now. For `SKIPPED` or `WARNING` lines, see [Chapter 3](03-process.md).
+`processed` lists the clips that worked. `not drawn yet` names clips that you have not drawn. That is normal now. A `NOTE` is for your information. For `SKIPPED` or `WARNING` lines, see [Chapter 3](03-process.md).
 
 ### 7. Look at the result
 
-Open the moving pictures in `uretim/taslak/`, one per clip, such as `pamuk_yurume_sag_onizleme.gif`. Check that it is your animal, that nothing is cut off and that nothing jumps. If a row is bad, [redo it](02-pages.md#redo-a-bad-row).
+Open the moving pictures in `uretim/taslak/`, one per clip, such as `pamuk_yurume_sag_onizleme.gif`. In file names `sag` is right, `sol` is left and `onizleme` is preview. Check that it is your animal, that nothing is cut off and that nothing jumps. If a row is bad, [redo it](02-pages.md#redo-a-bad-row).
 
 ### 8. Add the other two pages
 

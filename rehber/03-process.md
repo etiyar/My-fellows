@@ -17,15 +17,15 @@ Every run cuts every picture in `uretim/ham/` again, with the options you give n
 | `processed: none` | No picture worked. Read the `SKIPPED` lines. Check the file names. |
 | `Expected 5 rows but found 4` | Ask for the page again, with all rows and clear space between them. |
 | `Expected 8 frames. Pieces found: 6` | Frames touch each other, or some are missing, or the background is not flat magenta. Ask again. |
-| `this kind has no page called` or `no clip called` | The file name is wrong. |
+| `this kind has no page called`, `no clip called` or `needs the word page` | The file name is wrong. |
 | `does not fit the 96x96 canvas` | The drawing is larger than the frame size. Ask again, try `--period`, or enlarge `canvas` in the [pet file](04-pet-file.md). |
 | `very small for the 96x96 canvas` | The pixel size was guessed wrong. Try `--period`. If the art has no hard pixels, use `--smooth`. |
 | `WARNING size: sitting is 60 pixels tall but should be 80` | Give each clip the factor that it names, as `"duzeltme": {"sit_breath": {"boy": 1.33}, "walk": {"boy": 1.33}}` ([Chapter 10](10-size.md)). |
-| `NOTE ... is in two pictures` | Two pictures hold the same clip, for example a page and a single clip. Keep the one you want in `uretim/ham/`. |
+| `NOTE ... is in two pictures` | Two pictures hold the same clip. A single clip replaces the one on a page. If that is wrong, move the single picture out of `uretim/ham/`. |
 | `NOTE ... the canvas was made wider` or `the body was lined up` | For your information. |
 | `this page also needs --ratio` | See `--smooth` below. |
 | `not drawn yet` | You have not drawn that clip. Some clips are on no page. |
-| `ASYMMETRY` | See one sided marks below. |
+| `NOTE one sided mark` | See one sided marks below. |
 | `moved ... px sideways` | The tool moved a clip into place. Look at it. |
 | `JUMP` | The pet would jump between two clips. Check the drawing. |
 | `NOT PACKED, the old pack is unchanged` | Cut frames that the pet had are gone. Restore them. To drop those clips on purpose, run `python3 kod/araclar/paketle.py pamuk --klip-silinsin`. |

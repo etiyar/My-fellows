@@ -63,6 +63,7 @@ def _klip_adlari():
 
 
 EYLEM, RT_KLIP = _klip_adlari()
+GENERATED = "This file is made from rehber/mufredat.json by `new_pet.py templates`. Do not edit it by hand."
 ORNEK_KARAKTER = "refik"  # example sheets are built from the real frames of this character
 # Size measure: every character starts from its real sitting height (ground to top of head, cm). The measure is a cat:
 # a cat sitting 40 cm tall is 80 game pixels. The default per kind is in the curriculum; give --sitting-cm for another breed.
@@ -81,6 +82,11 @@ Draw ONE pixel-art sprite of {ad}: side view, facing right, sitting, full body.
 Identity: {kimlik}.
 Style: hard square pixels, 1 pixel dark outline, no anti-aliasing, no blur, no gradient, no shadow, about {boy} pixels tall at 1:1.
 Background: flat pure magenta #FF00FF, no text, no numbers."""
+
+
+def clip_name(part):
+    """English words for a clip, from its name in the engine: yurume -> walk, oturma_goz_kirpma -> sit blink."""
+    return re.sub(r"_right$", "", RT_KLIP.get(part, part)).replace("sleepin", "falling asleep").replace("ballhit", "ball hit").replace("_", " ")
 
 
 def yollar(kok=None):
@@ -121,7 +127,7 @@ def sablon_yap(tur):
     } for k in tur["klipler"] if "hareket" in k]
     return {
         "tur": s["dosya"], "baslik": s["baslik"],
-        "not": "This file is made from rehber/mufredat.json by `new_pet.py templates`. Do not edit it by hand.",
+        "not": GENERATED,
         "klipler": klipler, "paketler": s["paketler"],
         **({"oturus_cm": s["oturus_cm"]} if "oturus_cm" in s else {}),
     }
@@ -245,14 +251,14 @@ def yeni(ad, tur_adi, anahtar=None, kimlik="", asimetrik=False, profil="dengeli"
     liste = ["# To do", "", f"- [ ] 00_look.md -> `uretim/ham/{key}_look.jpeg` (check that you like it)"]
     for i, k in enumerate(tur["klipler"], 1):
         yon = ", facing right" if k["yonlu"] else ""
-        komut = KLIP_KOMUTU.format(ad=ad, kimlik=kim, klip=k["ad"].replace("_", " "), kare=k["kare"], yon=yon, hareket=k["hareket"])
+        komut = KLIP_KOMUTU.format(ad=ad, kimlik=kim, klip=clip_name(k["ad"]), kare=k["kare"], yon=yon, hareket=k["hareket"])
         zor = "REQUIRED" if k["zorunlu"] else "optional"
         (klasor / f"{i:02d}_{k['ad']}.md").write_text(
-            f"# {ad}: {k['ad']} ({zor})\n\nAttach the look sheet, send the request below and save the picture as "
+            f"# {ad}: {k['ad']}, {clip_name(k['ad'])} ({zor})\n\nAttach the look sheet, send the request below and save the picture as "
             f"`uretim/ham/{key}_{k['ad']}.jpeg`.\nFrames: {k['kare']}, canvas: {meta['canvas'].get(EYLEM.get(k['ad'], k['ad']), k['tuval'])[0]}x{meta['canvas'].get(EYLEM.get(k['ad'], k['ad']), k['tuval'])[1]}.\n\n```\n{komut}\n```\n",
             encoding="utf-8")
         liste.append(f"- [ ] {i:02d}_{k['ad']}.md ({zor}) -> `uretim/ham/{key}_{k['ad']}.jpeg`")
-    liste += ["", f"Then run: `python kod/araclar/new_pet.py process {key}`"]
+    liste += ["", f"Then run: `python3 kod/araclar/new_pet.py process {key}`"]
     (klasor / "TODO.md").write_text("\n".join(liste) + "\n", encoding="utf-8")
     y["ham"].mkdir(parents=True, exist_ok=True)
     return key, klasor
@@ -341,7 +347,7 @@ def toplu(key, paket_adi=None, kok=None, cikar=()):
             import referans
             ornek = referans.ornek_sayfa_yaz(
                 klasor / f"example_{pad}.png", y["kediler"] / ORNEK_KARAKTER,
-                [(RT_KLIP[a], a.replace("_", " ")) for a in adlar if a in RT_KLIP])
+                [(RT_KLIP[a], clip_name(a)) for a in adlar if a in RT_KLIP])
         ikinci = ("an EXAMPLE sprite sheet of a different character (a cat) that already has the same rows. It only shows the layout, "
                   "the frame timing and how much legs and body change from frame to frame" if ornek else "an empty grid")
         acilar_var = "angles" in ham_dosyalar(key, kok)
@@ -350,7 +356,7 @@ def toplu(key, paket_adi=None, kok=None, cikar=()):
                        "While walking or moving the character is on all four legs with a horizontal body, upright only when sitting.\n" if acilar_var else "")
         ornek_notu = acilar_notu + ("Do NOT copy the cat, its colours or markings: draw " + ad + " in the same poses and motion, with its own anatomy. "
                       "Use image 2 exactly as the layout (same cells, same number of frames per row).\n" if ornek else "")
-        liste = "\n".join(f"Row {i}: {a.replace('_', ' ')}, {n} frames. {klipler[a]['hareket']}" for i, (a, n) in enumerate(satirlar, 1))
+        liste = "\n".join(f"Row {i}: {clip_name(a)}, {n} frames. {klipler[a]['hareket']}" for i, (a, n) in enumerate(satirlar, 1))
         md = klasor / f"grid_{pad}.md"
         ek = [f"Image 1: the approved look sheet of {ad} (uretim/ham/{key}_look.jpeg)."]
         ek.append(f"Image 2: {(ornek or izg).name}.")
@@ -417,7 +423,7 @@ def sayfa(key, paket_adi, kok=None):
     y, paket_adi = yollar(kok), page_name(paket_adi)
     meta_yol = y["onayli"] / f"{key}.pet.json"
     if not meta_yol.exists():
-        raise SystemExit(f"There is no character called '{key}'. Make it first with: new_pet.py new \"Name\"")
+        raise SystemExit(f"There is no character called '{key}'. Make it first with: python3 kod/araclar/new_pet.py new \"Name\"")
     meta = json.loads(meta_yol.read_text(encoding="utf-8"))
     ad, kim = meta.get("name", key), meta.get("identity") or "see the reference"
     klasor = y["promptlar"] / key
@@ -431,7 +437,7 @@ def sayfa(key, paket_adi, kok=None):
         raise SystemExit(f"There is no page called '{paket_adi}'. Use one of these: look, {', '.join(sablon.get('paketler', {}))}")
     kimlik = ham_dosyalar(key, kok).get("look")
     if kimlik is None:
-        raise SystemExit(f"Make the look sheet first. The file uretim/ham/{key}_look.jpeg is missing. Run: new_pet.py page {key} look")
+        raise SystemExit(f"Make the look sheet first. The file uretim/ham/{key}_look.jpeg is missing. Run: python3 kod/araclar/new_pet.py page {key} look")
     klipler = {k["ad"]: k for k in sablon["klipler"]}
     satirlar = [klipler[a] for a in sablon["paketler"][paket_adi]]
     muf = next((t for t in json.loads(MUFREDAT.read_text(encoding="utf-8"))["turler"].values()
@@ -503,8 +509,8 @@ def govde_hizasi_gerekir(dosya, tur):
 def ham_dosyalar(key, kok=None):
     """Files <key>_<name>.(jpeg|jpg|png) in uretim/ham: {name in the new spelling: path}.
     When the same sheet exists under its old and its new name, the new name wins.
-    Later sheets overwrite clips of earlier ones, so the order is part of the result: it follows the old spelling
-    (a repair page `turn` comes after `start`) and does not depend on how the files are named."""
+    Later sheets overwrite clips of earlier ones, so the order is part of the result and does not depend on the spelling:
+    pages first (the repair page `turn` after `start`), then single clips, because a single clip is drawn to replace one."""
     ham = yollar(kok)["ham"]
     if not ham.exists():
         return {}
@@ -519,7 +525,9 @@ def ham_dosyalar(key, kok=None):
     eski_sayfa, eski_tek = {v: k for k, v in OLD_PAGES.items()}, {v: k for k, v in OLD_SHEETS.items()}
 
     def sira(ad):
-        return "paket_" + eski_sayfa.get(ad[5:], ad[5:]) if ad.startswith("page_") else eski_tek.get(ad, ad)
+        if ad.startswith("page_"):
+            return 0, eski_sayfa.get(ad[5:], ad[5:])
+        return 1, eski_tek.get(ad, ad)
     return {ad: secilen[ad] for ad in sorted(secilen, key=sira)}
 
 
@@ -588,7 +596,7 @@ def isle(key, kok=None, paketle_calistir=True, aralik=(3.0, 12.0), duz_cizim=Fal
     y = yollar(kok)
     meta_yol = y["onayli"] / f"{key}.pet.json"
     if not meta_yol.exists():
-        raise SystemExit(f"There is no character called '{key}'. Make it first with: new_pet.py new \"Name\"")
+        raise SystemExit(f"There is no character called '{key}'. Make it first with: python3 kod/araclar/new_pet.py new \"Name\"")
     meta = json.loads(meta_yol.read_text(encoding="utf-8"))
     tur = tur_oku(meta.get("tur", "dort_ayak"), kok)
     klipler = {k["ad"]: k for k in tur["klipler"]}
@@ -641,7 +649,7 @@ def isle(key, kok=None, paketle_calistir=True, aralik=(3.0, 12.0), duz_cizim=Fal
         sheet_cikar.yaz(oturan, key, k["ad"], k["ms"], tek_yon=not k["yonlu"])
         dosya = etiket.split(" / ")[0]
         if k["ad"] in kaynak:
-            atlanan.append(f"NOTE {k['ad']} is in two pictures, {kaynak[k['ad']]} and {dosya}. The last one was used. Move the other out of uretim/ham if that is wrong")
+            atlanan.append(f"NOTE {k['ad']} is in two pictures, {kaynak[k['ad']]} and {dosya}. {dosya} was used. If that is wrong, move it out of uretim/ham and run process again")
         else:
             islenen.append(k["ad"])
         kaynak[k["ad"]] = dosya
@@ -710,7 +718,10 @@ def isle(key, kok=None, paketle_calistir=True, aralik=(3.0, 12.0), duz_cizim=Fal
             continue
         k = klipler.get(ad)
         if not k:
-            atlanan.append(f"{yol.name}: this kind has no clip called '{ad}'. Check the file name (see: new_pet.py list)")
+            if page_name(ad) in paketler:
+                atlanan.append(f"{yol.name}: a page needs the word page in its name. Rename it to {key}_page_{page_name(ad)}{yol.suffix}")
+            else:
+                atlanan.append(f"{yol.name}: this kind has no clip called '{ad}'. A page is called {key}_page_<page>{yol.suffix}. For clip names run: python3 kod/araclar/new_pet.py list")
             continue
         try:
             kareler, altlar, P = sheet_cikar.kareleri_cikar(str(yol), k["kare"], aralik[0], aralik[1], periyot)
@@ -743,7 +754,7 @@ def disa_aktar(key, hedef=None, kok=None):
     kd = y["kediler"] / key
     rt = kd / "paketler" / "temel" / "runtime.json"
     if not rt.exists():
-        raise SystemExit(f"{key} is not packed yet. Run this first: new_pet.py process {key}")
+        raise SystemExit(f"{key} is not packed yet. Run this first: python3 kod/araclar/new_pet.py process {key}")
     hedef = Path(hedef) if hedef else y["kok"] / f"{key}.karakter"
     with zipfile.ZipFile(hedef, "w", zipfile.ZIP_DEFLATED) as z:
         ad = key
@@ -761,12 +772,16 @@ def disa_aktar(key, hedef=None, kok=None):
 
 
 def liste_yaz(kok=None):
+    print("Kinds and their clips: name, frames, frame size. * = required")
+    ingilizce = {dosya: ad for ad, dosya in reversed(KINDS.items())}
     for p in sorted(yollar(kok)["turler"].glob("*.json")):
-        t = json.loads(p.read_text(encoding="utf-8"))
-        print(f"{t['tur']}: {t['baslik']}")
+        t = tur_oku(p.stem, kok)
+        print(f"\n{ingilizce.get(p.stem, p.stem)}: {t['baslik']}")
         for k in t["klipler"]:
-            print(f"   {'*' if k['zorunlu'] else ' '} {k['ad']:20} {k['kare']:2} frames  {k['tuval'][0]}x{k['tuval'][1]}")
-        print(f"   ({t['not']})")
+            print(f"   {'*' if k['zorunlu'] else ' '} {k['ad']:20} {clip_name(k['ad']):16} {k['kare']:2} frames  {k['tuval'][0]}x{k['tuval'][1]}")
+        print(f"   pages: look, {', '.join(t.get('paketler', {}))}")
+        if t.get("not") and t["not"] != GENERATED:
+            print(f"   ({t['not']})")
 
 
 def main(argv=None):
@@ -835,12 +850,21 @@ def main(argv=None):
         print("processed:", ", ".join(islenen) or "none")
         for t in atlanan:
             print(t if t.startswith(("WARNING", "NOTE")) else f"SKIPPED: {t}")
+        kisa = lambda ad: re.sub(r"_(right|left)$", "", ad)
+        cizilmemis = [kisa(r.split(":")[0].split("/")[1]) for r in rapor if "not drawn yet" in r]
+        ayna = {kisa(klip) for _, klip, kod, _ in sonuc if kod == "asimetri"}
         for r in rapor:
-            print("pack:", r)
-        for sev, klip, kod, msg in sonuc:
+            if "not drawn yet" not in r and "ASYMMETRY" not in r:
+                print("pack:", r)
+        if cizilmemis:
+            print("not drawn yet:", ", ".join(dict.fromkeys(cizilmemis)))
+        if ayna:
+            print(f"NOTE one sided mark: {len(ayna)} left facing clips are mirror copies, so the mark is on the wrong side there. "
+                  "You can leave it, or see rehber/03-process.md")
+        for sev, klip, kod, msg in (x for x in sonuc if x[2] != "asimetri"):
             print(f"  {sev:6} {klip:20} {kod:10} {msg}")
         if not islenen:
-            print("Nothing was processed. Save your pictures in uretim/ham/ with names like <key>_<clip>.jpeg, then run process again.")
+            print(f"Nothing was processed. Save your pictures in uretim/ham/ with the names that the page command prints, for example {s.key}_page_start.jpeg, then run process again.")
     elif s.command == "grid":
         for p in toplu(s.key, s.page, cikar=tuple(x for x in s.skip.split(",") if x)):
             print("wrote:", p)

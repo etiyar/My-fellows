@@ -9,7 +9,7 @@ You do not need this chapter for the [main way](README.md). Use it if you want o
 
 ## One clip at a time
 
-`new` writes one message per clip in `uretim/promptlar/<key>/`, and a checklist, `TODO.md`. Attach the look sheet and your photos, and send a message. Save the result as `uretim/ham/<key>_<part>.jpeg`, for example `pamuk_yurume.jpeg`. Then run `process`. Judge every picture first, and start with `oturma_nefes` and `yurume`.
+`new` writes one message per clip in `uretim/promptlar/<key>/`, and a checklist, `TODO.md`. Attach the look sheet and your photos, and send a message. Save the result as `uretim/ham/<key>_<part>.jpeg`, for example `pamuk_yurume.jpeg`. Then run `process`. A single clip replaces the same clip on a page. Judge every picture first, and start with `oturma_nefes` and `yurume`.
 
 Some clips have no motion sentence in the curriculum, such as `scratch` and the pair actions. `new` writes no message for them and `process` does not know them. Write your own message and [cut by hand](#cut-and-pack-by-hand).
 

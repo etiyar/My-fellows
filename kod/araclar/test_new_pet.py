@@ -111,7 +111,7 @@ def test_toplu_writes_grid_and_prompt(kok):
     izg = Image.open(ig)
     assert izg.size == (8 * 160, 5 * 160)  # 8 kare en genis satir, 5 satir
     md = [p for p in yazilan if p.suffix == ".md"][0].read_text(encoding="utf-8")
-    assert "Row 5: yurume, 8 frames" in md and md.startswith("These are the instructions")
+    assert "Row 5: walk, 8 frames" in md and md.startswith("These are the instructions")
     assert "uretim/ham" in md.split("\n")[0] or "izgara_2-3-4-4-8.png" in md.split("\n")[0]
     assert "page_start.jpeg" not in md  # md yalniz prompt: kaydetme talimati icermez
     with pytest.raises(SystemExit):
@@ -268,7 +268,7 @@ def test_every_kind_has_an_english_name():
 def test_the_old_script_name_works():
     import subprocess
     s = subprocess.run([sys.executable, str(KOK / "kod" / "araclar" / "karakter_ekle.py"), "liste"], capture_output=True, text=True)
-    assert s.returncode == 0 and "dort_ayak" in s.stdout, s.stderr
+    assert s.returncode == 0 and "yurume" in s.stdout, s.stderr
 
 
 def test_sheet_order_does_not_depend_on_the_spelling(kok):
@@ -277,12 +277,13 @@ def test_sheet_order_does_not_depend_on_the_spelling(kok):
     ham.mkdir(parents=True)
     eski = ["don", "kimlik", "paket_baslangic", "paket_gecis", "yat"]
     yeni = ["don", "look", "page_start", "page_turn", "yat"]
+    sira = ["page_start", "page_turn", "don", "look", "yat"]  # a single clip is drawn to replace the one on a page
     for karisim in (eski, yeni, eski[:3] + yeni[3:], yeni[:3] + eski[3:]):
         for p in ham.iterdir():
             p.unlink()
         for ad in karisim:
             (ham / f"bal_{ad}.png").write_bytes(b"")
-        assert list(ke.ham_dosyalar("bal")) == yeni
+        assert list(ke.ham_dosyalar("bal")) == sira
 
 
 def test_every_option_reaches_its_function(kok, monkeypatch):
@@ -356,3 +357,18 @@ def test_a_clip_in_two_pictures_is_reported(kok):
     islenen, atlanan, _, _ = ke.isle(key)
     assert islenen == ["oturma_nefes", "yurume"]
     assert [a for a in atlanan if "yurume is in two pictures, pamuk_page_basic.png and pamuk_yurume.png" in a]
+
+
+def test_messages_a_stranger_stumbled_over(kok, capsys):
+    key, _ = ke.yeni("Pamuk", "object", asimetrik=True)
+    ham = kok / "uretim" / "ham"
+    sahte_paket(ham / "pamuk_page_basic.png", [2, 6])
+    (ham / "pamuk_basic.png").write_bytes(b"")  # a page saved without the word page
+    ke.main(["process", key])
+    yazi = capsys.readouterr().out
+    assert "Rename it to pamuk_page_basic.png" in yazi
+    assert yazi.count("one sided mark") == 1 and "asimetri" not in yazi and "ASYMMETRY" not in yazi
+    assert yazi.count("not drawn yet") == 1
+    ke.main(["list"])
+    yazi = capsys.readouterr().out
+    assert "\ncat: " in yazi and "yurume" in yazi and "walk" in yazi and "Do not edit" not in yazi
