@@ -2,7 +2,8 @@
 # Run:  powershell -ExecutionPolicy Bypass -File make-signing-key.ps1
 # Keep the .p12 file and the password in a password manager. Losing them means the app cannot be updated in place.
 param(
-    [string]$OutDir = (Join-Path ([Environment]::GetFolderPath('Desktop')) 'MyFellows-signing-key'),
+    # Not the Desktop: that folder is often synced to OneDrive.
+    [string]$OutDir = (Join-Path $env:USERPROFILE 'MyFellows-signing-key'),
     # For the automated check only. Leave empty to be asked.
     [string]$TestPassword = ''
 )

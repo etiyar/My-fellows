@@ -46,6 +46,11 @@ impl Strip {
         self.screens[self.primary]
     }
 
+    /// Height of the lowest screen: nothing may fly higher than that.
+    pub fn shortest(&self) -> i32 {
+        self.screens.iter().map(|s| s.b - s.t).min().unwrap_or(0)
+    }
+
     /// The screen that holds the screen column `x`, or the nearest one.
     pub fn at(&self, x: i32) -> usize {
         self.screens.iter().position(|s| x < s.r).unwrap_or(self.screens.len() - 1)

@@ -180,15 +180,15 @@ fn compute_layout(scale: u32, h: i32, all_screens: bool) -> Layout {
 }
 
 /// Shows the window of every screen that is not covered by a full screen program.
-fn show_overlays(overlays: &[HWND], strip: &Strip, covered: Option<(i32, i32)>, visible: bool) {
+fn show_overlays(overlays: &[HWND], strip: &Strip, covered: &[Rect], visible: bool) {
     for (k, &w) in overlays.iter().enumerate() {
         let shown = strip.screens.get(k).is_some_and(|s| !covers(covered, s));
         window::set_visible(w, visible && shown);
     }
 }
 
-fn covers(monitor: Option<(i32, i32)>, screen: &Rect) -> bool {
-    monitor.is_some_and(|(l, r)| screen.l >= l && screen.l < r)
+fn covers(monitors: &[Rect], screen: &Rect) -> bool {
+    monitors.iter().any(|m| screen.l >= m.l && screen.l < m.r && screen.t >= m.t && screen.t < m.b)
 }
 
 /// Çalışma alanı yüksekliği (ekran pikseli).
@@ -428,6 +428,7 @@ pub fn run() {
         let (mn, mx) = lay.object_range();
         world.sync(&settings, eff.objects, mn, mx);
     }
+    uygula::apply(&mut cats, &settings, &eff, lay.strip.shortest());
     for (i, c) in cats.iter_mut().enumerate() {
         c.x = lay.home(start_fraction(i));
     }
@@ -445,8 +446,9 @@ pub fn run() {
     }
     // What each window shows now, so that an unchanged screen is not drawn again.
     let mut shown: Vec<Vec<u8>> = Vec::new();
-    // The monitor that a full screen program covers.
-    let mut covered: Option<(i32, i32)> = None;
+    // The monitors that full screen programs cover.
+    let mut full_screens = watch::FullScreens::default();
+    let mut covered: Vec<Rect> = Vec::new();
 
     // Oyun topu: kendi küçük penceresi var, ekranın her yüksekliğinde olabilir.
     let ball_hwnd = window::create_overlay(1, 1, 0, 0);
@@ -598,7 +600,7 @@ pub fn run() {
                     TrayCmd::ToggleHide => {
                         hidden = !hidden;
                         t.set_hidden_label(hidden);
-                        show_overlays(&overlays, &lay.strip, covered, !hidden && !suspended_hidden && !eff.hidden);
+                        show_overlays(&overlays, &lay.strip, &covered, !hidden && !suspended_hidden && !eff.hidden);
                     }
                     TrayCmd::OpenSettings | TrayCmd::OpenTests => {
                         let apps = watch::running_apps();
@@ -965,9 +967,9 @@ pub fn run() {
             if eff_dirty || e != eff {
                 eff = e;
                 eff_dirty = false;
-                uygula::apply(&mut cats, &settings, &eff, work_height());
+                uygula::apply(&mut cats, &settings, &eff, lay.strip.shortest());
                 world_dirty = true;
-                show_overlays(&overlays, &lay.strip, covered, !hidden && !suspended_hidden && !eff.hidden);
+                show_overlays(&overlays, &lay.strip, &covered, !hidden && !suspended_hidden && !eff.hidden);
                 last_key = None;
                 let name = eff.mode.clone();
                 settings_win::with_panel(settings_hwnd, |p| p.set_active_mode(&name));
@@ -983,13 +985,14 @@ pub fn run() {
             last_key = None;
         }
         if window::LAYOUT_DIRTY.swap(false, Ordering::Relaxed) {
-            uygula::apply(&mut cats, &settings, &eff, work_height());
+            let shortest = layout::strip(&window::monitors(), settings.side_screens).shortest();
+            uygula::apply(&mut cats, &settings, &eff, shortest);
             let next = compute_layout(scale, ov_h(&cats, &settings, &eff, &world, scale), settings.side_screens);
             if next.x != lay.x {
                 // A screen on the left came or went: keep everyone where they are on the desktop.
                 let shift = (lay.x - next.x) as f32 / scale.max(1) as f32;
                 for c in cats.iter_mut() {
-                    c.x += shift;
+                    c.shift_x(shift);
                 }
                 ball = None;
             }
@@ -1000,7 +1003,7 @@ pub fn run() {
                 overlays.push(window::create_overlay(s.r - s.l, lay.h, s.l, s.b - lay.h));
             }
             if screens_changed {
-                show_overlays(&overlays, &lay.strip, covered, !hidden && !suspended_hidden && !eff.hidden);
+                show_overlays(&overlays, &lay.strip, &covered, !hidden && !suspended_hidden && !eff.hidden);
             }
             shown.clear();
             // Pencere burada taşınmaz: eski resim bir an yeni yerde görünürdü. Yer, boy ve resim
@@ -1133,14 +1136,14 @@ pub fn run() {
         // Tam ekran ve kilit: yarım saniyede bir bakılır, askıdayken çizim durur.
         if last_watch.elapsed() >= Duration::from_millis(500) {
             last_watch = Instant::now();
-            let full = watch::fullscreen_monitor(hwnd);
+            let full = full_screens.update(hwnd);
             // Full screen hides only the screen it covers; with every screen covered, everything rests.
-            let now_susp = watch::session_locked() || lay.strip.screens.iter().all(|s| covers(full, s));
+            let now_susp = watch::session_locked() || lay.strip.screens.iter().all(|s| covers(&full, s));
             if now_susp != suspended || full != covered {
                 suspended = now_susp;
                 suspended_hidden = now_susp;
                 covered = full;
-                show_overlays(&overlays, &lay.strip, covered, !hidden && !suspended_hidden && !eff.hidden);
+                show_overlays(&overlays, &lay.strip, &covered, !hidden && !suspended_hidden && !eff.hidden);
                 last = Instant::now();
             }
         }
@@ -1258,7 +1261,7 @@ pub fn run() {
             let bottom = floor_y(left + bw / 2) - (b.h() * sc) as i32;
             let top = bottom - bh;
             let slop = 4;
-            ball_over = mx >= left - slop && mx <= left + bw + slop && my >= top - slop && my <= bottom + slop;
+            ball_over = !covers(&covered, &lay.strip.screens[lay.strip.at(mx)]) && mx >= left - slop && mx <= left + bw + slop && my >= top - slop && my <= bottom + slop;
             if down && !ball_was_down && ball_over && !b.is_held() && !world.edit {
                 b.hold(b.x(), b.h(), dt);
             }
@@ -1370,10 +1373,12 @@ pub fn run() {
         let ground = lay.h - pad;
         // imleç yoklaması: kedinin üstündeyse pencere fareyi alır, değilse alttakine geçer
         let (cx, cy) = window::cursor_pos();
-        let hit = if world.edit { None } else { hit_test(&refs, scale, ground, cx - lay.x, cy - lay.top(cx)) };
+        // An unseen pet or ball under a full screen program cannot be touched.
+        let unseen = covers(&covered, &lay.strip.screens[lay.strip.at(cx)]);
+        let hit = if world.edit || unseen { None } else { hit_test(&refs, scale, ground, cx - lay.x, cy - lay.top(cx)) };
         // Düzenleme kipi: imleç bir objenin üstünde mi, sürükleme.
         let mut obj_hit: Option<usize> = None;
-        if world.edit && world.visible {
+        if world.edit && world.visible && !unseen {
             let (rx, ry) = (cx - lay.x, cy - lay.top(cx));
             for (i, o) in world.objs.iter().enumerate().rev() {
                 let (x, y, w, h) = obj_rect(o, scale, ground);
@@ -1437,7 +1442,7 @@ pub fn run() {
         if let Some(b) = ball.as_ref() {
             let bx = lay.x + (b.x() * sc) as i32 - bw / 2;
             let by = floor_y(bx + bw / 2) - (b.h() * sc) as i32 - bh;
-            window::set_visible(ball_hwnd, !covers(covered, &lay.strip.screens[lay.strip.at(bx + bw / 2)]));
+            window::set_visible(ball_hwnd, !covers(&covered, &lay.strip.screens[lay.strip.at(bx + bw / 2)]));
             window::present_at(ball_hwnd, &ball_img.2, bw, bh, bx, by);
             let want = (ball_over && !world.edit) || b.is_held();
             if want != ball_hittable {

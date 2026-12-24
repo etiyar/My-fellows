@@ -71,3 +71,50 @@ fn a_distant_cat_does_not_care() {
     let seen = watch(&mut cats, 600);
     assert!(!seen.iter().any(|c| c.starts_with("shock_") || c.starts_with("run_")), "{seen:?}");
 }
+
+#[test]
+fn it_does_not_stay_in_fire_that_spreads_to_where_it_fled() {
+    let mut cats = burning(pet("hanim", FLAME - 40.0));
+    watch(&mut cats, 3500);
+    let rest = cats[0].x;
+    cats[1].light_fire(rest);
+    watch(&mut cats, 4000);
+    assert!((cats[0].x - rest).abs() > 100.0, "still at {} with a flame at {rest}", cats[0].x);
+}
+
+#[test]
+fn it_runs_past_no_other_flame_to_rest() {
+    let mut cats = burning(pet("hanim", FLAME - 40.0));
+    cats[1].light_fire(FLAME - 300.0);
+    watch(&mut cats, 2000);
+    let target = cats[0].dest_x();
+    assert!((target - FLAME).abs() >= 110.0 && (target - (FLAME - 300.0)).abs() >= 110.0, "rests at {target}");
+}
+
+#[test]
+fn a_sitting_cat_is_off_within_two_seconds() {
+    let mut cats = burning(pet("hanim", FLAME - 40.0));
+    let seen = watch(&mut cats, 2200);
+    assert!(seen.iter().any(|c| c.starts_with("run_")), "{seen:?}");
+}
+
+#[test]
+fn moving_the_origin_does_not_turn_a_walk_around() {
+    for seed in 0..20 {
+        let mut c = [pet("hanim", 300.0 + seed as f32)];
+        c[0].request_action("walk");
+        let mut last = c[0].x;
+        for _ in 0..100 {
+            update_all(&mut c, 50, 56.0, 1900.0);
+            if c[0].clip_name().starts_with("walk_") && c[0].x != last {
+                break;
+            }
+            last = c[0].x;
+        }
+        let left = c[0].clip_name() == "walk_left";
+        c[0].shift_x(700.0);
+        let from = c[0].x;
+        update_all(&mut c, 200, 56.0, 1900.0);
+        assert!(if left { c[0].x <= from } else { c[0].x >= from }, "seed {seed}: {from} -> {}", c[0].x);
+    }
+}
