@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
 import art_standard
 import prop_page as pp
@@ -24,6 +24,7 @@ BOX_RIM, BOX_SEAT = 14, 21  # first row of the box front, height of the floor in
 REFIK = "Refik, a grey brown mackerel tabby cat with a white chest, white paws, yellow eyes and a dark ringed tail"
 HANIM = "Hanım, a white cat with two dark patches on the head, a dark ringed tail, pink ears and a small pink nose"
 BAL = "Bal, an adult golden retriever, honey coloured, with hanging ears and a feathered tail"
+EJDERYA = "Ejderya, a dragon as small as a cat: teal green scales, cream belly plates, orange horns and tail tip, two bat wings"
 HANIM_RIGHT = "EYES: strict side view of the head, only ONE eye is visible. It is her right eye: open, olive green with a black pupil, or half closed where the cell says so."
 HANIM_LEFT = "EYES: strict side view of the head, only ONE eye is visible. It is her left eye, which is blind: closed in all 8 cells, only a short thin pink line. Never draw an open eye."
 HANIM_FRONT = "EYES: her left eye (on the right side of the picture) is blind: closed in all 8 cells, only a short thin pink line. Her right eye (on the left side of the picture) is open and olive green. Never swap them."
@@ -73,7 +74,7 @@ ROW 2, with the front paws on the rim:
  8. The same as 5, both ears turned sideways, the head 3 pixels lower, ready to jump.
 The paws are on exactly the same place in cells 5, 6, 7 and 8. Nothing of the body is visible below the rim.
 """
-JUMP = """SCENE: side view, facing {side}. The cat jumps straight up and catches a butterfly between its front paws. Every cell has one small cyan square, which stands for the butterfly. Keep it exactly as it is and do not draw a butterfly. Only the paws may cover parts of it.
+JUMP = """SCENE: side view, facing {side}. The cat jumps up and catches a butterfly between its front paws. Every cell has one small cyan square, which stands for the butterfly. Keep it exactly as it is and do not draw a butterfly. Only the paws may cover parts of it.
  1. Finished: the cat stands and looks.
  2. Crouched deep on the hind legs, front paws just above the floor, eyes on the square, tail low.
  3. Take-off: the hind legs are fully stretched, the toes still touch the floor, the front legs reach up, the body is almost upright.
@@ -114,6 +115,136 @@ EYES of the cat: strict side view of the head, only its right eye is visible: ol
 """
 
 
+BALL = """THE CYAN BALL: a small flat cyan ball stands for the toy. It is a stand-in: 14 pixels of the original pixel size, one flat colour #00FFFF, no shading, no outline, no yarn. {ball}
+
+"""
+BAL_ROLL = """SCENE: side view, facing {side}. The dog rolls on its back and wants its belly rubbed.
+ 1. Finished: lying, head up.
+ 2. It leans over to its side, the upper legs leave the floor, the head sinks to the floor.
+ 3. On its back: the belly faces up, all four legs are bent loosely in the air, the head lies on the floor upside down, the ears fall open.
+ 4. The same, the body bends to the left like a banana, the front paws are folded over the chest.
+ 5. The same as 4, bent to the other side, the tail sweeps over the floor.
+ 6. It rolls back to its side, the front legs reach for the floor, the head comes up.
+In cells 3, 4 and 5 the middle of the back is on exactly the same place.
+"""
+BAL_PAW = """SCENE: front view, the dog sits and looks at us.
+ROW 1, listening:
+ 1. Finished: sitting straight.
+ 2. The head is tilted about 12 degrees to the left side of the picture, the ears are raised a little at their base.
+ 3. The head is tilted about 25 degrees to the left side of the picture, one ear hangs free, the mouth is closed.
+ 4. The head is tilted about 25 degrees to the right side of the picture.
+ROW 2, giving its paw:
+ 5. Finished: sitting straight.
+ 6. The front leg on the left side of the picture is lifted, the wrist is bent, the weight goes to the other leg.
+ 7. The paw is held out to us at the height of the chest, we see its pads. The mouth is slightly open.
+ 8. The paw goes down again, halfway to the floor.
+The hips, hind feet and tail are on exactly the same place in all 8 cells.
+"""
+BAL_FETCH = """SCENE: side view, facing {side}. The dog brings the ball.
+ 1. Finished: standing, the ball lies on the floor in front of it.
+ 2. The head goes down to the floor, the mouth takes the ball at the same place.
+ 3. Standing like in cell 1, proud, the ball is held in the mouth between the front teeth, the tail is up. Half of the ball is visible.
+ 4. Play bow: the chest and elbows are on the floor, the hips and tail are up. The ball lies on the floor right in front of the nose. The dog looks up and waits.
+The hind feet are on exactly the same place in all 4 cells.
+"""
+PLAY = """SCENE: side view. The cat is on the left and faces right, the dog is on the right and faces left. They play, friendly and gentle, no teeth.
+ 1. Finished: they look at each other.
+ 2. The dog makes a play bow: chest and elbows on the floor, hips and tail up. The cat sits in front of it, one front paw lifted.
+ 3. The cat taps the nose of the dog with a soft paw. The dog stays in the play bow, eyes half closed.
+ 4. The dog has rolled to its side, its head on the floor. The cat stands with both front paws on the cheek of the dog.
+In cells 2 and 3 the feet of both are on exactly the same place. The cat is small next to the dog, exactly as in the finished cell.
+"""
+QUARREL = """THE CYAN SHAPE: every cell has the front of an open cardboard box as one flat cyan shape. It is a stand-in. Keep it in all 4 cells exactly as it is: same place, same size, one flat colour #00FFFF, no shading, no outline, no cardboard texture. The dark cat is INSIDE the box, behind the cyan front. Only paws may cover its top edge.
+
+SCENE: the dark tabby sits in the box, the white cat stands left of it, faces right and wants to get in. Both feel at home, a funny quarrel, nobody is hurt.
+ 1. Finished: they look around.
+ 2. The white cat stands on its hind legs, its front paws on the rim of the box. The two cats look at each other, nose to nose.
+ 3. The white cat pats the head of the tabby with one paw. The tabby has flat ears and lifts one paw over the rim.
+ 4. Only the ears and eyes of the tabby look over the rim. The white cat has its chest on the rim and pushes its head into the box.
+The white cat stands on the floor, at the height of the bottom edge of the cyan box.
+"""
+TRIO = """SCENE: side view and slightly from above, exactly the view of the finished cell. All three sleep in one pile.
+ 1. Finished: how each of them sleeps alone.
+ 2. The dog lies in the back, asleep as in the finished cell. The white cat is curled up in front of the dog, against its chest. The dark tabby is curled up on the back of the dog. Breathing out.
+ 3. The same pose, breathing in: every back is 2 pixels higher. Nothing else moves.
+ 4. The same pose as cell 2, the dog has put its chin on the white cat, and one front paw of the tabby hangs down over the side of the dog.
+All eyes are closed. The bodies touch, there is no gap and no magenta between them. The cats are small next to the dog, exactly as in the finished cell.
+"""
+CHASE = """SCENE: the cat chases its own tail in a tight circle on one spot, a loop of cells 2 to 7.
+ 1. Finished: standing, facing {side}.
+ 2. It has seen its tail: the head is turned back over the shoulder, the body bends.
+ 3. The body is bent into a half circle, the head follows the tail tip, seen from the side.
+ 4. Seen from the front: the body is bent, the tail tip swings away in front of the nose.
+ 5. Seen from the other side, facing the opposite way, one front paw reaches for the tail.
+ 6. Seen from behind: the back of the head and the striped back, the tail swings to the side.
+ 7. Back in side view, both front paws grab the tail on the floor.
+ 8. Sitting, a little dizzy, the head tilted, the tail lies in front of the paws.
+The middle of the body is on exactly the same place in all cells. The feet touch the bar in every cell.
+"""
+FRIGHT = """SCENE: side view, facing {side}. Something frightens the cat: it puffs up and hops sideways, the famous stiff cat dance. It looks funny, not suffering.
+ 1. Finished: standing.
+ 2. It freezes: the ears turn sideways, the eyes are wide, the legs are stiff.
+ 3. The back is a high arch, all fur on the back stands up, the tail is up and as thick as a bottle brush.
+ 4. Hop 1: all four stiff legs leave the floor together, the feet are about 10 pixels above the bar, the arch stays.
+ 5. It lands on stiff legs, the arch is a little lower.
+ 6. Hop 2: like cell 4, the feet are about 6 pixels above the bar, the head is turned to us.
+ 7. It lands. The fur begins to lie down, the tail is half as thick.
+ 8. Calm again: standing with a low head, it sniffs forward, the tail is thin.
+The middle of the body is on exactly the same place in all cells; the app moves the cat.
+"""
+DRAGON_MEAL = """SCENE: side view, facing {side}. Do not draw a bowl, the app adds it.
+ROW 1, eating:
+ 1. Finished: standing.
+ 2. The neck bends down, the mouth is 8 pixels above the floor, in front of the front feet.
+ 3. The mouth is open and takes a bite at the same height.
+ 4. The head at the same height, the mouth is closed, it chews, the eye is half closed.
+ROW 2, drinking:
+ 5. Finished: standing.
+ 6. The neck bends down, the mouth is 8 pixels above the floor.
+ 7. A thin forked tongue touches the water.
+ 8. The tongue is back in the mouth, the head is 2 pixels higher.
+The feet, hips, wings and tail base are on exactly the same place in all 8 cells. The wings stay folded.
+"""
+DRAGON_CARE = """SCENE: side view, facing {side}.
+ROW 1, cleaning its wing:
+ 1. Finished: sitting.
+ 2. The near wing opens halfway to the front, the head turns towards it.
+ 3. The tongue licks the edge of the wing, near the wrist.
+ 4. The same, the head is 6 pixels further along the edge of the wing, the eye is closed.
+ROW 2, rolling on its back like a happy cat:
+ 5. Finished: lying.
+ 6. It rolls to its side, the wings are folded tight, the legs leave the floor.
+ 7. On its back: the cream belly faces up, all four legs are loose in the air, the wings lie flat on the floor left and right, the mouth is a little open.
+ 8. The same as 7, the body bends to the other side, the tail curls up.
+In row 1 the feet and hips are on exactly the same place in all cells.
+"""
+DRAGON_HOARD = """SCENE: side view, facing {side}. The dragon guards the ball like a treasure.
+ 1. Finished: standing, it sees the ball.
+ 2. Both front feet lie on the ball, the head is low over it, the wings are raised a little.
+ 3. It lies down, the ball is between its front feet, the chin rests on the ball.
+ 4. It curls its body and tail around the ball, the eye is still open.
+ 5. Asleep, curled around the ball. Breathing out.
+ 6. The same, breathing in: the back is 2 pixels higher.
+ 7. The same as 5, one eye is open and looks around, a small grey puff of smoke at the nostril.
+ 8. The same as 5, the tail has pulled the ball closer, only the top half of the ball is visible.
+"""
+DRAGON_WING = """SCENE: side view. The dragon keeps the cat warm.
+ 1. Finished: how each of them sleeps alone.
+ 2. The dragon lies with its head up and holds the near wing open like a tent. The cat walks under the wing.
+ 3. Both sleep: the cat is curled up at the side of the dragon, the wing lies over the back of the cat like a blanket. The head of the cat stays visible. Breathing out.
+ 4. The same pose, breathing in: both backs and the wing are 2 pixels higher. Nothing else moves.
+In cells 3 and 4 the eyes are closed.
+"""
+DRAGON_SMOKE = """SCENE: side view. The cat is on the left and faces right, the dragon is on the right and faces left. They sit.
+ 1. Finished: they look at each other.
+ 2. The dragon blows one small round puff of grey smoke, about 12 pixels, out of its nostrils. The puff floats between the two noses. No fire.
+ 3. The cat stretches its neck and sniffs at the puff, one front paw is lifted.
+ 4. The puff is gone. The cat sneezes: the eye is shut, the head is down, the ears are flat. The dragon leans back with raised wings, surprised.
+The hips and hind feet of both are on exactly the same place in all 4 cells.
+EYES of the cat: strict side view of the head, only its right eye is visible: olive green with a black pupil.
+"""
+
+
 def pet(im, key, clip, index, x, ground, side="right"):
     """`x`: the middle of the frame. A left frame is drawn as it is, not mirrored."""
     f, g = pp.frame(key, clip if clip in ("sit_breath",) else f"{clip}_{side}", index)
@@ -132,8 +263,8 @@ def box_front():
     return a
 
 
-def single(key, side, body, eyes, draw, bar_w=150, who=None, done="row 1 cell 1 and row 2 cell 1", box=False):
-    return dict(cols=4, side=side, body=body, eyes=eyes, draw=draw, bar=0 if box else bar_w, who=who, done=done, pets="cat", key=key)
+def single(key, side, body, eyes, draw, bar_w=150, who=None, done="row 1 cell 1 and row 2 cell 1", box=False, cols=4, pets="cat"):
+    return dict(cols=cols, side=side, body=body, eyes=eyes, draw=draw, bar=0 if box else bar_w, who=who, done=done, pets=pets, key=key)
 
 
 def loaf(key, side):
@@ -157,6 +288,30 @@ SCENES = {
                           draw={0: [("bal", "sleep", 0, -50, "right"), ("refik", "sleep", 0, 105, "right")]}),
     "bal_hanim_hello": dict(cols=2, body=HELLO, eyes="The eye of the dog is like in the finished cell.", bar=330, done="cell 1", pets="dog and cat", who=f"{BAL}. {HANIM}",
                             draw={0: [("hanim", "stand", 3, -122, "right"), ("bal", "stand", 3, 38, "left")]}),
+    "bal_roll": single("bal", "right", BAL_ROLL, AS_FINISHED, {0: [("bal", "lie", 2, 10, "right")]}, 200, BAL, "row 1 cell 1", cols=3, pets="dog"),
+    "bal_tilt_paw": single("bal", "front", BAL_PAW, AS_FINISHED, {i: [("bal", "sit_breath", 0, 0, "")] for i in (0, 4)}, who=BAL, pets="dog"),
+    "bal_fetch": dict(single("bal", "right", BAL_FETCH, AS_FINISHED, {0: [("bal", "stand", 3, -20, "right")]}, 300, BAL, "cell 1", cols=2, pets="dog"),
+                      ball=(110, (0,)), ball_text="In cell 1 it is finished. In the other cells draw it where the text says."),
+    "bal_refik_play": dict(cols=2, body=PLAY, eyes=AS_FINISHED, bar=330, done="cell 1", pets="dog and cat", who=f"{BAL}. {REFIK}",
+                           draw={0: [("refik", "stand", 3, -122, "right"), ("bal", "stand", 3, 38, "left")]}),
+    "pair_box_quarrel": dict(cols=2, body=QUARREL, eyes="EYES of the white cat: strict side view of the head, only its right eye is visible: olive green with a black pupil.",
+                             bar=0, box_dx=50, done="cell 1", pets="two cats", who=f"{HANIM}. {REFIK}",
+                             draw={0: [("refik", "sit_breath", 0, 50, ""), ("hanim", "stand", 3, -78, "right")]}),
+    "trio_sleep": dict(cols=2, body=TRIO, eyes="EYES: closed in all cells.", bar=340, done="cell 1", pets="three pets", who=f"{BAL}. {HANIM}. {REFIK}",
+                       draw={0: [("bal", "sleep", 0, -56, "right"), ("hanim", "sleep", 0, 36, "right"), ("refik", "sleep", 0, 130, "right")]}),
+    "refik_tail_chase": single("refik", "right", CHASE, AS_FINISHED, {0: [("refik", "stand", 3, 0, "right")]}, who=REFIK, done="row 1 cell 1"),
+    "refik_fright": single("refik", "right", FRIGHT, AS_FINISHED, {0: [("refik", "stand", 3, 0, "right")]}, who=REFIK, done="row 1 cell 1"),
+    "hanim_butterfly": dict(single("hanim", "right", JUMP, HANIM_RIGHT, {0: [("hanim", "stand", 3, -20, "right")]}, who=HANIM, done="row 1 cell 1"), tag=(24, 134)),
+    "hanim_butterfly_left": dict(single("hanim", "left", JUMP.replace("eyes on the square", "nose towards the square").replace("and looking under them", "and sniffing at them"),
+                                        HANIM_LEFT, {0: [("hanim", "stand", 3, 20, "left")]}, who=HANIM, done="row 1 cell 1"), tag=(-24, 134)),
+    "ejderya_meal": single("ejderya", "right", DRAGON_MEAL, AS_FINISHED, {i: [("ejderya", "stand", 3, 0, "right")] for i in (0, 4)}, who=EJDERYA, pets="dragon"),
+    "ejderya_care_roll": single("ejderya", "right", DRAGON_CARE, AS_FINISHED, {0: [("ejderya", "stand", 0, 0, "right")], 4: [("ejderya", "lie", 3, 0, "right")]}, who=EJDERYA, pets="dragon"),
+    "ejderya_hoard": dict(single("ejderya", "right", DRAGON_HOARD, AS_FINISHED, {0: [("ejderya", "stand", 3, -20, "right")]}, who=EJDERYA, done="row 1 cell 1", pets="dragon"),
+                          ball=(48, range(8)), ball_text="Keep it in cells 1 to 7 exactly where it is. The dragon may cover a part of it."),
+    "ejderya_refik_wing": dict(cols=2, body=DRAGON_WING, eyes="EYES: like in the finished cell where they are open.", bar=240, done="cell 1", pets="dragon and cat", who=f"{EJDERYA}. {REFIK}",
+                               draw={0: [("ejderya", "sleep", 0, -58, "right"), ("refik", "sleep", 0, 58, "right")]}),
+    "ejderya_hanim_smoke": dict(cols=2, body=DRAGON_SMOKE, eyes="The eye of the dragon is like in the finished cell.", bar=240, done="cell 1", pets="dragon and cat", who=f"{EJDERYA}. {HANIM}",
+                                draw={0: [("hanim", "stand", 0, -58, "right"), ("ejderya", "stand", 0, 48, "left")]}),
 }
 
 
@@ -169,23 +324,25 @@ def page(name, out=None):
     front = box_front()
     for i in range(cols * 2):
         x, ground = (i % cols) * w + w // 2, (i // cols) * h + pp.CELL_GROUND
-        lift = 0 if s["bar"] else BOX_SEAT
         for key, clip, index, dx, side in s["draw"].get(i, ()):
-            pet(im, key, clip, index, x + dx, ground - lift, side)
+            pet(im, key, clip, index, x + dx, ground - (BOX_SEAT if not s["bar"] and not side else 0), side)
         if s["bar"]:
             bar(im, x, ground, s["bar"])
         else:
             m = Image.fromarray((front * 255).astype(np.uint8))
-            im.paste(pp.CYAN, (x - m.width // 2, ground + 1 - m.height), m)
+            im.paste(pp.CYAN, (x + s.get("box_dx", 0) - m.width // 2, ground + 1 - m.height), m)
+        if "ball" in s and i in s["ball"][1]:
+            bx = x + s["ball"][0]
+            ImageDraw.Draw(im).ellipse((bx - 7, ground - 13, bx + 6, ground), fill=pp.CYAN)
         if "tag" in s:
             tx, ty, t = x + s["tag"][0], ground + 1 - s["tag"][1], pp.TAG // 2
             im.paste(pp.CYAN, (tx - t, ty - t, tx + t, ty + t))
     im.resize((im.width * pp.ZOOM, im.height * pp.ZOOM), Image.NEAREST).save(out / f"{name}.png")
-    n, one = cols * 2, s["pets"] == "cat"
-    words = dict(cols=cols, n=n, who=("THE CAT: " if one else "THE PETS: ") + s["who"] + ".", done=s["done"], pets=s["pets"],
+    n, one = cols * 2, s["pets"] in ("cat", "dog", "dragon")
+    words = dict(cols=cols, n=n, who=(f"THE {s['pets'].upper()}: " if one else "THE PETS: ") + s["who"] + ".", done=s["done"], pets=s["pets"],
                  empty=n - len(s["draw"]), side=s.get("side", "").upper(), eyes=s["eyes"], style=art_standard.STYLE,
-                 pets_cap="The cat and its head" if one else f"The {s['pets']}")
-    text = HEAD + (BAR if s["bar"] else "") + s["body"] + TAIL
+                 pets_cap=f"The {s['pets']} and its head" if one else f"The {s['pets']}")
+    text = HEAD + (BAR if s["bar"] else "") + (BALL.replace("{ball}", s["ball_text"]) if "ball" in s else "") + s["body"] + TAIL
     (out / f"{name}.txt").write_text(text.format(**words), encoding="utf-8")
     return out / f"{name}.png"
 
