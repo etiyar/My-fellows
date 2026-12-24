@@ -166,6 +166,7 @@ class AyarActivity : Activity() {
     }
 
     override fun onDestroy() {
+        Updater.listen(null)
         handler.removeCallbacksAndMessages(null)
         super.onDestroy()
     }
@@ -346,6 +347,13 @@ class AyarActivity : Activity() {
             isClickable = true
             setOnClickListener { surumaDokunuldu() }
         }, ust(dp(14)))
+        val update = hap("Güncellemeyi denetle", false) {}
+        update.setOnClickListener { Updater.start(this, surum()) }
+        Updater.listen { busy, label ->
+            update.isEnabled = !busy
+            update.text = label ?: Dil.t("Güncellemeyi denetle")
+        }
+        kok.addView(update, ust(dp(4)))
         kok.addView(yazi("Lisanslar", 12f, t.yaziSoluk, false).apply {
             gravity = Gravity.CENTER
             minHeight = dp(48)

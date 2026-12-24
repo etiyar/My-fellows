@@ -325,6 +325,21 @@ pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_translate(mut env: JN
     metin(env, kedi_core::dil::t(&s))
 }
 
+/// "new:<version>\n<url>\n<sha256>", "none", or "error:<message>".
+#[no_mangle]
+pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_checkUpdate(mut env: JNIEnv, _this: JObject, json: JString, current: JString) -> jstring {
+    let json: String = env.get_string(&json).map(|s| s.into()).unwrap_or_default();
+    let current: String = env.get_string(&current).map(|s| s.into()).unwrap_or_default();
+    let r = catch_unwind(AssertUnwindSafe(|| kedi_core::guncelleme::android_update(&json, &current)));
+    let s = match r {
+        Ok(Ok(Some(u))) => format!("new:{}\n{}\n{}", u.version, u.url, u.sha256),
+        Ok(Ok(None)) => "none".to_string(),
+        Ok(Err(m)) => format!("error:{m}"),
+        Err(p) => format!("error:{}", panik_metni(p)),
+    };
+    metin(env, &s)
+}
+
 /// Dosya kurulu bir karakterin başka sürümüyse adı, değilse boş metin.
 #[no_mangle]
 pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_characterUpdate(mut env: JNIEnv, _this: JObject, files_dir: JString, file: JString) -> jstring {

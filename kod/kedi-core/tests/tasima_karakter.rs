@@ -167,3 +167,30 @@ fn birakinca_ve_yerden_kesilirken_bas_ziplamaz() {
         assert!(c.clip_name().starts_with("drop") && (bas(&c) - once).abs() < 8.0, "{ad}: {once} -> {}", bas(&c));
     }
 }
+
+#[test]
+fn a_character_without_a_pounce_clip_crouches_when_it_lands() {
+    let frames = |height: f32| {
+        let mut c = kedi("bal", 2);
+        kos(&mut c, 300);
+        c.grab(600.0, 45.0);
+        for _ in 0..40 {
+            c.drag_to(600.0, 45.0 + height);
+            c.update(33, LO, HI);
+        }
+        c.let_go();
+        while c.is_airborne() {
+            c.update(8, LO, HI);
+        }
+        let mut seen: Vec<u32> = Vec::new();
+        while c.is_carried() {
+            if c.clip_name().starts_with("stretch") && seen.last() != Some(&c.frame_index()) {
+                seen.push(c.frame_index());
+            }
+            c.update(8, LO, HI);
+        }
+        seen
+    };
+    assert_eq!(frames(12.0), vec![1], "a soft landing dips once");
+    assert_eq!(frames(500.0), vec![2, 1], "a hard landing crouches deeper, then rises");
+}

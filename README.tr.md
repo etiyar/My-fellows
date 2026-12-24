@@ -56,7 +56,7 @@ Dahası da var: karton kutu, güneş lekesi, kelebek, uyku saati, fareden kaçt�
 
 Kurulum programı yok. Kaldırmak için "Windows ile başlat" açıksa önce onu kapat, sonra klasörü sil.
 
-**Android:** APK dosyasını [Releases](https://github.com/etiyar/My-fellows/releases?q=android&expanded=true) sayfasından indir, aç ve canlı duvar kağıdı olarak ayarla.
+**Android:** APK dosyasını [Releases](https://github.com/etiyar/My-fellows/releases?q=android&expanded=true) sayfasından indir, aç ve canlı duvar kağıdı olarak ayarla. Sonraki sürümler ayarlar ekranındaki **Güncellemeyi denetle** ile kurulabilir.
 
 ## Kendi hayvanını yap
 

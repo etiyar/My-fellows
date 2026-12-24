@@ -1017,7 +1017,14 @@ impl Cat {
                 let left = left_ms - dt;
                 // Önce değer (sondan bir önceki kare), sonra çömelir ve doğrulur (son kare).
                 let n = self.current_clip().map_or(1, |c| c.frame_count);
-                self.player.seek(if left * 3 > total_ms * 2 { n.saturating_sub(2) } else { n - 1 });
+                self.player.seek(if self.clip.starts_with("stretch") {
+                    // Borrowed crouch: the first stretch frames bend the front legs. Deeper after a hard fall.
+                    if derin && left * 2 > total_ms { 2 } else { 1 }
+                } else if left * 3 > total_ms * 2 {
+                    n.saturating_sub(2)
+                } else {
+                    n - 1
+                });
                 if left > 0 {
                     self.state = State::Landing { left_ms: left, total_ms, derin };
                 } else {
@@ -1093,10 +1100,20 @@ impl Cat {
                 return;
             }
         }
-        let c = self.clip_for(if self.has_flight_clips() { "land" } else { "pounce" }, s);
+        let mut c = self.clip_for(if self.has_flight_clips() { "land" } else { "pounce" }, s);
+        if !self.pack.has(&c) {
+            // No landing or pounce drawing: borrow the crouch at the start of the stretch.
+            let stretch = self.clip_for("stretch", s);
+            if self.pack.get(&stretch).is_some_and(|k| k.frame_count >= 4) {
+                c = stretch;
+            }
+        }
         if self.pack.has(&c) {
             self.set_clip(&c);
             self.keep_chest(eski_dx);
+            if c.starts_with("stretch") {
+                self.player.seek(if derin { 2 } else { 1 });
+            }
         }
         let ms = if carpma < LAND_SOFT { 90 } else if derin { 420 } else { 220 };
         self.state = State::Landing { left_ms: ms, total_ms: ms, derin };

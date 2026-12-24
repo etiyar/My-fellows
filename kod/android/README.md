@@ -30,3 +30,7 @@ Releases move to a private key with Android key rotation (APK Signature Scheme v
 3. Before the first release with the private key, save the printed fingerprint as `new-cert.sha256`. From then on a release without the right key fails.
 
 The key and its password never go into the repository. If they are lost, users have to uninstall the app before the next version.
+
+## In-app update
+
+**Check for updates** on the settings screen reads the repository's release list, takes the newest `android-v*` package, checks its SHA-256 against the one GitHub reports and hands it to Android's installer. The first time, Android asks to allow installs from this app. Every install needs a confirmation on the phone. The app uses the network only when this button is tapped.

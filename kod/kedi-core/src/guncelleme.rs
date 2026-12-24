@@ -83,6 +83,60 @@ pub fn daha_yeni(mevcut: &str, etiket: &str) -> bool {
     b > a
 }
 
+/// A newer Android package on the release page.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AndroidUpdate {
+    pub version: String,
+    pub url: String,
+    pub sha256: String,
+}
+
+#[derive(Deserialize)]
+struct Release {
+    tag_name: String,
+    #[serde(default)]
+    draft: bool,
+    #[serde(default)]
+    assets: Vec<Asset>,
+}
+
+#[derive(Deserialize)]
+struct Asset {
+    name: String,
+    browser_download_url: String,
+    digest: Option<String>,
+}
+
+/// Reads GitHub's release list and returns the newest Android package above `current`.
+/// Android releases are tagged `android-vX.Y.Z` and marked as pre-releases, so "latest" does not show them.
+pub fn android_update(json: &str, current: &str) -> Result<Option<AndroidUpdate>, String> {
+    let list: Vec<Release> =
+        serde_json::from_str(json).map_err(|e| tf("Yanıt çözümlenemedi: {}", &[&e.to_string()]))?;
+    let mut best: Option<(&Release, &str)> = None;
+    for release in list.iter().filter(|r| !r.draft) {
+        let Some(version) = release.tag_name.strip_prefix("android-v") else { continue };
+        if daha_yeni(best.map_or(current, |b| b.1), version) {
+            best = Some((release, version));
+        }
+    }
+    let Some((release, version)) = best else { return Ok(None) };
+    let tag = &release.tag_name;
+    let name = format!("MyFellows-{tag}.apk");
+    let url = format!("{GUVENLI_ONEK}releases/download/{tag}/{name}");
+    let asset = release
+        .assets
+        .iter()
+        .find(|a| a.name == name && a.browser_download_url == url)
+        .ok_or_else(|| t("Sürümde beklenen paket yok").to_string())?;
+    let sha256 = asset
+        .digest
+        .as_deref()
+        .and_then(|d| d.strip_prefix("sha256:"))
+        .filter(|h| h.len() == 64 && h.bytes().all(|b| b.is_ascii_hexdigit()))
+        .ok_or_else(|| t("Paketin doğrulama özeti yok").to_string())?;
+    Ok(Some(AndroidUpdate { version: version.to_string(), url, sha256: sha256.to_ascii_lowercase() }))
+}
+
 /// Android'de sürüm denetimi yoktur.
 #[cfg(target_os = "android")]
 pub fn indir_json(_kullanici_ajani: &str, _zaman_asimi_sn: u64) -> Result<String, String> {
