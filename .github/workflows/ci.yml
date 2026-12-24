@@ -43,3 +43,8 @@ jobs:
         env:
           BOY_KASA: /home/runner/.boy-kasa
         run: python kod/araclar/mufredat.py denetle hanim refik --borc rehber/mufredat_borc.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: The tools load on the oldest Python that the guide allows
+        run: python -m compileall -q kod/araclar

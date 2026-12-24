@@ -1,6 +1,6 @@
 # Chapter 9: The movement curriculum
 
-Every character is made in the same order and passes the same checks. The single source is [`mufredat.json`](mufredat.json).
+Every character follows the same order and the same checks. The single source is [`mufredat.json`](mufredat.json). The [pages](02-pages.md) follow it. The check below is extra: you do not need it for your first pet.
 
 ## Three rules
 
@@ -24,7 +24,7 @@ Effect clips (`"tip": "efekt"`, fire and smoke) have no body, so no pose or shif
 | 7 | Special to the kind (flying, fire) | Same |
 | 8 | Being carried with the mouse | Each change of clip watched while the pet is lifted, swung and dropped |
 
-Do not order art for the next lesson before this one passes. A character can be released after lesson 1. Lesson 8 needs no bridges, because physics moves the body between its frames.
+Do not order art for the next lesson before this one passes. A character can be released after lesson 1. Lesson 8 needs no bridges, because physics moves the body between its frames. That is why the `held` page comes right after `rest`.
 
 ## Check
 

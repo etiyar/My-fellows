@@ -15,9 +15,9 @@ When you change one thing, update the others in the same pull request. `test_tut
 
 | Change | Also update |
 |---|---|
-| New clip | `rehber/mufredat.json`, `paketle.py`, `rehber/06` (test), `rehber/turler` (`templates`), `SURUM` in `kedi-android` if the shared pack changes |
+| New clip | `rehber/mufredat.json`, `paketle.py`, `rehber/turler` and the tables in `rehber/02` and `rehber/06` (`new_pet.py templates`, test), `SURUM` in `kedi-android` if the shared pack changes |
 | New built-in character | `.gitignore`, `README.md`, `README.tr.md`, `LICENSE-ART.md`, `NOTICE.md` (all test), release note |
-| New kind or wizard command | `rehber/08` and `SKILL.md` (test) |
+| New kind or wizard command | `rehber/08` and `SKILL.md` (test), `rehber/README.md` if the main way changes |
 | New object | `kod/uretim/objeler`, `kedi-core/data/objeler`, UI texts in `en.json` |
 | New feature a user can see | `README.md` and `README.tr.md`, `.github/surum-notu.md`, the guide chapter that covers it, `docs/kararlar.md` if it settles a choice |
 | New rule or decision | this file and `docs/kararlar.md` |
@@ -30,11 +30,12 @@ Rules that matter:
 - New behaviour goes into `kedi-core`. Shells hold only what a platform forces on them (window, mouse, tray), because a macOS shell is planned.
 - `README.md` and `README.tr.md` have the same layout. Change both; `test_sayfa.py` compares them. Images on that page come from `kod/araclar/vitrin.py`. Record them again when a character or a movement changes.
 - Raising the version in `kod/kedi-win/Cargo.toml` or `versionName` in `kod/android/app/build.gradle.kts` publishes a release as soon as it reaches `main`.
-- Lessons: at the end of every release or stage, without being asked, record what took two rounds of work. Order of preference: a tool or test, then a ready message, then one line in `rehber/11-dersler.md`.
+- Lessons: at the end of every release or stage, without being asked, record what took two rounds of work. Order of preference: a tool or test, then a ready message, then one line in `rehber/11-lessons.md`.
 - `rehber/mufredat.json` is the single list of clips: order, start pose, end pose, frames, timing. Add a clip there first. Check with `kod/araclar/mufredat.py denetle hanim refik --borc rehber/mufredat_borc.json`. Never add to the debt file just to make CI green; that needs an explicit decision by the owner.
 - Never patch `kediler/` by hand. Corrections go into `duzeltme` in `<pet>.pet.json`; a test rebuilds the packs and compares every pixel.
 - UI text is Turkish in the source and goes through `dil::t` / `dil::tf` (Rust) or `Dil.t` (Kotlin). The English lives in one file for all platforms: `kod/kedi-core/data/dil/en.json`. `tests/dil.rs` fails when a text is missing or does not fit.
-- `rehber/turler/*.json` of the animals is generated from `rehber/mufredat.json` (`new_pet.py templates`).
+- `rehber/turler/*.json` of the animals and the tables between `generated` markers in the guide come from `rehber/mufredat.json` (`new_pet.py templates`).
+- The guide teaches one main way (`rehber/README.md`: one picture and one message per page). Other ways go into `rehber/08`.
 - Pets are data. Never hard code a pet name in engine or shell code.
 - The engine plays only the clips a pet has. Keep it that way.
 - Never commit anything from `ozel/` (real photos and videos of the animals).
