@@ -45,6 +45,19 @@
    4000
   ]
  },
+ "pages": {
+  "look": "the look is fixed",
+  "start": "the character lives on the desktop",
+  "rest": "it lies down, sleeps and yawns",
+  "held": "it can be picked up with the mouse",
+  "turn": "use it if the turn or the lie down looks harsh",
+  "care": "small moves such as stretching",
+  "play": "running and playing",
+  "meal": "eating, drinking and the like",
+  "landing": "it glides and lands after a throw",
+  "fire": "stalking, flapping and breathing fire",
+  "flight": "it can fly"
+ },
  "turler": {
   "kedi": {
    "baslik": "Cats and other four legged animals like them",
@@ -85,6 +98,7 @@
    "klipler": [
     {
      "ad": "sit_breath",
+     "use": "idle sitting (**minimum**)",
      "dosya": "oturma_nefes",
      "ders": 1,
      "tip": "dongu",
@@ -102,6 +116,7 @@
     },
     {
      "ad": "sit_blink",
+     "use": "a blink now and then",
      "dosya": "oturma_goz_kirpma",
      "ders": 1,
      "tip": "eylem",
@@ -119,6 +134,7 @@
     },
     {
      "ad": "turn",
+     "use": "turning from the front sit to the side sit",
      "dosya": "don",
      "ders": 1,
      "tip": "kopru",
@@ -135,6 +151,7 @@
     },
     {
      "ad": "stand",
+     "use": "getting up. Played backwards: sitting down",
      "dosya": "kalk",
      "ders": 1,
      "tip": "kopru",
@@ -151,6 +168,7 @@
     },
     {
      "ad": "walk",
+     "use": "walking (**minimum** for moving)",
      "dosya": "yurume",
      "ders": 1,
      "tip": "gidis",
@@ -167,6 +185,7 @@
     },
     {
      "ad": "yawn",
+     "use": "yawning",
      "dosya": "esneme",
      "ders": 2,
      "tip": "eylem",
@@ -183,6 +202,7 @@
     },
     {
      "ad": "stretch",
+     "use": "stretching",
      "dosya": "gerinme",
      "ders": 2,
      "tip": "eylem",
@@ -199,6 +219,7 @@
     },
     {
      "ad": "lie",
+     "use": "lying down. Played backwards: getting up",
      "dosya": "yat",
      "ders": 2,
      "tip": "kopru",
@@ -215,6 +236,7 @@
     },
     {
      "ad": "sleepin",
+     "use": "curling up to sleep",
      "dosya": "uyku_kivrik_kopru",
      "ders": 2,
      "tip": "kopru",
@@ -231,6 +253,7 @@
     },
     {
      "ad": "sleep",
+     "use": "sleeping, curled up",
      "dosya": "uyku_kivrik_nefes",
      "ders": 2,
      "tip": "dongu",
@@ -247,6 +270,7 @@
     },
     {
      "ad": "sleepin_flop",
+     "use": "falling asleep on the side",
      "dosya": "uyku_flop_kopru",
      "ders": 2,
      "tip": "kopru",
@@ -258,6 +282,7 @@
     },
     {
      "ad": "sleep_flop",
+     "use": "sleeping on the side",
      "dosya": "uyku_flop_nefes",
      "ders": 2,
      "tip": "dongu",
@@ -269,6 +294,7 @@
     },
     {
      "ad": "sleepin_head",
+     "use": "falling asleep with the head down",
      "dosya": "uyku_head_kopru",
      "ders": 2,
      "tip": "kopru",
@@ -280,6 +306,7 @@
     },
     {
      "ad": "sleep_head",
+     "use": "sleeping with the head down",
      "dosya": "uyku_head_nefes",
      "ders": 2,
      "tip": "dongu",
@@ -291,6 +318,7 @@
     },
     {
      "ad": "roll",
+     "use": "rolling on the back",
      "dosya": "yuvarlanma",
      "ders": 2,
      "tip": "eylem",
@@ -307,6 +335,7 @@
     },
     {
      "ad": "gaze",
+     "use": "looking up. Made from the first frame of `reach`",
      "dosya": "tuy_yakalama",
      "ders": 3,
      "tip": "eylem",
@@ -319,6 +348,7 @@
     },
     {
      "ad": "lick",
+     "use": "washing",
      "dosya": "yalanma",
      "ders": 3,
      "tip": "eylem",
@@ -335,6 +365,7 @@
     },
     {
      "ad": "tail",
+     "use": "flicking the tail",
      "dosya": "kuyruk",
      "ders": 3,
      "tip": "eylem",
@@ -351,6 +382,7 @@
     },
     {
      "ad": "ear",
+     "use": "twitching an ear",
      "dosya": "kulak",
      "ders": 3,
      "tip": "eylem",
@@ -367,6 +399,7 @@
     },
     {
      "ad": "run",
+     "use": "running to the ball or after the cursor",
      "dosya": "kosma",
      "ders": 4,
      "tip": "gidis",
@@ -383,6 +416,7 @@
     },
     {
      "ad": "stalk",
+     "use": "creeping up on the cursor",
      "dosya": "sinsi_yuruyus",
      "ders": 4,
      "tip": "gidis",
@@ -399,6 +433,7 @@
     },
     {
      "ad": "pounce",
+     "use": "the jump at the end of a stalk",
      "dosya": "atlama",
      "ders": 4,
      "tip": "eylem",
@@ -417,6 +452,7 @@
     },
     {
      "ad": "ballhit",
+     "use": "hitting the yarn ball",
      "dosya": "top_vurus",
      "ders": 4,
      "tip": "eylem",
@@ -433,6 +469,7 @@
     },
     {
      "ad": "swat",
+     "use": "batting at the cursor",
      "dosya": "pati_vurma",
      "ders": 4,
      "tip": "eylem",
@@ -450,6 +487,7 @@
     },
     {
      "ad": "reach",
+     "use": "reaching for a feather in the air",
      "dosya": "tuy_yakalama",
      "ders": 4,
      "tip": "eylem",
@@ -462,6 +500,7 @@
     },
     {
      "ad": "shock",
+     "use": "the charging effect on the phone",
      "dosya": "sok",
      "ders": 4,
      "tip": "eylem",
@@ -474,6 +513,7 @@
     },
     {
      "ad": "eat",
+     "use": "eating from the bowl",
      "dosya": "mama_yeme",
      "ders": 5,
      "tip": "dongu",
@@ -490,6 +530,7 @@
     },
     {
      "ad": "drink",
+     "use": "drinking",
      "dosya": "su_yeme",
      "ders": 5,
      "tip": "dongu",
@@ -506,6 +547,7 @@
     },
     {
      "ad": "scratch",
+     "use": "scratching the post",
      "dosya": "tirmalama",
      "ders": 5,
      "tip": "dongu",
@@ -517,6 +559,7 @@
     },
     {
      "ad": "pair_greet",
+     "use": "two pets touch noses",
      "dosya": "selam",
      "ders": 6,
      "tip": "eylem",
@@ -528,6 +571,7 @@
     },
     {
      "ad": "pair_groom",
+     "use": "one washes the other",
      "dosya": "birbirini_yalama",
      "ders": 6,
      "tip": "eylem",
@@ -539,6 +583,7 @@
     },
     {
      "ad": "pair_play",
+     "use": "play fight",
      "dosya": "oyun_kavgasi",
      "ders": 6,
      "tip": "eylem",
@@ -550,6 +595,7 @@
     },
     {
      "ad": "held",
+     "use": "hanging from the hand. 1 straight, 2 legs left, 3 legs right, 4 blink",
      "dosya": "tutulma",
      "ders": 8,
      "tip": "eylem",
@@ -567,6 +613,7 @@
     },
     {
      "ad": "lift",
+     "use": "front lifted, hind feet still on the ground",
      "dosya": "kaldirma",
      "ders": 8,
      "tip": "eylem",
@@ -584,6 +631,7 @@
     },
     {
      "ad": "drop",
+     "use": "falling",
      "dosya": "dusus",
      "ders": 8,
      "tip": "eylem",
@@ -1261,6 +1309,7 @@
     },
     {
      "ad": "flap",
+     "use": "flapping on the ground",
      "dosya": "kanat_cirpma",
      "ders": 7,
      "tip": "eylem",
@@ -1277,6 +1326,7 @@
     },
     {
      "ad": "breath",
+     "use": "breathing fire",
      "dosya": "ates_ufleme",
      "ders": 7,
      "tip": "eylem",
@@ -1293,6 +1343,7 @@
     },
     {
      "ad": "takeoff",
+     "use": "taking off",
      "dosya": "havalanma",
      "ders": 7,
      "tip": "kopru",
@@ -1310,6 +1361,7 @@
     },
     {
      "ad": "fly",
+     "use": "flying",
      "dosya": "ucus",
      "ders": 7,
      "tip": "gidis",
@@ -1327,6 +1379,7 @@
     },
     {
      "ad": "land",
+     "use": "landing",
      "dosya": "inis",
      "ders": 7,
      "tip": "kopru",
@@ -1396,6 +1449,7 @@
     },
     {
      "ad": "glide",
+     "use": "gliding sideways after a throw",
      "dosya": "suzulme",
      "ders": 8,
      "tip": "eylem",
@@ -1414,6 +1468,7 @@
     },
     {
      "ad": "brake",
+     "use": "braking close to the ground",
      "dosya": "frenleme",
      "ders": 8,
      "tip": "eylem",
@@ -1432,6 +1487,7 @@
     },
     {
      "ad": "touch",
+     "use": "reaching for the ground",
      "dosya": "degme",
      "ders": 8,
      "tip": "eylem",
@@ -1449,6 +1505,7 @@
     },
     {
      "ad": "dive",
+     "use": "diving down to breathe fire",
      "dosya": "ates_dalis",
      "ders": 7,
      "tip": "eylem",
@@ -1466,6 +1523,7 @@
     },
     {
      "ad": "strafe",
+     "use": "flying low while breathing fire",
      "dosya": "ates_tarama",
      "ders": 7,
      "tip": "gidis",
@@ -1482,6 +1540,7 @@
     },
     {
      "ad": "stream",
+     "use": "the stream of fire. Effect, no body",
      "dosya": "ates_akisi",
      "ders": 7,
      "tip": "efekt",
@@ -1497,6 +1556,7 @@
     },
     {
      "ad": "blaze",
+     "use": "flames on what was hit. Effect, no body",
      "dosya": "alev",
      "ders": 7,
      "tip": "efekt",
@@ -1512,6 +1572,7 @@
     },
     {
      "ad": "smoke",
+     "use": "smoke afterwards. Effect, no body",
      "dosya": "duman",
      "ders": 7,
      "tip": "efekt",

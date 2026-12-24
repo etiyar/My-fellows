@@ -12,7 +12,7 @@ A character never grows or shrinks between movements. This chapter says how that
 
 ## The size card
 
-It lives in `uretim/onayli/<pet>.pet.json` and says where the head is, in which frame:
+You only need it for finer checks than the sitting height warning. It lives in the [pet file](04-pet-file.md) and says where the head is, in which frame:
 
     "boy": {"olculer": {
       "oturan": ["turn_right", 3, [46, 1, 76, 33]],
@@ -24,8 +24,8 @@ The first entry (sitting) is the standard. The others exist because the head is 
 ## Steps
 
 1. Write the size card.
-2. Run `python3 kod/araclar/boy.py olc <pet>`. It lists the clips that are off and the factor it suggests.
-3. Put the factor into `duzeltme`: `"stalk": {"boy": 1.33}`. For a bridge clip give one factor per frame: `"stand": {"boy": [1, 1, 1.1, 1.1]}`.
+2. Run `python3 kod/araclar/boy.py olc <pet>`. This needs one more package: `python3 -m pip install opencv-python-headless`. It lists the clips that are off and the factor it suggests.
+3. Put the factor into `duzeltme`: `"duzeltme": {"stalk": {"boy": 1.33}}`. For a bridge clip give one factor per frame: `"stand": {"boy": [1, 1, 1.1, 1.1]}`.
 4. Package with `python3 kod/araclar/paketle.py <pet>`, measure again, compare before and after side by side.
 5. If the factor is above 1.5 or the outline breaks, do not scale. Have it drawn again.
 
@@ -48,8 +48,5 @@ Each character starts at its real sitting height (ground to top of head). The me
 | Cat | 40 cm |
 | Dog | 60 cm (medium) |
 
-For another breed use `new_pet.py new ... --sitting-cm 75`. The canvas and the request for art follow this number. If the sitting frame is more than 8 percent off, the tool prints the `duzeltme` > `sit_breath` > `boy` factor. The size slider in the settings is a personal choice on top of this.
+For another breed use `new_pet.py new ... --sitting-cm 75`. The canvas and the request for art follow this number. If the sitting frame is more than 8 percent off, `process` warns and names a factor. The size slider in the settings is a personal choice on top of this.
 
-## Art without hard pixels
-
-The generator sometimes returns a smooth painting. The tool finds no pixel grid and says the frame is a very small part of the canvas. `new_pet.py process <pet> --smooth` shrinks it to real size and makes hard pixels. The scale comes from the first sitting frame on the `start`, `rest` and `turn` pages; other pages need `--ratio`. A long body that does not fit gets a wider canvas.

@@ -8,6 +8,15 @@ ozel_tmp/
 uretim/ham/
 uretim/taslak/
 uretim/reddedilen/
+# Requests for your own character hold its description and its look. Only the example folders are shared.
+*.karakter
+uretim/promptlar/*/
+!uretim/promptlar/_izgaralar/
+!uretim/promptlar/kopek_ornek/
+!uretim/promptlar/referans/
+!uretim/promptlar/tasima/
+!uretim/promptlar/tuy_yakalama/
+!uretim/promptlar/yalama_ve_selam/
 *.exe
 
 # Depoya yalnız Hanım, Refik, Bal ve Ejderya girer (Bal ve Ejderya: yalnız hazır paketleri). Sonradan eklenen her karakter yerelde kalır.

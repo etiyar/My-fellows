@@ -63,7 +63,7 @@ Kurulum programı yok. Kaldırmak için "Windows ile başlat" açıksa önce onu
 Senin kedin, köpeğin ya da tavşanın da burada yaşayabilir.
 
 1. **Tarif et.** Fotoğraflardan yola çık, tek bir piksel görünümde karar kıl.
-2. **Birkaç hareket çizdir.** Rehberde görsel üreticiler için hazır komutlar var. Başlamak için iki klip yeter.
+2. **Bir sayfa hareket çizdir.** Rehber, görsel üreticisi için bir resim ve bir mesaj hazırlar. Başlamak için tek sayfa yeter.
 3. **Paketle.** Tek bir betik kareleri keser ve denetler, hayvanın masaüstüne çıkar.
 
 **[Rehberi aç](rehber/README.md)** (İngilizce). Bir adım sende çalışmazsa issue aç: şimdiye kadar az kişi denedi.

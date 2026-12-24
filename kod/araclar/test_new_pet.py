@@ -111,7 +111,7 @@ def test_toplu_writes_grid_and_prompt(kok):
     izg = Image.open(ig)
     assert izg.size == (8 * 160, 5 * 160)  # 8 kare en genis satir, 5 satir
     md = [p for p in yazilan if p.suffix == ".md"][0].read_text(encoding="utf-8")
-    assert "Row 5: yurume, 8 frames" in md and md.startswith("These are the instructions")
+    assert "Row 5: walk, 8 frames" in md and md.startswith("These are the instructions")
     assert "uretim/ham" in md.split("\n")[0] or "izgara_2-3-4-4-8.png" in md.split("\n")[0]
     assert "page_start.jpeg" not in md  # md yalniz prompt: kaydetme talimati icermez
     with pytest.raises(SystemExit):
@@ -268,7 +268,7 @@ def test_every_kind_has_an_english_name():
 def test_the_old_script_name_works():
     import subprocess
     s = subprocess.run([sys.executable, str(KOK / "kod" / "araclar" / "karakter_ekle.py"), "liste"], capture_output=True, text=True)
-    assert s.returncode == 0 and "dort_ayak" in s.stdout, s.stderr
+    assert s.returncode == 0 and "yurume" in s.stdout, s.stderr
 
 
 def test_sheet_order_does_not_depend_on_the_spelling(kok):
@@ -277,18 +277,19 @@ def test_sheet_order_does_not_depend_on_the_spelling(kok):
     ham.mkdir(parents=True)
     eski = ["don", "kimlik", "paket_baslangic", "paket_gecis", "yat"]
     yeni = ["don", "look", "page_start", "page_turn", "yat"]
+    sira = ["page_start", "page_turn", "don", "look", "yat"]  # a single clip is drawn to replace the one on a page
     for karisim in (eski, yeni, eski[:3] + yeni[3:], yeni[:3] + eski[3:]):
         for p in ham.iterdir():
             p.unlink()
         for ad in karisim:
             (ham / f"bal_{ad}.png").write_bytes(b"")
-        assert list(ke.ham_dosyalar("bal")) == yeni
+        assert list(ke.ham_dosyalar("bal")) == sira
 
 
 def test_every_option_reaches_its_function(kok, monkeypatch):
     """Old and new spelling of every option of new, process and export arrive with the same value."""
     gelen = []
-    monkeypatch.setattr(ke, "yeni", lambda *a, **k: gelen.append((a, k)) or ("x", "y"))
+    monkeypatch.setattr(ke, "yeni", lambda *a, **k: gelen.append((a, k)) or ("x", Path("y")))
     monkeypatch.setattr(ke, "isle", lambda *a, **k: gelen.append((a, k)) or ([], [], [], []))
     monkeypatch.setattr(ke, "disa_aktar", lambda *a, **k: gelen.append((a, k)))
     for eski, yeni in (
@@ -346,3 +347,47 @@ def test_one_bad_picture_does_not_stop_the_others(kok, capsys):
     yazi = capsys.readouterr().out
     assert "processed: yurume" in yazi and "SKIPPED: pamuk_oturma_nefes.png" in yazi
     assert "SKIPPED: WARNING" not in yazi and "SKIPPED: NOTE" not in yazi
+
+
+def test_a_clip_in_two_pictures_is_reported(kok):
+    key, _ = ke.yeni("Pamuk", "object")
+    ham = kok / "uretim" / "ham"
+    sahte_paket(ham / "pamuk_page_basic.png", [2, 6])
+    sahte_sayfa(ham / "pamuk_yurume.png", n=6)
+    islenen, atlanan, _, _ = ke.isle(key)
+    assert islenen == ["oturma_nefes", "yurume"]
+    assert [a for a in atlanan if "yurume is in two pictures, pamuk_page_basic.png and pamuk_yurume.png" in a]
+
+
+def test_messages_a_stranger_stumbled_over(kok, capsys):
+    key, _ = ke.yeni("Pamuk", "object", asimetrik=True)
+    ham = kok / "uretim" / "ham"
+    sahte_paket(ham / "pamuk_page_basic.png", [2, 6])
+    (ham / "pamuk_basic.png").write_bytes(b"")  # a page saved without the word page
+    ke.main(["process", key])
+    yazi = capsys.readouterr().out
+    assert "Rename it to pamuk_page_basic.png" in yazi
+    assert yazi.count("one sided mark") == 1 and "asimetri" not in yazi and "ASYMMETRY" not in yazi
+    assert yazi.count("not drawn yet") == 1
+    ke.main(["list"])
+    yazi = capsys.readouterr().out
+    assert "\ncat: " in yazi and "yurume" in yazi and "walk" in yazi and "Do not edit" not in yazi
+
+
+def test_size_warning_ends_when_the_correction_is_written(kok):
+    key, _ = ke.yeni("Pamuk", "cat")
+    im = Image.new("RGB", (60 * 7 * 2, 70 * 7), (255, 0, 255))
+    rng = np.random.default_rng(1)
+    for i in range(2):
+        for y in range(60):
+            for x in range(30):
+                x0, y0 = (i * 60 + 10 + x) * 7, (5 + y) * 7
+                im.paste((int(rng.integers(90, 200)), 60 + x * 3, 40 + y), (x0, y0, x0 + 7, y0 + 7))
+    im.save(kok / "uretim" / "ham" / "pamuk_oturma_nefes.png")
+    uyari = lambda: [a for a in ke.isle(key, paketle_calistir=False, aralik=(6, 8))[1] if a.startswith("WARNING size")]
+    assert "60 pixels tall but should be 80" in uyari()[0] and "1.33" in uyari()[0]
+    pet = kok / "uretim" / "onayli" / "pamuk.pet.json"
+    meta = json.loads(pet.read_text(encoding="utf-8"))
+    meta["duzeltme"] = {"sit_breath": {"boy": 1.33}}
+    pet.write_text(json.dumps(meta), encoding="utf-8")
+    assert uyari() == []
