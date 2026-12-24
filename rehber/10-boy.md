@@ -48,7 +48,7 @@ Each character starts at its real sitting height (ground to top of head). The me
 | Cat | 40 cm |
 | Dog | 60 cm (medium) |
 
-For another breed use `new_pet.py new ... --sitting-cm 75`. The canvas and the request for art follow this number. If the sitting frame is more than 8 percent off, the tool prints the `duzeltme` > `boy` factor. The size slider in the settings is a personal choice on top of this.
+For another breed use `new_pet.py new ... --sitting-cm 75`. The canvas and the request for art follow this number. If the sitting frame is more than 8 percent off, the tool prints the `duzeltme` > `sit_breath` > `boy` factor. The size slider in the settings is a personal choice on top of this.
 
 ## Art without hard pixels
 

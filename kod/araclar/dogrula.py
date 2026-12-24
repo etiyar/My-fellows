@@ -1,19 +1,20 @@
-"""Paketlenmis bir hayvanin kliplerini otomatik denetler.
+"""Checks the clips of a packed character automatically.
 
-  python dogrula.py            # kediler/ altindaki tum hayvanlar
-  python dogrula.py pamuk      # yalniz pamuk
-  python dogrula.py pamuk --onizleme   # uretim/taslak/ altina 1x, 2x, 3x boyut onizlemesi de yaz
+  python dogrula.py            # every character in kediler/
+  python dogrula.py pamuk      # only pamuk
+  python dogrula.py pamuk --onizleme   # also writes a 1x, 2x, 3x size preview to uretim/taslak/
 
-Kontroller (HATA = duzeltmeden devam etme, UYARI = gozle bak):
-  UYARI  kenar        opak pikseller kare kenarina 4+ piksel boyunca degiyor (kirpilmis olabilir)
-  HATA   saydamlik    yari saydam piksel var (piksel sanatinda yalniz 0 ya da 255 olmali)
-  UYARI  adacik       ana govdeden kopuk kucuk parca (genelde uretici artigi)
-  UYARI  zemin        kareler ayni zemin cizgisine basmiyor (yerdeki klipler icin)
-  UYARI  ayak         ayak noktasi kareler arasinda kayiyor (yerinde duran klip kayar)
-  UYARI  dongu        dongulu klipte son kareden ilk kareye gecis, normal gecislerden cok daha sert
-  UYARI  asimetri     hayvan `asymmetric` isaretliyse sol klipler sagin aynasi (isaret ters tarafa gecer)
-Yalniz yari saydam piksel HATA sayilir. Kenar ve zemin esikleri sezgiseldir, uyarilar gozle teyit edilmelidir.
-Cikis kodu: HATA varsa 1, yoksa 0. Araç karar vermez: UYARI'lari gozle degerlendir.
+Checks (ERROR = fix it before you go on, WARN = look at the picture):
+  WARN   kenar        edge: solid pixels touch the frame edge for 4 or more pixels (the drawing may be cut off)
+  ERROR  saydamlik    transparency: there are half transparent pixels (pixel art needs 0 or 255 only)
+  WARN   adacik       island: a small piece is separate from the body (often a leftover of the image generator)
+  WARN   zemin        ground: the frames do not stand on the same ground line (clips on the ground)
+  WARN   ayak         feet: the foot point moves between frames (a clip that stays in place will slide)
+  WARN   dongu        loop: the step from the last frame back to the first is much rougher than the others
+  WARN   asimetri     asymmetry: the character is marked `asymmetric` but the left clips mirror the right ones
+                      (a marking on one side moves to the other side)
+Only half transparent pixels count as ERROR. The edge and ground limits are rough guesses, so check warnings by eye.
+Exit code: 1 if there is an ERROR, else 0. The tool does not decide for you.
 """
 import argparse
 import json
@@ -29,7 +30,7 @@ KEDILER = KOK / "kediler"
 TASLAK = KOK / "uretim" / "taslak"
 ONAYLI = KOK / "uretim" / "onayli"
 
-# Havada ya da yerde yatan klipler zemin ve ayak kontrolunden muaf (zemin cizgisi anlamli degil ya da kareden kareye degisir)
+# Clips in the air or lying down skip the ground and foot checks (there is no useful ground line, or it changes per frame)
 ZEMIN_MUAF = ("run", "pounce", "roll", "lie", "stand", "turn", "sleepin", "sleep", "stretch", "yawn", "swat", "ballhit")
 
 
@@ -55,7 +56,7 @@ def fark(a, b):
 
 
 def klip_denetle(ad, k, kareler):
-    """Doner: [(seviye, kod, mesaj)]"""
+    """Returns [(level, code, message)]."""
     bulgu = []
     h, w = kareler[0].shape[:2]
     for i, f in enumerate(kareler, 1):
@@ -64,36 +65,36 @@ def klip_denetle(ad, k, kareler):
                  "sol": int((al[:, 0] > 0).sum()), "sag": int((al[:, -1] > 0).sum())}
         uzun = {k2: v for k2, v in temas.items() if v >= 4}
         if uzun:
-            bulgu.append(("UYARI", "kenar", f"kare {i}: kenara degiyor {uzun} (kirpilmis olabilir, gozle bak)"))
+            bulgu.append(("WARN", "kenar", f"frame {i}: the drawing touches the edge {uzun}. It may be cut off, please look at it"))
         kismi = int(((al > 0) & (al < 255)).sum())
         if kismi:
-            bulgu.append(("HATA", "saydamlik", f"kare {i}: {kismi} yari saydam piksel"))
+            bulgu.append(("ERROR", "saydamlik", f"frame {i}: {kismi} half transparent pixels. Make them fully solid or fully clear"))
         lab, n = ndimage.label(al > 0, structure=np.ones((3, 3)))
         if n > 1:
             boy = sorted(ndimage.sum(al > 0, lab, range(1, n + 1)), reverse=True)
             kucuk = [int(b) for b in boy[1:] if b <= 12]
             if kucuk:
-                bulgu.append(("UYARI", "adacik", f"kare {i}: ana govdeden kopuk {len(kucuk)} kucuk parca ({kucuk})"))
+                bulgu.append(("WARN", "adacik", f"frame {i}: {len(kucuk)} small pieces are separate from the body ({kucuk}). Erase them if they are leftovers"))
     zeminli = not any(ad.startswith(m) for m in ZEMIN_MUAF)
     if zeminli:
         altlar = [alt_ve_ayak(f) for f in kareler]
         a = [x[0] for x in altlar if x[0] is not None]
         if a and max(a) - min(a) > 1:
-            bulgu.append(("UYARI", "zemin", f"en alt satir {min(a)} ile {max(a)} arasinda degisiyor (ground_y {k['ground_y']})"))
+            bulgu.append(("WARN", "zemin", f"the lowest row changes between {min(a)} and {max(a)} (ground_y {k['ground_y']}). Put all feet on one line"))
         x = [x[1] for x in altlar if x[1] is not None]
         if x and max(x) - min(x) > 6:
-            bulgu.append(("UYARI", "ayak", f"ayak noktasi {max(x) - min(x):.0f} piksel kayiyor (yerinde duran klip kaymamali)"))
+            bulgu.append(("WARN", "ayak", f"the foot point moves {max(x) - min(x):.0f} pixels. A clip that stays in place should not slide"))
     if k.get("loop") and len(kareler) >= 3:
         ara = [fark(kareler[i], kareler[i + 1]) for i in range(len(kareler) - 1)]
         kapanis = fark(kareler[-1], kareler[0])
         tipik = float(np.median(ara)) or 0.01
         if kapanis > max(2.0 * tipik, tipik + 0.15):
-            bulgu.append(("UYARI", "dongu", f"son kare -> ilk kare gecisi sert ({kapanis:.2f}, normal gecis ~{tipik:.2f})"))
+            bulgu.append(("WARN", "dongu", f"the step from the last frame to the first is rough ({kapanis:.2f}, a normal step is about {tipik:.2f})"))
     return bulgu
 
 
 def ayna_mi(sag_kareler, sol_kareler):
-    """Sol klibin her karesi sag klibin ayni karesinin birebir aynasi mi?"""
+    """Is every frame of the left clip an exact mirror of the same frame of the right clip?"""
     return len(sag_kareler) == len(sol_kareler) and all(
         s.shape == l.shape and np.array_equal(s[:, ::-1], l) for s, l in zip(sag_kareler, sol_kareler))
 
@@ -102,8 +103,8 @@ def asimetri_bulgulari(rt, kare_cache):
     cikti = []
     for ad in sorted(rt):
         if ad.endswith("_left") and ad[:-5] + "_right" in rt and ayna_mi(kare_cache[ad[:-5] + "_right"], kare_cache[ad]):
-            cikti.append(("UYARI", ad, "asimetri",
-                          "sag klibin birebir aynasi: hayvanin tek tarafli isareti (leke, goz, kulak) ters tarafta gorunur. Ayri sol cizim uret."))
+            cikti.append(("WARN", ad, "asimetri",
+                          "exact mirror of the right clip, so a marking on one side (patch, eye, ear) shows on the wrong side. Draw the left side separately."))
     return cikti
 
 
@@ -140,25 +141,25 @@ def hayvan_denetle(anahtar, onizleme=False):
                 x += im.width + 10
             yol = TASLAK / f"{anahtar}_{ad}_boyutlar.png"
             satir.convert("RGB").save(yol)
-            print("onizleme:", yol)
+            print("preview:", yol)
     return sonuc, len(rt)
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("hayvanlar", nargs="*")
-    ap.add_argument("--onizleme", action="store_true")
+    ap.add_argument("hayvanlar", nargs="*", metavar="character", help="characters to check; all of them if left out")
+    ap.add_argument("--onizleme", action="store_true", help="also write size previews")
     a = ap.parse_args(argv)
     adlar = a.hayvanlar or sorted(p.parent.parent.parent.name for p in KEDILER.glob("*/paketler/temel/runtime.json"))
     if not adlar:
-        print("hayvan bulunamadi")
+        print("No character found in kediler/. Pack one first, then run this again.")
         return 1
     hata = 0
     for ad in adlar:
         sonuc, n = hayvan_denetle(ad, a.onizleme)
-        h = sum(1 for s in sonuc if s[0] == "HATA")
+        h = sum(1 for s in sonuc if s[0] == "ERROR")
         u = len(sonuc) - h
-        print(f"== {ad}: {n} klip, {h} hata, {u} uyari")
+        print(f"== {ad}: {n} clips, errors: {h}, warnings: {u}")
         for sev, klip, kod, msg in sonuc:
             print(f"  {sev:6} {klip:20} {kod:10} {msg}")
         hata += h

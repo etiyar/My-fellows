@@ -1,39 +1,39 @@
 {
  "surum": 1,
- "aciklama": "Hareket müfredatı. Sıra sabittir: ana sprite sheet satırları ve üretim sırası buradan gelir. Her klip `bas` pozunda başlar, `son` pozunda biter. Köprü klipler motorda ters de oynar. `kod/araclar/mufredat.py` bu dosyayı okur.",
+ "aciklama": "The movement curriculum. The order is fixed: it sets the rows of the main sprite sheet and the order of drawing. Every clip starts in the pose `bas` and ends in the pose `son`. The app can also play bridge clips backwards. `kod/araclar/mufredat.py` reads this file.",
  "dersler": {
-  "0": "Kimlik: açılar, palet, ana pozlar",
-  "1": "Temel yaşam",
-  "2": "Dinlenme",
-  "3": "Bakış ve bakım",
-  "4": "Hareket ve oyun",
-  "5": "Objeler",
-  "6": "Eşli",
-  "7": "Türe özel",
-  "8": "Kucak: fareyle taşıma"
+  "0": "Identity: angles, colours, main poses",
+  "1": "Basic life",
+  "2": "Resting",
+  "3": "Looking and grooming",
+  "4": "Movement and play",
+  "5": "Objects",
+  "6": "In pairs",
+  "7": "Special to the kind",
+  "8": "Held: carried with the mouse"
  },
  "pozlar": {
-  "on_oturma": "Önden oturma",
-  "yan_oturma": "Yan oturma",
-  "ayakta": "Ayakta, yandan",
-  "yatma": "Yatma (sfenks)",
-  "uyku_kivrik": "Kıvrık uyku",
-  "uyku_flop": "Yan devrik uyku",
-  "uyku_head": "Baş yerde uyku",
-  "pusu": "Alçak pusu",
-  "arka_ayak": "Arka ayak üstünde",
-  "kosu": "Koşu",
-  "yeme": "Baş aşağı yeme",
-  "havada": "Havada, kanat açık",
-  "ates": "Ateş dalışında",
-  "asili": "Elde asılı"
+  "on_oturma": "Sitting, seen from the front",
+  "yan_oturma": "Sitting, seen from the side",
+  "ayakta": "Standing, seen from the side",
+  "yatma": "Lying (sphinx)",
+  "uyku_kivrik": "Sleeping curled up",
+  "uyku_flop": "Sleeping on the side",
+  "uyku_head": "Sleeping with the head down",
+  "pusu": "Low crouch",
+  "arka_ayak": "On the hind legs",
+  "kosu": "Running",
+  "yeme": "Eating with the head down",
+  "havada": "In the air, wings open",
+  "ates": "In a fire dive",
+  "asili": "Hanging from a hand"
  },
  "elle_pozlar": [
   "asili",
   "ates"
  ],
  "olcu": {
-  "aciklama": "Renk eşleşmesi. Hanım ve Refik üzerinde ayarlandı: aynı poz 0,65 üstü, farklı poz 0,50 altı.",
+  "aciklama": "Colour matching. Tuned on Hanım and Refik: the same pose scores above 0.65, a different pose below 0.50.",
   "ayni": 0.65,
   "farkli": 0.55,
   "kayma_px": 2,
@@ -47,7 +47,7 @@
  },
  "turler": {
   "kedi": {
-   "baslik": "Kedi ve kedi gibi dört ayaklı",
+   "baslik": "Cats and other four legged animals like them",
    "poz_ref": {
     "on_oturma": [
      "sit_breath",
@@ -315,7 +315,7 @@
      "kare": 1,
      "ms": 550,
      "zorunlu": false,
-     "turetilen": "reach karesi 1"
+     "turetilen": "frame 1 of reach"
     },
     {
      "ad": "lick",
@@ -603,7 +603,7 @@
    ],
    "sablon": {
     "dosya": "dort_ayak",
-    "baslik": "Dört ayaklı (kedi ve benzeri)",
+    "baslik": "Four legs (cat and similar)",
     "oturus_cm": 40,
     "paketler": {
      "start": [
@@ -645,7 +645,7 @@
    }
   },
   "kopek": {
-   "baslik": "Köpek",
+   "baslik": "Dog",
    "poz_ref": {
     "on_oturma": [
      "sit_breath",
@@ -1014,7 +1014,7 @@
    ],
    "sablon": {
     "dosya": "kopek",
-    "baslik": "Köpek",
+    "baslik": "Dog",
     "oturus_cm": 60,
     "paketler": {
      "turn": ["don", "yat"],
@@ -1054,7 +1054,7 @@
    }
   },
   "ejderha": {
-   "baslik": "Uçan dört ayaklı",
+   "baslik": "Flying, four legs",
    "poz_ref": {
     "yan_oturma": [
      "sit_breath",
@@ -1528,7 +1528,7 @@
    ],
    "sablon": {
     "dosya": "ejderha",
-    "baslik": "Ejderha (dört ayaklı, kanatlı)",
+    "baslik": "Dragon (four legs, wings)",
     "paketler": {
      "start": [
       "oturma_nefes",

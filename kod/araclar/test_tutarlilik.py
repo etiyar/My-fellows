@@ -1,4 +1,5 @@
 """Consistency between the repository and its documents. A red test means one place was updated and another was not."""
+import ast
 import json
 import re
 import subprocess
@@ -80,3 +81,55 @@ def test_every_picture_has_a_stated_licence():
         pictures = [p.relative_to(ROOT).as_posix() for ext in ("png", "jpg", "jpeg", "gif") for p in ROOT.rglob(f"*.{ext}")]
     stray = [p for p in pictures if "target" not in p.split("/") and not p.startswith(tuple(covered))]
     assert covered and not stray, f"LICENSE-ART.md does not cover: {stray[:5]}"
+
+
+WIZARD_TOOLS = ("new_pet", "sheet_cikar", "paketle", "dogrula", "kayma", "boy", "mufredat", "gonder_oncesi")
+TURKISH_LETTERS = set("çğıöşüÇĞİÖŞÜ")
+# Words as whole words: finding slugs like "klip-yok" and file names like "_paket_" do not count.
+TURKISH_WORDS = re.compile(
+    r"(?<![\w-])(yok|var|yazildi|bekleniyor\w*|beklenen|bulunamadi|kare|degil|gerekir|henuz|eksik|hazir|komutlar|islenen|"
+    r"atlandi|paket|sayfa|satir|tuval|klibi|klip|kaydirma|piksel|hata|uyari|olmali|bilinmeyen|zaten|icin|bu|ve|ile|gore|sigmiyor|bak|kayma(?!\.py)|asimetri|yapilacaklar|onizleme|testleri|denetimi|toplam|yeni|bulgu|klipler|kliplerin|paketler|karakter|"
+    r"hayvan\w*|dosya\w*|yalniz|govde|gozle|zemin|uygula\w*|varsayilan|ornek|yaz|yazar|doner)(?![\w-])", re.I)
+# Names inside a text are not language: `quoted` or "quoted" words, paths, options, placeholders, check codes
+# with their meaning after two spaces, the finding types EKSIK and BAK, the option value govde, and commands of a tool (mufredat.py sayfa, "sayfa: ...").
+NAMES = re.compile(r"""`[^`]*`|"[^"]*"|\{\w*\}|--[\w-]+|\S*[/_]\S*|\b(?:EKSIK|BAK)\b|\bgovde(?= \(body\)| for clips)|\w*\.\w+|\w+(?=  )|(?<=\.py )\w+|\bsayfa(?=:)""")
+LETTER_TABLE = "ığüşöçİĞÜŞÖÇ"  # anahtar_yap turns these into plain letters
+
+
+def turkish(text):
+    if text == LETTER_TABLE:
+        return False
+    single_name = " " not in text and not text.endswith(":")  # a key, a clip name, a stored value
+    return bool(TURKISH_LETTERS & set(text)) or not single_name and bool(TURKISH_WORDS.search(NAMES.sub(" ", text)))
+
+
+def test_the_language_check_sees_turkish():
+    for text in ("Rust testleri", "yazildi:", "kayma, cizime bak", "toplam 3", "# Yapilacaklar", ": ASIMETRI: ", "önizleme", " tuvale sigmiyor (periyot"):
+        assert turkish(text), text
+    for text in ("klipler", "paketler/temel", "  zemin        ground: the frames", "run `isle` or kod/araclar/kayma.py", 'set "duzeltme" > "boy"'):
+        assert not turkish(text), text
+
+
+def test_wizard_tools_speak_english():
+    """Messages, help, docstrings and data texts of the character tools are English. Caught by Turkish letters and common words."""
+    found = []
+    for name in WIZARD_TOOLS:
+        for node in ast.walk(ast.parse(read(f"kod/araclar/{name}.py"))):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str) and turkish(node.value):
+                found.append(f"{name}.py:{node.lineno}: {node.value[:60]!r}")
+
+    def texts(value, key, where):
+        if isinstance(value, dict):
+            for k, v in value.items():
+                texts(v, k, f"{where}.{k}")
+        elif isinstance(value, list):
+            for i, v in enumerate(value):
+                texts(v, key, f"{where}[{i}]")
+        elif isinstance(value, str) and (key in ("aciklama", "baslik", "not", "turetilen", "hareket")
+                                         or ".dersler." in where or ".pozlar." in where):
+            # Hanım is the name of a built-in character, written the same in every language.
+            if turkish(value.replace("Hanım", "")):
+                found.append(f"{where}: {value[:60]!r}")
+    for path in ["rehber/mufredat.json", *sorted(p.relative_to(ROOT).as_posix() for p in ROOT.glob("rehber/turler/*.json"))]:
+        texts(json.loads(read(path)), "", path)
+    assert not found, "Turkish text left:\n" + "\n".join(found)

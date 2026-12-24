@@ -129,9 +129,9 @@ def test_isle_cuts_a_multi_row_sheet_into_clips(kok):
 
 def test_isle_reports_wrong_row_count(kok):
     key, _ = ke.yeni("Pamuk", "nesne")
-    sahte_paket(kok / "uretim" / "ham" / "pamuk_page_basic.png", [2])  # 2 satir bekleniyor, 1 var
+    sahte_paket(kok / "uretim" / "ham" / "pamuk_page_basic.png", [2])  # 2 rows expected, 1 present
     islenen, atlanan, rapor, sonuc = ke.isle(key)
-    assert islenen == [] and any("satir" in a for a in atlanan)
+    assert islenen == [] and any("rows" in a for a in atlanan)
 
 
 def test_sablonlar_mufredatla_ayni(tmp_path):
@@ -334,3 +334,15 @@ def test_the_sheet_cutter_runs_from_the_command_line(kok, monkeypatch):
     monkeypatch.setattr(sys, "argv", ["sheet_cikar.py", str(ham / "x_yurume.png"), "x", "yurume", "2", "--aralik", "3,12"])
     sheet_cikar.main()
     assert (kok / "uretim" / "onayli" / "x_yurume_sag_sheet.png").exists()
+
+
+def test_one_bad_picture_does_not_stop_the_others(kok, capsys):
+    key, _ = ke.yeni("Pamuk", "object")
+    ham = kok / "uretim" / "ham"
+    Image.new("RGB", (300, 100), (255, 0, 255)).save(ham / "pamuk_oturma_nefes.png")  # nothing drawn
+    (ham / "pamuk_gerinme.png").write_bytes(b"not a picture")
+    sahte_sayfa(ham / "pamuk_yurume.png", n=6)
+    assert ke.main(["process", key]) == 0
+    yazi = capsys.readouterr().out
+    assert "processed: yurume" in yazi and "SKIPPED: pamuk_oturma_nefes.png" in yazi
+    assert "SKIPPED: WARNING" not in yazi and "SKIPPED: NOTE" not in yazi
