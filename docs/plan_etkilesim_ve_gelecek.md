@@ -1,5 +1,7 @@
 # Etkileşim ve gelecek planı (17 Aralık 2026)
 
+> Archived 24 December 2026. This is a dated plan, not the current state: parts have shipped or changed since. Decisions are in `docs/kararlar.md`.
+
 Durum: plan. Hiçbiri kodlanmadı.
 
 ## Teknik sınır (önemli)

@@ -1,5 +1,7 @@
 # Kedi Masaüstü: Tasarım Belgesi
 
+> Archived 24 December 2026. This is a dated plan, not the current state: parts have shipped or changed since. Decisions are in `docs/kararlar.md`.
+
 Tarih: 8 Aralık 2026. Durum: Che onayladı (8 Aralık 2026). Son değişiklikler: göz kuralı düzeltildi, tuval 96x96 (önce 80x80), palet 32 renk.
 Temel aldığımız proje: DeskLoaf (https://github.com/freakme83/deskloaf, kod MIT lisanslı).
 

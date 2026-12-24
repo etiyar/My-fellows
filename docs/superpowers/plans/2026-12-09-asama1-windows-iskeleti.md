@@ -1,5 +1,7 @@
 # Aşama 1: Windows İskeleti Uygulama Planı
 
+> Archived 24 December 2026. This is a dated plan, not the current state: parts have shipped or changed since. Decisions are in `docs/kararlar.md`.
+
 > **Ajanlar için:** Bu planı görev görev uygulamak için superpowers:subagent-driven-development (önerilen) ya da superpowers:executing-plans kullan. Adımlar `- [ ]` ile işaretlenir.
 
 **Hedef:** İki kedi (Hanım, Refik) Windows masaüstünde, onaylı klipleriyle yürür, oturur, gerinir, esner ve yuvarlanır. Tepsi menüsü, okşama, tam ekranda gizlenme çalışır.

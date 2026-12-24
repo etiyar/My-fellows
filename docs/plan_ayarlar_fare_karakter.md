@@ -1,5 +1,7 @@
 # Plan: ayarlar, fare oyunları, karakter, ileride bakım ve aksesuar (9 Aralık 2026)
 
+> Archived 24 December 2026. This is a dated plan, not the current state: parts have shipped or changed since. Decisions are in `docs/kararlar.md`.
+
 Che'nin isteği: eğlenceli olsun, sinir bozmasın, her şey ayarlardan kapatılabilsin. Menü estetik ve verimli olsun.
 
 ## 1. Mimari kural

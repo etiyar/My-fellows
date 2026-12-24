@@ -10,4 +10,5 @@ and the privacy and asymmetric-marking notes were inspired by how DeskLoaf's own
 SKILL.md and sprite pipeline are organised. They are written independently, in our own words,
 for our own pipeline. Thank you to the DeskLoaf author, freakme83, for showing the way.
 
-The sprite sheets were generated with Google Gemini from reference art of the author's own cats.
+The sprite sheets of the built-in characters were generated with Google Gemini. Hanım and Refik are
+drawn after the author's own cats. Bal is a generic golden retriever. Ejderya is an original dragon.

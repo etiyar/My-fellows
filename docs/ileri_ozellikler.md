@@ -1,5 +1,7 @@
 # İleri özellikler (Che'nin istekleri, sırası sonra)
 
+> Archived 24 December 2026. This is a dated plan, not the current state: parts have shipped or changed since. Decisions are in `docs/kararlar.md`.
+
 - **Refik kenar gerinmesi:** Refik ekranın en kenarına gelir, iki arka ayağı üstünde durup iki ön patisiyle ekranın sağ veya sol üst köşesine doğru gerinir (kapı kenarına tırmanır gibi). Che örnek fotoğraf gönderebilir (depoya konmaz). Yeni klip: kenara yürüme, kalkma, gerinme, iniş. Motor: kenarda (min_x veya max_x yakını) özel eylem.
 - Fareden kaçma (aç/kapa).
 - Ayarlar menüsünde eylem bazında aç/kapa (uyku dahil) ve kalıcılık.
