@@ -281,6 +281,8 @@ pub struct Settings {
     pub greet: bool,
     /// Birlikte oynasınlar (selam, yalama, oyun, yan yana oturma).
     pub pair_play: bool,
+    /// Characters also roam the screens beside the main one.
+    pub side_screens: bool,
     /// Kendi bakımları (yalanma, kuyruk, kulak).
     pub self_care: bool,
     /// Açılışta GitHub'da yeni sürüm var mı diye bak.
@@ -317,6 +319,7 @@ impl Default for Settings {
             gestures: true,
             greet: true,
             pair_play: true,
+            side_screens: true,
             self_care: true,
             update_check: true,
             update_notified: None,

@@ -2,6 +2,7 @@
 use std::ffi::c_void;
 use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicBool, Ordering};
+use kedi_core::layout::{Monitor, Rect};
 use windows_sys::Win32::Foundation::*;
 use windows_sys::Win32::Graphics::Gdi::*;
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -20,6 +21,26 @@ pub fn set_dpi_aware() {
     unsafe {
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     }
+}
+
+unsafe extern "system" fn collect_monitor(mon: HMONITOR, _dc: HDC, _r: *mut RECT, lp: LPARAM) -> BOOL {
+    let list = &mut *(lp as *mut Vec<Monitor>);
+    let mut mi: MONITORINFO = std::mem::zeroed();
+    mi.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
+    if GetMonitorInfoW(mon, &mut mi) != 0 {
+        let rect = |r: RECT| Rect { l: r.left, t: r.top, r: r.right, b: r.bottom };
+        list.push(Monitor { bounds: rect(mi.rcMonitor), work: rect(mi.rcWork), primary: mi.dwFlags & MONITORINFOF_PRIMARY != 0 });
+    }
+    1
+}
+
+/// Every monitor of the virtual desktop.
+pub fn monitors() -> Vec<Monitor> {
+    let mut list: Vec<Monitor> = Vec::new();
+    unsafe {
+        EnumDisplayMonitors(0, null(), Some(collect_monitor), &mut list as *mut Vec<Monitor> as LPARAM);
+    }
+    list
 }
 
 /// Birincil monitörün çalışma alanı (görev çubuğu hariç): (sol, üst, sağ, alt).

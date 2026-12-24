@@ -8,6 +8,111 @@ pub fn normalize_work_area(l: i32, t: i32, r: i32, b: i32) -> (i32, i32, i32, i3
     }
 }
 
+/// A rectangle on the virtual desktop, in screen pixels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Rect {
+    pub l: i32,
+    pub t: i32,
+    pub r: i32,
+    pub b: i32,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct Monitor {
+    pub bounds: Rect,
+    /// `bounds` without the taskbar.
+    pub work: Rect,
+    pub primary: bool,
+}
+
+/// The screens characters can roam: the primary one and those standing side by side with it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Strip {
+    /// Work areas, left to right. Never empty.
+    pub screens: Vec<Rect>,
+    pub primary: usize,
+}
+
+impl Strip {
+    pub fn left(&self) -> i32 {
+        self.screens[0].l
+    }
+
+    pub fn right(&self) -> i32 {
+        self.screens[self.screens.len() - 1].r
+    }
+
+    pub fn main(&self) -> Rect {
+        self.screens[self.primary]
+    }
+
+    /// Height of the lowest screen: nothing may fly higher than that.
+    pub fn shortest(&self) -> i32 {
+        self.screens.iter().map(|s| s.b - s.t).min().unwrap_or(0)
+    }
+
+    /// The screen that holds the screen column `x`, or the nearest one.
+    pub fn at(&self, x: i32) -> usize {
+        self.screens.iter().position(|s| x < s.r).unwrap_or(self.screens.len() - 1)
+    }
+}
+
+/// Builds the strip. Screens stacked above or below the primary are left out, because nothing walks there.
+/// With `all` off, only the primary screen is used.
+pub fn strip(monitors: &[Monitor], all: bool) -> Strip {
+    let Some(main) = monitors.iter().find(|m| m.primary).or_else(|| monitors.first()) else {
+        let (l, t, r, b) = normalize_work_area(0, 0, 0, 0);
+        return Strip { screens: vec![Rect { l, t, r, b }], primary: 0 };
+    };
+    let overlap = |a: &Rect, b: &Rect| a.b.min(b.b) - a.t.max(b.t);
+    // The neighbour of `of` on one side: the one that shares the longest edge with it.
+    let next = |of: &Monitor, to_right: bool| {
+        monitors
+            .iter()
+            // A monitor without a width would be its own neighbour, without end.
+            .filter(|m| m.bounds.r > m.bounds.l)
+            .filter(|m| if to_right { m.bounds.l == of.bounds.r } else { m.bounds.r == of.bounds.l })
+            .filter(|m| overlap(&m.bounds, &of.bounds) > 0)
+            .max_by_key(|m| overlap(&m.bounds, &of.bounds))
+    };
+    let mut left = Vec::new();
+    let mut right = Vec::new();
+    if all {
+        let mut cur = main;
+        while let Some(m) = next(cur, false) {
+            left.push(m.work);
+            cur = m;
+        }
+        cur = main;
+        while let Some(m) = next(cur, true) {
+            right.push(m.work);
+            cur = m;
+        }
+    }
+    left.reverse();
+    let primary = left.len();
+    let mut screens = left;
+    let w = main.work;
+    let (l, t, r, b) = normalize_work_area(w.l, w.t, w.r, w.b);
+    screens.push(Rect { l, t, r, b });
+    screens.extend(right);
+    Strip { screens, primary }
+}
+
+/// Cuts the columns `x .. x + w` out of a BGRA picture that is `full_w` wide: one screen's part of the strip.
+/// Columns outside the picture stay transparent.
+pub fn columns(buf: &[u8], full_w: i32, x: i32, w: i32) -> Vec<u8> {
+    let (full, w) = (full_w.max(1) as usize, w.max(0) as usize);
+    let rows = buf.len() / (full * 4);
+    let mut out = vec![0u8; w * rows * 4];
+    let from = x.clamp(0, full_w.max(1)) as usize;
+    let n = w.min(full - from);
+    for y in 0..rows {
+        out[y * w * 4..][..n * 4].copy_from_slice(&buf[(y * full + from) * 4..][..n * 4]);
+    }
+    out
+}
+
 /// Üst pencerenin yüksekliği: en büyük tuval yüksekliği x ölçek + 8 piksel pay.
 pub fn overlay_height(max_canvas_h: u32, scale: u32) -> i32 {
     (max_canvas_h * scale.max(1) + 8) as i32

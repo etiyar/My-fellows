@@ -300,6 +300,8 @@ pub struct Cat {
     /// Test modu: istenen eylem bir sonraki karar anında zorla seçilir.
     forced: Option<&'static str>,
     yangin: Yangin,
+    /// No second fire reaction until this runs out.
+    burn_cd_ms: i64,
     strafe_play: Frequency,
     rng: Rng,
     state: State,
@@ -430,6 +432,13 @@ const SLEEP_CLEAR: f32 = 56.0;
 /// Koşan kedi için daha geniş mesafe (koşu klibi daha geniş, yanında geçmek üst üste biner).
 pub const RUN_GAP: f32 = 96.0;
 
+/// A burning flame closer than this scares a pet (game pixels), how far it then runs, and how long until it cares again.
+const BURN_NEAR: f32 = 110.0;
+const BURN_FLEE: (f32, f32) = (220.0, 340.0);
+/// After reacting, only fire this close makes it move again.
+const BURN_HOT: f32 = 60.0;
+const BURN_CD_MS: i64 = 20_000;
+
 /// Gerinme ve esnemede doruk karesinde beklenen süre aralığı (ms).
 const PEAK_HOLD_MS: (u32, u32) = (900, 1600);
 
@@ -465,6 +474,7 @@ impl Cat {
             prey: None,
             forced: None,
             yangin: Yangin::default(),
+            burn_cd_ms: 0,
             strafe_play: Frequency::Normal,
             rng,
             state: State::Sit {
@@ -1863,6 +1873,7 @@ impl Cat {
         let dt = dt_ms as i64;
         self.now_ms += dt_ms as u64;
         self.yangin.temizle(self.now_ms);
+        self.burn_cd_ms = (self.burn_cd_ms - dt).max(0);
         self.cursor_active_ms = (self.cursor_active_ms - dt_ms as i64).max(0);
         self.mouse_cd_ms = (self.mouse_cd_ms - dt_ms as i64).max(0);
         self.treat_ms = (self.treat_ms - dt_ms as i64).max(0);
@@ -2305,6 +2316,131 @@ impl Cat {
             self.queue.push_back(Step::Walk { target: t, run });
         }
         self.next_step(lo, hi);
+    }
+
+    /// Flames on the ground close by: flinch, run off and groom at a safe distance, with the clips the pet has.
+    /// A sleeper wakes first and reacts if the flames are still there. Fire that follows makes it move on.
+    fn react_to_fire(&mut self, flames: &[f32], lo: f32, hi: f32) {
+        // Whoever breathes fire does not mind it.
+        if self.can_fire() || self.is_carried() || self.is_airborne() || self.inside().is_some() {
+            return;
+        }
+        let gap = |x: f32| flames.iter().map(|f| (f - x).abs()).fold(f32::MAX, f32::min);
+        let fleeing = match &self.state {
+            State::Walk { target, .. } => Some(*target),
+            _ => self.queue.iter().find_map(|s| if let Step::Walk { target, .. } = s { Some(*target) } else { None }),
+        };
+        let first = self.burn_cd_ms == 0;
+        let in_danger = if first {
+            gap(self.x) < BURN_NEAR
+        } else {
+            // Already reacted: move on only if the fire reaches the pet, or the place it is heading to.
+            gap(fleeing.unwrap_or(self.x)) < BURN_HOT
+        };
+        if !in_danger {
+            return;
+        }
+        if self.asleep {
+            self.shock_wake();
+            return;
+        }
+        let nearest = flames.iter().copied().min_by(|a, b| (a - self.x).abs().total_cmp(&(b - self.x).abs()));
+        let Some(nearest) = nearest else { return };
+        let away_dir = if self.x < nearest { -1.0 } else { 1.0 };
+        let base = BURN_FLEE.0 + self.rng.next_f32() * (BURN_FLEE.1 - BURN_FLEE.0);
+        // The closest safe spot, away from the nearest flame first; past the flames if cornered.
+        let spots = [0.0, 120.0, 260.0, 500.0, 900.0]
+            .iter()
+            .flat_map(|extra| [away_dir, -away_dir].map(|d| (self.x + d * (base + extra)).clamp(lo, hi)))
+            .filter(|t| (t - self.x).abs() >= 60.0);
+        let target = spots
+            .clone()
+            .find(|t| gap(*t) >= BURN_NEAR)
+            .or_else(|| spots.clone().max_by(|a, b| gap(*a).total_cmp(&gap(*b))));
+        let Some(target) = target else { return };
+        let to = if target > self.x { Facing::Right } else { Facing::Left };
+        let away = side(to);
+        if !self.pack.has(&format!("run_{away}")) && !self.pack.has(&format!("walk_{away}")) {
+            return;
+        }
+        let run = self.pack.has(&format!("run_{away}"));
+        self.burn_cd_ms = BURN_CD_MS;
+        self.queue.clear();
+        let play = |clip: String, reverse: bool| Step::Play { clip, reverse, hold: false };
+        let root = self.clip.split('_').next().unwrap_or("");
+        let on_feet = matches!(self.state, State::Walk { .. });
+        // Running the right way already: keep going.
+        if !(on_feet && self.facing == to) {
+            let old = side(self.facing);
+            let bridge = match root {
+                "walk" | "run" | "stalk" | "stretch" | "eat" | "drink" | "scratch" | "pounce" | "stand" => "stand",
+                "lie" | "roll" => "lie",
+                _ => "",
+            };
+            let mut side_on = self.pose == Pose::Side || root == "turn";
+            if !bridge.is_empty() {
+                self.queue.push_back(play(self.clip_for(bridge, old), true));
+                side_on = true;
+            }
+            if side_on && self.facing != to {
+                self.queue.push_back(play(self.clip_for("turn", old), true));
+                side_on = false;
+            }
+            if !side_on {
+                self.queue.push_back(play(self.clip_for("turn", away), false));
+            }
+            if first {
+                self.queue.push_back(play(format!("shock_{away}"), false));
+            }
+            self.queue.push_back(play(self.clip_for("stand", away), false));
+        }
+        self.queue.push_back(Step::Walk { target, run });
+        self.queue.push_back(play(self.clip_for("stand", away), true));
+        self.queue.push_back(play(self.clip_for("lick", away), false));
+        self.facing = to;
+        self.pose = Pose::Side;
+        self.pending_pet = false;
+        self.mouse_req = None;
+        self.forced = None;
+        self.kick_armed = false;
+        self.drift_px_s = 0.0;
+        (self.obj_use, self.obj_retry) = (None, None);
+        self.next_step(lo, hi);
+    }
+
+    /// The left edge of the roaming area moved (a screen came or went): every stored place moves with it,
+    /// so nothing turns around or jumps.
+    pub fn shift_x(&mut self, d: f32) {
+        self.x += d;
+        match &mut self.state {
+            State::Walk { target, .. } | State::Fly { target, .. } => *target += d,
+            State::Strafe { x0, .. } => *x0 += d,
+            _ => {}
+        }
+        for step in self.queue.iter_mut() {
+            match step {
+                Step::Stalk { target } | Step::Walk { target, .. } | Step::WalkTo { target, .. } | Step::Cruise { target, .. } => *target += d,
+                _ => {}
+            }
+        }
+        self.mouse_target += d;
+        if let Some(p) = &mut self.prey {
+            p.0 += d;
+        }
+        if let Some(o) = &mut self.obj_use {
+            o.2 += d;
+        }
+        if let Some(t) = &mut self.tasima {
+            t.shift_x(d);
+        }
+        for y in self.yangin.yamalar.iter_mut() {
+            y.x += d;
+        }
+    }
+
+    /// Sets a flame on the ground, as a fire pass does. For tests.
+    pub fn light_fire(&mut self, x: f32) {
+        self.yangin.ekle(x, self.now_ms, true, &mut self.rng);
     }
 
     fn go_sit(&mut self) {
@@ -3463,6 +3599,11 @@ impl Cat {
 /// Tüm kedileri bir adım ilerletir; her kediye diğerlerinin konumunu bildirir.
 pub fn update_all(cats: &mut [Cat], dt_ms: u32, min_x: f32, max_x: f32) {
     let xs: Vec<f32> = cats.iter().map(|c| c.x).collect();
+    // Flames that are still burning (not just smoke and soot).
+    let flames: Vec<f32> = cats
+        .iter()
+        .flat_map(|c| c.yangin.yamalar.iter().filter(|y| c.now_ms < y.dogum + y.omur).map(|y| y.x))
+        .collect();
     for i in 0..cats.len() {
         if !cats[i].active {
             continue;
@@ -3490,6 +3631,9 @@ pub fn update_all(cats: &mut [Cat], dt_ms: u32, min_x: f32, max_x: f32) {
             cats[i].notice_yawn();
         }
         cats[i].update(dt_ms, min_x, max_x);
+        if !flames.is_empty() {
+            cats[i].react_to_fire(&flames, min_x.min(max_x), min_x.max(max_x));
+        }
         // Eşli eylem başladı: en yakın uygun komşu aynı anda karşılık klibini oynar.
         if let Some(base) = cats[i].pair_out.take() {
             let bit = PAIR_ACTIONS.iter().position(|p| p.0 == base).unwrap_or(0);

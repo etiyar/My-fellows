@@ -61,9 +61,24 @@ jobs:
         working-directory: kod/android
         run: gradle --no-daemon assembleRelease
 
+      # With the two secrets set, the APK is re-signed with the private key (rotated from the hobby key).
+      - name: Sign with the private key
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          tools="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)"
+          apk="$(ls kod/android/app/build/outputs/apk/release/*.apk)"
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] && [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            echo "Pull request without secrets: not signing."
+          else
+            APKSIGNER="${tools}apksigner" bash kod/android/sign-rotated.sh "$apk"
+          fi
+
       - name: APK boyutu ve yerel kutuphane denetimi
         run: |
           unzip -l kod/android/app/build/outputs/apk/release/*.apk | grep -q 'lib/arm64-v8a/libkedi_android.so' || { echo "APK'da libkedi_android.so yok"; exit 1; }
+          for f in LICENSE LICENSE-ART.md NOTICE.md; do unzip -l kod/android/app/build/outputs/apk/release/*.apk | grep -q "assets/licences/$f$" || { echo "$f is not in the APK"; exit 1; }; done
           ls -l kod/android/app/build/outputs/apk/release/*.apk
           du -h kod/android/app/build/outputs/apk/release/*.apk
 

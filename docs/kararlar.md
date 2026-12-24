@@ -247,3 +247,10 @@ Her hayvanın ayar panelinde "Masaüstünde" şalteri var (`CatSettings.enabled`
 - The clip and page tables in the guide are generated from `rehber/mufredat.json`, so they cannot drift from it.
 - The guide teaches one main way (`page`, `process`, `export`). Chapter 8 holds the others. Its clip and page tables come from `rehber/mufredat.json`.
 - When a clip is on a page and also in its own picture, the single picture wins, and the wizard says so.
+
+## 0.10.3
+- Characters roam the screens that stand side by side with the main one (Windows). One window per screen, each with its own floor. Objects stay on the main screen. A full screen program hides only the screen it covers. Screens stacked above or below are not used.
+- A character near flames on the ground flinches, runs to a spot clear of fire and grooms there, with the clips it has. Fire that reaches it again makes it move on. Whoever breathes fire does not react.
+- Android releases move to a private signing key by key rotation (`kod/android/README.md`). The owner creates and keeps the key.
+- The scratching post will be 130 px. Scratching and the feather are for Hanım and Refik only (planned for 0.11).
+

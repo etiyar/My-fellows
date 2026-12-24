@@ -20,4 +20,13 @@ The application id is `com.etiyar.kedimasaustu`, from the app's first name. Chan
 
 ## Signing key
 
-`kedi-imza.jks` (alias `kedi`, password `kedikedi`) is a public hobby key. It gives no security. It only lets every version install over the previous one. Debug and release builds both use it.
+`kedi-imza.jks` (alias `kedi`, password `kedikedi`) is a public hobby key. It gives no security: Gradle uses it so that the build works for everyone.
+
+Releases move to a private key with Android key rotation (APK Signature Scheme v3), so the app still installs over older versions. Android 8 keeps seeing the hobby key.
+
+1. On your own computer run `make-signing-key.ps1` (Windows). It writes the key and prints what to do next.
+2. Add the repository secrets `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`. `sign-rotated.sh` then signs in CI.
+   They are two separate secrets, and both stay: the first holds the text of `keystore-base64.txt`, the second the password. GitHub never shows a saved value again.
+3. Before the first release with the private key, save the printed fingerprint as `new-cert.sha256`. From then on a release without the right key fails.
+
+The key and its password never go into the repository. If they are lost, users have to uninstall the app before the next version.

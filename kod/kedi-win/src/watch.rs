@@ -1,4 +1,6 @@
 //! Tam ekran uygulama ve ekran kilidi algılama.
+use kedi_core::layout::Rect;
+use windows_sys::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
 use windows_sys::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
 use windows_sys::Win32::Foundation::*;
 use windows_sys::Win32::Graphics::Gdi::*;
@@ -20,39 +22,58 @@ pub fn session_locked() -> bool {
     }
 }
 
-/// Öndeki pencere (masaüstü ve kendimiz hariç) bir monitörü tamamen kaplıyor mu?
-pub fn foreground_is_fullscreen(own: HWND) -> bool {
+/// The bounds of the monitor that `hw` is on, and whether the window covers all of it. The desktop and the
+/// taskbar do not count.
+fn on_monitor(hw: HWND) -> Option<(Rect, bool)> {
     unsafe {
-        let hw = GetForegroundWindow();
-        if hw == 0 || hw == own {
-            return false;
-        }
         let mut name = [0u16; 64];
         let n = GetClassNameW(hw, name.as_mut_ptr(), 64);
         let class = String::from_utf16_lossy(&name[..n.max(0) as usize]);
-        if matches!(
-            class.as_str(),
-            "Progman" | "WorkerW" | "Shell_TrayWnd" | "Shell_SecondaryTrayWnd"
-        ) {
-            return false;
+        if matches!(class.as_str(), "Progman" | "WorkerW" | "Shell_TrayWnd" | "Shell_SecondaryTrayWnd") {
+            return None;
         }
-        let mut r = RECT {
-            left: 0,
-            top: 0,
-            right: 0,
-            bottom: 0,
-        };
+        let mut r = RECT { left: 0, top: 0, right: 0, bottom: 0 };
         if GetWindowRect(hw, &mut r) == 0 {
-            return false;
+            return None;
         }
         let mon = MonitorFromWindow(hw, MONITOR_DEFAULTTONEAREST);
         let mut mi: MONITORINFO = std::mem::zeroed();
         mi.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
         if GetMonitorInfoW(mon, &mut mi) == 0 {
-            return false;
+            return None;
         }
         let m = mi.rcMonitor;
-        r.left <= m.left && r.top <= m.top && r.right >= m.right && r.bottom >= m.bottom
+        let full = r.left <= m.left && r.top <= m.top && r.right >= m.right && r.bottom >= m.bottom;
+        Some((Rect { l: m.left, t: m.top, r: m.right, b: m.bottom }, full))
+    }
+}
+
+/// Hidden by Windows while still "visible", for example on another virtual desktop.
+fn cloaked(hw: HWND) -> bool {
+    let mut v = 0u32;
+    let hr = unsafe { DwmGetWindowAttribute(hw, DWMWA_CLOAKED as _, &mut v as *mut u32 as *mut _, 4) };
+    hr == 0 && v != 0
+}
+
+/// Full screen windows seen in front. One stays covered after the focus moves to another screen, until it closes,
+/// shrinks or another window on its monitor comes to the front.
+#[derive(Default)]
+pub struct FullScreens(Vec<(HWND, Rect)>);
+
+impl FullScreens {
+    /// Returns the covered monitors.
+    pub fn update(&mut self, own: HWND) -> Vec<Rect> {
+        let front = unsafe { GetForegroundWindow() };
+        if front != 0 && front != own {
+            if let Some((monitor, full)) = on_monitor(front) {
+                self.0.retain(|(_, m)| *m != monitor);
+                if full {
+                    self.0.push((front, monitor));
+                }
+            }
+        }
+        self.0.retain(|&(hw, m)| unsafe { IsWindowVisible(hw) != 0 && IsIconic(hw) == 0 } && !cloaked(hw) && on_monitor(hw) == Some((m, true)));
+        self.0.iter().map(|(_, m)| *m).collect()
     }
 }
 

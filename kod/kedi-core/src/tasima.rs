@@ -51,6 +51,12 @@ pub struct Tutus {
 }
 
 impl Tutus {
+    /// Moves the whole grip sideways (the roaming area's origin changed).
+    pub fn shift_x(&mut self, d: f32) {
+        self.x += d;
+        self.hedef.0 += d;
+    }
+
     /// Göğsü (x, h) olan karakteri imleç (cx, ch) noktasından tutar.
     pub fn new(beden: Beden, x: f32, h: f32, cx: f32, ch: f32) -> Tutus {
         Tutus {

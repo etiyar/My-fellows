@@ -346,11 +346,33 @@ class AyarActivity : Activity() {
             isClickable = true
             setOnClickListener { surumaDokunuldu() }
         }, ust(dp(14)))
+        kok.addView(yazi("Lisanslar", 12f, t.yaziSoluk, false).apply {
+            gravity = Gravity.CENTER
+            minHeight = dp(48)
+            isClickable = true
+            setOnClickListener { showLicences() }
+        }, ust(0))
         kok.addView(View(this), LinearLayout.LayoutParams(1, dp(16)))
         return kok
     }
 
     // ---- Eylemler ----
+
+    /** Licence and credit texts, copied from the repository into the app when it is built. */
+    private fun showLicences() {
+        val text = try {
+            listOf("LICENSE-ART.md", "LICENSE", "NOTICE.md").joinToString("\n\n") { name ->
+                assets.open("licences/$name").bufferedReader().use { it.readText().trim() }
+            }
+        } catch (e: java.io.IOException) {
+            "https://github.com/etiyar/My-fellows"
+        }
+        android.app.AlertDialog.Builder(this)
+            .setTitle(Dil.t("Lisanslar"))
+            .setMessage(text)
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+    }
 
     private fun surum(): String = try {
         packageManager.getPackageInfo(packageName, 0).versionName ?: ""
