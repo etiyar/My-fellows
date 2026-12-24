@@ -221,6 +221,8 @@ def boy_denetle(p, kart):
 def klip_denetle(p, t, o, k, a, ekle):
     v = p.klipler[a]
     n, yon = v["frame_count"], "left" if a.endswith("_left") else "right"
+    if k["tip"] == "efekt":  # govde yok (ates, duman): bos kare, poz, kayma ve kenar kurali uygulanmaz
+        return
     bos = [i + 1 for i in range(n) if not (p.ham(a, i)[..., 3] > 30).any()]
     if bos:
         ekle("CIZIM", "bos-kare", a, f"boş kare: {', '.join(map(str, bos))} (karakter bir an kaybolur)")

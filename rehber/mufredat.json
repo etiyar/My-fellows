@@ -25,10 +25,12 @@
   "kosu": "Koşu",
   "yeme": "Baş aşağı yeme",
   "havada": "Havada, kanat açık",
+  "ates": "Ateş dalışında",
   "asili": "Elde asılı"
  },
  "elle_pozlar": [
-  "asili"
+  "asili",
+  "ates"
  ],
  "olcu": {
   "aciklama": "Renk eşleşmesi. Hanım ve Refik üzerinde ayarlandı: aynı poz 0,65 üstü, farklı poz 0,50 altı.",
@@ -1066,6 +1068,10 @@
      "stalk",
      0
     ],
+    "ates": [
+     "strafe",
+     0
+    ],
     "havada": [
      "fly",
      0
@@ -1440,6 +1446,84 @@
       160
      ],
      "hareket": "Touching down, side view, facing right: hind feet on the ground, front legs just above it, wings half folded."
+    },
+    {
+     "ad": "dive",
+     "dosya": "ates_dalis",
+     "ders": 7,
+     "tip": "eylem",
+     "bas": "havada",
+     "son": "ates",
+     "kare": 4,
+     "ms": 270,
+     "zorunlu": false,
+     "tuval": [
+      192,
+      128
+     ],
+     "yer_degistirir": true,
+     "havada": true
+    },
+    {
+     "ad": "strafe",
+     "dosya": "ates_tarama",
+     "ders": 7,
+     "tip": "gidis",
+     "bas": "ates",
+     "son": "ates",
+     "kare": 4,
+     "ms": 180,
+     "zorunlu": false,
+     "tuval": [
+      192,
+      128
+     ],
+     "havada": true
+    },
+    {
+     "ad": "stream",
+     "dosya": "ates_akisi",
+     "ders": 7,
+     "tip": "efekt",
+     "bas": "havada",
+     "son": "havada",
+     "kare": 4,
+     "ms": 90,
+     "zorunlu": false,
+     "tuval": [
+      160,
+      128
+     ]
+    },
+    {
+     "ad": "blaze",
+     "dosya": "alev",
+     "ders": 7,
+     "tip": "efekt",
+     "bas": "havada",
+     "son": "havada",
+     "kare": 6,
+     "ms": 90,
+     "zorunlu": false,
+     "tuval": [
+      64,
+      32
+     ]
+    },
+    {
+     "ad": "smoke",
+     "dosya": "duman",
+     "ders": 7,
+     "tip": "efekt",
+     "bas": "havada",
+     "son": "havada",
+     "kare": 4,
+     "ms": 360,
+     "zorunlu": false,
+     "tuval": [
+      64,
+      48
+     ]
     }
    ],
    "sablon": {

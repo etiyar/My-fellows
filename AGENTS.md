@@ -3,7 +3,7 @@
 Short map of the repository. Start with `README.md`, then `SKILL.md` if the task is making a pet.
 
 - `kod/kedi-core`: platform neutral Rust engine (behaviour, ball physics, settings, panel layout, pet discovery in `pet.rs`). `cargo test -p kedi-core`.
-- `kod/kedi-win`: Windows shell. Cannot be built on Linux; type-check only.
+- `kod/kedi-win`: Windows shell. Cannot be built on Linux; type-check with `gonder_oncesi.py`. The full Windows build runs in `release.yml`.
 - `kod/kedi-android` and `kod/android`: Android live wallpaper (Rust bridge and Kotlin shell).
 - `kod/kedi-onizleme`: headless frame renderer, handy to try a pack without the desktop.
 - `kod/araclar`: Python tools. `ikon_uret.py` makes the app icon. `karakter_ekle.py` is the new-character wizard (`yeni`, `isle`, `disa-aktar`; templates in `rehber/turler/`). `kedi-core/src/karakter.rs` installs `.karakter` files at startup. `sheet_cikar.py` (generated sheet to frames), `paketle.py` (frames to runtime pack), `dogrula.py` (clip checks), `test_paketle.py` (`python3 -m pytest -q kod/araclar`).
@@ -12,6 +12,7 @@ Short map of the repository. Start with `README.md`, then `SKILL.md` if the task
 - `rehber`: the guide and templates. `docs`: design notes and decisions (`docs/kararlar.md`).
 
 Rules that matter:
+- Before every push run `python3 kod/araclar/gonder_oncesi.py` (clean copy, Rust, Python, curriculum, Windows type check). Red means do not push.
 - New behaviour goes into `kedi-core`. Shells hold only what a platform forces on them (window, mouse, tray), because a macOS shell is planned.
 - `README.md` and `README.tr.md` have the same layout. Change both; `test_sayfa.py` compares them. Images on that page come from `kod/araclar/vitrin.py`. Record them again when a character or a movement changes.
 - Raising the version in `kod/kedi-win/Cargo.toml` or `versionName` in `kod/android/app/build.gradle.kts` publishes a release as soon as it reaches `main`.

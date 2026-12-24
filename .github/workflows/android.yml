@@ -45,7 +45,9 @@ jobs:
         with:
           gradle-version: "8.10.2"
 
+      # PR'da ayni testler CI'da kosar; ana dalda yayindan once burada da kosar.
       - name: Rust testleri
+        if: github.event_name != 'pull_request'
         working-directory: kod
         run: cargo test -p kedi-core -p kedi-android
 
