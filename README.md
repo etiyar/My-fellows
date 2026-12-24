@@ -121,4 +121,4 @@ Working with an AI assistant? [SKILL.md](SKILL.md) walks it through making a pet
 
 Code: [MIT](LICENSE). Artwork: [CC BY-NC 4.0](LICENSE-ART.md).
 
-The character sprite sheets were made with Google Gemini. The ring, fireworks and flower effects are third-party work. Parts of the code and the docs were written with an AI assistant (Claude). I direct the design and review the results.
+The character sprite sheets were made with Google Gemini. The ring, fireworks and flower effects come from [PVFX Foundry](https://nerijs.itch.io/pvfx-foundry) (CC0). Parts of the code and the docs were written with an AI assistant (Claude). I direct the design and review the results.

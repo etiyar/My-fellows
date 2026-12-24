@@ -12,8 +12,9 @@ You may share and adapt the artwork for non-commercial purposes if you give cred
 
 ## Third-party artwork
 
-The effect sheets in `kod/kedi-core/data/efektler/` (ring, fireworks, flower) were not made for this project.
-They are ready-made works offered for use by their authors. Neither this licence nor the MIT licence covers
-them. Their source and terms are still to be recorded here, so do not reuse them from this repository.
+The effect sheets in `kod/kedi-core/data/efektler/` (ring, fireworks, flower) come from
+[PVFX Foundry](https://nerijs.itch.io/pvfx-foundry) by nerijs (Studio Deimos). Its download page releases
+them as CC0 1.0 (public domain) with no attribution required. This licence does not apply to them.
+Credit given here as thanks: VFX from PVFX Foundry by Studio Deimos.
 
 The code is not covered by this licence. See `LICENSE` (MIT).

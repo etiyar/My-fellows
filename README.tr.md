@@ -121,4 +121,4 @@ Yapay zeka yardımcısıyla mı çalışıyorsun? [SKILL.md](SKILL.md) seninle b
 
 Kod: [MIT](LICENSE). Çizimler: [CC BY-NC 4.0](LICENSE-ART.md).
 
-Karakterlerin çizim sayfaları Google Gemini ile üretildi. Halka, havai fişek ve çiçek efektleri başkalarının çalışmasıdır. Kodun ve belgelerin bir kısmı bir yapay zeka yardımcısıyla (Claude) yazıldı. Tasarımı ben yönetiyor, sonuçları ben gözden geçiriyorum.
+Karakterlerin çizim sayfaları Google Gemini ile üretildi. Halka, havai fişek ve çiçek efektleri [PVFX Foundry](https://nerijs.itch.io/pvfx-foundry) paketinden (CC0). Kodun ve belgelerin bir kısmı bir yapay zeka yardımcısıyla (Claude) yazıldı. Tasarımı ben yönetiyor, sonuçları ben gözden geçiriyorum.
