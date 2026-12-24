@@ -142,6 +142,7 @@ def yeni(ad, tur_adi, anahtar=None, kimlik="", asimetrik=False, profil="dengeli"
         "icon": {"body": renk or [220, 215, 205], "mark": isaret or [110, 90, 80], "marks": []},
         "canvas": kanvas_yaz(tur, carpan),
         **({"oturus_cm": round(cm)} if cm else {}),
+        **({"koklama": True} if tur_adi == "kopek" else {}),
     }
     if asimetrik:
         meta["asymmetric"] = True

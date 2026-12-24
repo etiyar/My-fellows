@@ -292,5 +292,12 @@
  "Test günlüğü (kedi.log)": "Test log (kedi.log)",
  "Yalan": "Lick",
  "Kuyruk salla": "Wag tail",
- "Kulak oynat": "Twitch ears"
+ "Kulak oynat": "Twitch ears",
+  "Yeri kokla": "Sniff the ground",
+  "İndiriliyor %{}": "Downloading {}%",
+  "Bitince kendiliğinden kurulacak": "It will install by itself",
+  "Uygulama kapanıp yeniden açılacak": "The app will close and reopen",
+  "v{} sürümüne güncellendi": "Updated to v{}",
+  "Neler değişti? Tıkla": "What changed? Click",
+  "Kuruluyor...": "Installing..."
 }

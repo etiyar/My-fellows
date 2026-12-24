@@ -280,6 +280,8 @@ pub struct CursorInfo {
 
 #[derive(Clone, Debug)]
 pub struct Cat {
+    /// Its `lick` drawing is a sniff of the ground; only changes a label.
+    pub sniffs: bool,
     pub name: String,
     /// Tuvalin yatay ortası (oyun pikseli).
     pub x: f32,
@@ -449,6 +451,7 @@ impl Cat {
         let idle = rng.range_u32(params.idle_ms.0, params.idle_ms.1) as i64;
         let blink = rng.range_u32(3000, 8000) as i64;
         let mut c = Cat {
+            sniffs: false,
             name: name.to_string(),
             x,
             facing: Facing::Right,

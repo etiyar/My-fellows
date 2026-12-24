@@ -6,8 +6,8 @@ use kedi_core::temperament::{Params, Temperament};
 fn defaults_keep_current_characters() {
     let mut s = Settings::default();
     let pets = [
-        PetInfo { key: "hanim".into(), name: "Hanım".into(), profile: Profile::SakinNazli, icon: IconStyle::default(), default_size: None, baslangicta_kapali: false },
-        PetInfo { key: "refik".into(), name: "Refik".into(), profile: Profile::EnerjikDeli, icon: IconStyle::default(), default_size: None, baslangicta_kapali: false },
+        PetInfo { key: "hanim".into(), name: "Hanım".into(), profile: Profile::SakinNazli, icon: IconStyle::default(), default_size: None, baslangicta_kapali: false, sniffs: false },
+        PetInfo { key: "refik".into(), name: "Refik".into(), profile: Profile::EnerjikDeli, icon: IconStyle::default(), default_size: None, baslangicta_kapali: false, sniffs: false },
     ];
     s.ensure_pets(&pets);
     assert_eq!(s.scale, 3);
@@ -224,7 +224,7 @@ fn old_settings_file_gets_pair_and_care_on() {
 fn istege_bagli_karakter_kapali_gelir_var_olan_secim_korunur() {
     let pet = |key: &str| PetInfo {
         key: key.into(), name: key.into(), profile: Profile::Dengeli, icon: IconStyle::default(),
-        default_size: None, baslangicta_kapali: true,
+        default_size: None, baslangicta_kapali: true, sniffs: false,
     };
     let mut s = Settings::default();
     s.cat_mut("acik").enabled = true;

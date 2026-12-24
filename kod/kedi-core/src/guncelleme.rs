@@ -190,6 +190,25 @@ impl Denetleyici {
     }
 }
 
+/// Step of an in-app update, shown to the user in a bubble.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Stage {
+    Downloading(u8),
+    Installing,
+    Updated(String),
+}
+
+/// The two lines of the update bubble.
+pub fn notice_lines(stage: &Stage) -> [String; 2] {
+    match stage {
+        Stage::Downloading(p) => {
+            [tf("İndiriliyor %{}", &[&p.to_string()]), t("Bitince kendiliğinden kurulacak").to_string()]
+        }
+        Stage::Installing => [t("Kuruluyor...").to_string(), t("Uygulama kapanıp yeniden açılacak").to_string()],
+        Stage::Updated(v) => [tf("v{} sürümüne güncellendi", &[v]), t("Neler değişti? Tıkla").to_string()],
+    }
+}
+
 /// Uygulama içinden güncelleme: indir, SHA256 doğrula, exe'yi değiştir. Yalnız bu deponun yayınları.
 #[cfg(not(target_os = "android"))]
 pub mod kurulum {
@@ -203,30 +222,55 @@ pub mod kurulum {
     const ZIP_ICI: &str = "MyFellows/MyFellows.exe";
     const EN_COK_PAKET: u64 = 80 * 1024 * 1024;
 
-    fn indir(adres: &str, ajan: &str) -> Result<Vec<u8>, String> {
-        let a = ureq::AgentBuilder::new().timeout(Duration::from_secs(300)).user_agent(ajan).build();
-        let mut v = Vec::new();
-        a.get(adres)
-            .call()
-            .map_err(|e| e.to_string())?
-            .into_reader()
-            .take(EN_COK_PAKET + 1)
-            .read_to_end(&mut v)
-            .map_err(|e| e.to_string())?;
-        if v.len() as u64 > EN_COK_PAKET {
-            return Err("paket çok büyük".into());
+    /// Reads up to `limit` bytes and reports each new whole percent when the length is known.
+    pub fn read_with_progress(
+        mut from: impl Read,
+        total: Option<u64>,
+        limit: u64,
+        progress: &mut dyn FnMut(u8),
+    ) -> Result<Vec<u8>, String> {
+        let (mut v, mut buf, mut last) = (Vec::new(), [0u8; 16 * 1024], 0u64);
+        loop {
+            let n = match from.read(&mut buf) {
+                Ok(0) => return Ok(v),
+                Ok(n) => n,
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(e) => return Err(e.to_string()),
+            };
+            v.extend_from_slice(&buf[..n]);
+            if v.len() as u64 > limit {
+                return Err("paket çok büyük".into());
+            }
+            if let Some(total) = total.filter(|t| *t > 0) {
+                let percent = (v.len() as u64 * 100 / total).min(100);
+                if percent > last {
+                    last = percent;
+                    progress(percent as u8);
+                }
+            }
         }
-        Ok(v)
+    }
+
+    fn indir(adres: &str, ajan: &str, progress: &mut dyn FnMut(u8)) -> Result<Vec<u8>, String> {
+        let a = ureq::AgentBuilder::new().timeout(Duration::from_secs(300)).user_agent(ajan).build();
+        let response = a.get(adres).call().map_err(|e| e.to_string())?;
+        let total = response.header("Content-Length").and_then(|h| h.parse().ok());
+        read_with_progress(response.into_reader(), total, EN_COK_PAKET, progress)
     }
 
     /// Yeni sürümü indirip `exe`nin yerine koyar. Başarısızlıkta eski exe yerinde kalır.
-    pub fn indir_ve_kur(etiket: &str, ajan: &str, exe: &Path) -> Result<(), String> {
+    pub fn indir_ve_kur(
+        etiket: &str,
+        ajan: &str,
+        exe: &Path,
+        progress: &mut dyn FnMut(u8),
+    ) -> Result<(), String> {
         if etiket.is_empty() || !etiket.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'.') {
             return Err("geçersiz sürüm etiketi".into());
         }
         let kok = format!("{GUVENLI_ONEK}releases/download/{etiket}/");
-        let ozet = indir(&format!("{kok}SHA256SUMS.txt"), ajan)?;
-        let zip = indir(&format!("{kok}{ZIP_ADI}"), ajan)?;
+        let ozet = indir(&format!("{kok}SHA256SUMS.txt"), ajan, &mut |_| {})?;
+        let zip = indir(&format!("{kok}{ZIP_ADI}"), ajan, progress)?;
         kur(&zip, &String::from_utf8_lossy(&ozet), exe)
     }
 

@@ -94,7 +94,7 @@ pub fn package_key(file: &Path) -> Option<String> {
 type Dosyalar = Vec<(String, Vec<u8>)>;
 
 /// Paketi açar ve denetler; hiçbir şey yazmaz.
-fn read_package(file: &Path) -> Result<Dosyalar, String> {
+pub(crate) fn read_package(file: &Path) -> Result<Dosyalar, String> {
     let f = fs::File::open(file).map_err(|_| t("dosya açılamadı").to_string())?;
     let mut zip = zip::ZipArchive::new(f).map_err(|_| t("geçerli bir zip değil").to_string())?;
     if zip.len() == 0 || zip.len() > MAX_ENTRIES {

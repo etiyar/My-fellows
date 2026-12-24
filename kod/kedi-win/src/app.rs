@@ -17,7 +17,9 @@ use kedi_core::pet::{seed_for, start_fraction, PetInfo};
 use kedi_core::rng::Rng;
 use kedi_core::balon::{self, Balon};
 use kedi_core::dil::{self, t, tf};
-use kedi_core::guncelleme::{kurulum, Denetleyici, Durum, Surum};
+use kedi_core::guncelleme::{kurulum, notice_lines, Denetleyici, Durum, Stage, Surum};
+
+const RELEASES_PAGE: &str = "https://github.com/etiyar/My-fellows/releases/latest";
 use kedi_core::objeler::{self, ObjEvent, World};
 use kedi_core::scene::{hit_test, obj_rect, render_key_scene, render_scene_with};
 use kedi_core::uygula;
@@ -210,6 +212,40 @@ struct BalloonState {
     x: i32,
     y: i32,
     until: Instant,
+    click: Click,
+}
+
+/// What a click on the bubble (outside its close mark) does.
+#[derive(Clone, Copy, PartialEq)]
+enum Click {
+    Install,
+    ReleaseNotes,
+    Nothing,
+}
+
+/// Draws a bubble above the taskbar, at the right edge of the work area.
+fn show_balloon(
+    hwnd: windows_sys::Win32::Foundation::HWND,
+    lines: &[&str],
+    click: Click,
+    floor_y: i32,
+    secs: u64,
+) -> BalloonState {
+    let img = balon::ciz(lines, 3);
+    let (_l, top, right, _b) = window::work_area();
+    let x = (right - img.w - 16).max(0);
+    let y = (floor_y - img.h - 8).max(top);
+    window::present_at(hwnd, &img.bgra, img.w, img.h, x, y);
+    window::set_hittable(hwnd, true);
+    window::set_visible(hwnd, true);
+    window::keep_on_top(hwnd);
+    BalloonState { img, x, y, until: Instant::now() + Duration::from_secs(secs), click }
+}
+
+/// Messages from the download thread.
+enum Install {
+    Progress(u8),
+    Done(Result<PathBuf, String>),
 }
 
 /// Karakterin kurulumu: paket, önizleme karesi ve (varsa) tepsi simgesi için oturuş karesi.
@@ -254,13 +290,20 @@ fn build_cat(root: &Path, pet: &PetInfo, settings: &Settings, i: usize) -> Built
         0.0 + frac * 1000.0,
     );
     cat.apply_settings(&cs);
+    cat.sniffs = pet.sniffs;
     Built { cat, thumb, tray }
 }
 
 fn cat_infos(cats: &[Cat], names: &[String]) -> Vec<CatInfo> {
     cats.iter()
         .enumerate()
-        .map(|(i, c)| CatInfo::from_pack(&c.name, names.get(i).unwrap_or(&c.name), &c.pack))
+        .map(|(i, c)| {
+            let mut info = CatInfo::from_pack(&c.name, names.get(i).unwrap_or(&c.name), &c.pack);
+            if c.sniffs {
+                kedi_core::panel::relabel_sniff(&mut info.tests);
+            }
+            info
+        })
         .collect()
 }
 
@@ -389,13 +432,20 @@ pub fn run() {
     let mut upd_manual = false;
     let mut upd_prev = Durum::Bekliyor;
     // Önceki güncellemeden kalan eski exe.
+    // Its presence means we were just updated; it may still be locked for a moment.
+    let mut just_updated = false;
     if let Ok(exe) = std::env::current_exe() {
-        let _ = std::fs::remove_file(kurulum::eski_adi(&exe));
+        let old = kurulum::eski_adi(&exe);
+        just_updated = old.exists() && settings.update_announced.as_deref() != Some(version.as_str());
+        let _ = std::fs::remove_file(old);
     }
     // "İndir ve kur": arka planda çalışır, sonucu kanaldan gelir.
-    let (kur_tx, kur_rx) = std::sync::mpsc::channel::<Result<std::path::PathBuf, String>>();
+    let (kur_tx, kur_rx) = std::sync::mpsc::channel::<Install>();
     let mut kuruluyor = false;
     let mut kur_istendi = false;
+    // Set once the new exe is in place: the time at which to restart into it.
+    let mut restart: Option<(Instant, PathBuf)> = None;
+    let mut progress_hidden = false;
     let mut upd_release: Option<Surum> = None;
     let balloon_hwnd = window::create_overlay(1, 1, 0, 0);
     window::set_visible(balloon_hwnd, false);
@@ -900,6 +950,13 @@ pub fn run() {
             last_key = None;
         }
 
+        if std::mem::take(&mut just_updated) {
+            let [l1, l2] = notice_lines(&Stage::Updated(version.clone()));
+            balloon = Some(show_balloon(balloon_hwnd, &[&l1, &l2], Click::ReleaseNotes, lay.y, 30));
+            settings.update_announced = Some(version.clone());
+            save_settings(&settings, &settings_path);
+        }
+
         // Sürüm denetimi: ~20 sn sonra bir kez, ya da elle istenince.
         if upd_pending && app_start.elapsed() >= Duration::from_secs(20) {
             upd_pending = false;
@@ -913,26 +970,60 @@ pub fn run() {
                     tr.set_update_label(t("İndiriliyor..."));
                 }
                 let (tx, ajan) = (kur_tx.clone(), format!("MyFellows/{version}"));
+                progress_hidden = false;
+                let [l1, l2] = notice_lines(&Stage::Downloading(0));
+                balloon = Some(show_balloon(balloon_hwnd, &[&l1, &l2], Click::Nothing, lay.y, 600));
                 std::thread::spawn(move || {
-                    let _ = tx.send(kurulum::indir_ve_kur(&r.etiket, &ajan, &exe).map(|()| exe));
+                    let mut shown = 0;
+                    let result = kurulum::indir_ve_kur(&r.etiket, &ajan, &exe, &mut |p| {
+                        if p >= shown + 5 || p == 100 {
+                            shown = p;
+                            let _ = tx.send(Install::Progress(p));
+                        }
+                    });
+                    let _ = tx.send(Install::Done(result.map(|()| exe)));
                 });
             }
         }
-        if let Ok(sonuc) = kur_rx.try_recv() {
-            kuruluyor = false;
-            match sonuc.and_then(|exe| std::process::Command::new(exe).spawn().map_err(|e| e.to_string())) {
-                Ok(_) => break 'main,
-                // Olmazsa eski yol: sürüm sayfası tarayıcıda açılır.
-                Err(e) => {
-                    log(&format!("güncelleme kurulamadı: {e}"));
-                    let msg = tf("Kurulamadı: {}", &[&e]);
-                    settings_win::with_panel(settings_hwnd, |p| p.set_update_status(&msg));
-                    if let Some(r) = &upd_release {
-                        window::open_url(&r.adres);
-                        if let Some(t) = &tray {
-                            t.set_update_label(&tf("Yeni sürüm var: {} (indir ve kur)", &[&r.etiket]));
-                        }
+        let mut failure = None;
+        while let Ok(message) = kur_rx.try_recv() {
+            match message {
+                Install::Progress(p) => {
+                    progress_hidden |= balloon.is_none();
+                    if !progress_hidden {
+                        let [l1, l2] = notice_lines(&Stage::Downloading(p));
+                        balloon = Some(show_balloon(balloon_hwnd, &[&l1, &l2], Click::Nothing, lay.y, 600));
                     }
+                }
+                Install::Done(Ok(exe)) => {
+                    let [l1, l2] = notice_lines(&Stage::Installing);
+                    balloon = Some(show_balloon(balloon_hwnd, &[&l1, &l2], Click::Nothing, lay.y, 600));
+                    // Long enough to read the bubble before the app closes.
+                    restart = Some((Instant::now() + Duration::from_secs(4), exe));
+                }
+                Install::Done(Err(e)) => failure = Some(e),
+            }
+        }
+        if restart.as_ref().is_some_and(|(at, _)| Instant::now() >= *at) {
+            if let Some((_, exe)) = restart.take() {
+                match std::process::Command::new(exe).spawn() {
+                    Ok(_) => break 'main,
+                    Err(e) => failure = Some(e.to_string()),
+                }
+            }
+        }
+        if let Some(e) = failure {
+            kuruluyor = false;
+            window::set_visible(balloon_hwnd, false);
+            balloon = None;
+            // Olmazsa eski yol: sürüm sayfası tarayıcıda açılır.
+            log(&format!("güncelleme kurulamadı: {e}"));
+            let msg = tf("Kurulamadı: {}", &[&e]);
+            settings_win::with_panel(settings_hwnd, |p| p.set_update_status(&msg));
+            if let Some(r) = &upd_release {
+                window::open_url(&r.adres);
+                if let Some(t) = &tray {
+                    t.set_update_label(&tf("Yeni sürüm var: {} (indir ve kur)", &[&r.etiket]));
                 }
             }
         }
@@ -961,20 +1052,7 @@ pub fn run() {
                     // Her sürüm için bir kez bildir; elle denetlenince her zaman göster.
                     if upd_manual || settings.update_notified.as_deref() != Some(sv.etiket.as_str()) {
                         let l1 = tf("Yeni sürüm var: {}", &[&sv.etiket]);
-                        let img = balon::ciz(&[l1.as_str(), t("Kurmak için tıkla")], 3);
-                        let (_l, wt, wr, _b) = window::work_area();
-                        let x = (wr - img.w - 16).max(0);
-                        let y = (lay.y - img.h - 8).max(wt);
-                        window::present_at(balloon_hwnd, &img.bgra, img.w, img.h, x, y);
-                        window::set_hittable(balloon_hwnd, true);
-                        window::set_visible(balloon_hwnd, true);
-                        window::keep_on_top(balloon_hwnd);
-                        balloon = Some(BalloonState {
-                            img,
-                            x,
-                            y,
-                            until: Instant::now() + Duration::from_secs(15),
-                        });
+                        balloon = Some(show_balloon(balloon_hwnd, &[&l1, t("Kurmak için tıkla")], Click::Install, lay.y, 15));
                         settings.update_notified = Some(sv.etiket.clone());
                         save_settings(&settings, &settings_path);
                     }
@@ -1100,7 +1178,11 @@ pub fn run() {
                 if px >= 0 && py >= 0 && px < b.img.w && py < b.img.h {
                     let (kx, ky, kw, kh) = b.img.kapat;
                     if !(px >= kx && px < kx + kw && py >= ky && py < ky + kh) {
-                        kur_istendi = true;
+                        match b.click {
+                            Click::Install => kur_istendi = true,
+                            Click::ReleaseNotes => window::open_url(RELEASES_PAGE),
+                            Click::Nothing => {}
+                        }
                     }
                     window::set_visible(balloon_hwnd, false);
                     balloon = None;
