@@ -4,7 +4,7 @@ and writes them as uretim/onayli/<character>_<part>_sag_sheet.png (and a mirrore
 Examples:
   python sheet_cikar.py ham/Pamuk_yurume.jpeg pamuk yurume 8 --tuval 96x96
   python sheet_cikar.py ham/Pamuk_atlama.jpeg pamuk atlama 8 --tuval 112x96 --havada
-  python sheet_cikar.py ham/Pamuk_oturma.jpeg pamuk oturma_nefes 2 --yonsuz --palet ham/Pamuk_look.jpeg
+  python sheet_cikar.py ham/Pamuk_oturma.jpeg pamuk oturma_nefes 2 --yonsuz --palet ham/pamuk_look.jpeg
 
 Steps: remove the magenta background, find the pixel size (period), sample each frame on a pixel grid,
 round the colours to a reference sheet (if asked), put all frames on the same ground line and foot point,
@@ -240,7 +240,7 @@ def main(argv=None):
     ap.add_argument("--tuval", default="96x96", help="frame size WIDTHxHEIGHT (default 96x96)")
     ap.add_argument("--palet", help="round colours to the colours of this reference sheet")
     ap.add_argument("--periyot", type=float, help="pixel size, if it is not found automatically")
-    ap.add_argument("--period", default="3,12", help="search range for the pixel size, for example 3,12")
+    ap.add_argument("--aralik", default="3,12", help="search range for the pixel size, for example 3,12")
     ap.add_argument("--havada", action="store_true", help="keep frames in the air above the ground (jumps)")
     ap.add_argument("--hiza", choices=["govde", "ayak"], default="ayak",
                     help="govde (body): removes sideways jumps between frames (flight, landing, walk). ayak (feet): the default. Do NOT use govde for clips that start and end in a pose")
