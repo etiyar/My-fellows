@@ -735,25 +735,71 @@
       "loop": true,
       "facing": "left"
     },
+    "scratchin_right": {
+      "sheet": "sheets/scratchin_right.png",
+      "frame_w": 176,
+      "frame_h": 140,
+      "frame_count": 3,
+      "ground_y": 138,
+      "frame_ms": 150,
+      "loop": false,
+      "facing": "right",
+      "frame_durations": [
+        110,
+        150,
+        130
+      ],
+      "contact_px": 44
+    },
+    "scratchin_left": {
+      "sheet": "sheets/scratchin_left.png",
+      "frame_w": 176,
+      "frame_h": 140,
+      "frame_count": 3,
+      "ground_y": 138,
+      "frame_ms": 150,
+      "loop": false,
+      "facing": "left",
+      "frame_durations": [
+        110,
+        150,
+        130
+      ],
+      "contact_px": 44
+    },
     "scratch_right": {
       "sheet": "sheets/scratch_right.png",
-      "frame_w": 96,
-      "frame_h": 128,
-      "frame_count": 6,
-      "ground_y": 126,
+      "frame_w": 176,
+      "frame_h": 140,
+      "frame_count": 4,
+      "ground_y": 138,
       "frame_ms": 140,
       "loop": true,
-      "facing": "right"
+      "facing": "right",
+      "frame_durations": [
+        170,
+        110,
+        170,
+        110
+      ],
+      "contact_px": 44
     },
     "scratch_left": {
       "sheet": "sheets/scratch_left.png",
-      "frame_w": 96,
-      "frame_h": 128,
-      "frame_count": 6,
-      "ground_y": 126,
+      "frame_w": 176,
+      "frame_h": 140,
+      "frame_count": 4,
+      "ground_y": 138,
       "frame_ms": 140,
       "loop": true,
-      "facing": "left"
+      "facing": "left",
+      "frame_durations": [
+        170,
+        110,
+        170,
+        110
+      ],
+      "contact_px": 44
     },
     "gaze_right": {
       "sheet": "sheets/gaze_right.png",

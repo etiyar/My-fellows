@@ -12,7 +12,13 @@
     "frame_ms": 90
   },
   "pad_walk_80_to_96": true,
+  "contact": {
+    "scratch": 44,
+    "scratchin": 44
+  },
   "canvas": {
+    "scratch": [176, 140],
+    "scratchin": [176, 140],
     "sit": [80, 80],
     "yawn": [80, 80],
     "turn": [80, 80],
@@ -31,6 +37,14 @@
     "sleep_flop": [112, 80]
   },
   "duzeltme": {
+    "scratchin": {
+      "sira": [1, 2, 3],
+      "sure": [110, 150, 130]
+    },
+    "scratch": {
+      "sira": [1, 2, 3, 4],
+      "sure": [170, 110, 170, 110]
+    },
     "yawn": {
       "sira": [1, 2, 3, 4, 4, 3, 2, 1]
     },
