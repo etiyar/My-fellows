@@ -193,6 +193,19 @@ SCENE: the dark tabby sits in the box, the white cat stands left of it, faces ri
  4. Only the ears and eyes of the tabby look over the rim. The white cat has its chest on the rim and pushes its head into the box.
 The white cat stands on the floor, at the height of the bottom edge of the cyan box.
 """
+BOX_WALK = """THE CYAN SHAPE: every cell has the front of an open cardboard box as one flat cyan shape. It is a stand-in. Keep it in all 6 cells exactly as it is: same place, same size, one flat colour #00FFFF, no shading, no outline, no cardboard texture. The box is as deep as it is high. What is inside the box is hidden behind the cyan front.
+
+SCENE: side view, facing {side}. The cat climbs into the box and comes out again on the other side.
+ROW 1, going in. The box is {ahead} the cat:
+ 1. Finished: the cat stands and looks at the box.
+ 2. It stands on its hind legs on the floor, next to the box. Both front paws lie on the near end of the rim. The neck is stretched, it looks down into the box, the ears point forward.
+ 3. It climbs over the end of the box: the head, chest and front legs are already inside and hidden behind the cyan front, only the back, the hips and the tail are visible above the rim and outside. One hind foot still pushes off the floor, the other is pulled up to the rim. The tail is up.
+ROW 2, coming out. The box is now behind the cat:
+ 4. The cat stands inside the box, its legs and belly are hidden behind the cyan front. The head, neck and shoulders look out over the far end of the rim, both front paws lie on that end, it looks down to the floor.
+ 5. It steps down: both front paws are on the floor outside the box, the body slopes down steeply, the hips are still at the height of the rim, the hind feet are on the rim, the tail is up for balance.
+ 6. Finished: it stands on the floor and walks away.
+The floor is at the height of the bottom edge of the cyan box. The cat is the same size in every cell and faces the same way in all 6 cells.
+"""
 TRIO = """SCENE: side view and slightly from above, exactly the view of the finished cell. All three sleep in one pile.
  1. Finished: how each of them sleeps alone.
  2. The dog lies in the back, asleep as in the finished cell. The white cat is curled up in front of the dog, against its chest. The dark tabby is curled up on the back of the dog. Breathing out.
@@ -326,6 +339,12 @@ SCENES = {
                       ball=(110, (0,)), ball_text="In cell 1 it is finished. In the other cells draw it where the text says."),
     "bal_refik_play": dict(cols=2, body=PLAY, eyes=AS_FINISHED, bar=330, done="cell 1", pets="dog and cat", who=f"{BAL}. {REFIK}",
                            draw={0: [("refik", "stand", 3, -122, "right"), ("bal", "stand", 3, 38, "left")]}),
+    **{f"{k}_box_walk{'_left' if d < 0 else ''}": dict(
+        single(k, "left" if d < 0 else "right", BOX_WALK.replace("{ahead}", "in front of"), eyes,
+               {0: [(k, "stand", 3, -66 * d, "left" if d < 0 else "right")], 5: [(k, "stand", 3, 66 * d, "left" if d < 0 else "right")]},
+               who=who, done="row 1 cell 1 and row 2 cell 3", box=True, cols=3),
+        cool=k == "refik", box_dx=[56 * d] * 3 + [-56 * d] * 3)
+       for k, d, eyes, who in (("refik", 1, AS_FINISHED, REFIK), ("hanim", 1, HANIM_RIGHT, HANIM), ("hanim", -1, HANIM_LEFT.replace("all 8 cells", "all 6 cells"), HANIM))},
     "pair_box_quarrel": dict(cols=2, cool=True, body=QUARREL, eyes="EYES of the white cat: strict side view of the head, only its right eye is visible: olive green with a black pupil.",
                              bar=0, box_dx=50, done="cell 1", pets="two cats", who=f"{HANIM}. {REFIK}",
                              draw={0: [("refik", "sit_breath", 0, 50, ""), ("hanim", "stand", 3, -78, "right")]}),
@@ -349,6 +368,12 @@ SCENES = {
 }
 
 
+def box_at(s, i):
+    """How far the box stands from the middle of cell i. A list has one value per cell."""
+    d = s.get("box_dx", 0)
+    return d[i] if isinstance(d, list) else d
+
+
 def page(name, out=None):
     s = SCENES[name]
     out = Path(out) if out else ROOT / "uretim" / "promptlar" / "scenes"
@@ -364,7 +389,7 @@ def page(name, out=None):
             bar(im, x, ground, s["bar"])
         else:
             m = Image.fromarray((front * 255).astype(np.uint8))
-            im.paste(pp.CYAN, (x + s.get("box_dx", 0) - m.width // 2, ground + 1 - m.height), m)
+            im.paste(pp.CYAN, (x + box_at(s, i) - m.width // 2, ground + 1 - m.height), m)
         if "ball" in s and i in s["ball"][1]:
             bx = x + s["ball"][0]
             ImageDraw.Draw(im).ellipse((bx - 7, ground - 13, bx + 6, ground), fill=pp.CYAN)
@@ -405,8 +430,13 @@ def cut(name, picture):
             top, left = int((i // cols) * H / 2), int((i % cols) * W / cols)
             on = pp.cyan(a[top:int((i // cols + 1) * H / 2), left:int((i % cols + 1) * W / cols)])
             xs, ys = np.where(on.sum(0) > 3)[0], np.where(on.sum(1) > 3)[0]
-            k = wide / (xs.max() - xs.min() + 1)
-            places.append((left + (xs.max() + xs.min() + 1) / 2 - s.get("box_dx", 0) / k, top + ys.max() + 1, k))
+            dx = box_at(s, i)
+            if isinstance(s.get("box_dx"), list):  # the pet may cover the near end of the box: measure from the far end
+                k = PAGE[0] / W
+                mid = xs.max() + 1 - wide / k / 2 if dx > 0 else xs.min() + wide / k / 2
+            else:
+                k, mid = wide / (xs.max() - xs.min() + 1), (xs.max() + xs.min() + 1) / 2
+            places.append((left + mid - dx / k, top + ys.max() + 1, k))
     k = [p[2] for p in places]
     notes = [f"the cyan shapes differ in size by {max(k) / min(k) - 1:.0%}"] if max(k) / min(k) > 1.02 else []
     pets = {d[0] for draws in s["draw"].values() for d in draws}
