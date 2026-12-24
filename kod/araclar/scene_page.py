@@ -129,9 +129,10 @@ SCENE: side view, facing right. The cat stands at the wall, rises on its hind le
  3. Half upright on the hind legs, both front paws touch the wall at the height of its own head.
  4. Higher: the body is nearly upright, both front paws slide up the wall.
  5. The full stretch: the body is one long curve, the hips a little back, both front paws high above the head flat on the wall, toes spread, tail low.
- 6. The same as 5, the head tipped back, eyes closed with pleasure.
+ 6. The same as 5, the head tipped back, eyes closed. The mouth is a short closed line, no smile, no open mouth.
  7. The same stretch, the near paw is 8 pixels higher than the far paw, the claws are out.
  8. The same stretch, the far paw is 8 pixels higher than the near paw.
+The tail hangs down behind the cat and rests on the floor in cells 3 to 8, in exactly the same shape and place. It never swings to another side.
 The hind feet are flat on the floor and on exactly the same place in cells 2 to 8. The front paws touch the left side of the wall without a gap in cells 3 to 8.
 """
 WATCH = """SCENE: side view, facing right. The cat sits and follows a feather with its head. Every cell has one small cyan square, which stands for the tip of the feather. Keep it exactly as it is, do not draw a feather.
