@@ -74,6 +74,11 @@ KLIPLER = {
     # Feather catch: from a side sit, up on the hind legs with a paw in the air, then the side sit again.
     "reach_right": ("tuy_yakalama_sag_sheet", 120, False, "right"),
     "reach_left": ("tuy_yakalama_sol_sheet", 120, False, "left"),
+    # Feather at head height, sitting, and feather near the floor, pinned with both paws (prop_page.py feather).
+    "bat_right": ("tuye_vurma_sag_sheet", 120, False, "right"),
+    "bat_left": ("tuye_vurma_sol_sheet", 120, False, "left"),
+    "pin_right": ("tuyu_tutma_sag_sheet", 120, False, "right"),
+    "pin_left": ("tuyu_tutma_sol_sheet", 120, False, "left"),
     # Sneaking: 8 frame low walk loop, body stays in place; the speed is in the app (about 35 px/s).
     "stalk_right": ("sinsi_yuruyus_sag_sheet", 190, True, "right"),
     "stalk_left": ("sinsi_yuruyus_sol_sheet", 190, True, "left"),
@@ -317,7 +322,7 @@ def paketle(kedi, rapor, klip_silinsin=False):
             if klip.startswith(EJDERHA_ONEKLERI):
                 if meta.get("tur") == "ejderha":
                     rapor.append(f"{kedi}/{klip}: not drawn yet ({ek})")
-            elif klip.startswith(("run_", "swat_", "reach_", "stalk_", "pounce_", "ballhit_", "pair_", "lick_", "tail_", "ear_", "shock_", "eat_", "drink_", "scratch_", "scratchin_", "held_", "lift_", "drop_", "landing_")):
+            elif klip.startswith(("run_", "swat_", "reach_", "bat_", "pin_", "stalk_", "pounce_", "ballhit_", "pair_", "lick_", "tail_", "ear_", "shock_", "eat_", "drink_", "scratch_", "scratchin_", "held_", "lift_", "drop_", "landing_")):
                 rapor.append(f"{kedi}/{klip}: not drawn yet ({ek})")
             elif not klip.startswith(("sleepin_", "sleep_")) or "_flop_" not in klip and "_head_" not in klip:
                 rapor.append(f"{kedi}/{klip}: not drawn yet ({ek})")

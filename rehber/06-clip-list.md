@@ -32,6 +32,8 @@ The cut files are named `<key>_<part>_sheet.png`, or `<key>_<part>_sag_sheet.png
 | 4 | ballhit | top_vurus | 8 | hitting the yarn ball |
 | 4 | swat | pati_vurma | 8 | batting at the cursor |
 | 4 | reach | tuy_yakalama | 8 | reaching for a feather in the air |
+| 4 | bat | tuye_vurma | 5 | hitting a feather at head height, sitting |
+| 4 | pin | tuyu_tutma | 5 | pinning a feather near the floor |
 | 4 | shock | sok | 8 | the charging effect on the phone |
 | 5 | eat | mama_yeme | 4 | eating from the bowl |
 | 5 | drink | su_yeme | 4 | drinking |

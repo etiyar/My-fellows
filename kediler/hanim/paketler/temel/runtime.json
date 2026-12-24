@@ -133,6 +133,74 @@
       "loop": false,
       "facing": "left"
     },
+    "bat_right": {
+      "sheet": "sheets/bat_right.png",
+      "frame_w": 176,
+      "frame_h": 140,
+      "frame_count": 5,
+      "ground_y": 138,
+      "frame_ms": 120,
+      "loop": false,
+      "facing": "right",
+      "frame_durations": [
+        90,
+        110,
+        170,
+        130,
+        110
+      ]
+    },
+    "bat_left": {
+      "sheet": "sheets/bat_left.png",
+      "frame_w": 176,
+      "frame_h": 140,
+      "frame_count": 5,
+      "ground_y": 138,
+      "frame_ms": 120,
+      "loop": false,
+      "facing": "left",
+      "frame_durations": [
+        90,
+        110,
+        170,
+        130,
+        110
+      ]
+    },
+    "pin_right": {
+      "sheet": "sheets/pin_right.png",
+      "frame_w": 176,
+      "frame_h": 140,
+      "frame_count": 5,
+      "ground_y": 138,
+      "frame_ms": 120,
+      "loop": false,
+      "facing": "right",
+      "frame_durations": [
+        90,
+        110,
+        260,
+        120,
+        110
+      ]
+    },
+    "pin_left": {
+      "sheet": "sheets/pin_left.png",
+      "frame_w": 176,
+      "frame_h": 140,
+      "frame_count": 5,
+      "ground_y": 138,
+      "frame_ms": 120,
+      "loop": false,
+      "facing": "left",
+      "frame_durations": [
+        90,
+        110,
+        260,
+        120,
+        110
+      ]
+    },
     "stalk_right": {
       "sheet": "sheets/stalk_right.png",
       "frame_w": 136,

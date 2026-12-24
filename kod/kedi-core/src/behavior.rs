@@ -428,6 +428,15 @@ pub const MIN_GAP: f32 = 64.0;
 const BAT_RUN_DIST: f32 = 70.0;
 /// Bu yüksekliğin altındaki tüye ayağa kalkılmaz.
 const PREY_LOW: f32 = 30.0;
+/// Up to this height a sitting cat hits the feather with `bat_*`. Higher up it reaches on its hind legs.
+const PREY_MID: f32 = 70.0;
+/// Where the paw of `bat_*` and `pin_*` is in the hit frame: this far in front of the middle, and the slack.
+const PAW_AHEAD: f32 = 58.0;
+const PAW_SLACK: f32 = 16.0;
+/// The hit frame of `bat_*` and `pin_*` (the third one).
+const PAW_FRAME: u32 = 2;
+/// How fast a feather sinks on average (px/s), to guess its height when the cat arrives.
+const PREY_SINK: f32 = 38.0;
 /// Bundan yakın duran iki kedi üst üste görünür (eşli eylem mesafesi `PAIR_GAP` altında kalmalı).
 const STACK_GAP: f32 = 44.0;
 /// Oturuşu bundan uzun karakter (büyük köpek) kedi boyundaki yatağa ve kutuya sığmaz.
@@ -1625,6 +1634,34 @@ impl Cat {
         self.prey = p;
     }
 
+    /// Will the feather be low enough for a sitting hit (`bat_*`, `pin_*`) when the cat gets there?
+    fn sits_to_hit(&self, dir: f32) -> bool {
+        let Some((x, lift)) = self.prey else { return false };
+        let s = if dir > 0.0 { "right" } else { "left" };
+        let secs = 1.0 + (x - self.x).abs() / 90.0;
+        self.pack.has(&self.clip_for("bat", s))
+            && self.pack.has(&self.clip_for("pin", s))
+            && lift - PREY_SINK * secs <= PREY_MID * self.size_ratio.max(0.1)
+    }
+
+    /// Does a paw touch something at `x`, `lift` pixels above the ground, in this very frame?
+    pub fn paw_hits(&self, x: f32, lift: f32) -> bool {
+        let k = self.size_ratio.max(0.1);
+        let ahead = if self.facing == Facing::Right { x - self.x } else { self.x - x };
+        let (ahead, up, frame) = (ahead / k, lift / k, self.frame_index());
+        let old = (0.0..=55.0).contains(&ahead);
+        let paw = frame == PAW_FRAME && (ahead - PAW_AHEAD).abs() <= PAW_SLACK + 6.0;
+        match self.clip.split('_').next().unwrap_or("") {
+            "swat" => (2..=5).contains(&frame) && old,
+            "reach" => (3..=5).contains(&frame) && old,
+            "ballhit" => (2..=5).contains(&frame) && old && up < 30.0,
+            "bat" => paw && (20.0..=PREY_MID + 8.0).contains(&up),
+            "pin" => paw && up < PREY_LOW + 4.0,
+            "pounce" => (3..=6).contains(&frame) && (-10.0..=65.0).contains(&ahead) && up < 45.0,
+            _ => false,
+        }
+    }
+
     pub fn bat(&mut self, x: f32) {
         if self.asleep || !matches!(self.state, State::Sit { .. } | State::SideIdle { .. }) {
             return;
@@ -2681,11 +2718,19 @@ impl Cat {
                 Some(Step::Strike) => {
                     let Some((px, lift)) = self.prey else { continue };
                     let onde = if self.facing == Facing::Right { px - self.x } else { self.x - px };
-                    if !(-10.0..=70.0).contains(&onde) {
+                    let k = self.size_ratio.max(0.1);
+                    if !(-10.0..=(PAW_AHEAD + PAW_SLACK).max(70.0 / k)).contains(&(onde / k)) {
                         continue;
                     }
                     let s = side(self.facing);
-                    let dene: [&str; 2] = if lift < PREY_LOW { ["ballhit", "swat"] } else { ["reach", "swat"] };
+                    // The two sitting hits only when the feather is where their paw lands, else the older clips.
+                    let paw = (onde / k - PAW_AHEAD).abs() <= PAW_SLACK;
+                    let dene: &[&str] = match lift / k {
+                        l if l < PREY_LOW && paw => &["pin", "ballhit", "swat"],
+                        l if l < PREY_LOW => &["ballhit", "swat"],
+                        l if l <= PREY_MID && paw => &["bat", "reach", "swat"],
+                        _ => &["reach", "swat"],
+                    };
                     let Some(clip) = dene.iter().map(|b| self.clip_for(b, s)).find(|c| self.pack.has(c)) else { continue };
                     self.queue.push_front(Step::Play { clip, reverse: false, hold: false });
                 }
@@ -3402,7 +3447,8 @@ impl Cat {
         if is_bat {
             // Tüyün bir pati boyu gerisinde dur; her seferinde biraz farklı.
             let dir = if self.mouse_target >= self.x { 1.0f32 } else { -1.0 };
-            let gap = 18.0 + self.rng.next_f32() * 18.0;
+            let r = self.rng.next_f32();
+            let gap = if self.sits_to_hit(dir) { (PAW_AHEAD - 6.0 + r * 12.0) * self.size_ratio.max(0.1) } else { 18.0 + r * 18.0 };
             let t = if (self.mouse_target - self.x).abs() <= gap + 8.0 { self.x } else { (self.mouse_target - dir * gap).clamp(lo, hi) };
             let f = if dir > 0.0 { Facing::Right } else { Facing::Left };
             self.turn_to(f, &mut steps);

@@ -101,8 +101,8 @@ def test_all_clips_present(kedi):
     ejderha = paketle.meta_oku(kedi).get("tur") == "ejderha"
     # Ejderha klipleri yalniz ejderha turunde beklenir; yoksa eksik sayilmaz.
     beklenen = {k for k in paketle.KLIPLER if not k.startswith(paketle.EJDERHA_ONEKLERI)}
-    # Newer clips that a cat can live without: climbing to the post, and landing art (cats land with the pounce).
-    beklenen = {k for k in beklenen if not k.startswith(("scratchin_", "landing_"))}
+    # Newer clips that a cat can live without: climbing to the post, the two low feather hits, and landing art (cats land with the pounce).
+    beklenen = {k for k in beklenen if not k.startswith(("scratchin_", "landing_", "bat_", "pin_"))}
     beklenen -= {"sit_breath_left", "sit_blink_left"}  # yalniz oturusu yana bakan karakterlerde
     assert beklenen <= set(clips)
     # gaze_*: reach klibinin ilk karesinden turetilir.

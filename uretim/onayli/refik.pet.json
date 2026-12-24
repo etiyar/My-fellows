@@ -12,13 +12,23 @@
   },
   "canvas": {
     "scratch": [176, 140],
-    "scratchin": [176, 140]
+    "scratchin": [176, 140],
+    "bat": [176, 140],
+    "pin": [176, 140]
   },
   "contact": {
     "scratch": 44,
     "scratchin": 44
   },
   "duzeltme": {
+    "bat": {
+      "sira": [1, 2, 3, 4, 1],
+      "sure": [90, 110, 170, 130, 110]
+    },
+    "pin": {
+      "sira": [1, 2, 3, 2, 1],
+      "sure": [90, 110, 260, 120, 110]
+    },
     "scratchin": {
       "sira": [1, 2, 3],
       "sure": [110, 150, 130]

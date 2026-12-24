@@ -500,6 +500,32 @@
      "yer_degistirir": true
     },
     {
+     "ad": "bat",
+     "use": "hitting a feather at head height, sitting",
+     "dosya": "tuye_vurma",
+     "ders": 4,
+     "tip": "eylem",
+     "bas": "yan_oturma",
+     "son": "yan_oturma",
+     "kare": 5,
+     "ms": 120,
+     "zorunlu": false,
+     "yer_degistirir": true
+    },
+    {
+     "ad": "pin",
+     "use": "pinning a feather near the floor",
+     "dosya": "tuyu_tutma",
+     "ders": 4,
+     "tip": "eylem",
+     "bas": "yan_oturma",
+     "son": "yan_oturma",
+     "kare": 5,
+     "ms": 120,
+     "zorunlu": false,
+     "yer_degistirir": true
+    },
+    {
      "ad": "shock",
      "use": "the charging effect on the phone",
      "dosya": "sok",
