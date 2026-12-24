@@ -1,4 +1,4 @@
-"""Onayli sheet'leri kediler/<kedi>/paketler/temel/ altina paketler."""
+"""Packs the approved sheets into kediler/<character>/paketler/temel/."""
 import json
 import shutil
 import numpy as np
@@ -13,9 +13,9 @@ KOK = Path(__file__).resolve().parents[2]
 ONAYLI = KOK / "uretim" / "onayli"
 KEDILER = KOK / "kediler"
 
-# Genel varsayilan tuvaller (w, h). Bir hayvana ozel boyutlar onun <ad>.pet.json dosyasindaki
-# "canvas" bolumunden gelir ve bunlarin uzerine yazar. Bir deger [[w,h],[w,h]] ise sheet'in
-# yuksekligine uyan ilk secenek alinir.
+# Default canvas sizes (w, h). Sizes for one character come from the "canvas" part of its
+# <name>.pet.json and replace these. If a value is [[w,h],[w,h]], the first choice that matches
+# the height of the sheet is used.
 VARSAYILAN_TUVAL = {
     "default": [96, 96],
     "pair": [96, 96],
@@ -23,12 +23,12 @@ VARSAYILAN_TUVAL = {
     "lick": [96, 96],
     "tail": [96, 96],
     "ear": [96, 96],
-    "swat": [96, 128],  # arka ayak ustunde boy uzar
+    "swat": [96, 128],  # it gets taller on its hind legs
     "reach": [96, 128],
     "stalk": [112, 96],
     "pounce": [112, 96],
     "roll": [112, 88],
-    "lie": [112, 88],  # yatis ve uyku, yuvarlanmayla ayni tuval
+    "lie": [112, 88],  # lying and sleeping, same canvas as rolling
     "sleepin": [112, 88],
     "sleep": [112, 88],
     "eat": [112, 96],
@@ -38,52 +38,52 @@ VARSAYILAN_TUVAL = {
     "lift": [112, 120],
     "drop": [112, 112],
 }
-SINSI_HIZ = 35.0  # motordaki STALK_SPEED ile ayni
+SINSI_HIZ = 35.0  # same as STALK_SPEED in the app
 VARSAYILAN_KOSU = {"speed": 110.0, "frame_ms": 85}
 
 
 def meta_oku(kedi):
-    """uretim/onayli/<kedi>.pet.json: ad, profil, simge renkleri, kosu hizi, tuval boyutlari."""
+    """uretim/onayli/<character>.pet.json: name, temperament, icon colours, run speed, canvas sizes."""
     yol = ONAYLI / f"{kedi}.pet.json"
     return json.loads(yol.read_text(encoding="utf-8")) if yol.exists() else {}
 
 
 def kediler():
-    """Paketlenecek hayvanlar: .pet.json dosyasi olanlar ve onayli klasorde sheet'i olanlar."""
+    """Characters to pack: those with a .pet.json file and those with a sheet in the approved folder."""
     adlar = {p.name[:-len(".pet.json")] for p in ONAYLI.glob("*.pet.json")}
     for p in ONAYLI.glob("*_sheet*.png"):
         adlar.add(p.name.split("_")[0].lower())
     return sorted(adlar)
 
 
-# klip -> (dosya eki, kare ms, loop, facing)
+# clip -> (file name part, ms per frame, loop, facing)
 KLIPLER = {
     "sit_breath": ("oturma_nefes_sheet", 1000, True, "none"),
     "sit_blink": ("oturma_goz_kirpma_sheet", 150, False, "none"),
-    # Oturusu yana bakan karakterlerde (ejderha) sola bakan oturus: varsa motor kendiliginden kullanir.
+    # For characters that sit facing sideways (dragon), sitting facing left: the app uses it on its own if present.
     "sit_breath_left": ("oturma_nefes_sol_sheet", 1000, True, "left"),
     "sit_blink_left": ("oturma_goz_kirpma_sol_sheet", 150, False, "left"),
     "walk_right": ("yurume_sag_sheet", 110, True, "right"),
     "walk_left": ("yurume_sol_sheet", 110, True, "left"),
-    # Kosma: 6 karelik dongu, govde yerinde; hiz motorda sabit (ayak kaymasi olculemez, havada kare var).
+    # Run: 6 frame loop, body stays in place; the speed is fixed in the app (foot sliding cannot be measured, some frames are in the air).
     "run_right": ("kosma_sag_sheet", 80, True, "right"),
     "run_left": ("kosma_sol_sheet", 80, True, "left"),
-    # Pati vurma: yan oturuştan arka ayaklar üstüne kalkıp iki vuruş, yine yan oturuşa dönüş (tek sefer).
+    # Paw swat: from a side sit, up on the hind legs for two swats, back to the side sit (plays once).
     "swat_right": ("pati_vurma_sag_sheet", 130, False, "right"),
     "swat_left": ("pati_vurma_sol_sheet", 130, False, "left"),
-    # Tuy yakalama: yan oturustan arka ayaklar ustune kalkip havada pati, yine yan oturus.
+    # Feather catch: from a side sit, up on the hind legs with a paw in the air, then the side sit again.
     "reach_right": ("tuy_yakalama_sag_sheet", 120, False, "right"),
     "reach_left": ("tuy_yakalama_sol_sheet", 120, False, "left"),
-    # Sinsi yaklasma: 8 karelik alcak yurume dongusu, govde yerinde; hiz motorda (yaklasik 35 px/sn).
+    # Sneaking: 8 frame low walk loop, body stays in place; the speed is in the app (about 35 px/s).
     "stalk_right": ("sinsi_yuruyus_sag_sheet", 190, True, "right"),
     "stalk_left": ("sinsi_yuruyus_sol_sheet", 190, True, "left"),
-    # Atlama: tek sefer, 8 kare, havada kare var (zemin cizgisi sabit); yatay ilerlemeyi motor ekler.
+    # Pounce: plays once, 8 frames, some in the air (the ground line is fixed); the app adds the forward movement.
     "pounce_right": ("atlama_sag_sheet", 130, False, "right"),
     "pounce_left": ("atlama_sol_sheet", 130, False, "left"),
-    # Yerdeki topa pati atma: yan oturuştan eğilip yere yakın kısa vuruş, tekrar yan oturuş (tek sefer).
+    # Paw at a ball on the floor: lean from a side sit, one short low hit, back to the side sit (plays once).
     "ballhit_right": ("top_vurus_sag_sheet", 140, False, "right"),
     "ballhit_left": ("top_vurus_sol_sheet", 140, False, "left"),
-    # Ejderha: yerde kanat cirpma, ates ufleme, havalanma, ucus, inis (motor destegi sonra).
+    # Dragon: wing flap on the ground, fire breath, takeoff, flight, landing (app support later).
     "flap_right": ("kanat_cirpma_sag_sheet", 100, True, "right"),
     "flap_left": ("kanat_cirpma_sol_sheet", 100, True, "left"),
     "breath_right": ("ates_ufleme_sag_sheet", 140, False, "right"),
@@ -100,10 +100,10 @@ KLIPLER = {
     "yawn_left": ("esneme_sol_sheet", 300, True, "left"),
     "roll_right": ("yuvarlanma_sag_sheet", 220, True, "right"),
     "roll_left": ("yuvarlanma_sol_sheet", 220, True, "left"),
-    # Eslesli eylemler: iki kedi ayni anda birbirine donuk oynatir (motorda pair_<ad>_<yon>), 8 kare, tek sefer.
+    # Pair actions: two cats play them at once, facing each other (pair_<name>_<direction> in the app), 8 frames, once.
     "pair_greet_right": ("selam_sag_sheet", 220, False, "right"),
     "pair_greet_left": ("selam_sol_sheet", 220, False, "left"),
-    # Kendi kendine bakim ve eslesli eylemler (motor: lick, tail, ear, pair_groom, pair_play). Tek sefer, 96x96.
+    # Self care and pair actions (app: lick, tail, ear, pair_groom, pair_play). Plays once, 96x96.
     "shock_right": ("sok_sag_sheet", 80, False, "right"),
     "shock_left": ("sok_sol_sheet", 80, False, "left"),
     "lick_right": ("yalanma_sag_sheet", 170, False, "right"),
@@ -116,14 +116,14 @@ KLIPLER = {
     "pair_groom_left": ("birbirini_yalama_sol_sheet", 260, False, "left"),
     "pair_play_right": ("oyun_kavgasi_sag_sheet", 210, False, "right"),
     "pair_play_left": ("oyun_kavgasi_sol_sheet", 210, False, "left"),
-    # Gecis (kopru) klipleri: 4 kare, tek sefer. Ters oynatma motorda yapilir.
+    # Transition (bridge) clips: 4 frames, play once. The app plays them backwards when needed.
     "turn_right": ("don_sag_sheet", 150, False, "right"),
     "turn_left": ("don_sol_sheet", 150, False, "left"),
     "stand_right": ("kalk_sag_sheet", 150, False, "right"),
     "stand_left": ("kalk_sol_sheet", 150, False, "left"),
     "lie_right": ("yat_sag_sheet", 150, False, "right"),
     "lie_left": ("yat_sol_sheet", 150, False, "left"),
-    # Uyku: kivrilma gecisi (4 kare, ters oynatilir) ve nefes dongusu (2 kare).
+    # Sleep: curling up (4 frames, also played backwards) and the breathing loop (2 frames).
     "sleepin_right": ("uyku_kivrik_kopru_sag_sheet", 200, False, "right"),
     "sleepin_left": ("uyku_kivrik_kopru_sol_sheet", 200, False, "left"),
     "sleep_right": ("uyku_kivrik_nefes_sag_sheet", 1200, True, "right"),
@@ -136,21 +136,21 @@ KLIPLER = {
     "sleepin_head_left": ("uyku_head_kopru_sol_sheet", 200, False, "left"),
     "sleep_head_right": ("uyku_head_nefes_sag_sheet", 1200, True, "right"),
     "sleep_head_left": ("uyku_head_nefes_sol_sheet", 1200, True, "left"),
-    # Fareyle tasima: elde asili (0 duz, 1 ayaklar solda, 2 sagda, 3 goz kirpma; kareyi fizik secer), kaldirilma, dusus.
+    # Carried by the mouse: hanging (0 straight, 1 legs left, 2 legs right, 3 blink; physics picks the frame), lifted, falling.
     "held_right": ("tutulma_sag_sheet", 1000, True, "right"),
     "held_left": ("tutulma_sol_sheet", 1000, True, "left"),
     "lift_right": ("kaldirma_sag_sheet", 200, False, "right"),
     "lift_left": ("kaldirma_sol_sheet", 200, False, "left"),
     "drop_right": ("dusus_sag_sheet", 200, False, "right"),
     "drop_left": ("dusus_sol_sheet", 200, False, "left"),
-    # Kanatli inis (yalniz ejderha): yana suzulme, yere yakin frenleme, ayak uzatma.
+    # Winged landing (dragon only): side glide, braking near the ground, reaching with the feet.
     "glide_right": ("suzulme_sag_sheet", 200, False, "right"),
     "glide_left": ("suzulme_sol_sheet", 200, False, "left"),
     "brake_right": ("frenleme_sag_sheet", 200, False, "right"),
     "brake_left": ("frenleme_sol_sheet", 200, False, "left"),
     "touch_right": ("degme_sag_sheet", 200, False, "right"),
     "touch_left": ("degme_sol_sheet", 200, False, "left"),
-    # Ates gecisi (ejderha). stream, blaze, smoke govdesiz efekttir.
+    # Fire pass (dragon). stream, blaze and smoke are effects without a body.
     "dive_right": ("ates_dalis_sag_sheet", 270, False, "right"),
     "dive_left": ("ates_dalis_sol_sheet", 270, False, "left"),
     "strafe_right": ("ates_tarama_sag_sheet", 180, True, "right"),
@@ -161,7 +161,7 @@ KLIPLER = {
     "blaze_left": ("alev_sol_sheet", 90, True, "left"),
     "smoke_right": ("duman_sag_sheet", 360, False, "right"),
     "smoke_left": ("duman_sol_sheet", 360, False, "left"),
-    # Objeler: mama ve su kabi, tirmalama diregi.
+    # Objects: food and water bowl, scratching post.
     "eat_right": ("mama_yeme_sag_sheet", 220, True, "right"),
     "eat_left": ("mama_yeme_sol_sheet", 220, True, "left"),
     "drink_right": ("su_yeme_sag_sheet", 200, True, "right"),
@@ -170,8 +170,8 @@ KLIPLER = {
     "scratch_left": ("tirmalama_sol_sheet", 140, True, "left"),
 }
 
-# Kare basina sure (ms): hareket yavas girer ve cikar, ortasi hizli gecer. Yazilmayan klipte her kare esit surer.
-# Kare sayisi tutmayan karakterde yok sayilir (o zaman <ad>.pet.json "duzeltme" > "sure" kullan).
+# Time per frame (ms): a movement starts and ends slowly and is fast in the middle. Clips not listed give every frame the same time.
+# Ignored if the frame count differs (then use "duzeltme" > "sure" in <name>.pet.json).
 SURELER = {
     "turn": [100, 180, 180, 90],
     "stand": [120, 180, 140, 100],
@@ -179,13 +179,13 @@ SURELER = {
     "sit_blink": [60, 100, 90],
 }
 
-# Yalniz ejderha turunde beklenen kliplar; kedilerde eksik sayilmaz.
+# Clips expected only for dragons; cats are not missing them.
 EJDERHA_ONEKLERI = ("flap_", "breath_", "takeoff_", "fly_", "land_", "glide_", "brake_", "touch_",
                     "dive_", "strafe_", "stream_", "blaze_", "smoke_")
 
 
 def tuval(meta, klip, yukseklik):
-    """Klibin kare boyutu (w, h). Once "<eylem>_<varyant>" (ornek sleep_head), sonra "<eylem>", sonra default."""
+    """Frame size (w, h) of a clip. First "<action>_<variant>" (for example sleep_head), then "<action>", then default."""
     tablo = {**VARSAYILAN_TUVAL, **meta.get("canvas", {})}
     parcalar = klip.split("_")
     adaylar = []
@@ -202,8 +202,8 @@ def tuval(meta, klip, yukseklik):
 
 
 def zemin_hizi(img, fw, ground_y, ms, facing):
-    """Yuruyus sheet'inde basan ayaklarin zeminde kaymasindan govdenin gercek
-    hizini (oyun pikseli/sn) tahmin eder. Ayak kayma payi yaklasik %20."""
+    """Estimates the real body speed (game pixels per second) from how the standing feet slide
+    in a walk sheet. Foot sliding is about 20% off."""
     a = np.array(img.convert("RGBA"))[:, :, 3] > 0
     n = a.shape[1] // fw
     bant = [a[ground_y - 4:ground_y + 1, i * fw:(i + 1) * fw].sum(0).astype(float) for i in range(n)]
@@ -225,7 +225,7 @@ def dosya_bul(kedi, ek):
 
 
 def pad_96(img, frame_w):
-    """frame_w x 80 kareleri 96x96'ya ortalayip alta hizalayarak tasir."""
+    """Moves frame_w x 80 frames into 96x96, centred and aligned to the bottom."""
     n = img.width // frame_w
     out = Image.new("RGBA", (96 * n, 96), (0, 0, 0, 0))
     for i in range(n):
@@ -235,16 +235,16 @@ def pad_96(img, frame_w):
 
 
 def duzelt(img, fw, kural):
-    """Onayli cizime dokunmadan paketleme sirasinda duzeltme. <ad>.pet.json icindeki "duzeltme" bolumunden:
-      "sira": [1, 2, 3, 3, 2, 1]  kare sirasi (1'den baslar; kare atlanabilir ya da tekrar edebilir)
-      "kaydir": -10  ya da kare basina [0, 0, -15]  yatay kaydirma (sira uygulandiktan sonra)
-      "sure": [100, 180, 180, 90]  kare basina ms (sira uygulandiktan sonraki karelere)
-      "boy": 1.1 ya da kare basina [1, 1, 1.1, 1.1]  boylama (sira ve kaydirmadan sonra; boylandir() uygular)
-    Kaydirma cizimi kesecekse kare iki yandan esit genisletilir. (goruntu, yeni kare genisligi) doner."""
+    """Corrections made while packing, without touching the approved drawing. From "duzeltme" in <name>.pet.json:
+      "sira": [1, 2, 3, 3, 2, 1]  frame order (starts at 1; frames can be skipped or repeated)
+      "kaydir": -10  or per frame [0, 0, -15]  move left or right (after the order)
+      "sure": [100, 180, 180, 90]  ms per frame (for the frames after the order)
+      "boy": 1.1 or per frame [1, 1, 1.1, 1.1]  resize (after order and move; boylandir() does it)
+    If a move would cut the drawing, the frame gets wider on both sides. Returns (image, new frame width)."""
     bilinmeyen = set(kural) - {"sira", "kaydir", "sure", "boy"}
     kare_sayisi = img.width // fw
     if bilinmeyen or not all(1 <= i <= kare_sayisi for i in kural.get("sira", [])):
-        raise SystemExit(f"duzeltme: gecersiz kural {kural} ({kare_sayisi} kare; bilinen alanlar: sira, kaydir, sure, boy)")
+        raise SystemExit(f"duzeltme: this rule is not valid: {kural}. Use only sira, kaydir, sure, boy. This sheet has frames 1 to {kare_sayisi}.")
     a = np.array(img)
     kareler = [a[:, i * fw:(i + 1) * fw] for i in range(img.width // fw)]
     if "sira" in kural:
@@ -252,7 +252,7 @@ def duzelt(img, fw, kural):
     kay = kural.get("kaydir", 0)
     kay = kay if isinstance(kay, list) else [kay] * len(kareler)
     if len(kay) != len(kareler):
-        raise SystemExit(f"duzeltme: {len(kareler)} kare var, {len(kay)} kaydirma verildi")
+        raise SystemExit(f"duzeltme: there are {len(kareler)} frames but {len(kay)} shifts. Give one shift per frame in \"kaydir\".")
     pay = 0
     for k, d in zip(kareler, kay):
         xs = np.where((k[..., 3] > 0).any(0))[0]
@@ -270,8 +270,8 @@ def duzelt(img, fw, kural):
 
 
 def kesikler(img, fw, esik=4):
-    """Cizimi kare kenarinda kesilmis kareler. Boylama kareyi buyutunce kesik yer kenardan uzaklasir ve
-    denetci goremez; bu yuzden boylamadan ONCE bulunup runtime.json'a yazilir (motor bu alani okumaz)."""
+    """Frames whose drawing is cut at the frame edge. Resizing moves the cut away from the edge and the checker
+    cannot see it, so it is found BEFORE resizing and written to runtime.json (the app ignores this field)."""
     a = np.array(img)[..., 3] > 30
     k = [a[:, i * fw:(i + 1) * fw] for i in range(img.width // fw)]
     o = {ad: [i + 1 for i, x in enumerate(k) if x[sut].sum() >= esik]
@@ -280,12 +280,12 @@ def kesikler(img, fw, esik=4):
 
 
 def boylandir(img, fw, ground_y, oran):
-    """(goruntu, kare genisligi, kare yuksekligi, ground_y, ortalama oran). Bas her klipte ayni boyda olsun diye."""
+    """(image, frame width, frame height, ground_y, mean factor). Keeps the head the same size in every clip."""
     a = np.array(img)
     kareler = [a[:, i * fw:(i + 1) * fw] for i in range(img.width // fw)]
     oranlar = oran if isinstance(oran, list) else [oran] * len(kareler)
     if len(oranlar) != len(kareler) or not all(0.6 <= s <= 1.6 for s in oranlar):
-        raise SystemExit(f"duzeltme boy: {oran}; {len(kareler)} kare var, her oran 0.6 ile 1.6 arasinda olmali")
+        raise SystemExit(f"duzeltme boy is {oran}. Give one factor or {len(kareler)} factors, each between 0.6 and 1.6.")
     k, w, h, g = boy.klip_boyla(kareler, oranlar, ground_y)
     return Image.fromarray(np.concatenate(k, axis=1)), w, h, g, sum(oranlar) / len(oranlar)
 
@@ -294,7 +294,7 @@ def paketle(kedi, rapor, klip_silinsin=False):
     meta = meta_oku(kedi)
     kosu = {**VARSAYILAN_KOSU, **meta.get("run", {})}
     son = KEDILER / kedi / "paketler" / "temel"
-    # Once yan klasore yazilir, bitince yerine tasinir: yarida kalan bir calistirma eski paketi bozmaz.
+    # Write to a side folder first and move it into place at the end: a run that stops halfway does not break the old pack.
     hedef = son.with_name("temel.yeni")
     if hedef.exists():
         shutil.rmtree(hedef)
@@ -302,7 +302,7 @@ def paketle(kedi, rapor, klip_silinsin=False):
     clips = {}
     tanimsiz = {k for k in meta.get("duzeltme", {}) if k not in KLIPLER and f"{k}_right" not in KLIPLER}
     if tanimsiz:
-        raise SystemExit(f"{kedi}.pet.json duzeltme: boyle klip yok: {', '.join(sorted(tanimsiz))}")
+        raise SystemExit(f"{kedi}.pet.json: \"duzeltme\" names clips that do not exist: {', '.join(sorted(tanimsiz))}. Fix the names.")
     for klip, (ek, ms, loop, facing) in KLIPLER.items():
         src = dosya_bul(kedi, ek)
         if src is None and klip in ("sit_breath_left", "sit_blink_left"):
@@ -310,18 +310,18 @@ def paketle(kedi, rapor, klip_silinsin=False):
         if src is None:
             if klip.startswith(EJDERHA_ONEKLERI):
                 if meta.get("tur") == "ejderha":
-                    rapor.append(f"{kedi}/{klip}: henuz uretilmedi ({ek})")
+                    rapor.append(f"{kedi}/{klip}: not drawn yet ({ek})")
             elif klip.startswith(("run_", "swat_", "reach_", "stalk_", "pounce_", "ballhit_", "pair_", "lick_", "tail_", "ear_", "shock_", "eat_", "drink_", "scratch_", "held_", "lift_", "drop_")):
-                rapor.append(f"{kedi}/{klip}: henuz uretilmedi ({ek})")
+                rapor.append(f"{kedi}/{klip}: not drawn yet ({ek})")
             elif not klip.startswith(("sleepin_", "sleep_")) or "_flop_" not in klip and "_head_" not in klip:
-                rapor.append(f"{kedi}/{klip}: EKSIK ({ek})")
+                rapor.append(f"{kedi}/{klip}: not drawn yet ({ek})")
             continue
         img = Image.open(src).convert("RGBA")
         fw, fh = tuval(meta, klip, img.height)
         if img.height != fh:
-            raise SystemExit(f"{src.name}: yukseklik {img.height}, beklenen {fh}")
+            raise SystemExit(f"{src.name}: the height is {img.height} but it must be {fh}. Cut the sheet again with the right size.")
         if img.width % fw:
-            raise SystemExit(f"{src.name}: genislik {img.width} % {fw} != 0")
+            raise SystemExit(f"{src.name}: the width {img.width} is not a multiple of the frame width {fw}. Cut the sheet again.")
         n = img.width // fw
         notu = ""
         if meta.get("pad_walk_80_to_96") and klip.startswith("walk") and fh == 80:
@@ -335,11 +335,11 @@ def paketle(kedi, rapor, klip_silinsin=False):
         if kural:
             img, fw = duzelt(img, fw, kural)
             n = img.width // fw
-            notu += " (duzeltme)"
+            notu += " (corrected)"
         zemin, buyume, kesik, yuruyus = fh - 2, 1.0, {}, None
         if kural and "boy" in kural:
             kesik = kesikler(img, fw)
-            if klip.startswith("walk"):  # hız boylamadan ÖNCE ölçülür: yeniden örneklenen ayak ölçüyü yanıltıyor
+            if klip.startswith("walk"):  # speed is measured BEFORE resizing: resampled feet mislead the measurement
                 yuruyus = zemin_hizi(img, fw, zemin, ms, facing)
             img, fw, fh, zemin, buyume = boylandir(img, fw, zemin, kural["boy"])
         ad = f"{klip}.png"
@@ -355,11 +355,11 @@ def paketle(kedi, rapor, klip_silinsin=False):
         if kural and "sure" in kural:
             sure = kural["sure"]
             if len(sure) != n or not all(1 <= s <= 60000 for s in sure):
-                raise SystemExit(f"{klip}: sure {sure}, kare sayisi {n}")
+                raise SystemExit(f"{klip}: \"sure\" is {sure}. Give {n} times, one per frame, each from 1 to 60000 ms.")
         if sure and len(sure) == n:
             clips[klip]["frame_durations"] = list(sure)
         if klip.startswith("run_"):
-            clips[klip]["ground_speed_px_s"] = round(float(kosu["speed"]) * buyume, 1)  # buyuyen adim, buyuyen hiz
+            clips[klip]["ground_speed_px_s"] = round(float(kosu["speed"]) * buyume, 1)  # a longer step gives a higher speed
         if klip.startswith("stalk_") and buyume != 1.0:
             clips[klip]["ground_speed_px_s"] = round(SINSI_HIZ * buyume, 1)
         if klip.startswith("walk"):
@@ -367,7 +367,7 @@ def paketle(kedi, rapor, klip_silinsin=False):
             if hiz:
                 clips[klip]["ground_speed_px_s"] = hiz
         print(f"{kedi} {klip}: {fw}x{fh} x{n}{notu}")
-    # "Yukari bakma" tek karesi: tuy yakalama klibinin ilk karesi.
+    # The single "look up" frame: the first frame of the feather catch clip.
     for yon in ("right", "left"):
         reach = clips.get(f"reach_{yon}")
         if reach:
@@ -381,19 +381,19 @@ def paketle(kedi, rapor, klip_silinsin=False):
         if alan in meta:
             bilgi[alan] = meta[alan]
     if meta.get("asymmetric"):
-        import dogrula  # ayni klasorde
+        import dogrula  # same folder
         kc = {a: dogrula.kareleri_oku(hedef / k["sheet"], k["frame_w"], k["frame_count"]) for a, k in clips.items()}
         for _, ad, _, msg in dogrula.asimetri_bulgulari(clips, kc):
-            rapor.append(f"{kedi}/{ad}: ASIMETRI: {msg}")
-    # Emniyet: bos paket yazilmaz, var olan bir klip sessizce silinmez.
+            rapor.append(f"{kedi}/{ad}: ASYMMETRY: {msg}")
+    # Safety: never write an empty pack and never drop an existing clip without saying so.
     eski = set()
     if (son / "runtime.json").exists():
         eski = set(json.loads((son / "runtime.json").read_text(encoding="utf-8"))["clips"])
     kayip = sorted(eski - set(clips))
     if not clips or (kayip and not klip_silinsin):
         shutil.rmtree(hedef)
-        neden = f"su klipler silinecekti: {', '.join(kayip)}. Bilerek siliyorsan --klip-silinsin" if clips else "hic klip yok"
-        rapor.append(f"{kedi}: PAKETLENMEDI, eski paket duruyor ({neden})")
+        neden = f"these clips would be deleted: {', '.join(kayip)}. If you mean it, run paketle.py with --klip-silinsin" if clips else "there are no clips; add the sheets first"
+        rapor.append(f"{kedi}: NOT PACKED, the old pack is unchanged ({neden})")
         return False
     if son.exists():
         shutil.rmtree(son)
@@ -404,7 +404,7 @@ def paketle(kedi, rapor, klip_silinsin=False):
 
 
 def main(argv=()):
-    """Arguman yoksa hepsi; ad verilirse yalniz o karakterler: paketle.py hanim refik [--klip-silinsin]"""
+    """With no name, packs everyone. With names, only those: paketle.py hanim refik [--klip-silinsin]"""
     argv = list(argv)
     silinsin = "--klip-silinsin" in argv
     adlar = [a for a in argv if not a.startswith("--")] or kediler()
