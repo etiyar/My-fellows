@@ -9,4 +9,4 @@ Style: hard square pixels, 1 pixel dark outline, no anti-aliasing, no blur.
 Background: flat pure magenta #FF00FF, no text, no numbers.
 ```
 
-Then Chapter 3. If the loop jumps, change the motion paragraph and generate again.
+Then cut the sheet: see [Chapter 8](../08-other-ways.md). If the loop jumps, change the motion paragraph and generate again.

@@ -139,6 +139,64 @@ def sablonlar(hedef=None):
     return yazilan
 
 
+def _tablo(basliklar, satirlar):
+    return "\n".join(["| " + " | ".join(basliklar) + " |", "|" + "---|" * len(basliklar), *("| " + " | ".join(str(h) for h in s) + " |" for s in satirlar)])
+
+
+def kilavuz_tablolari():
+    """{(chapter file, marker name): Markdown table} of the guide tables that come from the curriculum."""
+    m = json.loads(MUFREDAT.read_text(encoding="utf-8"))
+    yazi = {k["ad"]: k["use"] for t in m["turler"].values() for k in t["klipler"] if "use" in k}
+    ucan = m["turler"]["ejderha"]["klipler"]
+    yerde = [k for ad, t in m["turler"].items() if ad != "ejderha" for k in t["klipler"]]
+
+    def klipler(liste, haric=()):
+        ilk = {}
+        for k in liste:
+            if k["ad"] not in haric:
+                ilk.setdefault(k["ad"], k)
+        return _tablo(["Lesson", "Engine name", "File name part", "Frames", "Used for"],
+                      [(k["ders"], k["ad"], k["dosya"], k["kare"], yazi[k["ad"]]) for k in sorted(ilk.values(), key=lambda k: k["ders"])])
+
+    ingilizce = {}
+    for ad, dosya in KINDS.items():
+        ingilizce.setdefault(dosya, ad)
+    sayfa_satirlari = []
+    for sayfa_adi, sonra in m["pages"].items():
+        cesitler = {}  # the clips of this page -> the kinds that have exactly these
+        for t in m["turler"].values():
+            if sayfa_adi in t["sablon"]["paketler"]:
+                cesitler.setdefault(", ".join(t["sablon"]["paketler"][sayfa_adi]), []).append(ingilizce[t["sablon"]["dosya"]])
+        if sayfa_adi == "look":
+            cesitler = {"five views of the character": [ingilizce[t["sablon"]["dosya"]] for t in m["turler"].values()]}
+        sayfa_satirlari += [(f"`{sayfa_adi}`", ", ".join(c), k, sonra) for k, c in cesitler.items()]
+    return {
+        ("06-clip-list.md", "clips"): klipler(yerde),
+        ("06-clip-list.md", "flying-clips"): klipler(ucan, {k["ad"] for k in yerde}),
+        ("02-pages.md", "pages"): _tablo(["Page", "Kinds", "Clips (file name part)", "After it"], sayfa_satirlari),
+    }
+
+
+def tablolu_metin(dosya, metin):
+    """The text of one chapter with its generated tables written again."""
+    for (hedef, ad), tablo in kilavuz_tablolari().items():
+        if hedef != dosya:
+            continue
+        metin, n = re.subn(rf"(<!-- generated: {ad} -->\n).*?(<!-- /generated -->)", lambda b: b[1] + tablo + "\n" + b[2], metin, flags=re.S)
+        if n != 1:
+            raise SystemExit(f"rehber/{dosya} needs exactly one pair of markers for the table '{ad}'")
+    return metin
+
+
+def tablolari_yaz():
+    yazilan = []
+    for dosya in sorted({d for d, _ in kilavuz_tablolari()}):
+        yol = KOK / "rehber" / dosya
+        yol.write_text(tablolu_metin(dosya, yol.read_text(encoding="utf-8")), encoding="utf-8")
+        yazilan.append(yol)
+    return yazilan
+
+
 def kanvas_yaz(tur, carpan=1.0):
     """Turns the canvases of a kind template into the action names of the app (the first clip wins).
     `carpan` > 1: a character larger than the cats; sizes are rounded to multiples of 16."""
@@ -572,7 +630,7 @@ def isle(key, kok=None, paketle_calistir=True, aralik=(3.0, 12.0), duz_cizim=Fal
             ys = (oturan[0][..., 3] > 0).any(1).nonzero()[0]
             boy, hedef = ys[-1] - ys[0] + 1, round(meta["oturus_cm"] * KEDI_PX / KEDI_CM)
             if abs(boy - hedef) > 0.08 * hedef:
-                atlanan.append(f"WARNING size: sitting is {boy} pixels tall but should be {hedef}. In the pet.json file set \"duzeltme\" > \"boy\" to {hedef / boy:.2f} (rehber/10-boy.md)")
+                atlanan.append(f"WARNING size: sitting is {boy} pixels tall but should be {hedef}. In the pet.json file set \"duzeltme\" > \"boy\" to {hedef / boy:.2f} (rehber/10-size.md)")
         if duz_cizim and k["ad"] in YATMA_ZINCIRI:
             zincir[k["ad"]] = (oturan, k)
         sheet_cikar.yaz(oturan, key, k["ad"], k["ms"], tek_yon=not k["yonlu"])
@@ -752,7 +810,7 @@ def main(argv=None):
 
     p = command(sp.add_parser("angles", aliases=["acilar"], help="older way: request for five views, used as a reference"), "angles")
     p.add_argument("key")
-    command(sp.add_parser("templates", aliases=["sablonlar"], help="write rehber/turler again from the curriculum"), "templates")
+    command(sp.add_parser("templates", aliases=["sablonlar"], help="write rehber/turler and the guide tables again from the curriculum"), "templates")
     command(sp.add_parser("list", aliases=["liste"], help="kinds and their clips"), "list")
 
     s = ap.parse_args(argv)
@@ -782,7 +840,7 @@ def main(argv=None):
         ad = page_name(s.page)
         print(f"Send the message and the picture to Gemini. Save its result as uretim/ham/{s.key}_{'look' if ad == 'look' else 'page_' + ad}.jpeg")
     elif s.command == "templates":
-        for p in sablonlar():
+        for p in sablonlar() + tablolari_yaz():
             print("wrote:", p)
     elif s.command == "angles":
         for p in acilar(s.key):

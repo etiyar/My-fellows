@@ -1,9 +1,10 @@
 # Chapter 6: Clip list
 
-`paketle.py` looks for these file names: `<pet>_<part>_sheet.png`, or `<pet>_<part>_sag_sheet.png` and `_sol_sheet.png` for facing right and left. Missing clips are skipped and the pet does something else.
+The clips are listed in the order to make them. The [pages](02-pages.md) draw the common ones. Others, such as `roll`, are on no page: draw them [one at a time](08-other-ways.md#one-clip-at-a-time). [Chapter 9](09-curriculum.md) explains the lessons. The full data, with start pose, end pose and timing, is in [`mufredat.json`](mufredat.json).
 
-The order is the order to make them in. [Chapter 9](09-mufredat.md) explains the lessons. The complete data, with start pose, end pose and timing, is in [`mufredat.json`](mufredat.json).
+The cut files are named `<key>_<part>_sheet.png`, or `<key>_<part>_sag_sheet.png` and `_sol_sheet.png` for facing right and left. A missing clip is skipped and the pet does something else.
 
+<!-- generated: clips -->
 | Lesson | Engine name | File name part | Frames | Used for |
 |---|---|---|---|---|
 | 1 | sit_breath | oturma_nefes | 2 | idle sitting (**minimum**) |
@@ -41,11 +42,13 @@ The order is the order to make them in. [Chapter 9](09-mufredat.md) explains the
 | 8 | held | tutulma | 4 | hanging from the hand. 1 straight, 2 legs left, 3 legs right, 4 blink |
 | 8 | lift | kaldirma | 1 | front lifted, hind feet still on the ground |
 | 8 | drop | dusus | 1 | falling |
+<!-- /generated -->
 
 ## Flying characters
 
-They use the same lessons 1 and 2, and these:
+They use lessons 1 and 2 above, and these:
 
+<!-- generated: flying-clips -->
 | Lesson | Engine name | File name part | Frames | Used for |
 |---|---|---|---|---|
 | 7 | flap | kanat_cirpma | 6 | flapping on the ground |
@@ -61,5 +64,6 @@ They use the same lessons 1 and 2, and these:
 | 8 | glide | suzulme | 1 | gliding sideways after a throw |
 | 8 | brake | frenleme | 1 | braking close to the ground |
 | 8 | touch | degme | 1 | reaching for the ground |
+<!-- /generated -->
 
-Start with `sit_breath` and `walk`. A pet that can only sit and walk is a complete pet.
+A pet that can only sit and walk (`sit_breath` and `walk`) is a complete pet.

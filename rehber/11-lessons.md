@@ -25,7 +25,7 @@ Do this at the end of every release or stage. Ask: what took us two rounds? Then
 - **Hand back the approved poses.** Boxes that already hold an approved frame fix the scale and make the clips join.
 - **Redraw only the bad clips.** A two row page repaired the turn and the lie down. The rest stayed.
 - **A smooth painting is fine.** Some pages come back without hard pixels. `process --smooth` turns them into pixels; do not ask again only for that.
-- **Size is never right.** The same character comes back larger or smaller on every page. Cut first, then measure and correct ([Chapter 10](10-boy.md)).
+- **Size is never right.** The same character comes back larger or smaller on every page. Cut first, then measure and correct ([Chapter 10](10-size.md)).
 
 ## Movement
 

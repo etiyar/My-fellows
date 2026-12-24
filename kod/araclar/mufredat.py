@@ -212,7 +212,7 @@ def boy_denetle(p, kart):
     """Is the head the standard size in every clip (kod/araclar/boy.py)? A clip that cannot be measured gets no number."""
     if not kart:
         return [dict(karakter=p.ad, tur="BAK", kod="boy-karti-yok", klip="-", ozet="-",
-                     mesaj="there is no size card, so head size cannot be checked. Add \"boy\" to the pet.json file (rehber/10-boy.md)")]
+                     mesaj="there is no size card, so head size cannot be checked. Add \"boy\" to the pet.json file (rehber/10-size.md)")]
     import boy
     sapan, yok, _ = boy.denetle(p, kart)
     # A clip that cannot be measured is approved by eye and tied to its picture: if it changes, the debt key no longer matches and you look again.

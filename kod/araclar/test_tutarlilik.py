@@ -19,9 +19,25 @@ def built_in_keys():
 
 
 def test_clip_table_matches_the_packer():
-    rows = set(re.findall(r"^\| \d \| (\w+) \|", read("rehber/06-klip-listesi.md"), re.M))
+    rows = set(re.findall(r"^\| \d \| (\w+) \|", read("rehber/06-clip-list.md"), re.M))
     clips = {re.sub(r"_(right|left)$", "", name) for name in paketle.KLIPLER}
     assert rows == clips | {"gaze"}, "rehber/06 and paketle.KLIPLER differ"
+
+
+def test_guide_tables_match_the_curriculum():
+    """If this fails, run: python kod/araclar/new_pet.py templates"""
+    import new_pet
+    for name in sorted({chapter for chapter, _ in new_pet.kilavuz_tablolari()}):
+        text = read(f"rehber/{name}")
+        assert new_pet.tablolu_metin(name, text) == text, f"rehber/{name} and rehber/mufredat.json differ"
+
+
+def test_every_clip_and_page_is_described_once():
+    data = json.loads(read("rehber/mufredat.json"))
+    clips = [clip for kind in data["turler"].values() for clip in kind["klipler"]]
+    described = [clip["ad"] for clip in clips if "use" in clip]
+    assert sorted(described) == sorted({clip["ad"] for clip in clips})
+    assert set(data["pages"]) == {"look"} | {page for kind in data["turler"].values() for page in kind["sablon"]["paketler"]}
 
 
 def test_built_in_characters_are_named_everywhere():
@@ -34,7 +50,7 @@ def test_built_in_characters_are_named_everywhere():
 
 def test_every_kind_is_documented():
     for kind in (p.stem for p in ROOT.glob("rehber/turler/*.json")):
-        for doc in ("rehber/08-karakter-ekle.md", "SKILL.md"):
+        for doc in ("rehber/08-other-ways.md", "SKILL.md"):
             assert kind in read(doc), f"{doc} does not mention the kind {kind}"
 
 
@@ -46,7 +62,7 @@ def test_every_chapter_is_listed():
 
 def test_wizard_commands_are_in_the_guide():
     commands = re.findall(r'add_parser\(\s*"([\w-]+)"', read("kod/araclar/new_pet.py"))
-    guide = read("rehber/08-karakter-ekle.md")
+    guide = "".join(p.read_text(encoding="utf-8") for p in ROOT.glob("rehber/*.md"))
     assert commands
     assert not [c for c in commands if f"new_pet.py {c}" not in guide]
 
@@ -114,7 +130,8 @@ def test_wizard_tools_speak_english():
         elif isinstance(value, list):
             for i, v in enumerate(value):
                 texts(v, key, f"{where}[{i}]")
-        elif isinstance(value, str) and (key in ("aciklama", "baslik", "not", "turetilen", "hareket")
+        elif isinstance(value, str) and (key in ("aciklama", "baslik", "not", "turetilen", "hareket", "use")
+                                         or ".pages." in where
                                          or ".dersler." in where or ".pozlar." in where):
             # Hanım is the name of a built-in character, written the same in every language.
             if turkish(value.replace("Hanım", "")):

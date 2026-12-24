@@ -63,7 +63,7 @@ There is no installer. To remove the app, switch off "Start with Windows" if you
 Your cat, dog or rabbit can live here too.
 
 1. **Describe it.** Start from photos and agree on one pixel-art look.
-2. **Draw a few moves.** The guide has ready prompts for an image generator. Two clips are enough to begin.
+2. **Draw a page of moves.** The guide writes one picture and one message for an image generator. One page is enough to begin.
 3. **Pack it.** One script cuts and checks the frames, and your pet walks onto the desktop.
 
 **[Open the guide](rehber/README.md)**. If a step does not work for you, please open an issue: few people have tried it so far.
