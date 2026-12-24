@@ -48,6 +48,8 @@ pub struct PetInfo {
     pub default_size: Option<u8>,
     /// Yeni kurulumda kapalı gelir; kullanıcı isteyince açar.
     pub baslangicta_kapali: bool,
+    /// Its `lick` drawing is really a sniff of the ground.
+    pub sniffs: bool,
 }
 
 #[derive(Deserialize, Default)]
@@ -65,6 +67,8 @@ struct RawPet {
     size: Option<u32>,
     #[serde(default)]
     baslangicta_kapali: bool,
+    #[serde(default)]
+    koklama: bool,
 }
 
 fn rgb(v: &Option<Vec<i64>>) -> Option<Rgb> {
@@ -125,6 +129,7 @@ impl PetInfo {
         }
         PetInfo {
             baslangicta_kapali: raw.baslangicta_kapali,
+            sniffs: raw.koklama,
             key: key.to_string(),
             name,
             profile,

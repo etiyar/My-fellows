@@ -126,18 +126,28 @@ fn kullanicinin(dir: &Path) -> bool {
         .is_some_and(|j| j["gomulu"] != true)
 }
 
-/// Gömülü pakette kurulu karakterde olmayan sayfalar varsa `karakterler/<anahtar>.karakter` yazar;
-/// ayarlar bunu "farklı bir sürüm geldi" diye sorar. Kurulu karakter kendiliğinden değişmez.
-/// Orada henüz uygulanmamış bir güncelleme dosyası varsa ona dokunulmaz.
+/// Writes `karakterler/<key>.karakter` when the built-in pack brings something the installed character
+/// lacks; the settings window then asks "Update?". The installed character never changes by itself.
+/// A waiting file is kept only if it brings all of that too; otherwise it moves to `onceki/`.
 fn oner(root: &Path, key: &str, files: &[(String, Vec<u8>)]) -> std::io::Result<()> {
     let dir = root.join(key);
-    if files.iter().all(|(n, _)| n == "karakter.json" || dir.join(n).exists()) {
+    if brings_all(files, |n| fs::read(dir.join(n)).ok()) {
         return Ok(());
     }
     let klasor = root.with_file_name("karakterler");
     let hedef = klasor.join(format!("{key}.karakter"));
-    if hedef.exists() && crate::karakter::update_info(&hedef, root).is_some() {
-        return Ok(());
+    if hedef.exists() {
+        let waiting = crate::karakter::read_package(&hedef).ok();
+        let complete = waiting
+            .is_some_and(|w| brings_all(files, |n| w.iter().find(|(m, _)| m == n).map(|(_, d)| d.clone())));
+        if complete && crate::karakter::update_info(&hedef, root).is_some() {
+            return Ok(());
+        }
+        if !complete {
+            let aside = root.with_file_name("onceki");
+            fs::create_dir_all(&aside)?;
+            fs::rename(&hedef, aside.join(format!("{key}.karakter")))?;
+        }
     }
     fs::create_dir_all(&klasor)?;
     let simdi = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
@@ -152,6 +162,21 @@ fn oner(root: &Path, key: &str, files: &[(String, Vec<u8>)]) -> std::io::Result<
     }
     z.finish().map_err(std::io::Error::other)?;
     fs::rename(&tmp, &hedef)
+}
+
+/// True if `other` has every file of the built-in pack and every key of its `kedi.json`.
+fn brings_all(files: &[(String, Vec<u8>)], other: impl Fn(&str) -> Option<Vec<u8>>) -> bool {
+    let keys = |d: &[u8]| -> Vec<String> {
+        serde_json::from_slice::<serde_json::Map<String, serde_json::Value>>(d)
+            .map(|m| m.into_iter().map(|(k, _)| k).filter(|k| k != "baslangicta_kapali").collect())
+            .unwrap_or_default()
+    };
+    files.iter().filter(|(n, _)| n != "karakter.json").all(|(n, data)| {
+        other(n).is_some_and(|found| n != "kedi.json" || {
+            let have = keys(&found);
+            keys(data).iter().all(|k| have.contains(k))
+        })
+    })
 }
 
 /// Gömülü zip'teki karakter anahtarları (kabuk bunları "kaldırılamaz" sayar).

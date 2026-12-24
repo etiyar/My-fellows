@@ -1,16 +1,12 @@
 **New in this version**
-- Ejderya can make a fire pass: it dives, breathes fire on the ground while still flying, and climbs again. The flames burn out by themselves.
-- Choose how often under Behaviour, or play it from the "Try" tab.
-- Drag a `.karakter` file onto the settings window to add it.
-- The settings window and the tray menu are dark with orange accents.
-- If you already have Ejderya, press "Update" in the settings to get the fire pass.
+- Fixed: after 0.10.1, "Update" could install an old Ejderya without the fire pass. If that happened to you, press "Update" once more.
+- Updating from inside the app now shows what is going on: download progress, the restart, and a note when it is done (from the next update on).
+- The dog's "Lick" button is now called "Sniff the ground", which is what it does.
 
 **Bu sürümde yeni**
-- Ejderya artık ateş geçişi yapıyor: alçalıyor, yere konmadan uçarken yere ateş püskürtüyor ve yeniden yükseliyor. Alevler kendiliğinden sönüyor.
-- Sıklığını Davranış sekmesinden seçebilirsin. "Dene" sekmesinden hemen oynatabilirsin.
-- `.karakter` dosyasını ayarlar penceresine sürükleyip bırakarak ekleyebilirsin.
-- Ayarlar penceresi ve tepsi menüsü koyu, turuncu vurgulu.
-- Ejderya zaten kuruluysa ateş geçişi için ayarlarda "Güncelle"ye bas.
+- Düzeltildi: 0.10.1'den sonra "Güncelle", ateş geçişi olmayan eski bir Ejderya kurabiliyordu. Sana da olduysa bir kez daha "Güncelle"ye bas.
+- Uygulama içinden güncelleme artık ne olduğunu gösteriyor: indirme yüzdesi, yeniden açılma ve bitince bildirim (bir sonraki güncellemeden itibaren tamamı görünür).
+- Köpeğin "Yalan" düğmesinin adı "Yeri kokla" oldu, yaptığı bu.
 
 **Updating from KediMasaustu:** close the old app, copy `MyFellows.exe` into your old folder, start it and delete `KediMasaustu.exe`. Your settings and characters stay.
 **KediMasaustu'dan güncelleme:** eski uygulamayı kapat, `MyFellows.exe` dosyasını eski klasörüne kopyala, onu başlat ve `KediMasaustu.exe` dosyasını sil. Ayarların ve karakterlerin kalır.

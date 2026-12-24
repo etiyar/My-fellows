@@ -83,6 +83,13 @@ pub fn can_do(pack: &Pack, action: &str) -> bool {
     }
 }
 
+/// Some pets sniff the ground where others lick a paw (`koklama` in `kedi.json`).
+pub fn relabel_sniff(tests: &mut [(&'static str, &'static str)]) {
+    for test in tests.iter_mut().filter(|t| t.1 == "lick") {
+        test.0 = "Yeri kokla";
+    }
+}
+
 /// Bir karakterin tepsiden başlatılabilecek eylemleri.
 pub fn triggers_for(pack: &Pack) -> Vec<(&'static str, &'static str)> {
     TRIGGER_LIST.iter().copied().filter(|(_, a)| can_do(pack, a)).collect()

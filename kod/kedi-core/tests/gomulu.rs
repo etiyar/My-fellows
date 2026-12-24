@@ -171,3 +171,59 @@ fn kullanicinin_karakterine_yeni_cizim_gelirse_guncelleme_onerilir() {
     assert!(sheets.join("dive.png").exists());
     let _ = std::fs::remove_dir_all(&tmp);
 }
+
+/// A character installed from a file, one built-in zip that brings a new sheet, and a stale
+/// update file already waiting: the stale file must not be what "Update" installs (0.10.1 bug).
+fn installed_by_user(tmp: &std::path::Path) -> std::path::PathBuf {
+    let root = tmp.join("kediler");
+    let sheets = root.join("ejder/paketler/temel/sheets");
+    fs::create_dir_all(&sheets).unwrap();
+    fs::write(root.join("ejder/karakter.json"), r#"{"anahtar":"ejder","yapim":5}"#).unwrap();
+    fs::write(root.join("ejder/kedi.json"), r#"{"name":"Ejder"}"#).unwrap();
+    fs::write(root.join("ejder/paketler/temel/runtime.json"), br#"{"clips":{}}"#).unwrap();
+    fs::write(sheets.join("fly.png"), PNG).unwrap();
+    fs::write(root.join(".gomulu_surum"), "1").unwrap();
+    root
+}
+
+fn with_dive() -> Vec<u8> {
+    make_zip(&[
+        ("ejder/kedi.json", br#"{"name":"Ejder"}"#),
+        ("ejder/paketler/temel/runtime.json", br#"{"clips":{"sit_breath":{},"dive":{}}}"#),
+        ("ejder/paketler/temel/sheets/fly.png", &PNG),
+        ("ejder/paketler/temel/sheets/dive.png", &PNG),
+    ])
+}
+
+#[test]
+fn stale_update_file_is_set_aside_and_replaced() {
+    let d = tempfile::tempdir().unwrap();
+    let root = installed_by_user(d.path());
+    let pending = d.path().join("karakterler/ejder.karakter");
+    fs::create_dir_all(pending.parent().unwrap()).unwrap();
+    let stale = make_zip(&[
+        ("karakter.json", br#"{"anahtar":"ejder","bicim":1,"yapim":9}"#),
+        ("kedi.json", br#"{"name":"Ejder"}"#),
+        ("paketler/temel/runtime.json", br#"{"clips":{"glide":{}}}"#),
+        ("paketler/temel/sheets/fly.png", &PNG),
+    ]);
+    fs::write(&pending, &stale).unwrap();
+    let r = seed(&with_dive(), &root, "2");
+    assert!(r.failed.is_empty(), "{:?}", r.failed);
+    assert_eq!(fs::read(d.path().join("onceki/ejder.karakter")).unwrap(), stale, "nothing is lost");
+    kedi_core::karakter::update_file(&pending, &root, &d.path().join("onceki")).unwrap();
+    assert!(root.join("ejder/paketler/temel/sheets/dive.png").exists());
+}
+
+#[test]
+fn new_pet_information_is_offered_even_without_new_sheets() {
+    let d = tempfile::tempdir().unwrap();
+    let root = installed_by_user(d.path());
+    let zip = make_zip(&[
+        ("ejder/kedi.json", br#"{"name":"Ejder","koklama":true}"#),
+        ("ejder/paketler/temel/runtime.json", br#"{"clips":{}}"#),
+        ("ejder/paketler/temel/sheets/fly.png", &PNG),
+    ]);
+    seed(&zip, &root, "2");
+    assert!(d.path().join("karakterler/ejder.karakter").exists());
+}
