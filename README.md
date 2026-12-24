@@ -74,7 +74,7 @@ Your cat, dog or rabbit can live here too.
 Yes. The app is not code-signed, because a certificate costs money. Click **More info**, then **Run anyway**. The code is all here, and each release has a checksum.
 
 **Does it go online?**<br>
-Once at startup it asks GitHub whether there is a newer version. Nothing is installed without you, and you can switch the check off.
+On Windows, once at startup it asks GitHub whether there is a newer version, and you can switch the check off. On Android it asks only when you press **Check for updates**. Nothing is installed without you.
 
 **Why is one of Hanım's eyes closed?**<br>
 The real Hanım is blind in her left eye. We drew her as she is.
