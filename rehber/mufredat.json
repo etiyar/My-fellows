@@ -26,11 +26,13 @@
   "yeme": "Eating with the head down",
   "havada": "In the air, wings open",
   "ates": "In a fire dive",
-  "asili": "Hanging from a hand"
+  "asili": "Hanging from a hand",
+  "yari_kalkik": "Half risen: the second frame of standing up, the engine plays that part of `stand` as the bridge"
  },
  "elle_pozlar": [
   "asili",
-  "ates"
+  "ates",
+  "yari_kalkik"
  ],
  "olcu": {
   "aciklama": "Colour matching. Tuned on Hanım and Refik: the same pose scores above 0.65, a different pose below 0.50.",
@@ -90,6 +92,10 @@
     "uyku_head": [
      "sleep_head",
      0
+    ],
+    "yari_kalkik": [
+     "stand",
+     1
     ],
     "pusu": [
      "stalk",
@@ -518,8 +524,8 @@
      "dosya": "tuyu_tutma",
      "ders": 4,
      "tip": "eylem",
-     "bas": "yan_oturma",
-     "son": "yan_oturma",
+     "bas": "yari_kalkik",
+     "son": "yari_kalkik",
      "kare": 5,
      "ms": 120,
      "zorunlu": false,

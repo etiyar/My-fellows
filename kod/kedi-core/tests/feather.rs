@@ -57,3 +57,24 @@ fn a_pet_without_the_new_clips_still_plays() {
     let got = hit("bal", 250.0, 5.0, 1.0).0;
     assert!(got != "pin" && got != "bat", "{got}");
 }
+
+#[test]
+fn the_pin_goes_through_the_half_risen_frame() {
+    let mut c = Cat::new("refik", pack("refik"), Params::from_temperament(&Temperament::dengeli()), Rng::new(5), 250.0);
+    c.set_prey(Some((500.0, 5.0)));
+    c.bat(500.0);
+    let mut seen: Vec<(String, u32)> = Vec::new();
+    for _ in 0..1500 {
+        c.set_prey(Some((500.0, 5.0)));
+        c.update(10, 0.0, 1000.0);
+        let now = (c.clip_name().to_string(), c.frame_index());
+        if seen.last() != Some(&now) {
+            seen.push(now);
+        }
+    }
+    let first = seen.iter().position(|f| f.0 == "pin_right").expect("no pin");
+    let after = seen.iter().skip(first).position(|f| f.0 != "pin_right").unwrap() + first;
+    let half = ("stand_right".to_string(), 1);
+    assert_eq!((&seen[first - 1], &seen[after]), (&half, &half));
+    assert_eq!(seen[after + 1], ("stand_right".to_string(), 0));
+}

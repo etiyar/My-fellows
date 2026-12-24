@@ -46,6 +46,15 @@ impl Clip {
         }
     }
 
+    /// Time of the first `frames` frames (ms).
+    pub fn first_ms(&self, frames: u32) -> u32 {
+        if self.frame_durations.is_empty() {
+            frames * self.frame_ms
+        } else {
+            self.frame_durations.iter().take(frames as usize).sum()
+        }
+    }
+
     /// Karenin en üst dolu satırı (boşsa zemin): asılı tutma noktası ve kanat ucu için.
     pub fn top_row(&self, frame: u32) -> u32 {
         (0..self.frame_h)

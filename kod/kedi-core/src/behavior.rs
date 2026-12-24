@@ -118,6 +118,12 @@ enum Step {
         reverse: bool,
         hold: bool,
     },
+    /// The first `frames` frames of a clip only, forward or back to its start (a bridge into a half pose).
+    Part {
+        clip: String,
+        frames: u32,
+        reverse: bool,
+    },
     /// Yan oturuşta imlece bakarak `ms` bekle.
     Watch {
         ms: i64,
@@ -2653,6 +2659,17 @@ impl Cat {
                     self.set_clip_dir(&clip, reverse);
                     return;
                 }
+                Some(Step::Part { clip, frames, reverse }) => {
+                    let Some(c) = self.pack.get(&clip) else { continue };
+                    let frames = frames.clamp(1, c.frame_count);
+                    let left_ms = c.first_ms(frames) as i64;
+                    self.state = State::OneShot { left_ms, hold_left_ms: 0, peak: None };
+                    self.set_clip_dir(&clip, reverse);
+                    if reverse {
+                        self.player.seek(frames - 1);
+                    }
+                    return;
+                }
                 Some(Step::Pair { base }) => {
                     // Yanımda uyanık, aynı klibi olan komşu yoksa adımı atla.
                     let ok = self.buddies.iter().enumerate().any(|(i, b)| {
@@ -2732,7 +2749,15 @@ impl Cat {
                         _ => &["reach", "swat"],
                     };
                     let Some(clip) = dene.iter().map(|b| self.clip_for(b, s)).find(|c| self.pack.has(c)) else { continue };
+                    // `pin` starts half risen: through the first frames of standing up, and back the same way.
+                    let half = clip.starts_with("pin").then(|| self.clip_for("stand", s)).filter(|c| self.pack.has(c));
+                    if let Some(stand) = &half {
+                        self.queue.push_front(Step::Part { clip: stand.clone(), frames: 2, reverse: true });
+                    }
                     self.queue.push_front(Step::Play { clip, reverse: false, hold: false });
+                    if let Some(clip) = half {
+                        self.queue.push_front(Step::Part { clip, frames: 2, reverse: false });
+                    }
                 }
                 Some(Step::WalkTo { target, .. }) if (target - self.x).abs() < 1.5 => continue,
                 Some(Step::Walk { target, .. }) if (target - self.x).abs() < 1.5 => continue,
