@@ -88,19 +88,30 @@ TURKISH_LETTERS = set("çğıöşüÇĞİÖŞÜ")
 # Words as whole words: finding slugs like "klip-yok" and file names like "_paket_" do not count.
 TURKISH_WORDS = re.compile(
     r"(?<![\w-])(yok|var|yazildi|bekleniyor\w*|beklenen|bulunamadi|kare|degil|gerekir|henuz|eksik|hazir|komutlar|islenen|"
-    r"atlandi|paket|sayfa|satir|tuval|klibi|klip|kaydirma|piksel|hata|uyari|olmali|bilinmeyen|zaten|icin|bu|ve)(?![\w-])", re.I)
-# Real data: the letter table of anahtar_yap, keys read from JSON, names of commands and files, stored values.
-ALLOWED = {"ığüşöçİĞÜŞÖÇ", "kare", "klip", "sayfa", "var", "tuval", "satir.png", "EKSIK"}
-# Inside longer texts: format placeholders, the finding type EKSIK and the command name "sayfa".
-NAMES = re.compile(r"\{\w*\}|\bEKSIK\b|\bsayfa(?=:| hanim)")
+    r"atlandi|paket|sayfa|satir|tuval|klibi|klip|kaydirma|piksel|hata|uyari|olmali|bilinmeyen|zaten|icin|bu|ve|ile|gore|sigmiyor|bak|kayma(?!\.py)|asimetri|yapilacaklar|onizleme|testleri|denetimi|toplam|yeni|bulgu|klipler|kliplerin|paketler|karakter|"
+    r"hayvan\w*|dosya\w*|yalniz|govde|gozle|zemin|uygula\w*|varsayilan|ornek|yaz|yazar|doner)(?![\w-])", re.I)
+# Names inside a text are not language: `quoted` or "quoted" words, paths, options, placeholders, check codes
+# with their meaning after two spaces, the finding types EKSIK and BAK, the option value govde, and commands of a tool (mufredat.py sayfa, "sayfa: ...").
+NAMES = re.compile(r"""`[^`]*`|"[^"]*"|\{\w*\}|--[\w-]+|\S*[/_]\S*|\b(?:EKSIK|BAK)\b|\bgovde(?= \(body\)| for clips)|\w*\.\w+|\w+(?=  )|(?<=\.py )\w+|\bsayfa(?=:)""")
+LETTER_TABLE = "ığüşöçİĞÜŞÖÇ"  # anahtar_yap turns these into plain letters
 
 
 def turkish(text):
-    return text not in ALLOWED and bool(TURKISH_LETTERS & set(text) or TURKISH_WORDS.search(NAMES.sub(" ", text)))
+    if text == LETTER_TABLE:
+        return False
+    single_name = " " not in text and not text.endswith(":")  # a key, a clip name, a stored value
+    return bool(TURKISH_LETTERS & set(text)) or not single_name and bool(TURKISH_WORDS.search(NAMES.sub(" ", text)))
+
+
+def test_the_language_check_sees_turkish():
+    for text in ("Rust testleri", "yazildi:", "kayma, cizime bak", "toplam 3", "# Yapilacaklar", ": ASIMETRI: ", "önizleme", " tuvale sigmiyor (periyot"):
+        assert turkish(text), text
+    for text in ("klipler", "paketler/temel", "  zemin        ground: the frames", "run `isle` or kod/araclar/kayma.py", 'set "duzeltme" > "boy"'):
+        assert not turkish(text), text
 
 
 def test_wizard_tools_speak_english():
-    """Everything a stranger can read from the character tools is English: messages, help, docstrings and data texts."""
+    """Messages, help, docstrings and data texts of the character tools are English. Caught by Turkish letters and common words."""
     found = []
     for name in WIZARD_TOOLS:
         for node in ast.walk(ast.parse(read(f"kod/araclar/{name}.py"))):

@@ -340,6 +340,7 @@ def test_one_bad_picture_does_not_stop_the_others(kok, capsys):
     key, _ = ke.yeni("Pamuk", "object")
     ham = kok / "uretim" / "ham"
     Image.new("RGB", (300, 100), (255, 0, 255)).save(ham / "pamuk_oturma_nefes.png")  # nothing drawn
+    (ham / "pamuk_gerinme.png").write_bytes(b"not a picture")
     sahte_sayfa(ham / "pamuk_yurume.png", n=6)
     assert ke.main(["process", key]) == 0
     yazi = capsys.readouterr().out

@@ -113,7 +113,8 @@ def main(argv):
             for a, d in duzelt(k):
                 print(f"{k.name}/{a}: moved {d:+d} px")
         for a, r, f in sapmalar(k):
-            print(f"JUMP {k.name}/{a}: jumps {f:+d} px compared with {r}. Check the drawing or run with --duzelt")
+            duzelebilir = not onar and a.rsplit("_", 1)[0] not in YATIS
+            print(f"JUMP {k.name}/{a}: jumps {f:+d} px compared with {r}. Check the drawing{' or run with --duzelt' if duzelebilir else ''}")
             kotu += 1
     print(f"characters: {len(klasorler)}, jumps: {kotu}")
     return 1 if kotu else 0

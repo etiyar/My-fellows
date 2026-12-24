@@ -572,7 +572,7 @@ def isle(key, kok=None, paketle_calistir=True, aralik=(3.0, 12.0), duz_cizim=Fal
             ys = (oturan[0][..., 3] > 0).any(1).nonzero()[0]
             boy, hedef = ys[-1] - ys[0] + 1, round(meta["oturus_cm"] * KEDI_PX / KEDI_CM)
             if abs(boy - hedef) > 0.08 * hedef:
-                atlanan.append(f"WARNING size: sitting is {boy} pixels tall but should be {hedef}. In the pet.json file set \"duzeltme\" > \"boy\" to {hedef / boy:.2f} (rehber/10-boy.md)")
+                atlanan.append(f"WARNING size: sitting is {boy} pixels tall but should be {hedef}. In the pet.json file set \"duzeltme\" > \"sit_breath\" > \"boy\" to {hedef / boy:.2f} (rehber/10-boy.md)")
         if duz_cizim and k["ad"] in YATMA_ZINCIRI:
             zincir[k["ad"]] = (oturan, k)
         sheet_cikar.yaz(oturan, key, k["ad"], k["ms"], tek_yon=not k["yonlu"])
@@ -646,7 +646,7 @@ def isle(key, kok=None, paketle_calistir=True, aralik=(3.0, 12.0), duz_cizim=Fal
             continue
         try:
             kareler, altlar, P = sheet_cikar.kareleri_cikar(str(yol), k["kare"], aralik[0], aralik[1], periyot)
-        except SystemExit as e:
+        except (SystemExit, OSError) as e:  # OSError: the file is damaged or not a picture
             atlanan.append(f"{yol.name}: {e}")
             continue
         klip_isle(k, kareler, altlar, P, yol.name)

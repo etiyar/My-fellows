@@ -133,7 +133,7 @@ def test_unknown_pet_is_packaged_with_generic_defaults(tmp_path, monkeypatch):
     assert clips["walk_right"]["frame_count"] == 8
     bilgi = json.loads((kediler / "pamuk" / "kedi.json").read_text(encoding="utf-8"))
     assert bilgi == {"name": "Pamuk"}
-    assert any("MISSING" in r for r in rapor)  # missing clips are reported, not an error
+    assert any("not drawn yet" in r for r in rapor)  # missing clips are reported, not an error
 
 
 def test_pet_json_overrides_canvas_run_speed_and_info(tmp_path, monkeypatch):

@@ -218,7 +218,7 @@ def boy_denetle(p, kart):
     # A clip that cannot be measured is approved by eye and tied to its picture: if it changes, the debt key no longer matches and you look again.
     return [dict(karakter=p.ad, tur="BAK", kod="boy-gozle", klip=ad, ozet=p.ozet(ad),
                  mesaj="the head cannot be measured (turned, tilted or eyes closed): check its size by eye") for ad in yok] + [dict(karakter=p.ad, tur="KOD", kod="boy", klip=ad, ozet=p.ozet(ad),
-                 mesaj=f"the head is {s:.2f} times the standard size (frames {', '.join(map(str, kareler))}). Fix it with \"duzeltme\" > \"boy\"")
+                 mesaj=f"the head is {s:.2f} times the standard size (frames {', '.join(map(str, kareler))}). Fix it with \"duzeltme\" > \"{ad}\" > \"boy\"")
             for ad, s, kareler in sapan]
 
 
