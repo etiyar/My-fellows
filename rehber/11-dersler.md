@@ -66,6 +66,7 @@ Do this at the end of every release or stage. Ask: what took us two rounds? Then
 - **A check that crashes checks nothing.** The curriculum check could not fit a big dog, so CI left him out.
 - **A new built-in character appears for everyone who updates.** Say so in the release note.
 - **Give every loop a way out.** "Try one by one" never ended; only a test that hung showed it.
+- **A copy that moves keeps old test binaries.** Rust tests bake in the folder path. `gonder_oncesi.py` uses one fixed folder and fresh file times.
 - **A preview is not a feature.** A version went out with a move that existed only as a GIF. List what is not in the release when you hand it over.
 
 ## Keeping things safe

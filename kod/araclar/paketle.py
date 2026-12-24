@@ -150,6 +150,17 @@ KLIPLER = {
     "brake_left": ("frenleme_sol_sheet", 200, False, "left"),
     "touch_right": ("degme_sag_sheet", 200, False, "right"),
     "touch_left": ("degme_sol_sheet", 200, False, "left"),
+    # Ates gecisi (ejderha). stream, blaze, smoke govdesiz efekttir.
+    "dive_right": ("ates_dalis_sag_sheet", 270, False, "right"),
+    "dive_left": ("ates_dalis_sol_sheet", 270, False, "left"),
+    "strafe_right": ("ates_tarama_sag_sheet", 180, True, "right"),
+    "strafe_left": ("ates_tarama_sol_sheet", 180, True, "left"),
+    "stream_right": ("ates_akisi_sag_sheet", 90, True, "right"),
+    "stream_left": ("ates_akisi_sol_sheet", 90, True, "left"),
+    "blaze_right": ("alev_sag_sheet", 90, True, "right"),
+    "blaze_left": ("alev_sol_sheet", 90, True, "left"),
+    "smoke_right": ("duman_sag_sheet", 360, False, "right"),
+    "smoke_left": ("duman_sol_sheet", 360, False, "left"),
     # Objeler: mama ve su kabi, tirmalama diregi.
     "eat_right": ("mama_yeme_sag_sheet", 220, True, "right"),
     "eat_left": ("mama_yeme_sol_sheet", 220, True, "left"),
@@ -169,7 +180,8 @@ SURELER = {
 }
 
 # Yalniz ejderha turunde beklenen kliplar; kedilerde eksik sayilmaz.
-EJDERHA_ONEKLERI = ("flap_", "breath_", "takeoff_", "fly_", "land_", "glide_", "brake_", "touch_")
+EJDERHA_ONEKLERI = ("flap_", "breath_", "takeoff_", "fly_", "land_", "glide_", "brake_", "touch_",
+                    "dive_", "strafe_", "stream_", "blaze_", "smoke_")
 
 
 def tuval(meta, klip, yukseklik):

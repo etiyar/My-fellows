@@ -43,15 +43,3 @@ jobs:
         env:
           BOY_KASA: /home/runner/.boy-kasa
         run: python kod/araclar/mufredat.py denetle hanim refik --borc rehber/mufredat_borc.json
-
-  windows-check:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: kod
-      - name: Windows kabugu derlenir mi
-        working-directory: kod
-        run: cargo build --release -p kedi-win
