@@ -50,7 +50,7 @@ python3 kod/araclar/new_pet.py angles pamuk
 python3 kod/araclar/new_pet.py grid pamuk --page start
 ```
 
-`angles` writes a request for five views, used only as a reference. `grid` writes one request per page of clips. Each `.md` file names the pictures to attach, in order: the look sheet, a grid, and the five views if `uretim/ham/pamuk_angles.jpeg` exists. Attach them and the `.md` file, and send: `Follow the attached prompt file exactly and generate the image.` Save results as `pamuk_page_start.jpeg` and `pamuk_angles.jpeg` in `uretim/ham/`. Each row of a page becomes one clip. Use `--skip clip1,clip2` to leave clips out. The empty grids are shared by all characters, in `uretim/promptlar/_izgaralar/`.
+`angles` writes a request for five views, used only as a reference. `grid` writes one request per page of clips. Each `.md` file names the pictures to attach, in order: the look sheet, a layout (an example sheet of Refik or an empty grid), and the five views if `uretim/ham/pamuk_angles.jpeg` exists. Attach them and the `.md` file, and send: `Follow the attached prompt file exactly and generate the image.` Save results as `pamuk_page_start.jpeg` and `pamuk_angles.jpeg` in `uretim/ham/`. Each row of a page becomes one clip. Use `--skip clip1,clip2` to leave clips out. The empty grids are shared by all characters, in `uretim/promptlar/_izgaralar/`.
 
 ## Your own kind of character
 

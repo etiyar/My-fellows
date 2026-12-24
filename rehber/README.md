@@ -12,7 +12,7 @@ Every command below starts with `python3`. On Windows type `python` instead. If 
 
 ### 1. Install Python
 
-Get Python 3 from [python.org](https://www.python.org/downloads/). On Windows, tick **Add python.exe to PATH** in the installer. Then install three packages (add-ons that the tools use):
+Get Python 3.10 or newer from [python.org](https://www.python.org/downloads/). On Windows, tick **Add python.exe to PATH** in the installer. Then install three packages (add-ons that the tools use):
 
 ```
 python3 -m pip install pillow numpy scipy

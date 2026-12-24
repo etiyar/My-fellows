@@ -157,3 +157,12 @@ def test_no_leftovers_of_a_merge():
     files = [p for ext in ("md", "py", "json", "yml", "rs", "kt", "kts", "toml") for p in ROOT.rglob(f"*.{ext}")
              if not {"target", "build", ".git"} & set(p.parts)]
     assert files and not [p.relative_to(ROOT).as_posix() for p in files if marker.search(p.read_text(encoding="utf-8", errors="replace"))]
+
+
+def test_a_new_character_stays_out_of_git():
+    """The privacy chapter promises this."""
+    files = ["uretim/ham/pamuk_look.jpeg", "uretim/onayli/pamuk.pet.json", "uretim/promptlar/pamuk/page_look.txt",
+             "uretim/taslak/pamuk_x.gif", "kediler/pamuk/kedi.json", "pamuk.karakter"]
+    out = subprocess.run(["git", "check-ignore", "--no-index", *files], cwd=ROOT, capture_output=True, text=True)
+    if out.returncode != 128:
+        assert out.stdout.split() == files

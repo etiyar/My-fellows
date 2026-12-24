@@ -372,3 +372,22 @@ def test_messages_a_stranger_stumbled_over(kok, capsys):
     ke.main(["list"])
     yazi = capsys.readouterr().out
     assert "\ncat: " in yazi and "yurume" in yazi and "walk" in yazi and "Do not edit" not in yazi
+
+
+def test_size_warning_ends_when_the_correction_is_written(kok):
+    key, _ = ke.yeni("Pamuk", "cat")
+    im = Image.new("RGB", (60 * 7 * 2, 70 * 7), (255, 0, 255))
+    rng = np.random.default_rng(1)
+    for i in range(2):
+        for y in range(60):
+            for x in range(30):
+                x0, y0 = (i * 60 + 10 + x) * 7, (5 + y) * 7
+                im.paste((int(rng.integers(90, 200)), 60 + x * 3, 40 + y), (x0, y0, x0 + 7, y0 + 7))
+    im.save(kok / "uretim" / "ham" / "pamuk_oturma_nefes.png")
+    uyari = lambda: [a for a in ke.isle(key, paketle_calistir=False, aralik=(6, 8))[1] if a.startswith("WARNING size")]
+    assert "60 pixels tall but should be 80" in uyari()[0] and "1.33" in uyari()[0]
+    pet = kok / "uretim" / "onayli" / "pamuk.pet.json"
+    meta = json.loads(pet.read_text(encoding="utf-8"))
+    meta["duzeltme"] = {"sit_breath": {"boy": 1.33}}
+    pet.write_text(json.dumps(meta), encoding="utf-8")
+    assert uyari() == []

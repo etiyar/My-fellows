@@ -244,9 +244,10 @@ def yeni(ad, tur_adi, anahtar=None, kimlik="", asimetrik=False, profil="dengeli"
     kim = kimlik.strip() or "describe fur or skin, colours, markings and which side they are on"
     klasor = y["promptlar"] / key
     klasor.mkdir(parents=True, exist_ok=True)
+    boy = boy_px or f"{hedef_px - 16} to {hedef_px}"
     (klasor / "00_look.md").write_text(
         f"# {ad}: look sheet\n\nAttach your photos, send the request below and save the picture as `uretim/ham/{key}_look.jpeg`.\n"
-        f"If you do not like it, change only one thing each time you try again.\n\n```\n{KIMLIK_KOMUTU.format(ad=ad, kimlik=kim, boy=boy_px or f"{hedef_px - 16} to {hedef_px}")}\n```\n",
+        f"If you do not like it, change only one thing each time you try again.\n\n```\n{KIMLIK_KOMUTU.format(ad=ad, kimlik=kim, boy=boy)}\n```\n",
         encoding="utf-8")
     liste = ["# To do", "", f"- [ ] 00_look.md -> `uretim/ham/{key}_look.jpeg` (check that you like it)"]
     for i, k in enumerate(tur["klipler"], 1):
@@ -638,9 +639,12 @@ def isle(key, kok=None, paketle_calistir=True, aralik=(3.0, 12.0), duz_cizim=Fal
                 atlanan.append(f"NOTE {etiket}: the body was lined up, frame shifts {kay}")
         if k["ad"] == "oturma_nefes" and meta.get("oturus_cm"):
             ys = (oturan[0][..., 3] > 0).any(1).nonzero()[0]
-            boy, hedef = ys[-1] - ys[0] + 1, round(meta["oturus_cm"] * KEDI_PX / KEDI_CM)
+            verilen = meta.get("duzeltme", {}).get("sit_breath", {}).get("boy", 1)  # a correction that is already in the pet file
+            verilen = verilen[0] if isinstance(verilen, list) else verilen
+            cizilen, hedef = int(ys[-1] - ys[0] + 1), round(meta["oturus_cm"] * KEDI_PX / KEDI_CM)
+            boy = round(cizilen * verilen)
             if abs(boy - hedef) > 0.08 * hedef:
-                oran = hedef / boy
+                oran = hedef / cizilen
                 cure = (f"In the pet.json file set \"duzeltme\" > \"sit_breath\" > \"boy\" to {oran:.2f}, and the same for the other clips of this picture (rehber/10-size.md)"
                         if 0.6 <= oran <= 1.6 else "That is too far off to resize. Check the pixel size with --period, or ask for the picture again")
                 atlanan.append(f"WARNING size: sitting is {boy} pixels tall but should be {hedef}. {cure}")
