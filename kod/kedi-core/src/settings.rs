@@ -279,6 +279,8 @@ pub struct Settings {
     pub gestures: bool,
     /// Kilit ya da uzun gizlemeden dönünce karşılama.
     pub greet: bool,
+    /// Walk onto monitors placed beside the primary one.
+    pub second_screen: bool,
     /// Birlikte oynasınlar (selam, yalama, oyun, yan yana oturma).
     pub pair_play: bool,
     /// Kendi bakımları (yalanma, kuyruk, kulak).
@@ -316,6 +318,7 @@ impl Default for Settings {
             clock_behaviour: true,
             gestures: true,
             greet: true,
+            second_screen: true,
             pair_play: true,
             self_care: true,
             update_check: true,

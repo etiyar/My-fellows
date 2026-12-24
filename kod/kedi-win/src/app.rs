@@ -22,7 +22,9 @@ use kedi_core::guncelleme::{kurulum, notice_lines, Denetleyici, Durum, Stage, Su
 const RELEASES_PAGE: &str = "https://github.com/etiyar/My-fellows/releases/latest";
 use kedi_core::objeler::{self, ObjEvent, World};
 use kedi_core::scene::{hit_test, obj_rect, render_key_scene, render_scene_with};
+use kedi_core::screens::Strip;
 use kedi_core::uygula;
+use windows_sys::Win32::Foundation::HWND;
 use kedi_core::settings::{Frequency, Settings};
 use kedi_core::temperament::Params;
 use std::io::Write;
@@ -139,30 +141,67 @@ fn find_packs_root() -> Option<PathBuf> {
 
 struct Layout {
     x: i32,
-    y: i32,
     w: i32,
     h: i32,
     scale: u32,
     game_w: f32,
+    strip: Strip,
 }
 
-fn compute_layout(scale: u32, h: i32) -> Layout {
-    let (l, _t, r, b) = window::work_area();
-    let w = r - l;
+impl Layout {
+    /// Top of the drawing under desktop column `x`: every screen has its own floor.
+    fn top_at(&self, x: i32) -> i32 {
+        self.strip.floor_at(x) - self.h
+    }
+
+    /// Where placed objects may stand (game pixels): the primary screen.
+    fn object_range(&self) -> (f32, f32) {
+        home_range(&self.strip, self.scale)
+    }
+}
+
+fn compute_layout(scale: u32, h: i32, spread: bool) -> Layout {
+    let strip = window::strip(spread);
+    let w = strip.width();
     Layout {
-        x: l,
-        y: b - h,
+        x: strip.left(),
         w,
         h,
         scale,
         game_w: w as f32 / scale as f32,
+        strip,
     }
 }
 
-/// Çalışma alanı genişliği, oyun pikseli.
-fn work_game_w(scale: u32) -> f32 {
-    let (l, _t, r, _b) = window::work_area();
-    (r - l) as f32 / scale.max(1) as f32
+fn home_range(strip: &Strip, scale: u32) -> (f32, f32) {
+    let (a, b) = strip.home_game(scale);
+    (a + 56.0, (b - 56.0).max(a + 57.0))
+}
+
+/// One overlay window per screen.
+fn fit_overlays(overlays: &mut Vec<HWND>, lay: &Layout, visible: bool) {
+    while overlays.len() > lay.strip.screens().len() {
+        if let Some(h) = overlays.pop() {
+            window::destroy(h);
+        }
+    }
+    while overlays.len() < lay.strip.screens().len() {
+        let s = lay.strip.screens()[overlays.len()];
+        let h = window::create_overlay(s.width(), lay.h, s.left, s.bottom - lay.h);
+        window::set_visible(h, visible);
+        overlays.push(h);
+    }
+}
+
+fn show(overlays: &[HWND], covered: &[bool], visible: bool) {
+    for (i, &h) in overlays.iter().enumerate() {
+        window::set_visible(h, visible && !covered.get(i).copied().unwrap_or(false));
+    }
+}
+
+/// Is the screen under desktop column `x` covered by a fullscreen program?
+fn is_covered(lay: &Layout, covered: &[bool], x: i32) -> bool {
+    lay.strip.screens().iter().zip(covered).any(|(s, &c)| c && x >= s.left && x < s.right)
 }
 
 /// Çalışma alanı yüksekliği (ekran pikseli).
@@ -171,16 +210,13 @@ fn work_height() -> i32 {
     b - t
 }
 
-/// Kedilerin yürüme aralığı (oyun pikseli); objeler bu aralığa yerleşir.
-fn walk_range(game_w: f32) -> (f32, f32) {
-    (56.0, (game_w - 56.0).max(57.0))
-}
-
 /// Üst pencere yüksekliği: kediler ve görünür objeler (16 pikselin katına yuvarlanır, sık boyut değişmesin).
 fn ov_h(cats: &[Cat], settings: &Settings, eff: &Effective, world: &World, scale: u32) -> i32 {
     // Elde ya da düşerken karakter ekranın her yerinde olabilir.
     if cats.iter().any(|c| c.is_active() && c.is_carried()) {
-        return work_height().max(64);
+        // Tall enough for the tallest screen.
+        let tallest = window::strip(settings.second_screen).screens().iter().map(|s| s.bottom - s.top).max();
+        return tallest.unwrap_or(0).max(work_height()).max(64);
     }
     let base = uygula::overlay_h(cats, settings, eff, work_height());
     let top = world.top_px(scale);
@@ -396,15 +432,19 @@ pub fn run() {
     uygula::apply(&mut cats, &settings, &eff, work_height());
     let mut world = World::new();
     {
-        let (mn, mx) = walk_range(work_game_w(scale));
+        let (mn, mx) = home_range(&window::strip(settings.second_screen), scale);
         world.sync(&settings, eff.objects, mn, mx);
     }
     let mut world_dirty = false;
-    let mut lay = compute_layout(scale, ov_h(&cats, &settings, &eff, &world, scale));
+    let mut lay = compute_layout(scale, ov_h(&cats, &settings, &eff, &world, scale), settings.second_screen);
     for (i, c) in cats.iter_mut().enumerate() {
         c.x = lay.game_w * start_fraction(i);
     }
-    let hwnd = window::create_overlay(lay.w, lay.h, lay.x, lay.y);
+    let mut overlays: Vec<HWND> = Vec::new();
+    fit_overlays(&mut overlays, &lay, true);
+    let mut covered = vec![false; overlays.len()];
+    // The first one is used where a single handle of ours is needed.
+    let hwnd = overlays.first().copied().unwrap_or(0);
     if hwnd == 0 {
         log("pencere oluşturulamadı");
         return;
@@ -560,7 +600,7 @@ pub fn run() {
                     TrayCmd::ToggleHide => {
                         hidden = !hidden;
                         t.set_hidden_label(hidden);
-                        window::set_visible(hwnd, !hidden && !suspended_hidden && !eff.hidden);
+                        show(&overlays, &covered, !hidden && !suspended_hidden && !eff.hidden);
                     }
                     TrayCmd::OpenSettings | TrayCmd::OpenTests => {
                         let apps = watch::running_apps();
@@ -739,6 +779,7 @@ pub fn run() {
                 SettingsEvent::Autostart(on) => autostart::set_enabled(on),
                 SettingsEvent::Extra(x, on) => {
                     x.set(&mut settings, on);
+                    window::LAYOUT_DIRTY.store(true, Ordering::Relaxed);
                     save_settings(&settings, &settings_path);
                     for c in cats.iter_mut() {
                         c.set_features(settings.pair_play, settings.self_care, settings.clock_behaviour);
@@ -926,7 +967,7 @@ pub fn run() {
                 eff_dirty = false;
                 uygula::apply(&mut cats, &settings, &eff, work_height());
                 world_dirty = true;
-                window::set_visible(hwnd, !hidden && !suspended_hidden && !eff.hidden);
+                show(&overlays, &covered, !hidden && !suspended_hidden && !eff.hidden);
                 last_key = None;
                 let name = eff.mode.clone();
                 settings_win::with_panel(settings_hwnd, |p| p.set_active_mode(&name));
@@ -934,7 +975,7 @@ pub fn run() {
         }
         if world_dirty {
             world_dirty = false;
-            let (mn, mx) = walk_range(lay.game_w);
+            let (mn, mx) = lay.object_range();
             world.sync(&settings, eff.objects, mn, mx);
             if ov_h(&cats, &settings, &eff, &world, scale) != lay.h {
                 window::LAYOUT_DIRTY.store(true, Ordering::Relaxed);
@@ -943,7 +984,23 @@ pub fn run() {
         }
         if window::LAYOUT_DIRTY.swap(false, Ordering::Relaxed) {
             uygula::apply(&mut cats, &settings, &eff, work_height());
-            lay = compute_layout(scale, ov_h(&cats, &settings, &eff, &world, scale));
+            let old = lay.strip.clone();
+            lay = compute_layout(scale, ov_h(&cats, &settings, &eff, &world, scale), settings.second_screen);
+            if lay.strip != old {
+                // Monitors changed: pets stay at the same desktop place where they can.
+                let dx = lay.strip.shift_from(&old, scale);
+                for c in cats.iter_mut() {
+                    c.x = (c.x + dx).clamp(56.0, (lay.game_w - 56.0).max(57.0));
+                }
+                if let Some(b) = ball.as_mut() {
+                    b.shift(dx);
+                }
+                world_dirty = true;
+                fit_overlays(&mut overlays, &lay, !hidden && !suspended_hidden && !eff.hidden);
+                covered = vec![false; overlays.len()];
+                last_watch = Instant::now() - Duration::from_secs(1);
+            }
+            last_key = None;
             // Pencere burada taşınmaz: eski resim bir an yeni yerde görünürdü. Yer, boy ve resim
             // aşağıda `present_at` ile tek seferde verilir.
             world_dirty = true; // genişlik değişmiş olabilir, objeler yeniden yerleşsin
@@ -952,7 +1009,7 @@ pub fn run() {
 
         if std::mem::take(&mut just_updated) {
             let [l1, l2] = notice_lines(&Stage::Updated(version.clone()));
-            balloon = Some(show_balloon(balloon_hwnd, &[&l1, &l2], Click::ReleaseNotes, lay.y, 30));
+            balloon = Some(show_balloon(balloon_hwnd, &[&l1, &l2], Click::ReleaseNotes, lay.strip.home_floor() - lay.h, 30));
             settings.update_announced = Some(version.clone());
             save_settings(&settings, &settings_path);
         }
@@ -972,7 +1029,7 @@ pub fn run() {
                 let (tx, ajan) = (kur_tx.clone(), format!("MyFellows/{version}"));
                 progress_hidden = false;
                 let [l1, l2] = notice_lines(&Stage::Downloading(0));
-                balloon = Some(show_balloon(balloon_hwnd, &[&l1, &l2], Click::Nothing, lay.y, 600));
+                balloon = Some(show_balloon(balloon_hwnd, &[&l1, &l2], Click::Nothing, lay.strip.home_floor() - lay.h, 600));
                 std::thread::spawn(move || {
                     let mut shown = 0;
                     let result = kurulum::indir_ve_kur(&r.etiket, &ajan, &exe, &mut |p| {
@@ -992,12 +1049,12 @@ pub fn run() {
                     progress_hidden |= balloon.is_none();
                     if !progress_hidden {
                         let [l1, l2] = notice_lines(&Stage::Downloading(p));
-                        balloon = Some(show_balloon(balloon_hwnd, &[&l1, &l2], Click::Nothing, lay.y, 600));
+                        balloon = Some(show_balloon(balloon_hwnd, &[&l1, &l2], Click::Nothing, lay.strip.home_floor() - lay.h, 600));
                     }
                 }
                 Install::Done(Ok(exe)) => {
                     let [l1, l2] = notice_lines(&Stage::Installing);
-                    balloon = Some(show_balloon(balloon_hwnd, &[&l1, &l2], Click::Nothing, lay.y, 600));
+                    balloon = Some(show_balloon(balloon_hwnd, &[&l1, &l2], Click::Nothing, lay.strip.home_floor() - lay.h, 600));
                     // Long enough to read the bubble before the app closes.
                     restart = Some((Instant::now() + Duration::from_secs(4), exe));
                 }
@@ -1052,7 +1109,7 @@ pub fn run() {
                     // Her sürüm için bir kez bildir; elle denetlenince her zaman göster.
                     if upd_manual || settings.update_notified.as_deref() != Some(sv.etiket.as_str()) {
                         let l1 = tf("Yeni sürüm var: {}", &[&sv.etiket]);
-                        balloon = Some(show_balloon(balloon_hwnd, &[&l1, t("Kurmak için tıkla")], Click::Install, lay.y, 15));
+                        balloon = Some(show_balloon(balloon_hwnd, &[&l1, t("Kurmak için tıkla")], Click::Install, lay.strip.home_floor() - lay.h, 15));
                         settings.update_notified = Some(sv.etiket.clone());
                         save_settings(&settings, &settings_path);
                     }
@@ -1074,11 +1131,24 @@ pub fn run() {
         // Tam ekran ve kilit: yarım saniyede bir bakılır, askıdayken çizim durur.
         if last_watch.elapsed() >= Duration::from_millis(500) {
             last_watch = Instant::now();
-            let now_susp = watch::session_locked() || watch::foreground_is_fullscreen(hwnd);
+            // Only the screen with the fullscreen program hides; the others keep their pets.
+            let full = watch::fullscreen_monitor(hwnd);
+            let now_covered: Vec<bool> = lay
+                .strip
+                .screens()
+                .iter()
+                .map(|s| full.is_some_and(|(l, t, r, b)| s.left >= l && s.right <= r && s.top >= t && s.bottom <= b))
+                .collect();
+            if now_covered != covered {
+                covered = now_covered;
+                show(&overlays, &covered, !hidden && !suspended_hidden && !eff.hidden);
+                last_key = None;
+            }
+            let now_susp = watch::session_locked() || covered.iter().all(|&c| c);
             if now_susp != suspended {
                 suspended = now_susp;
                 suspended_hidden = now_susp;
-                window::set_visible(hwnd, !hidden && !suspended_hidden && !eff.hidden);
+                show(&overlays, &covered, !hidden && !suspended_hidden && !eff.hidden);
                 last = Instant::now();
             }
         }
@@ -1086,7 +1156,7 @@ pub fn run() {
             away_since.get_or_insert_with(Instant::now);
             if hittable {
                 hittable = false;
-                window::set_hittable(hwnd, false);
+                overlays.iter().for_each(|&h| window::set_hittable(h, false));
             }
             last_key = None; // tekrar görünürken sahne baştan verilsin
             std::thread::sleep(Duration::from_millis(if suspended { 400 } else { 100 }));
@@ -1145,7 +1215,7 @@ pub fn run() {
         let pad = BOTTOM_PAD - settings.ground_offset;
         let info = CursorInfo {
             x: (mx - lay.x) as f32 / sc,
-            above: ((lay.h - pad) - (my - lay.y)) as f32 / sc,
+            above: ((lay.h - pad) - (my - lay.top_at(mx))) as f32 / sc,
             moved,
         };
         for c in cats.iter_mut() {
@@ -1153,7 +1223,7 @@ pub fn run() {
         }
 
         // Oyun topu: imleçle tutulur, bırakılınca düşer ve yuvarlanır; en yakın kedi ona koşar.
-        let ground_y = lay.y + lay.h - pad;
+        let ground_at = |x: i32| lay.top_at(x) + lay.h - pad;
         let ball_on = eff.ball_play != Frequency::Off;
         if ball_on && ball.is_none() {
             ball = Some(Ball::new(lay.game_w * 0.5));
@@ -1193,7 +1263,7 @@ pub fn run() {
         let mut ball_over = false;
         if let Some(b) = ball.as_mut() {
             let left = lay.x + (b.x() * sc) as i32 - bw / 2;
-            let bottom = ground_y - (b.h() * sc) as i32;
+            let bottom = ground_at(left + bw / 2) - (b.h() * sc) as i32;
             let top = bottom - bh;
             let slop = 4;
             ball_over = mx >= left - slop && mx <= left + bw + slop && my >= top - slop && my <= bottom + slop;
@@ -1203,7 +1273,7 @@ pub fn run() {
             if b.is_held() {
                 if down {
                     let gx = ((mx - lay.x) as f32 / sc).clamp(20.0, lay.game_w - 20.0);
-                    let gh = ((ground_y - my) as f32 / sc - bh as f32 / sc / 2.0).max(0.0);
+                    let gh = ((ground_at(mx) - my) as f32 / sc - bh as f32 / sc / 2.0).max(0.0);
                     b.hold(gx, gh, dt);
                 } else {
                     b.release();
@@ -1229,14 +1299,14 @@ pub fn run() {
         ball_was_down = down;
 
         // Objeler: kap dolumu, kelebek uçuşu; kediler yalnız düzenleme dışında görür.
-        let (wmin, wmax) = walk_range(lay.game_w);
+        let (wmin, wmax) = lay.object_range();
         world.update(dt, wmin, wmax);
         let infos = if world.edit { Vec::new() } else { world.infos() };
         for c in cats.iter_mut() {
             c.feed_objects(&infos);
         }
         // Fareyle taşıma: karakterin üstünde basılı tutup çekince ya da beklerken tutulur, tuş kalkınca bırakılır.
-        let (gx, gh) = ((mx - lay.x) as f32 / sc, (ground_y - my) as f32 / sc);
+        let (gx, gh) = ((mx - lay.x) as f32 / sc, (ground_at(mx) - my) as f32 / sc);
         if held.is_some_and(|i| i >= cats.len() || !cats[i].is_held()) {
             held = None;
         }
@@ -1253,7 +1323,7 @@ pub fn run() {
                 }
                 press = None;
             } else if (mx - px).abs().max((my - py).abs()) >= GRAB_MOVE_PX || ms >= GRAB_HOLD_MS {
-                cats[i].grab((px - lay.x) as f32 / sc, (ground_y - py) as f32 / sc);
+                cats[i].grab((px - lay.x) as f32 / sc, (ground_at(px) - py) as f32 / sc);
                 held = Some(i);
                 press = None;
             } else {
@@ -1308,11 +1378,12 @@ pub fn run() {
         let ground = lay.h - pad;
         // imleç yoklaması: kedinin üstündeyse pencere fareyi alır, değilse alttakine geçer
         let (cx, cy) = window::cursor_pos();
-        let hit = if world.edit { None } else { hit_test(&refs, scale, ground, cx - lay.x, cy - lay.y) };
+        let off_screen = is_covered(&lay, &covered, cx);
+        let hit = if world.edit || off_screen { None } else { hit_test(&refs, scale, ground, cx - lay.x, cy - lay.top_at(cx)) };
         // Düzenleme kipi: imleç bir objenin üstünde mi, sürükleme.
         let mut obj_hit: Option<usize> = None;
         if world.edit && world.visible {
-            let (rx, ry) = (cx - lay.x, cy - lay.y);
+            let (rx, ry) = (cx - lay.x, cy - lay.top_at(cx));
             for (i, o) in world.objs.iter().enumerate().rev() {
                 let (x, y, w, h) = obj_rect(o, scale, ground);
                 if rx >= x && rx < x + w && ry >= y && ry < y + h {
@@ -1325,14 +1396,14 @@ pub fn run() {
             if let Some(i) = obj_hit {
                 let o = &world.objs[i];
                 let gx = (cx - lay.x) as f32 / sc;
-                let gl = (ground_y - cy) as f32 / sc;
+                let gl = (ground_at(cx) - cy) as f32 / sc;
                 drag = Some((o.id.clone(), o.x - gx, o.lift - gl));
             }
         }
         if let Some((id, dx, dl)) = drag.clone() {
             if down && world.edit {
                 let gx = (cx - lay.x) as f32 / sc;
-                let gl = (ground_y - cy) as f32 / sc;
+                let gl = (ground_at(cx) - cy) as f32 / sc;
                 let h_game = world.get(&id).map(|o| o.size_game().1).unwrap_or(0.0);
                 let top_lim = ((lay.h - pad) as f32 / sc - h_game - 2.0).clamp(0.0, 600.0);
                 world.move_to(&id, (gx + dx).clamp(wmin, wmax), (gl + dl).clamp(0.0, top_lim));
@@ -1357,17 +1428,21 @@ pub fn run() {
         let want_hit = hit.is_some() || obj_hit.is_some() || drag.is_some() || held.is_some() || press.is_some();
         if want_hit != hittable {
             hittable = want_hit;
-            window::set_hittable(hwnd, hittable);
+        }
+        // Only the window under the cursor takes the mouse.
+        for (s, &h) in lay.strip.screens().iter().zip(&overlays) {
+            window::set_hittable(h, hittable && cx >= s.left && cx < s.right);
         }
         // Top penceresi: konumu güncelle, üzerindeyken fareyi alsın.
-        let show_ball = ball.is_some() && !hidden && !suspended_hidden && !eff.hidden;
+        let ball_covered = ball.as_ref().is_some_and(|b| is_covered(&lay, &covered, lay.x + (b.x() * sc) as i32));
+        let show_ball = ball.is_some() && !ball_covered && !hidden && !suspended_hidden && !eff.hidden;
         if show_ball != ball_shown {
             ball_shown = show_ball;
             window::set_visible(ball_hwnd, show_ball);
         }
         if let Some(b) = ball.as_ref() {
             let bx = lay.x + (b.x() * sc) as i32 - bw / 2;
-            let by = ground_y - (b.h() * sc) as i32 - bh;
+            let by = ground_at(bx + bw / 2) - (b.h() * sc) as i32 - bh;
             window::present_at(ball_hwnd, &ball_img.2, bw, bh, bx, by);
             let want = (ball_over && !world.edit) || b.is_held();
             if want != ball_hittable {
@@ -1383,7 +1458,13 @@ pub fn run() {
                 let xs: Vec<f32> = cats.iter().filter(|c| c.is_active()).map(|c| c.x).collect();
                 efekt::sparks(&mut buf, lay.w, lay.h, scale, ground, &xs, frame_no, shock_ms, true);
             }
-            window::present_at(hwnd, &buf, lay.w, lay.h, lay.x, lay.y);
+            for (i, (s, &h)) in lay.strip.screens().iter().zip(&overlays).enumerate() {
+                if overlays.len() == 1 {
+                    window::present_at(h, &buf, lay.w, lay.h, s.left, s.bottom - lay.h);
+                } else {
+                    window::present_at(h, &lay.strip.slice(&buf, i), s.width(), lay.h, s.left, s.bottom - lay.h);
+                }
+            }
             // Efekt biter bitmez temiz kare çizilsin.
             last_key = if shock_ms > 0 { None } else { Some(key) };
         }
@@ -1395,7 +1476,7 @@ pub fn run() {
         }
         if last_top.elapsed() >= Duration::from_secs(5) {
             last_top = Instant::now();
-            window::keep_on_top(hwnd);
+            overlays.iter().for_each(|&h| window::keep_on_top(h));
             if ball_shown {
                 window::keep_on_top(ball_hwnd);
             }

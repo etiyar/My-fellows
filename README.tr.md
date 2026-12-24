@@ -27,7 +27,7 @@ Sen çalışırken görev çubuğunda gezerler, oturur, gerinir, uyur ve kendi i
 </tr>
 </table>
 
-Dahası da var: karton kutu, güneş lekesi, kelebek, uyku saati, fareden kaçtıkları iş odağı modu ve her karaktere ayrı boy.
+Dahası da var: karton kutu, güneş lekesi, kelebek, uyku saati, fareden kaçtıkları iş odağı modu her karaktere ayrı boy ve ikinci ekran: birincinin yanına bir monitör koy, oraya da yürürler (Windows). Ejderha ateşine yakalanan irkilir, kaçar ve uzakta yalanır.
 
 <details>
 <summary><b>Başka hareketler</b></summary>

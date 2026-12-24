@@ -248,6 +248,12 @@ const FLEE_DX: f32 = 150.0;
 const FLEE_ABOVE: f32 = 220.0;
 const FLEE_DIST: (f32, f32) = (180.0, 320.0);
 const FLEE_CD_MS: i64 = 3000;
+/// How close to a new flame (game pixels) a pet on the ground gets singed.
+const BURN_DX: f32 = 40.0;
+/// After running from the fire it is not singed again for this long.
+const BURN_CD_MS: u64 = 15_000;
+/// How far a singed pet runs before it licks itself.
+const BURN_RUN: (f32, f32) = (220.0, 320.0);
 /// Uçuş: en düşük uçuş yüksekliği (sprite pikseli) ve yatay hız çarpanı.
 const MIN_FLIGHT_ALT: f32 = 24.0;
 const FLY_SPEED_MUL: f32 = 2.4;
@@ -392,6 +398,9 @@ pub struct Cat {
     /// Hareket alanının izin verdiği en büyük yükseklik (sprite pikseli); 0: uçmaz.
     max_alt: f32,
     flee: bool,
+    /// Where the flame was that just singed it, and until when it cannot happen again.
+    singed: Option<f32>,
+    singe_free_at: u64,
     flee_cd_ms: i64,
     /// Uyku modu: karakter yatar ve uyanmaz (uyku klibi yoksa oturup kıpırdamaz).
     force_sleep: bool,
@@ -531,6 +540,8 @@ impl Cat {
             alt: 0.0,
             max_alt: 0.0,
             flee: false,
+            singed: None,
+            singe_free_at: 0,
             flee_cd_ms: 0,
             force_sleep: false,
             objects: Vec::new(),
@@ -1653,6 +1664,37 @@ impl Cat {
         self.start_zoomies(zoomies_ms);
     }
 
+    /// Fire came too close at `from_x`: start, run away and lick over there.
+    /// Characters that breathe fire themselves, and ones in the air or in the hand, do not mind.
+    pub fn singe(&mut self, from_x: f32) {
+        let breathes_fire = ["left", "right"].iter().any(|s| gecis::var(&self.pack, s));
+        if breathes_fire || self.force_sleep || self.alt > 0.0 || self.is_carried() || self.now_ms < self.singe_free_at {
+            return;
+        }
+        self.singe_free_at = self.now_ms + BURN_CD_MS;
+        self.singed = Some(from_x);
+    }
+
+    fn run_from_fire(&mut self, from_x: f32, lo: f32, hi: f32) {
+        let mut dir: f32 = if self.x >= from_x { 1.0 } else { -1.0 };
+        let dist = BURN_RUN.0 + self.rng.next_f32() * (BURN_RUN.1 - BURN_RUN.0);
+        // No room on that side: run past the fire to the other one.
+        if ((self.x + dir * dist).clamp(lo, hi) - self.x).abs() < BURN_RUN.0 / 2.0 {
+            dir = -dir;
+        }
+        let target = (self.x + dir * dist).clamp(lo, hi);
+        self.facing = if dir > 0.0 { Facing::Right } else { Facing::Left };
+        let s = side(self.facing);
+        self.asleep = false;
+        self.pose = Pose::Side;
+        self.forced = None;
+        self.queue.clear();
+        self.queue.push_back(Step::Play { clip: format!("shock_{s}"), reverse: false, hold: false });
+        self.queue.push_back(Step::WalkTo { target, run: self.pack.has(&format!("run_{s}")) });
+        self.queue.push_back(Step::Play { clip: format!("lick_{s}"), reverse: false, hold: false });
+        self.next_step(lo, hi);
+    }
+
     /// Çok sık dokunuldu: kedi huzursuzlanır, uzaklaşır ve bir süre okşatmaz.
     pub fn annoy(&mut self, ms: i64) {
         self.annoyed_ms = ms;
@@ -1898,6 +1940,10 @@ impl Cat {
             (max_x, min_x)
         };
         self.x = self.x.clamp(lo, hi);
+        if let Some(from) = self.singed.take() {
+            self.run_from_fire(from, lo, hi);
+            return;
+        }
 
         // Kaçış (iş odağı modu): imleç yakında ve hareket halindeyse uzaklaş. Havadaki, uyuyan ya da
         // zaten kaçan karaktere dokunulmaz.
@@ -3490,6 +3536,16 @@ pub fn update_all(cats: &mut [Cat], dt_ms: u32, min_x: f32, max_x: f32) {
             cats[i].notice_yawn();
         }
         cats[i].update(dt_ms, min_x, max_x);
+        // New flames reach whoever stands there.
+        let born = cats[i].now_ms;
+        let flames: Vec<f32> = cats[i].yangin.yamalar.iter().filter(|y| y.dogum == born).map(|y| y.x).collect();
+        for x in flames {
+            for j in 0..cats.len() {
+                if j != i && cats[j].active && (cats[j].x - x).abs() <= BURN_DX {
+                    cats[j].singe(x);
+                }
+            }
+        }
         // Eşli eylem başladı: en yakın uygun komşu aynı anda karşılık klibini oynar.
         if let Some(base) = cats[i].pair_out.take() {
             let bit = PAIR_ACTIONS.iter().position(|p| p.0 == base).unwrap_or(0);

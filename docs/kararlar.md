@@ -247,3 +247,7 @@ Her hayvanın ayar panelinde "Masaüstünde" şalteri var (`CatSettings.enabled`
 - The clip and page tables in the guide are generated from `rehber/mufredat.json`, so they cannot drift from it.
 - The guide teaches one main way (`page`, `process`, `export`). Chapter 8 holds the others. Its clip and page tables come from `rehber/mufredat.json`.
 - When a clip is on a page and also in its own picture, the single picture wins, and the wizard says so.
+
+## Second screen and dragon fire (24 December 2026)
+- Monitors side by side make one floor (`kedi-core/src/screens.rs`); each keeps its own floor height. Monitors above or below are left out. Placed objects stay on the primary screen. One overlay window per monitor.
+- A pet on the ground within 40 game pixels of a new flame starts, runs 220 to 320 game pixels away and licks itself, at most once in 15 seconds. Characters that breathe fire do not react.

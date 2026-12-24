@@ -1,7 +1,7 @@
 //! Ateş geçişi: karakter yere konmadan alçalır, alevler yerde kalır, sonra söner.
 use kedi_core::behavior::Cat;
 use kedi_core::gecis;
-use kedi_core::pack::Pack;
+use kedi_core::pack::{Facing, Pack};
 use kedi_core::rng::Rng;
 use kedi_core::temperament::{Params, Temperament};
 use std::sync::Arc;
@@ -59,4 +59,63 @@ fn a_pack_without_the_clips_never_offers_it() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../kediler/hanim/paketler/temel");
     let pack = Pack::load(&dir).0;
     assert!(!kedi_core::panel::can_do(&pack, "strafe"));
+}
+
+fn hanim(x: f32) -> Cat {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../kediler/hanim/paketler/temel");
+    let params = Params::from_temperament(&Temperament::dengeli());
+    Cat::new("hanim", Arc::new(Pack::load(&dir).0), params, Rng::new(7), x)
+}
+
+/// Clip name prefixes in the order they first appear.
+fn story(cats: &mut [Cat], i: usize, frames: u32) -> Vec<String> {
+    let mut seen: Vec<String> = Vec::new();
+    for _ in 0..frames {
+        kedi_core::behavior::update_all(cats, 30, 0.0, 900.0);
+        let k = cats[i].clip_name().split('_').next().unwrap_or("").to_string();
+        if !seen.contains(&k) {
+            seen.push(k);
+        }
+    }
+    seen
+}
+
+fn order(seen: &[String], names: &[&str]) -> bool {
+    let at: Vec<Option<usize>> = names.iter().map(|n| seen.iter().position(|s| s == n)).collect();
+    at.iter().all(Option::is_some) && at.windows(2).all(|w| w[0] < w[1])
+}
+
+#[test]
+fn a_singed_pet_starts_runs_away_and_licks_over_there() {
+    let mut cats = [hanim(450.0)];
+    cats[0].singe(430.0);
+    let seen = story(&mut cats, 0, 500);
+    assert!(order(&seen, &["shock", "run", "lick"]), "{seen:?}");
+    assert!(cats[0].x > 600.0, "x={}", cats[0].x);
+}
+
+#[test]
+fn the_dragon_fire_reaches_a_pet_on_the_ground() {
+    let mut burned = 0;
+    for seed in 1..8 {
+        let mut cats = [ejder(seed), hanim(450.0)];
+        cats[0].dene("strafe");
+        let mut hit = false;
+        for _ in 0..2000 {
+            kedi_core::behavior::update_all(&mut cats, 30, 0.0, 900.0);
+            // Keep her in the path until the fire gets there.
+            let x = cats[1].x;
+            let near = cats[0].yangin().yamalar.iter().any(|y| (y.x - x).abs() < 60.0);
+            if !hit && !near && cats[0].ates_akisi().is_some() {
+                cats[1].x = cats[0].x + if cats[0].facing() == Facing::Right { 90.0 } else { -90.0 };
+            }
+            if cats[1].clip_name().starts_with("shock") {
+                hit = true;
+                break;
+            }
+        }
+        burned += hit as u32;
+        assert!(cats[0].clip_name().starts_with("shock") == false, "the dragon does not react to fire");
+    }
+    assert!(burned >= 4, "{burned}");
 }

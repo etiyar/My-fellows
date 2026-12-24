@@ -251,10 +251,11 @@ pub enum Extra {
     Greet,
     Pairs,
     Care,
+    SecondScreen,
 }
 
 impl Extra {
-    pub const ALL: [(Extra, &'static str); 7] = [
+    pub const ALL: [(Extra, &'static str); 8] = [
         (Extra::Shadow, "Zemin gölgesi"),
         (Extra::Shock, "Şarja takınca elektrik çarpsın"),
         (Extra::Clock, "Saate ve pile uysunlar"),
@@ -262,6 +263,7 @@ impl Extra {
         (Extra::Greet, "Dönünce karşılasınlar"),
         (Extra::Pairs, "Birlikte oynasınlar"),
         (Extra::Care, "Kendi bakımları"),
+        (Extra::SecondScreen, "İkinci ekrana geçsinler"),
     ];
 
     pub fn get(self, s: &Settings) -> bool {
@@ -273,6 +275,7 @@ impl Extra {
             Extra::Greet => s.greet,
             Extra::Pairs => s.pair_play,
             Extra::Care => s.self_care,
+            Extra::SecondScreen => s.second_screen,
         }
     }
 
@@ -285,6 +288,7 @@ impl Extra {
             Extra::Greet => s.greet = on,
             Extra::Pairs => s.pair_play = on,
             Extra::Care => s.self_care = on,
+            Extra::SecondScreen => s.second_screen = on,
         }
     }
 }

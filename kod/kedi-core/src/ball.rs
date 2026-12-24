@@ -92,6 +92,11 @@ impl Ball {
         self.tail
     }
 
+    /// The screen layout changed: stay at the same desktop place.
+    pub fn shift(&mut self, dx: f32) {
+        self.x += dx;
+    }
+
     pub fn x(&self) -> f32 {
         self.x
     }

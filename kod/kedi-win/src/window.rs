@@ -2,6 +2,7 @@
 use std::ffi::c_void;
 use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicBool, Ordering};
+use kedi_core::screens::{Screen, Strip};
 use windows_sys::Win32::Foundation::*;
 use windows_sys::Win32::Graphics::Gdi::*;
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -34,6 +35,33 @@ pub fn work_area() -> (i32, i32, i32, i32) {
         SystemParametersInfoW(SPI_GETWORKAREA, 0, &mut r as *mut RECT as *mut c_void, 0);
     }
     kedi_core::layout::normalize_work_area(r.left, r.top, r.right, r.bottom)
+}
+
+unsafe extern "system" fn collect_screen(mon: HMONITOR, _dc: HDC, _r: *mut RECT, lp: LPARAM) -> BOOL {
+    let v = &mut *(lp as *mut (Option<Screen>, Vec<Screen>));
+    let mut mi: MONITORINFO = std::mem::zeroed();
+    mi.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
+    if GetMonitorInfoW(mon, &mut mi) != 0 {
+        let r = mi.rcWork;
+        let s = Screen { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+        // MONITORINFOF_PRIMARY
+        if mi.dwFlags & 1 != 0 {
+            v.0 = Some(s);
+        }
+        v.1.push(s);
+    }
+    1
+}
+
+/// The screens to walk on; with `spread` off only the primary one.
+pub fn strip(spread: bool) -> Strip {
+    let mut found: (Option<Screen>, Vec<Screen>) = (None, Vec::new());
+    unsafe {
+        EnumDisplayMonitors(0, null(), Some(collect_screen), &mut found as *mut _ as LPARAM);
+    }
+    let (l, t, r, b) = work_area();
+    let home = found.0.filter(|s| s.width() > 0).unwrap_or(Screen { left: l, top: t, right: r, bottom: b });
+    Strip::new(home, &found.1, spread)
 }
 
 unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
@@ -205,4 +233,10 @@ pub fn open_url(url: &str) {
 pub fn system_is_turkish() -> bool {
     const LANG_TURKISH: u16 = 0x1f;
     unsafe { windows_sys::Win32::Globalization::GetUserDefaultUILanguage() & 0x3ff == LANG_TURKISH }
+}
+
+pub fn destroy(hwnd: HWND) {
+    unsafe {
+        DestroyWindow(hwnd);
+    }
 }

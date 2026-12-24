@@ -1,12 +1,12 @@
 **New in this version**
-- Fixed: after 0.10.1, "Update" could install an old Ejderya without the fire pass. If that happened to you, press "Update" once more.
-- Updating from inside the app now shows what is going on: download progress, the restart, and a note when it is done (from the next update on).
-- The dog's "Lick" button is now called "Sniff the ground", which is what it does.
+- The pets walk onto a second screen placed beside the first one. Switch it off under "Use the second screen" in the settings.
+- A fullscreen program now hides the pets only on its own screen.
+- A pet caught by dragon fire jumps, runs away and licks itself.
 
 **Bu sürümde yeni**
-- Düzeltildi: 0.10.1'den sonra "Güncelle", ateş geçişi olmayan eski bir Ejderya kurabiliyordu. Sana da olduysa bir kez daha "Güncelle"ye bas.
-- Uygulama içinden güncelleme artık ne olduğunu gösteriyor: indirme yüzdesi, yeniden açılma ve bitince bildirim (bir sonraki güncellemeden itibaren tamamı görünür).
-- Köpeğin "Yalan" düğmesinin adı "Yeri kokla" oldu, yaptığı bu.
+- Karakterler yan yana duran ikinci ekrana da geçiyor. Ayarlardaki "İkinci ekrana geçsinler" ile kapatılır.
+- Tam ekran bir program artık yalnız kendi ekranındaki karakterleri gizliyor.
+- Ejderha ateşine yakalanan irkiliyor, kaçıyor ve uzakta yalanıyor.
 
 **Updating from KediMasaustu:** close the old app, copy `MyFellows.exe` into your old folder, start it and delete `KediMasaustu.exe`. Your settings and characters stay.
 **KediMasaustu'dan güncelleme:** eski uygulamayı kapat, `MyFellows.exe` dosyasını eski klasörüne kopyala, onu başlat ve `KediMasaustu.exe` dosyasını sil. Ayarların ve karakterlerin kalır.
