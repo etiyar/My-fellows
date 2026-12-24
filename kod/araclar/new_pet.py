@@ -599,6 +599,8 @@ def isle(key, kok=None, paketle_calistir=True, aralik=(3.0, 12.0), duz_cizim=Fal
     islenen, atlanan = [], []
     zincir = {}  # lying chain in smooth mode: {clip: (frames, clip definition)}
 
+    kaynak = {}  # clip -> picture it was cut from
+
     def klip_isle(k, kareler, altlar, P, etiket):
         if palet is not None:
             kareler = [sheet_cikar.palete_yuvarla(f, palet) for f in kareler]
@@ -630,11 +632,19 @@ def isle(key, kok=None, paketle_calistir=True, aralik=(3.0, 12.0), duz_cizim=Fal
             ys = (oturan[0][..., 3] > 0).any(1).nonzero()[0]
             boy, hedef = ys[-1] - ys[0] + 1, round(meta["oturus_cm"] * KEDI_PX / KEDI_CM)
             if abs(boy - hedef) > 0.08 * hedef:
-                atlanan.append(f"WARNING size: sitting is {boy} pixels tall but should be {hedef}. In the pet.json file set \"duzeltme\" > \"boy\" to {hedef / boy:.2f} (rehber/10-size.md)")
+                oran = hedef / boy
+                cure = (f"In the pet.json file set \"duzeltme\" > \"sit_breath\" > \"boy\" to {oran:.2f}, and the same for the other clips of this picture (rehber/10-size.md)"
+                        if 0.6 <= oran <= 1.6 else "That is too far off to resize. Check the pixel size with --period, or ask for the picture again")
+                atlanan.append(f"WARNING size: sitting is {boy} pixels tall but should be {hedef}. {cure}")
         if duz_cizim and k["ad"] in YATMA_ZINCIRI:
             zincir[k["ad"]] = (oturan, k)
         sheet_cikar.yaz(oturan, key, k["ad"], k["ms"], tek_yon=not k["yonlu"])
-        islenen.append(k["ad"])
+        dosya = etiket.split(" / ")[0]
+        if k["ad"] in kaynak:
+            atlanan.append(f"NOTE {k['ad']} is in two pictures, {kaynak[k['ad']]} and {dosya}. The last one was used. Move the other out of uretim/ham if that is wrong")
+        else:
+            islenen.append(k["ad"])
+        kaynak[k["ad"]] = dosya
 
     paketler = tur.get("paketler", {})
     periyot = None
@@ -704,7 +714,7 @@ def isle(key, kok=None, paketle_calistir=True, aralik=(3.0, 12.0), duz_cizim=Fal
             continue
         try:
             kareler, altlar, P = sheet_cikar.kareleri_cikar(str(yol), k["kare"], aralik[0], aralik[1], periyot)
-        except SystemExit as e:
+        except (SystemExit, OSError) as e:  # OSError: the file is damaged or not a picture
             atlanan.append(f"{yol.name}: {e}")
             continue
         klip_isle(k, kareler, altlar, P, yol.name)
@@ -818,7 +828,7 @@ def main(argv=None):
     if s.command == "new":
         key, klasor = yeni(s.name, s.kind, s.key, s.identity, s.asymmetric, s.profile, rgb(s.color), rgb(s.mark), carpan=s.scale,
                            uzerine=s.overwrite, boy_px=s.height_px, oturus_cm=s.sitting_cm)
-        print(f"Ready: {key}\nYour art requests are in: {klasor}\nStart with the file TODO.md there.")
+        print(f"Ready: {key}\nNext: python3 kod/araclar/new_pet.py page {key} look\n(To draw single clips instead of pages, see {klasor / 'TODO.md'})")
     elif s.command == "process":
         islenen, atlanan, rapor, sonuc = isle(s.key, aralik=tuple(float(x) for x in s.period.split(",")),
                                              duz_cizim=s.smooth, olcek=s.ratio)
@@ -838,7 +848,8 @@ def main(argv=None):
         for p in sayfa(s.key, s.page):
             print("wrote:", p)
         ad = page_name(s.page)
-        print(f"Send the message and the picture to Gemini. Save its result as uretim/ham/{s.key}_{'look' if ad == 'look' else 'page_' + ad}.jpeg")
+        gonder = "your photos and the message" if ad == "look" else "the picture and the message"
+        print(f"Send {gonder} to your image generator. Save its result as uretim/ham/{s.key}_{'look' if ad == 'look' else 'page_' + ad}.jpeg")
     elif s.command == "templates":
         for p in sablonlar() + tablolari_yaz():
             print("wrote:", p)

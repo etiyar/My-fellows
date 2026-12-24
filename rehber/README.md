@@ -40,11 +40,11 @@ python3 kod/araclar/new_pet.py new "Pamuk" --kind cat --identity "cream tabby, t
 
 ```
 Ready: pamuk
-Your art requests are in: .../uretim/promptlar/pamuk
-Start with the file TODO.md there.
+Next: python3 kod/araclar/new_pet.py page pamuk look
+(To draw single clips instead of pages, see .../uretim/promptlar/pamuk/TODO.md)
 ```
 
-`pamuk` is the **key**: the short name in all file names. The main way does not need `TODO.md`. It belongs to [another way](08-other-ways.md). If the tool cannot make a key from your name, add `--key yourname`.
+`pamuk` is the **key**: the short name in all file names. You do not need `TODO.md`. It belongs to [another way](08-other-ways.md). If the tool cannot make a key from your name, add `--key yourname`.
 
 An `object` or `two_legs` character has one page, `basic`, instead of the pages `start`, `rest` and `held` below.
 
@@ -56,7 +56,7 @@ python3 kod/araclar/new_pet.py page pamuk look
 
 ```
 wrote: .../uretim/promptlar/pamuk/page_look.txt
-Send the message and the picture to Gemini. Save its result as uretim/ham/pamuk_look.jpeg
+Send your photos and the message to your image generator. Save its result as uretim/ham/pamuk_look.jpeg
 ```
 
 This first page has a message only. Attach your photos, paste the text of `page_look.txt`, and save the result as `uretim/ham/pamuk_look.jpeg`. A `.png` file works too. Judge it with [Chapter 1](01-look-sheet.md). If you do not recognise your animal, ask again and change one thing.
@@ -70,7 +70,7 @@ python3 kod/araclar/new_pet.py page pamuk start
 ```
 wrote: .../uretim/promptlar/pamuk/page_start.png
 wrote: .../uretim/promptlar/pamuk/page_start.txt
-Send the message and the picture to Gemini. Save its result as uretim/ham/pamuk_page_start.jpeg
+Send the picture and the message to your image generator. Save its result as uretim/ham/pamuk_page_start.jpeg
 ```
 
 Attach `page_start.png`, paste the text of `page_start.txt`, and save the result under the name that the command prints. If it says `Make the look sheet first`, the file from step 4 is missing or has another name. Turn on "File name extensions" in Windows to catch names such as `.jpeg.jpeg`.
@@ -89,7 +89,7 @@ pack: pamuk/run_right: not drawn yet (kosma_sag_sheet)
 ...
 ```
 
-`processed` lists the clips that worked. Lines with `not drawn yet` or `MISSING` name clips that you have not drawn. That is normal now. For `SKIPPED` or `WARNING` lines, see [Chapter 3](03-process.md).
+`processed` lists the clips that worked. Lines with `not drawn yet` name clips that you have not drawn. That is normal now. For `SKIPPED` or `WARNING` lines, see [Chapter 3](03-process.md).
 
 ### 7. Look at the result
 

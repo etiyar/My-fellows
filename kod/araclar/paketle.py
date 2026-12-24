@@ -314,7 +314,7 @@ def paketle(kedi, rapor, klip_silinsin=False):
             elif klip.startswith(("run_", "swat_", "reach_", "stalk_", "pounce_", "ballhit_", "pair_", "lick_", "tail_", "ear_", "shock_", "eat_", "drink_", "scratch_", "held_", "lift_", "drop_")):
                 rapor.append(f"{kedi}/{klip}: not drawn yet ({ek})")
             elif not klip.startswith(("sleepin_", "sleep_")) or "_flop_" not in klip and "_head_" not in klip:
-                rapor.append(f"{kedi}/{klip}: MISSING ({ek}). Draw this clip and pack again")
+                rapor.append(f"{kedi}/{klip}: not drawn yet ({ek})")
             continue
         img = Image.open(src).convert("RGBA")
         fw, fh = tuval(meta, klip, img.height)

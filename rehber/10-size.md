@@ -48,5 +48,9 @@ Each character starts at its real sitting height (ground to top of head). The me
 | Cat | 40 cm |
 | Dog | 60 cm (medium) |
 
+<<<<<<< HEAD:rehber/10-size.md
 For another breed use `new_pet.py new ... --sitting-cm 75`. The canvas and the request for art follow this number. If the sitting frame is more than 8 percent off, `process` warns and names a factor. The size slider in the settings is a personal choice on top of this.
+=======
+For another breed use `new_pet.py new ... --sitting-cm 75`. The canvas and the request for art follow this number. If the sitting frame is more than 8 percent off, the tool prints the `duzeltme` > `sit_breath` > `boy` factor. The size slider in the settings is a personal choice on top of this.
+>>>>>>> origin/main:rehber/10-boy.md
 

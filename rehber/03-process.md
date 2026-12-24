@@ -21,9 +21,10 @@ Every run cuts every picture in `uretim/ham/` again, with the options you give n
 | `does not fit the 96x96 canvas` | The drawing is larger than the frame size. Ask again, try `--period`, or enlarge `canvas` in the [pet file](04-pet-file.md). |
 | `very small for the 96x96 canvas` | The pixel size was guessed wrong. Try `--period`. If the art has no hard pixels, use `--smooth`. |
 | `WARNING size: sitting is 60 pixels tall but should be 80` | Give each clip the factor that it names, as `"duzeltme": {"sit_breath": {"boy": 1.33}, "walk": {"boy": 1.33}}` ([Chapter 10](10-size.md)). |
+| `NOTE ... is in two pictures` | Two pictures hold the same clip, for example a page and a single clip. Keep the one you want in `uretim/ham/`. |
 | `NOTE ... the canvas was made wider` or `the body was lined up` | For your information. |
 | `this page also needs --ratio` | See `--smooth` below. |
-| `not drawn yet` or `MISSING` | You have not drawn that clip. Some clips are on no page. |
+| `not drawn yet` | You have not drawn that clip. Some clips are on no page. |
 | `ASYMMETRY` | See one sided marks below. |
 | `moved ... px sideways` | The tool moved a clip into place. Look at it. |
 | `JUMP` | The pet would jump between two clips. Check the drawing. |

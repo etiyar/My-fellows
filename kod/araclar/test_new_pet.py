@@ -340,8 +340,19 @@ def test_one_bad_picture_does_not_stop_the_others(kok, capsys):
     key, _ = ke.yeni("Pamuk", "object")
     ham = kok / "uretim" / "ham"
     Image.new("RGB", (300, 100), (255, 0, 255)).save(ham / "pamuk_oturma_nefes.png")  # nothing drawn
+    (ham / "pamuk_gerinme.png").write_bytes(b"not a picture")
     sahte_sayfa(ham / "pamuk_yurume.png", n=6)
     assert ke.main(["process", key]) == 0
     yazi = capsys.readouterr().out
     assert "processed: yurume" in yazi and "SKIPPED: pamuk_oturma_nefes.png" in yazi
     assert "SKIPPED: WARNING" not in yazi and "SKIPPED: NOTE" not in yazi
+
+
+def test_a_clip_in_two_pictures_is_reported(kok):
+    key, _ = ke.yeni("Pamuk", "object")
+    ham = kok / "uretim" / "ham"
+    sahte_paket(ham / "pamuk_page_basic.png", [2, 6])
+    sahte_sayfa(ham / "pamuk_yurume.png", n=6)
+    islenen, atlanan, _, _ = ke.isle(key)
+    assert islenen == ["oturma_nefes", "yurume"]
+    assert [a for a in atlanan if "yurume is in two pictures, pamuk_page_basic.png and pamuk_yurume.png" in a]
