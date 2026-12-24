@@ -1,5 +1,6 @@
 //! Tam ekran uygulama ve ekran kilidi algılama.
 use kedi_core::layout::Rect;
+use windows_sys::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
 use windows_sys::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
 use windows_sys::Win32::Foundation::*;
 use windows_sys::Win32::Graphics::Gdi::*;
@@ -47,6 +48,13 @@ fn on_monitor(hw: HWND) -> Option<(Rect, bool)> {
     }
 }
 
+/// Hidden by Windows while still "visible", for example on another virtual desktop.
+fn cloaked(hw: HWND) -> bool {
+    let mut v = 0u32;
+    let hr = unsafe { DwmGetWindowAttribute(hw, DWMWA_CLOAKED as _, &mut v as *mut u32 as *mut _, 4) };
+    hr == 0 && v != 0
+}
+
 /// Full screen windows seen in front. One stays covered after the focus moves to another screen, until it closes,
 /// shrinks or another window on its monitor comes to the front.
 #[derive(Default)]
@@ -64,7 +72,7 @@ impl FullScreens {
                 }
             }
         }
-        self.0.retain(|&(hw, m)| unsafe { IsWindowVisible(hw) != 0 && IsIconic(hw) == 0 } && on_monitor(hw) == Some((m, true)));
+        self.0.retain(|&(hw, m)| unsafe { IsWindowVisible(hw) != 0 && IsIconic(hw) == 0 } && !cloaked(hw) && on_monitor(hw) == Some((m, true)));
         self.0.iter().map(|(_, m)| *m).collect()
     }
 }

@@ -69,6 +69,8 @@ pub fn strip(monitors: &[Monitor], all: bool) -> Strip {
     let next = |of: &Monitor, to_right: bool| {
         monitors
             .iter()
+            // A monitor without a width would be its own neighbour, without end.
+            .filter(|m| m.bounds.r > m.bounds.l)
             .filter(|m| if to_right { m.bounds.l == of.bounds.r } else { m.bounds.r == of.bounds.l })
             .filter(|m| overlap(&m.bounds, &of.bounds) > 0)
             .max_by_key(|m| overlap(&m.bounds, &of.bounds))
