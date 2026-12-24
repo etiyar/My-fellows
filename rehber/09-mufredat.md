@@ -8,6 +8,8 @@ Every character is made in the same order and passes the same checks. The single
 2. **The same pose is the same frame.** A clip starts and ends at the size and place of its pose frame. That is what stops the jump between two clips.
 3. **Approved art is not edited by hand.** Shifts, frame order, timing and size go into `duzeltme` ("corrections") in `<pet>.pet.json`. Small pixel repairs are the one exception. Do them with a script and write them down in `docs/kararlar.md`.
 
+Effect clips (`"tip": "efekt"`, fire and smoke) have no body, so no pose or shift is checked for them.
+
 ## Lessons
 
 | Lesson | What | Passed when |

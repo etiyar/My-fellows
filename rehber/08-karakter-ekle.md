@@ -69,4 +69,4 @@ Only install `.karakter` files from people you trust. The check is strict, but t
 
 ## Privacy
 
-Photos of a person or a pet go to whichever image service you use. Read [Chapter 7](07-gizlilik.md) first. Your own characters stay on your computer: `.gitignore` keeps everything except Hanım, Refik and Bal out of the repository. A working set of dog messages is in `uretim/promptlar/kopek_ornek/`.
+Photos of a person or a pet go to whichever image service you use. Read [Chapter 7](07-gizlilik.md) first. Your own characters stay on your computer: `.gitignore` keeps everything except Hanım, Refik, Bal and Ejderya out of the repository. A working set of dog messages is in `uretim/promptlar/kopek_ornek/`.

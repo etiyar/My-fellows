@@ -33,7 +33,7 @@ If the person has no image generator, give them the prompt and the frame count, 
 
 ## The wizard shortcut
 
-`python3 kod/araclar/karakter_ekle.py yeni "<Name>" --tur dort_ayak|iki_ayak|nesne|ejderha` creates the pet file and one ready prompt per clip from `rehber/turler/`. Sheets the person brings back go to `uretim/ham/<key>_<clip>.jpeg`, then `karakter_ekle.py isle <key>` extracts, packages and checks them, and `disa-aktar <key>` writes a single `<key>.karakter` file. The gates above still apply: never run `isle` on a sheet the person has not looked at. `acilar <key>` and `toplu <key> --paket <pack>` write prompt-only `.md` files for grid pages; the person attaches the listed images plus the `.md` file in the generator. Details: `rehber/08-karakter-ekle.md`.
+`python3 kod/araclar/karakter_ekle.py yeni "<Name>" --tur dort_ayak|iki_ayak|nesne|kopek|ejderha` creates the pet file and one ready prompt per clip from `rehber/turler/`. Sheets the person brings back go to `uretim/ham/<key>_<clip>.jpeg`, then `karakter_ekle.py isle <key>` extracts, packages and checks them, and `disa-aktar <key>` writes a single `<key>.karakter` file. The gates above still apply: never run `isle` on a sheet the person has not looked at. `acilar <key>` and `toplu <key> --paket <pack>` write prompt-only `.md` files for grid pages; the person attaches the listed images plus the `.md` file in the generator. Details: `rehber/08-karakter-ekle.md`.
 
 ## The checker
 
@@ -53,4 +53,4 @@ Left-facing clips are mirrors of the right-facing ones by default. For an animal
 - Use a mannequin or another animal as the pose reference. The generator copies its body.
 - Reuse a plain clip for an action with an object (bed, box, post). Ask for art drawn with the object.
 - Edit pixels by hand to repair a bad generation. Change the prompt and try again.
-- Publish the person's pet, photos or art anywhere without their say-so. The art licence of the repository covers Hanım and Refik only.
+- Publish the person's pet, photos or art anywhere without their say-so. The art licence of the repository covers its built-in characters only (see `LICENSE-ART.md`).

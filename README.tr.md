@@ -80,7 +80,7 @@ Açılışta bir kez GitHub'a yeni sürüm var mı diye sorar. Senden habersiz b
 Gerçek Hanım'ın sol gözü görmüyor. Onu olduğu gibi çizdik.
 
 **Menüler hangi dilde?**<br>
-Evet. Menüler bilgisayarının ya da telefonunun diline uyar. Ayarlardan Türkçe ya da İngilizce de seçebilirsin.
+Menüler bilgisayarının ya da telefonunun diline uyar. Ayarlardan Türkçe ya da İngilizce de seçebilirsin.
 
 **Mac sürümü var mı?**<br>
 Henüz yok. Motor bütün platformlarda ortak, bu yüzden ileride yapılacaklar arasında.
@@ -119,6 +119,6 @@ Yapay zeka yardımcısıyla mı çalışıyorsun? [SKILL.md](SKILL.md) seninle b
 
 **Teşekkürler [DeskLoaf](https://github.com/freakme83/deskloaf)** (freakme83). Gerçek bir hayvanı adım adım masaüstü arkadaşına çevirme fikrini bu macOS uygulamasından aldık. Klip biçimi de oradan başladı. Buraya DeskLoaf görseli alınmadı. Bkz. [NOTICE.md](NOTICE.md).
 
-Kod: [MIT](LICENSE). Kedi çizimleri: [CC BY-NC 4.0](LICENSE-ART.md).
+Kod: [MIT](LICENSE). Çizimler: [CC BY-NC 4.0](LICENSE-ART.md).
 
 Çizim sayfaları kendi referans görsellerimden Google Gemini ile üretildi. Kodun ve belgelerin bir kısmı bir yapay zeka yardımcısıyla (Claude) yazıldı. Tasarımı ben yönetiyor, sonuçları ben gözden geçiriyorum.
