@@ -270,7 +270,7 @@ impl Festive {
     /// Fire on the floor melts the snow; later new snow covers the place again.
     fn thaw(&mut self, dt_ms: u32, cats: &[Cat]) {
         let now = self.now;
-        for c in cats.iter().filter(|c| c.is_active()) {
+        for c in cats.iter().filter(|c| c.is_active() && c.ledge().is_none()) {
             let k = c.size_ratio().max(0.1);
             for y in c.yangin().yamalar.iter().filter(|y| c.now_ms() < y.dogum + y.omur) {
                 self.heat(y.x, FLAME_R * k);
@@ -280,7 +280,7 @@ impl Festive {
             }
         }
         // A place that somebody has warmed for the night stays free, without steam, until the sleeper gets up.
-        for c in cats.iter().filter(|c| c.keeps_warm()) {
+        for c in cats.iter().filter(|c| c.keeps_warm() && c.ledge().is_none()) {
             let k = c.size_ratio().max(0.1);
             if c.clip_name().starts_with("sleep") {
                 let near = |b: &&mut Bare| (b.x - c.x).abs() < BED_R * k && now - b.hot_at > 1600;

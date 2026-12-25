@@ -205,6 +205,11 @@ fn walk_range(game_w: f32) -> (f32, f32) {
     (56.0, (game_w - 56.0).max(57.0))
 }
 
+/// Room for rockets and jets (game px).
+fn sky_top(cats: &[Cat]) -> f32 {
+    cats.iter().filter(|c| c.is_active()).map(|c| c.sky().top()).fold(0.0, f32::max)
+}
+
 /// Üst pencere yüksekliği: kediler ve görünür objeler (16 pikselin katına yuvarlanır, sık boyut değişmesin).
 fn ov_h(cats: &[Cat], settings: &Settings, eff: &Effective, world: &World, scale: u32) -> i32 {
     // Elde ya da düşerken karakter ekranın her yerinde olabilir.
@@ -213,7 +218,7 @@ fn ov_h(cats: &[Cat], settings: &Settings, eff: &Effective, world: &World, scale
         return work_height().max(tallest).max(64);
     }
     let base = uygula::overlay_h(cats, settings, eff, work_height());
-    let top = world.top_px(scale);
+    let top = world.top_px(scale).max((sky_top(cats) * scale as f32) as i32);
     let need = if top > 0 { (top + 8 + (-settings.ground_offset).max(0) + 15) / 16 * 16 } else { 0 };
     base.max(need).min(work_height().max(64))
 }
@@ -1454,8 +1459,9 @@ pub fn run() {
             window::LAYOUT_DIRTY.store(true, Ordering::Relaxed); // pencere ekran boyuna çıkar ya da geri iner
         }
         // Weather needs room over the floor, and gives it back when it is over.
-        if world.air_top() != ambient_top {
-            ambient_top = world.air_top();
+        let air_top = world.air_top().max(sky_top(&cats));
+        if air_top != ambient_top {
+            ambient_top = air_top;
             window::LAYOUT_DIRTY.store(true, Ordering::Relaxed);
         }
         let (walk_min, walk_max) = walk_range(lay.game_w);
@@ -1681,7 +1687,7 @@ pub fn run() {
         }
         let spent = now.elapsed().as_millis() as u64;
         // Elde sallanırken ve düşerken akıcı, öbür zamanlarda pil ve işlemci dostu.
-        let akici = carry_layout || perch_moved.elapsed() < Duration::from_millis(400) || ball.as_ref().is_some_and(Ball::needs_smooth);
+        let akici = carry_layout || sky_top(&cats) > 0.0 || perch_moved.elapsed() < Duration::from_millis(400) || ball.as_ref().is_some_and(Ball::needs_smooth);
         let frame_ms = if akici { SMOOTH_FRAME_MS } else { FRAME_MS };
         std::thread::sleep(Duration::from_millis(frame_ms.saturating_sub(spent)));
     }

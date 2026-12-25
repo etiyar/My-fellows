@@ -129,3 +129,61 @@ fn a_prank_survives_the_hand_and_the_switch() {
         }
     }
 }
+
+#[test]
+fn everything_plays_on_a_phone_too() {
+    // Walking ranges of 1080 px at scale 2, 1440 at 3, 1080 at 3, 1080 at 4.
+    for hi in [500.0, 440.0, 320.0, 300.0] {
+        for root in ["aim", "button", "duel"] {
+            for seed in 1..=8 {
+                let mut c = cats(seed, 0.7);
+                c.iter_mut().for_each(|c| c.x = c.x.min(hi - 10.0));
+                let mut w = World::new();
+                let mut s = Together::new(&mut c, root, None, 40.0, hi).unwrap_or_else(|r| panic!("{root} {hi}: {r:?}"));
+                let (mut over, mut flag, mut fire, mut ran) = (false, false, false, false);
+                for _ in 0..6000 {
+                    over = over || matches!(s.tick(&mut c, &mut w, &mut None, 20, 40.0, hi), Status::Over);
+                    update_all(&mut c, 20, 40.0, hi);
+                    flag |= c[2].clip_name().starts_with("flag");
+                    fire |= ["dive", "breath"].iter().any(|n| c[2].clip_name().starts_with(n));
+                    ran |= c[0].clip_name().starts_with("panic");
+                    let melted = fire && ran;
+                    if over && (root != "aim" || flag || melted) {
+                        break;
+                    }
+                }
+                assert!(over && (root != "aim" || flag || fire && ran), "{root} {hi} seed {seed}: over {over}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_scene_asked_for_in_the_middle_of_a_ride_leaves_nobody_stuck() {
+    for seed in 1..=5 {
+        let mut c = cats(seed, 1.0);
+        let mut w = World::new();
+        let ride = c[2].pack.clips.iter().find(|(_, k)| k.scene.as_ref().is_some_and(|s| s.role.as_deref() == Some("ride") && s.label.is_some())).map(|(n, _)| n.replace("_right", "").replace("_left", "")).unwrap();
+        let mut s = Together::new(&mut c, &ride, None, 56.0, 584.0).unwrap();
+        for _ in 0..4000 {
+            s.tick(&mut c, &mut w, &mut None, 20, 56.0, 584.0);
+            update_all(&mut c, 20, 56.0, 584.0);
+            if c[0].is_hidden() && c[2].alt() > 60.0 {
+                break;
+            }
+        }
+        assert!(c[0].is_hidden(), "seed {seed}: no ride");
+        let mut s = Together::new(&mut c, "button", None, 56.0, 584.0).unwrap();
+        let over = (0..4000).any(|_| {
+            let r = s.tick(&mut c, &mut w, &mut None, 20, 56.0, 584.0);
+            update_all(&mut c, 20, 56.0, 584.0);
+            matches!(r, Status::Over)
+        });
+        assert!(over, "seed {seed}");
+        c[0].dene("yawn");
+        assert!((0..500).any(|_| {
+            update_all(&mut c, 20, 56.0, 584.0);
+            c[0].clip_name().starts_with("yawn")
+        }));
+    }
+}

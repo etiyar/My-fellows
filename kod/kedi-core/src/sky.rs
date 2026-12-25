@@ -47,7 +47,15 @@ pub const BANG_MS: u64 = 760;
 const JET_PX_S: f32 = 330.0;
 const FALL: f32 = 520.0;
 
+/// The highest a jet or a rocket gets, with its picture (game px).
+pub const TOP: f32 = 270.0;
+
 impl Sky {
+    /// Room it needs over the floor (game px).
+    pub fn top(&self) -> f32 {
+        if self.is_empty() { 0.0 } else { TOP }
+    }
+
     pub fn is_empty(&self) -> bool {
         self.rocket.is_none() && self.jets.is_empty() && self.bombs.is_empty() && self.bangs.is_empty()
     }

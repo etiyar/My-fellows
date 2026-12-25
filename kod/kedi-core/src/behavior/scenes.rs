@@ -167,6 +167,9 @@ impl Cat {
 
     /// Where it stands to stretch up the edge of the screen. `reach`: from the pet to the wall in the drawing.
     fn edge_place(&self, reach: f32, side: &str, lo: f32, hi: f32) -> Option<f32> {
+        if self.floor.is_some() {
+            return None; // the end of a window is no wall
+        }
         let back = (reach * self.size_ratio - INSIDE).max(0.0);
         let at = if side == "left" { lo + back } else { hi - back };
         let way = if side == "left" { Facing::Left } else { Facing::Right };

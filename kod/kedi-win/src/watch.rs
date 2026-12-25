@@ -152,6 +152,14 @@ unsafe extern "system" fn collect_window(hw: HWND, lp: LPARAM) -> BOOL {
     if style & (WS_EX_TOOLWINDOW | WS_EX_TRANSPARENT) != 0 || cloaked(hw) {
         return 1;
     }
+    // Invisible sheets of recorders and overlays.
+    if style & WS_EX_TOPMOST != 0 && style & WS_EX_NOACTIVATE != 0 {
+        return 1;
+    }
+    let (mut alpha, mut flags) = (255u8, 0u32);
+    if style & WS_EX_LAYERED != 0 && GetLayeredWindowAttributes(hw, std::ptr::null_mut(), &mut alpha, &mut flags) != 0 && flags & LWA_ALPHA != 0 && alpha == 0 {
+        return 1;
+    }
     let mut name = [0u16; 64];
     let n = GetClassNameW(hw, name.as_mut_ptr(), 64);
     if matches!(String::from_utf16_lossy(&name[..n.max(0) as usize]).as_str(), "Progman" | "WorkerW" | "Shell_TrayWnd" | "Shell_SecondaryTrayWnd" | "MyFellowsOverlay") {

@@ -161,7 +161,7 @@ impl Together {
             if !c.active {
                 return Err(Reason::Absent(c.name.clone()));
             }
-            if c.max_alt < 60.0 {
+            if c.free_alt < 60.0 {
                 return Err(Reason::Flight(c.name.clone()));
             }
             cast.push(c.name.clone());
@@ -175,7 +175,7 @@ impl Together {
         if cats.iter().any(|c| cast.contains(&c.name) && (c.flee || c.force_sleep)) {
             return Err(Reason::Mode);
         }
-        if scene.role.as_deref() == Some("ride") && !host.flies_high_enough() {
+        if scene.role.as_deref() == Some("ride") && host.free_alt < ride::RIDE_ALT {
             return Err(Reason::Flight(host.name.clone()));
         }
         let host = host.name.clone();
@@ -185,7 +185,11 @@ impl Together {
         }
         show.plan(cats, lo, hi)?;
         for c in cats.iter_mut().filter(|c| cast.contains(&c.name)) {
-            c.drop_everything();
+            if c.aloft.is_some() {
+                c.reappear(); // on somebody's back: it falls off with its parachute
+            } else {
+                c.drop_everything();
+            }
         }
         Ok(show)
     }
@@ -204,16 +208,18 @@ impl Together {
         let host = cats.iter().find(|c| c.name == self.host).ok_or(Reason::Stuck)?;
         self.places = match self.kind {
             Kind::Scene => host.scene_plan(&self.root, cats, lo, hi).ok_or(Reason::NoRoom)?,
+            Kind::Raid | Kind::Rocket if hi - lo < prank::ROOM => return Err(Reason::NoRoom),
             Kind::Raid => vec![(host.name.clone(), host.x.clamp(lo + 60.0, hi - 60.0))],
             Kind::Rocket => {
                 // As far apart as the screen lets them be, everybody on the side it is on.
                 let name = self.places.last().map(|p| p.0.clone()).ok_or(Reason::Stuck)?;
                 let x = cats.iter().find(|c| c.name == name).map_or(host.x, |c| c.x);
-                let gap = (hi - lo - 120.0).min(520.0);
-                if gap < prank::FAR {
+                let side = ((hi - lo) * 0.12).min(60.0);
+                let gap = (hi - lo - 2.0 * side).min(520.0);
+                if gap < prank::far(lo, hi) + 10.0 {
                     return Err(Reason::NoRoom);
                 }
-                let left = ((host.x + x - gap) / 2.0).clamp(lo + 60.0, hi - 60.0 - gap);
+                let left = ((host.x + x - gap) / 2.0).clamp(lo + side, (hi - side - gap).max(lo + side));
                 let (a, b) = if host.x <= x { (left, left + gap) } else { (left + gap, left) };
                 vec![(host.name.clone(), a), (name, b)]
             }

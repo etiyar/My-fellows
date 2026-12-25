@@ -2892,6 +2892,9 @@ impl Cat {
     /// so nothing turns around or jumps.
     pub fn shift_x(&mut self, d: f32) {
         self.x += d;
+        if let Some(f) = &mut self.floor {
+            (f.l, f.r, f.win_l) = (f.l + d, f.r + d, f.win_l + d);
+        }
         match &mut self.state {
             State::Walk { target, .. } | State::Fly { target, .. } | State::Dash { target } => *target += d,
             State::Strafe { x0, .. } => *x0 += d,

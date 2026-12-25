@@ -173,3 +173,26 @@ fn only_what_can_be_seen_of_an_edge_counts() {
     let got = visible_tops(&[w(1, r(0, 0, 1450, 1040)), w(2, r(100, 300, 1500, 900))], &screens, 100);
     assert_eq!(got.len(), 1);
 }
+
+#[test]
+fn a_window_near_the_top_of_the_screen_still_holds_a_pet() {
+    for pet in PETS {
+        let l = [Ledge { room: 110.0, ..ledge(300.0, 700.0, 200.0) }];
+        let mut c = vec![cat(pet, 200.0, 3)];
+        put(&mut c, 0, &l, 500.0, 300.0);
+        assert!(run(&mut c, &l, 12_000, |c| c[0].ledge().is_some() && c[0].clip_name().starts_with("sit")), "{pet}");
+    }
+}
+
+#[test]
+fn a_new_left_edge_of_the_screens_moves_the_window_along() {
+    let mut l = [ledge(300.0, 700.0, 200.0)];
+    let mut c = vec![cat("refik", 200.0, 3)];
+    put(&mut c, 0, &l, 500.0, 300.0);
+    assert!(run(&mut c, &l, 12_000, |c| c[0].ledge().is_some()));
+    let x = c[0].x;
+    c[0].shift_x(640.0);
+    (l[0].l, l[0].r, l[0].win_l) = (940.0, 1340.0, 940.0);
+    run(&mut c, &l, 40, |_| false);
+    assert!(c[0].ledge().is_some() && (c[0].x - x - 640.0).abs() < 10.0);
+}

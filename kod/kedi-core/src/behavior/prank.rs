@@ -7,8 +7,13 @@ use crate::sky::{Jet, Rocket, Sky};
 
 /// Where the rocket leaves the tube (px of the pet).
 const MUZZLE: (f32, f32) = (72.0, 54.0);
-/// The other one has to be this far away, or there is no chase.
-pub(super) const FAR: f32 = 260.0;
+/// The other one has to be this far away, or there is no chase. A narrow screen (a phone) takes less.
+const FAR: f32 = 260.0;
+pub(super) fn far(lo: f32, hi: f32) -> f32 {
+    FAR.min((hi - lo) * 0.5)
+}
+/// Both need this much width.
+pub(super) const ROOM: f32 = 240.0;
 const HIT: f32 = 0.4;
 /// The rocket: first and last speed (px/s), and how long it flies at most.
 const SPEED: (f32, f32) = (110.0, 250.0);
@@ -58,14 +63,14 @@ impl Cat {
     }
 
     /// The one it would fire at: (name, which way).
-    fn target(&self) -> Option<(String, Facing)> {
-        let o = self.others.iter().filter(|o| o.target && (o.x - self.x).abs() >= FAR * self.size_ratio.min(1.0)).min_by(|a, b| (a.x - self.x).abs().total_cmp(&(b.x - self.x).abs()))?;
+    fn target(&self, lo: f32, hi: f32) -> Option<(String, Facing)> {
+        let o = self.others.iter().filter(|o| o.target && (o.x - self.x).abs() >= far(lo, hi) * self.size_ratio.min(1.0)).min_by(|a, b| (a.x - self.x).abs().total_cmp(&(b.x - self.x).abs()))?;
         Some((o.name.clone(), if o.x > self.x { Facing::Right } else { Facing::Left }))
     }
 
     /// (weight of the rocket, weight of the red button)
     pub(super) fn prank_weights(&self, lo: f32, hi: f32) -> (f32, f32) {
-        if !self.feat_scenes || !self.feat_pair || self.floor.is_some() || self.stage_taken() || hi - lo < 400.0 {
+        if !self.feat_scenes || !self.feat_pair || self.floor.is_some() || self.stage_taken() || hi - lo < ROOM {
             return (0.0, 0.0);
         }
         let w = |name: &str, can: bool| {
@@ -73,12 +78,12 @@ impl Cat {
             if can && (asked || self.prank_cd_ms <= 0) { if asked { 1.0 } else { self.params.w_yawn.max(self.params.w_stretch) * 0.35 } } else { 0.0 }
         };
         let has = |role: &str| self.prank_clip(role, "right").is_some() && self.prank_clip(role, "left").is_some();
-        (w("rocket", has("rocket") && self.target().is_some()), w("raid", has("raid") && !self.others.is_empty()))
+        (w("rocket", has("rocket") && self.target(lo, hi).is_some()), w("raid", has("raid") && !self.others.is_empty()))
     }
 
     pub(super) fn prank_steps(&mut self, rocket: bool, lo: f32, hi: f32, steps: &mut Vec<Step>) -> Option<()> {
-        self.prank_to = if rocket { Some(self.target()?.0) } else { None };
-        let face = if rocket { self.target()?.1 } else if self.x < (lo + hi) / 2.0 { Facing::Right } else { Facing::Left };
+        self.prank_to = if rocket { Some(self.target(lo, hi)?.0) } else { None };
+        let face = if rocket { self.target(lo, hi)?.1 } else if self.x < (lo + hi) / 2.0 { Facing::Right } else { Facing::Left };
         self.prank_cd_ms = PRANK_CD_MS;
         self.turn_to(face, steps);
         let s = side(face);
@@ -257,7 +262,14 @@ fn rocket(cats: &mut [Cat], i: usize, to: &str, (hits, mut burns, over): (bool, 
             } else {
                 // Now the other one is angry.
                 cats[i].sign(Kind::Sweat);
-                let dares = cats[i].can_dash("left") && cats[i].can_dash("right") && j.is_some_and(|j| cats[j].strafe_play != Frequency::Off);
+                let runs = cats[i].can_dash("left") && cats[i].can_dash("right");
+                if let Some(j) = j.filter(|j| runs && !cats[*j].gecis_mumkun(lo, hi)) {
+                    let d = if cats[i].x >= cats[j].x { 1.0 } else { -1.0 };
+                    cats[i].run_for_it(d, lo, hi);
+                    cats[i].prank = None;
+                    return;
+                }
+                let dares = runs && j.is_some_and(|j| cats[j].strafe_play != Frequency::Off);
                 cats[i].go_on(if dares { vec![play("stand", false), Step::Dare(to.to_string()), play("stand", true)] } else { vec![play("turn", true)] });
             }
             cats[i].prank = None;
@@ -276,7 +288,8 @@ fn rocket(cats: &mut [Cat], i: usize, to: &str, (hits, mut burns, over): (bool, 
     r.ms += dt as i64;
     let aim = j.map(|j| (cats[j].x, (cats[j].alt + 42.0) * cats[j].size_ratio));
     let (ax, ah) = aim.unwrap_or((r.x + r.vx, r.h - 40.0));
-    let speed = SPEED.0 + (SPEED.1 - SPEED.0) * (r.ms as f32 / 5000.0).min(1.0);
+    // Slower on a narrow screen, so the flight has its time there too.
+    let speed = (SPEED.0 + (SPEED.1 - SPEED.0) * (r.ms as f32 / 5000.0).min(1.0)) * ((hi - lo) / 528.0).clamp(0.55, 1.0);
     let (dx, dh) = (ax - r.x, ah - r.h);
     let dist = dx.hypot(dh).max(1.0);
     // It turns slowly and wobbles, as a toy does.
@@ -317,7 +330,14 @@ fn rocket(cats: &mut [Cat], i: usize, to: &str, (hits, mut burns, over): (bool, 
             cats[j].sign(Kind::Anger);
             // It lands and starts the fire pass at once, before it thinks of anything else.
             let d = if cats[i].x >= cats[j].x { 1.0 } else { -1.0 };
-            if cats[j].strafe_play != Frequency::Off && cats[i].can_dash("left") && cats[i].can_dash("right") {
+            if !cats[j].gecis_mumkun(lo, hi) {
+                // No room for a pass: it blows at him from the floor.
+                let clip = cats[j].clip_for("breath", if d > 0.0 { "right" } else { "left" });
+                if cats[j].pack.has(&clip) {
+                    cats[j].facing = if d > 0.0 { Facing::Right } else { Facing::Left };
+                    cats[j].queue.push_back(Step::Play { clip, reverse: false, hold: false });
+                }
+            } else if cats[j].strafe_play != Frequency::Off && cats[i].can_dash("left") && cats[i].can_dash("right") {
                 (cats[j].chase_dir, cats[j].forced) = (Some(d), Some("strafe"));
             }
             if let State::Sleeping { left_ms } = &mut cats[j].state {
@@ -360,7 +380,10 @@ fn raid(cats: &mut [Cat], i: usize, (ms, mut last, mut over): (i64, bool, Option
         *t += dt as i64;
         if *t > 900 {
             let s = side(cats[i].facing);
-            cats[i].go_on(vec![Step::Play { clip: format!("turn_{s}"), reverse: true, hold: false }]);
+            // Picked up or woken in between, it does something else by now.
+            if matches!(cats[i].state, State::Sleeping { .. }) && cats[i].clip.starts_with("hide") {
+                cats[i].go_on(vec![Step::Play { clip: format!("turn_{s}"), reverse: true, hold: false }]);
+            }
             cats[i].prank = None;
             return;
         }

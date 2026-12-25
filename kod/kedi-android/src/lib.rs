@@ -249,10 +249,10 @@ impl Engine {
         let top = world.top_px(scale);
         let need = if top > 0 { (top + 8 + 15) / 16 * 16 } else { 0 };
         let calm_h = base.max(need).min(screen_h);
-        // The strip is made once, so it always has room for the tallest weather.
+        // The strip is made once, so it always has room for the tallest weather and for jets.
         let mut tallest = Ambient::default();
         tallest.request(Show::Rain, 0.0);
-        let h = calm_h.max((tallest.top().max(Festive::tallest()) * scale as f32).ceil() as i32 + 8).min(screen_h);
+        let h = calm_h.max((tallest.top().max(Festive::tallest()).max(kedi_core::sky::TOP) * scale as f32).ceil() as i32 + 8).min(screen_h);
         Ok(Engine {
             shadow_pct,
             cats,

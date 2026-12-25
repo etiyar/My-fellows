@@ -37,6 +37,8 @@ const STAY_MS: (u32, u32) = (25_000, 70_000);
 const TOO_FAST: f32 = 1.3;
 /// The jump off the end (px/s).
 const LEAP: (f32, f32) = (150.0, 190.0);
+/// So much of its height has to fit under the top of the screen. The rest of the head is cut off there.
+const HEAD_ROOM: f32 = 0.5;
 /// A flight from edge to edge of a window needs no more height than this (sprite px).
 const FLY_MOST: f32 = 110.0;
 
@@ -155,7 +157,7 @@ impl Cat {
             self.shift_x(moved);
         }
         match ledges.iter().filter(same).find(|l| l.holds(self.x)) {
-            Some(l) if l.room >= self.height() && l.h >= MIN_UP => {
+            Some(l) if l.room >= self.height() * HEAD_ROOM && l.h >= MIN_UP => {
                 self.floor = Some(*l);
                 self.limit_alt();
             }
@@ -175,7 +177,7 @@ pub fn update_floors(cats: &mut [Cat], ledges: &[Ledge], dt: u32, lo: f32, hi: f
         c.under = 0.0;
         if let (None, Some(t)) = (&c.floor, &c.tasima) {
             let (x, feet) = (c.x, t.ayak());
-            let fits = |l: &&Ledge| l.holds(x) && l.h <= feet + 1.0 && l.h >= MIN_UP && l.room >= c.height() && Some(l.id) != c.skip;
+            let fits = |l: &&Ledge| l.holds(x) && l.h <= feet + 1.0 && l.h >= MIN_UP && l.room >= c.height() * HEAD_ROOM && Some(l.id) != c.skip;
             c.under = ledges.iter().filter(fits).map(|l| l.h).fold(0.0, f32::max);
         }
     }

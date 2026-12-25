@@ -1,20 +1,20 @@
 **New in this version**
-- Pets can stand on windows (Windows). Pick one up, drop it over the top edge of any window, and it lives there: it walks, sits, sleeps, and after a while jumps off the end. Ejderya glides down, the cats sometimes open a parachute. It goes with the window when you move it and falls when you close, shrink or cover it. Settings, General, **They may stand on windows**.
+- Pets can stand on windows (Windows). Pick one up, drop it over the top edge of a window, and it lives there: it walks, sits, sleeps, and after a while jumps off the end. Ejderya glides down, the cats sometimes open a parachute. It goes with the window when you move it and falls when you close, shrink or cover it. Settings, General, **They may stand on windows**. It needs some free screen above the window, so it does not work on a maximised one.
 - Refik has a toy bazooka. He fires a little rocket at Ejderya when she is far away. She flies off, and either melts it with her fire and chases him, or it goes off beside her: she falls down black with soot and raises a white flag.
 - Refik also has a suitcase with a red button. Jets cross the screen, everybody runs, and the last bomb is for him. It is all cartoon: soot and stars, and it wears off.
 - Hanım and Refik fight a duel with glowing swords, about 16 seconds from drawing them to the bow.
 - Settings, Try has a new part, **Together**, with a button for every scene with more than one pet: the ride on the dragon, the naps together, the tail heart, the frisbee, the butterfly and more. Everybody walks to the right place first. If a scene cannot play, a line says why.
-- Android: the quick test mode also plays the scenes together.
+- Android has the bazooka, the red button and the duel too. The bazooka needs Ejderya, from the Characters screen. The quick test mode also plays the scenes together.
 - Fixed: Bal ignored about half of all frisbee throws. Now he wakes up or stops walking for it, and a smaller Bal can catch it in the air too. The toy is under Settings, Behaviour: switch **Ball** on, then choose **Frisbee**.
 - Fixed: the jump at a butterfly was often forgotten in the moment it began.
 
 **Bu sürümde yeni**
-- Karakterler pencerelerin üstünde durabilir (Windows). Birini fareyle kaldır, herhangi bir pencerenin üst kenarına bırak: orada yürür, oturur, uyur, bir süre sonra kenardan atlar. Ejderya süzülerek iner, kediler bazen paraşüt açar. Pencereyi taşırsan birlikte gider; kapatır, küçültür ya da üstünü örtersen düşer. Ayarlar, Genel, **Pencerelerin üstünde dursunlar**.
+- Karakterler pencerelerin üstünde durabilir (Windows). Birini fareyle kaldır, bir pencerenin üst kenarına bırak: orada yürür, oturur, uyur, bir süre sonra kenardan atlar. Ejderya süzülerek iner, kediler bazen paraşüt açar. Pencereyi taşırsan birlikte gider; kapatır, küçültür ya da üstünü örtersen düşer. Ayarlar, Genel, **Pencerelerin üstünde dursunlar**. Pencerenin üstünde biraz boş ekran gerekir; tam ekrana büyütülmüş pencerede olmaz.
 - Refik'in oyuncak bazukası var. Ejderya uzaktayken ona küçük bir füze atar. Ejderya uçup kaçar; ya füzeyi alevle eritip Refik'i kovalar ya da füze dibinde patlar: isli bir halde yere düşer ve beyaz bayrak kaldırır.
 - Refik'in kırmızı düğmeli bir çantası da var. Ekrandan jetler geçer, herkes kaçışır, son bomba Refik'e düşer. Hepsi çizgi film gibi: is ve yıldızlar, sonra geçer.
 - Hanım ile Refik ışıklı kılıçlarla düello yapar; kılıçları çekişten selama kadar yaklaşık 16 saniye.
 - Ayarlar, Dene sekmesinde yeni bölüm: **Birlikte**. Birden çok karakterli her sahnenin düğmesi var: sırtta uçuş, birlikte uykular, kuyruk kalbi, frizbi, kelebek ve ötekiler. Herkes önce yerine yürür. Sahne oynayamazsa nedeni yazar.
-- Android: hızlı test modu birlikte sahneleri de oynatır.
+- Android'de de bazuka, kırmızı düğme ve düello var. Bazuka için Ejderya'yı Karakterler ekranından indirmek gerekir. Hızlı test modu birlikte sahneleri de oynatır.
 - Düzeltildi: Bal frizbi atışlarının yaklaşık yarısını görmezden geliyordu. Artık uyanır ya da yürüyüşünü bırakır, küçük boydaki Bal da havada kapabilir. Oyuncak: Ayarlar, Davranış, **Top** açık olsun, sonra **Frizbi**'yi seç.
 - Düzeltildi: kelebeğe sıçrayış çoğu zaman tam başlarken unutuluyordu.
 

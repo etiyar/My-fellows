@@ -12,7 +12,7 @@ const CHUTE_CHANCE: f32 = 0.6;
 const RIDE_PX_S: f32 = 95.0;
 const RIDE_RISE_MS: i64 = 1300;
 const RIDE_ROOM: f32 = 380.0;
-const RIDE_ALT: f32 = 180.0;
+pub(super) const RIDE_ALT: f32 = 180.0;
 const RIDE_MS: (u32, u32) = (2500, 6000);
 /// For so long after the landing somebody may come and say hello.
 const WELCOME_MS: i64 = 20_000;
@@ -31,7 +31,7 @@ impl Cat {
     /// The window has to reach the top of the screen: carried by hand, falling, or a canopy still in the air.
     pub fn needs_full_height(&self) -> bool {
         // Above its flight area it is on its way down into it.
-        self.is_carried() || !self.sky.is_empty() || self.alt > self.max_alt.max(40.0) + 12.0 || self.chutes().any(|c| c.is_high(self.now_ms))
+        self.is_carried() || self.alt > self.max_alt.max(40.0) + 12.0 || self.chutes().any(|c| c.is_high(self.now_ms))
     }
 
     /// Called when the pet is let go. True: it hangs on a parachute from now on.
