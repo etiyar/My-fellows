@@ -829,7 +829,12 @@ impl Cat {
 
     /// Masaüstünde görünsün mü? Yeniden açılırken sakin bir oturuşla başlar.
     pub fn set_active(&mut self, on: bool) {
-        if on && !self.active {
+        if on == self.active {
+            return; // the shells repeat it with every settings change
+        }
+        // Whatever it was part of is over: nothing in the air or in the hand comes back later.
+        (self.chute, self.aloft, self.tasima) = (None, None, None);
+        if on {
             self.queue.clear();
             self.asleep = false;
             self.pending_pet = false;
@@ -839,17 +844,18 @@ impl Cat {
             let idle = self.rng.range_u32(self.params.idle_ms.0, self.params.idle_ms.1) as i64;
             self.state = State::Sit { idle_left_ms: idle, blink_in_ms: 3000, blinking: false };
             self.clip.clear();
+            if self.pack.has("sit_breath") {
+                self.set_clip("sit_breath");
+            }
         }
         if !on {
-            self.chute = None;
             self.welcome_ms = 0;
             // Its clock stops: nothing of it may stay behind and keep the others busy.
             self.yangin.yamalar.clear();
             self.fx.list.clear();
             self.queue.clear();
-            if matches!(self.state, State::Daring { .. }) {
-                self.state = State::OneShot { left_ms: 0, hold_left_ms: 0, peak: None };
-            }
+            (self.alt, self.fly_v, self.bob) = (0.0, 0.0, (0.0, 0.0));
+            self.state = State::Sit { idle_left_ms: 1000, blink_in_ms: 3000, blinking: false };
         }
         (self.arriving, self.leaving, self.chase_dir) = (None, false, None);
         self.invite = None;
@@ -1775,6 +1781,9 @@ impl Cat {
     /// "Dene" düğmesi: elindeki işi (yürüyüş, yatmaya gidiş, uyku) bırakıp eylemi hemen yapar.
     /// Havadaki ya da tutulan karakterde sıraya alınır.
     pub fn dene(&mut self, action: &str) {
+        if self.aloft.is_some() {
+            return; // rides on somebody else
+        }
         (self.arriving, self.leaving, self.chase_dir) = (None, false, None);
         if !self.is_airborne() && !self.is_carried() {
             self.queue.clear();
@@ -2495,7 +2504,9 @@ impl Cat {
                 }
                 let wobble = self.bob.0;
                 let floor = if land && ceiling < 8.0 { 0.0 } else { 1.0 };
-                self.alt = (base + wobble * (ceiling / 8.0).clamp(0.0, 1.0)).clamp(floor, self.max_alt.max(1.0));
+                // The flight area may shrink on the way: it sinks into the new one.
+                let top = self.max_alt.max(1.0).max(self.alt - climb.max(ALT_RISE_PX_S * 3.0 * sn));
+                self.alt = (base + wobble * (ceiling / 8.0).clamp(0.0, 1.0)).clamp(floor, top);
                 if arrived {
                     self.next_step(lo, hi);
                 } else {
