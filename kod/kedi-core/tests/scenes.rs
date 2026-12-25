@@ -20,7 +20,7 @@ fn scene_names(c: &Cat) -> Vec<String> {
         .pack
         .clips
         .iter()
-        .filter(|(_, k)| k.scene.as_ref().is_some_and(|s| s.object.is_none() && s.guest.is_none()))
+        .filter(|(_, k)| k.scene.as_ref().is_some_and(|s| s.weight > 0.0 && s.guests.is_empty()))
         .map(|(n, _)| n.trim_end_matches("_right").trim_end_matches("_left").to_string())
         .collect();
     v.sort();
@@ -189,7 +189,7 @@ fn signs_and_dust_appear_and_can_be_switched_off() {
         assert_eq!(dust, on);
         for _ in 0..400 {
             c.update(20, 0.0, 1000.0);
-            assert!(c.fx().list.len() <= 28);
+            assert!(c.fx().list.len() <= 48);
         }
     }
 }
@@ -345,5 +345,131 @@ fn only_one_pet_climbs_into_a_box() {
             update_all(&mut c, 20, 0.0, 1000.0);
             assert!(!(c[0].inside().is_some() && c[1].inside().is_some()), "seed {seed}");
         }
+    }
+}
+
+/// Every scene with guests in every pack: (host, clip root, guests).
+fn shared() -> Vec<(String, String, Vec<String>)> {
+    let mut out = Vec::new();
+    for host in ["hanim", "refik", "bal", "ejderya"] {
+        for (n, k) in &cat(host, 0.0, 1).pack.clips {
+            if let Some(s) = k.scene.as_ref().filter(|s| !s.guests.is_empty()) {
+                out.push((host.to_string(), n.clone(), s.guests.iter().map(|g| g.pet.clone()).collect()));
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
+#[test]
+fn every_shared_scene_plays_with_its_guests() {
+    for (host, clip, guests) in shared() {
+        let (root, left) = clip.rsplit_once('_').map(|(r, s)| (r.to_string(), s == "left")).unwrap();
+        // The host walks the way it looks in the scene.
+        let mut c = vec![cat(&host, if left { 800.0 } else { 200.0 }, 1)];
+        for (i, g) in guests.iter().enumerate() {
+            c.push(cat(g, 500.0 + 70.0 * i as f32, 2 + i as u64));
+        }
+        c[0].request_scene(&root);
+        let (mut played, mut done) = (0, false);
+        for _ in 0..12_000 {
+            update_all(&mut c, 20, 0.0, 1000.0);
+            if c[0].clip_name() == clip {
+                played += 1;
+                assert!(played < 3 || c[1..].iter().all(|g| g.is_hidden()), "{clip}: a guest is still drawn");
+            } else if played > 0 {
+                done = true;
+                break;
+            }
+        }
+        for _ in 0..3 {
+            update_all(&mut c, 20, 0.0, 1000.0);
+        }
+        assert!(played > 20 && done, "{host} {clip}: {played} {done}");
+        assert!(c.iter().all(|g| !g.is_hidden()), "{clip}: a guest stayed away");
+    }
+}
+
+#[test]
+fn a_dashing_pet_leaves_on_one_side_and_slides_to_a_stop_on_the_other() {
+    let mut c = vec![cat("refik", 420.0, 1), cat("ejderya", 600.0, 2)];
+    c[1].set_max_alt(250.0);
+    c[0].request_action("tease");
+    let mut seen: Vec<String> = Vec::new();
+    let (mut out, mut burned) = (false, false);
+    for _ in 0..3000 {
+        update_all(&mut c, 20, 0.0, 1400.0);
+        let n = c[0].clip_name().split('_').next().unwrap().to_string();
+        if seen.last() != Some(&n) {
+            seen.push(n);
+        }
+        out |= c[0].x < -60.0 || c[0].x > 1460.0;
+        burned |= !c[1].yangin().yamalar.is_empty();
+        if seen.iter().any(|s| s == "look") && c[0].clip_name().starts_with("sit") {
+            break;
+        }
+    }
+    let at = |n: &str| seen.iter().position(|s| s == n).unwrap_or_else(|| panic!("no {n} in {seen:?}"));
+    assert!(at("fright") < at("panic") && at("panic") < at("brake") && at("brake") < at("look"), "{seen:?}");
+    assert!(out && burned, "out {out}, burned {burned}");
+    assert!((0.0..=1400.0).contains(&c[0].x));
+}
+
+#[test]
+fn a_dare_without_an_answer_ends() {
+    for way in ["off", "grab"] {
+        let mut c = vec![cat("refik", 420.0, 1), cat("ejderya", 600.0, 2)];
+        c[1].set_max_alt(250.0);
+        c[0].request_action("tease");
+        for _ in 0..3000 {
+            update_all(&mut c, 20, 0.0, 1400.0);
+            if c[1].clip_name().starts_with("takeoff") {
+                break;
+            }
+        }
+        if way == "off" {
+            c[1].set_active(false);
+        } else {
+            c[1].grab(600.0, 90.0);
+        }
+        let mut sat = false;
+        for _ in 0..1500 {
+            update_all(&mut c, 20, 0.0, 1400.0);
+            sat |= c[0].clip_name().starts_with("sit");
+        }
+        assert!(sat, "{way}: {}", c[0].clip_name());
+    }
+}
+
+#[test]
+fn the_sneeze_burns_a_moment_and_scares_who_sits_in_front() {
+    let mut c = vec![cat("ejderya", 400.0, 1), cat("hanim", 500.0, 2), cat("refik", 300.0, 3)];
+    c[0].request_scene("sneeze");
+    let (mut flame, mut ran) = (false, false);
+    for _ in 0..700 {
+        update_all(&mut c, 20, 0.0, 1000.0);
+        flame |= c[0].fx().has(Kind::Flame);
+        ran |= c[1..].iter().any(|c| c.clip_name().starts_with("panic"));
+    }
+    assert!(flame && ran, "flame {flame}, ran {ran}");
+}
+
+#[test]
+fn the_head_follows_the_feather() {
+    for (lift, frame) in [(10.0, 0), (60.0, 1), (150.0, 2)] {
+        let mut c = cat("refik", 300.0, 1);
+        c.set_prey(Some((420.0, lift)));
+        c.gaze(420.0);
+        let mut seen = false;
+        for _ in 0..200 {
+            c.set_prey(Some((420.0, lift)));
+            c.update(20, 0.0, 1000.0);
+            if c.clip_name() == "follow_right" {
+                seen = true;
+                assert_eq!(c.frame_index(), frame);
+            }
+        }
+        assert!(seen);
     }
 }

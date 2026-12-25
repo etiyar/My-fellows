@@ -797,6 +797,469 @@
       "frame_ms": 360,
       "loop": false,
       "facing": "left"
+    },
+    "winglick_right": {
+      "sheet": "sheets/winglick_right.png",
+      "frame_w": 136,
+      "frame_h": 82,
+      "frame_count": 9,
+      "ground_y": 80,
+      "frame_ms": 250,
+      "loop": false,
+      "facing": "right",
+      "frame_durations": [
+        250,
+        450,
+        280,
+        280,
+        280,
+        280,
+        280,
+        350,
+        250
+      ],
+      "order": [
+        0,
+        1,
+        2,
+        3,
+        2,
+        3,
+        2,
+        1,
+        0
+      ],
+      "scene": {
+        "from": [
+          "stand",
+          1
+        ],
+        "weight": 0.8
+      }
+    },
+    "winglick_left": {
+      "sheet": "sheets/winglick_left.png",
+      "frame_w": 136,
+      "frame_h": 82,
+      "frame_count": 9,
+      "ground_y": 80,
+      "frame_ms": 250,
+      "loop": false,
+      "facing": "left",
+      "frame_durations": [
+        250,
+        450,
+        280,
+        280,
+        280,
+        280,
+        280,
+        350,
+        250
+      ],
+      "order": [
+        0,
+        1,
+        2,
+        3,
+        2,
+        3,
+        2,
+        1,
+        0
+      ],
+      "scene": {
+        "from": [
+          "stand",
+          1
+        ],
+        "weight": 0.8
+      }
+    },
+    "bellyroll_right": {
+      "sheet": "sheets/bellyroll_right.png",
+      "frame_w": 148,
+      "frame_h": 79,
+      "frame_count": 8,
+      "ground_y": 77,
+      "frame_ms": 250,
+      "loop": false,
+      "facing": "right",
+      "frame_durations": [
+        250,
+        260,
+        450,
+        450,
+        450,
+        450,
+        260,
+        250
+      ],
+      "order": [
+        0,
+        1,
+        2,
+        3,
+        2,
+        3,
+        1,
+        0
+      ],
+      "scene": {
+        "from": [
+          "lie",
+          4
+        ],
+        "weight": 0.7
+      }
+    },
+    "bellyroll_left": {
+      "sheet": "sheets/bellyroll_left.png",
+      "frame_w": 148,
+      "frame_h": 79,
+      "frame_count": 8,
+      "ground_y": 77,
+      "frame_ms": 250,
+      "loop": false,
+      "facing": "left",
+      "frame_durations": [
+        250,
+        260,
+        450,
+        450,
+        450,
+        450,
+        260,
+        250
+      ],
+      "order": [
+        0,
+        1,
+        2,
+        3,
+        2,
+        3,
+        1,
+        0
+      ],
+      "scene": {
+        "from": [
+          "lie",
+          4
+        ],
+        "weight": 0.7
+      }
+    },
+    "underwing_right": {
+      "sheet": "sheets/underwing_right.png",
+      "frame_w": 332,
+      "frame_h": 75,
+      "frame_count": 31,
+      "ground_y": 73,
+      "frame_ms": 500,
+      "loop": false,
+      "facing": "right",
+      "frame_durations": [
+        500,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        500
+      ],
+      "order": [
+        0,
+        1,
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        0
+      ],
+      "scene": {
+        "from": [
+          "sleep",
+          1
+        ],
+        "weight": 0.8,
+        "fade": 450,
+        "guests": [
+          {
+            "pet": "refik",
+            "dx": 116,
+            "from": [
+              "sleep",
+              1
+            ]
+          }
+        ]
+      }
+    },
+    "underwing_left": {
+      "sheet": "sheets/underwing_left.png",
+      "frame_w": 332,
+      "frame_h": 75,
+      "frame_count": 31,
+      "ground_y": 73,
+      "frame_ms": 500,
+      "loop": false,
+      "facing": "left",
+      "frame_durations": [
+        500,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        1200,
+        500
+      ],
+      "order": [
+        0,
+        1,
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        0
+      ],
+      "scene": {
+        "from": [
+          "sleep",
+          1
+        ],
+        "weight": 0.8,
+        "fade": 450,
+        "guests": [
+          {
+            "pet": "refik",
+            "dx": 116,
+            "from": [
+              "sleep",
+              1
+            ]
+          }
+        ]
+      }
+    },
+    "smokering_left": {
+      "sheet": "sheets/smokering_left.png",
+      "frame_w": 316,
+      "frame_h": 84,
+      "frame_count": 5,
+      "ground_y": 82,
+      "frame_ms": 350,
+      "loop": false,
+      "facing": "left",
+      "frame_durations": [
+        350,
+        900,
+        1000,
+        1300,
+        350
+      ],
+      "order": [
+        0,
+        1,
+        2,
+        3,
+        0
+      ],
+      "scene": {
+        "from": [
+          "stand",
+          1
+        ],
+        "weight": 0.8,
+        "fade": 120,
+        "guests": [
+          {
+            "pet": "hanim",
+            "dx": 106,
+            "faces": true,
+            "from": [
+              "stand",
+              1
+            ]
+          }
+        ]
+      }
+    },
+    "sneeze_right": {
+      "sheet": "sheets/sneeze_right.png",
+      "frame_w": 108,
+      "frame_h": 83,
+      "frame_count": 9,
+      "ground_y": 79,
+      "frame_ms": 200,
+      "loop": false,
+      "facing": "right",
+      "frame_durations": [
+        200,
+        650,
+        700,
+        380,
+        700,
+        900,
+        1100,
+        350,
+        200
+      ],
+      "order": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        0
+      ],
+      "scene": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0.8,
+        "burst": 3
+      }
+    },
+    "sneeze_left": {
+      "sheet": "sheets/sneeze_left.png",
+      "frame_w": 108,
+      "frame_h": 83,
+      "frame_count": 9,
+      "ground_y": 79,
+      "frame_ms": 200,
+      "loop": false,
+      "facing": "left",
+      "frame_durations": [
+        200,
+        650,
+        700,
+        380,
+        700,
+        900,
+        1100,
+        350,
+        200
+      ],
+      "order": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        0
+      ],
+      "scene": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0.8,
+        "burst": 3
+      }
     }
   }
 }
