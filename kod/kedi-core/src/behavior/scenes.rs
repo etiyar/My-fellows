@@ -215,8 +215,8 @@ impl Cat {
         let facing = if side == "left" { Facing::Left } else { Facing::Right };
         let turn = format!("turn_{side}");
         let play = |clip: &str, reverse: bool| Step::Play { clip: clip.to_string(), reverse, hold: false };
-        let was_front = self.pose == Pose::Front;
         self.turn_to(facing, steps);
+        let was_front = self.pose == Pose::Front;
         if front {
             if !was_front && !shared_front {
                 steps.push(play(&turn, true));

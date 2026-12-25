@@ -23,7 +23,7 @@ impl Cat {
         let gap = BUDDY_SLEEP_GAP + self.pay;
         let mut places: Vec<f32> = self.others.iter().filter(|o| o.warm && (o.x - self.x).abs() < WARM_FAR).flat_map(|o| [o.x - gap, o.x + gap]).collect();
         places.sort_by(|a, b| (a - self.x).abs().total_cmp(&(b - self.x).abs()));
-        let at = places.into_iter().find(|p| *p >= lo && *p <= hi && self.others.iter().all(|o| (o.x - p).abs() > gap * 0.7))?;
+        let at = places.into_iter().find(|p| *p >= lo && *p <= hi && self.others.iter().all(|o| (o.x - p).abs() > gap * 0.7) && self.dests.iter().all(|d| (d - p).abs() > gap * 0.7))?;
         let warm = self.others.iter().filter(|o| o.warm).min_by(|a, b| (a.x - at).abs().total_cmp(&(b.x - at).abs()))?;
         let way = if at >= self.x { Facing::Right } else { Facing::Left };
         // It lies down the way it has walked, unless it is there already.

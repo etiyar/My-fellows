@@ -118,3 +118,25 @@ fn old_movements_have_effects_too() {
     }
     assert!(shine);
 }
+
+#[test]
+fn two_from_the_same_side_do_not_lie_on_each_other() {
+    for seed in 0..6 {
+        let mut c = vec![cat("ejderya", 700.0, seed), cat("refik", 300.0, seed + 10), cat("hanim", 200.0, seed + 20)];
+        at(&mut c, 1);
+        c[0].request_action("sleep");
+        for _ in 0..6000 {
+            update_all(&mut c, 20, 0.0, 1400.0);
+            if c[0].clip_name().starts_with("sleep") {
+                break;
+            }
+        }
+        c[1].request_action("snuggle");
+        c[2].request_action("snuggle");
+        for _ in 0..1500 {
+            update_all(&mut c, 20, 0.0, 1400.0);
+            let both = [1, 2].iter().all(|i| c[*i].clip_name().starts_with("sleep_") || c[*i].clip_name().starts_with("sleep-"));
+            assert!(!both || (c[1].x - c[2].x).abs() > 45.0, "seed {seed}: {} and {}", c[1].x, c[2].x);
+        }
+    }
+}

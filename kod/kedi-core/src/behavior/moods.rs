@@ -208,7 +208,7 @@ impl Cat {
             (_, "land" | "pounce") if stepped && frame + 2 == self.current_clip().map_or(2, |c| c.frame_count) => self.dust(3, 6.0),
             (_, "flap") if stepped && frame % 3 == 1 => self.dust(2, 0.0),
             (_, "roll" | "bellyroll" | "rough") if stepped && self.fx_rng.next_f32() < 0.4 => self.dust(1, 0.0),
-            (_, "pair") if stepped && self.clip.starts_with("pair_play") && self.fx_rng.next_f32() < 0.2 => {
+            (_, "pair") if stepped && !began && self.clip.starts_with("pair_play") && self.fx_rng.next_f32() < 0.2 => {
                 let v = 40.0 * (self.fx_rng.next_f32() - 0.5);
                 self.emit(Kind::Tuft, 20.0, 40.0, (v, 20.0));
             }

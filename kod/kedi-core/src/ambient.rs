@@ -139,6 +139,9 @@ impl Ambient {
 
     /// Starts one now (test menu, films).
     pub fn request(&mut self, show: Show, x: f32) {
+        if !self.on {
+            return;
+        }
         self.patch = None;
         self.run = Some(Run { show, born: self.now, seed: self.rng.range_u32(1, u32::MAX - 1), x, right: self.rng.next_f32() < 0.5 });
     }
@@ -170,7 +173,7 @@ impl Ambient {
         self.next_ms -= dt_ms as i64;
         if self.next_ms <= 0 {
             self.next_ms = minutes(GAP_MIN, &mut self.rng);
-            if self.run.is_none() && hi - lo > 200.0 {
+            if self.run.is_none() && hi - lo > 100.0 {
                 self.start_any(&pets, lo, hi);
             }
         }
