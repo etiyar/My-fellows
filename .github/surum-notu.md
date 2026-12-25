@@ -1,15 +1,17 @@
 **New in this version**
 - Weather and night: now and then a small cloud rains or snows over a pet and leaves a puddle and wet paw prints, leaves fall, and at night there are fireflies and a shooting star.
 - Warm nights (Windows): the others sleep beside the sleeping dragon, which glows softly.
-- Refik stretches up the edge of the screen.
+- Refik stretches up the edge of the screen. Hanım and Refik turn their backs to us and make a heart with their tails.
+- The dragon (Windows) eats and drinks from the bowls.
 - Small effects for old movements: crumbs, water drops, wood chips at the scratching post, a sparkle after washing, dust on landing.
 - Weather has its own switch, **Weather and night**. Warm nights need the time of day behaviour, the stretch follows **Drawn scenes**, the glow and the small effects follow **Dust and smoke effects**.
 
 **Bu sürümde yeni**
 - Hava ve gece: arada bir küçük bir bulut bir karakterin üstüne yağmur ya da kar yağdırır, su birikintisi ve ıslak pati izleri kalır, yapraklar düşer, geceleri ateş böcekleri ve kayan yıldız çıkar.
 - Sıcak geceler (Windows): diğerleri uyuyan ejderhanın yanında uyur, ejderha da hafifçe parlar.
-- Refik ekranın kenarına doğru gerinir.
-- Eski hareketlere küçük efektler: kırıntı, su damlası, tırmalama tahtasında talaş, yalanmadan sonra parıltı, yere inişte toz.
+- Refik ekranın kenarına tutunup gerinir. Hanım ve Refik bize sırtını döner ve kuyruklarıyla kalp yapar.
+- Ejderha (Windows) kaplardan yer ve içer.
+- Eski hareketlere küçük efektler: kırıntı, su damlası, tırmalama tahtasında talaş, yalanmadan sonra parıltı, konarken toz.
 - Havanın kendi anahtarı var: **Hava ve gece**. Sıcak geceler saate uyma davranışını ister, gerinme **Çizili sahneler**, parıltı ve küçük efektler **Toz ve duman efektleri** anahtarına bağlıdır.
 
 **Updating from KediMasaustu:** close the old app, copy `MyFellows.exe` into your old folder, start it and delete `KediMasaustu.exe`. Your settings and characters stay.
