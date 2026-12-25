@@ -85,8 +85,17 @@ object Native {
         scenes: Boolean, effects: Boolean, moods: Boolean, ambient: Boolean
     )
 
+    /** Characters that can be downloaded: JSON list of key, name, mb, w, h and the sitting sheet (PNG, hex digits). */
+    external fun catalogue(): String
+
+    /** Address and checksum of a character for this version, from GitHub's release list: "ok:url\nsha256" or "error:text". */
+    external fun characterSource(json: String, version: String, key: String): String
+
     /** The festive mode. [hello]: it was turned on a moment ago, so a short show plays. */
     external fun setFestive(h: Long, on: Boolean, hello: Boolean)
+
+    /** "Celebrate now": the midnight show for half a minute. Call after [pushDate]. */
+    external fun celebrate(h: Long)
 
     /** Local date (month 1..12) and minute of the day: the engine greets a new year at midnight. */
     external fun setDate(h: Long, year: Int, month: Int, day: Int, minute: Int)

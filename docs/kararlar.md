@@ -271,3 +271,9 @@ Her hayvanın ayar panelinde "Masaüstünde" şalteri var (`CatSettings.enabled`
 - It is decoration: no pet reacts to it, and the tree cannot be moved. Fire melts the snow on the floor, and new snow covers the place again.
 - Hats are worn only sitting and asleep. `hat` in `kedi.json` says where the head is, so a character without that entry wears none.
 - The snowfall comes now and then, because falling snow has to be drawn all the time. A still room changes its picture once per twinkle (1.4 s).
+- "Celebrate now" is a button and not a second mode: it plays the midnight show once, on any day, and then the room is as before.
+- The dragon warms its place only as a drawn scene with its own pictures, about one time in three before it sleeps. The snow stays away under it until it gets up.
+- The frisbee takes the place of the yarn ball, so there is one toy in the room. Any pet may run for it; only a pet with a `snatch` scene catches it in the air.
+- Android does not carry Bal and Ejderya in the APK. The release page of the same version has them as `.karakter` files, and the app takes only a file whose SHA-256 is the one GitHub gives. Their list is `TO_DOWNLOAD` in `kod/kedi-android/build.rs`.
+- There is no switch per character on Android. Whoever is installed is on the screen, and "Remove" sends it away.
+- Snow melts only where drawn fire touches the floor (`burns` in `scenes.json`). With snow on the floor the dragon therefore uses a drawing of its own that blows down. The flame in the air (`breath`) melts nothing.

@@ -15,6 +15,7 @@ Any other key of a clip goes into the pack as it is and is read by the engine (b
   "guests" [{"pet", "dx", "from", "faces"}], "object" {"role", "dx"}, "burst" frame with a small flame, "role".
 "ball": for every frame where the ball is ([px ahead, px up]) while the pet has it, or null. "object" says where it lay before.
 "walk": the same for every frame of the walk that carries the ball to this drawing.
+"breath": for every frame where the mouth is ([px ahead, px up]) while warm breath comes out of it, or null.
 "drop" [px ahead, px up]: here the guest falls off after the last frame.
 "plain": true: an ordinary clip (eat, drink) and no scene.
 "pet" in a clip: it goes to another pet than the rest of the page. "grip": the chest of a clip that hangs or falls.

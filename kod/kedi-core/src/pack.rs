@@ -39,12 +39,19 @@ pub struct Scene {
     /// The same for every frame of the walk that carries the ball to this drawing.
     #[serde(default)]
     pub walk: Vec<[f32; 2]>,
+    /// Where the mouth is while warm breath comes out of it, for every frame: (px ahead, px up).
+    #[serde(default)]
+    pub breath: Vec<Option<[f32; 2]>>,
+    /// Where the drawn fire hits the floor, for every frame: (px ahead, half its width).
+    #[serde(default)]
+    pub burns: Vec<Option<[f32; 2]>>,
     /// Here the guest falls off after the last frame: (px ahead, px over the place of the owner).
     #[serde(default)]
     pub drop: Option<[f32; 2]>,
     /// What the clip is for when it is not simply played now and then: `tease` (annoys a pet that breathes fire),
     /// `ride` (takes the guest for a flight after it), `welcome` (greets a guest that came down on a parachute),
-    /// `fetch` (picks the ball up and carries it away).
+    /// `fetch` (picks the ball up and carries it away), `snatch` (catches a flying disc), `warm` (warms the floor before sleep),
+    /// `melt` (blows fire down at the snow in front of it).
     #[serde(default)]
     pub role: Option<String>,
 }

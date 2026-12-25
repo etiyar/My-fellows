@@ -488,6 +488,61 @@
    }
   }
  },
+ "ejderya_melt_snow": {
+  "cells": 8,
+  "pet": "ejderya",
+  "mirror": true,
+  "origin": -28,
+  "down": {"2": -2, "3": -1, "4": -1, "5": -1, "6": -1, "7": -1, "8": -1},
+  "across": {"2": -4, "3": -4, "4": -4, "5": -4, "6": -4, "7": -4, "8": -4},
+  "clips": {
+   "melt": {
+    "from": ["stand", 4],
+    "weight": 0,
+    "role": "melt",
+    "frames": [[1, 160], [2, 680], [3, 110], [4, 90], [5, 130], [6, 120], [5, 120], [6, 140], [5, 120], [6, 160], [7, 420], [8, 520], [1, 160]],
+    "burns": [null, null, null, [67, 15], [72, 28], [70, 34], [72, 28], [70, 34], [72, 28], [70, 34], [70, 24], null, null]
+   }
+  }
+ },
+ "ejderya_warm_bed": {
+  "cells": 8,
+  "pet": "ejderya",
+  "mirror": true,
+  "down": {"7": -5},
+  "clips": {
+   "warmbed": {
+    "from": ["stand", 4],
+    "weight": 0,
+    "role": "warm",
+    "fade": 120,
+    "frames": [[1, 120], [2, 520], [3, 450], [4, 450], [3, 450], [4, 550], [2, 320], [1, 160]],
+    "breath": [null, null, [45, 12], [44, 5], [45, 12], [44, 5], null, null]
+   },
+   "beddown": {
+    "from": ["stand", 4],
+    "to": ["sleep", 1],
+    "weight": 0,
+    "frames": [[7, 900]]
+   }
+  }
+ },
+ "bal_frisbee": {
+  "cells": 4,
+  "pet": "bal",
+  "mirror": true,
+  "origin": -21,
+  "clips": {
+   "snatch": {
+    "from": ["stand", 4],
+    "weight": 0,
+    "role": "snatch",
+    "object": {"role": "ball", "dx": 124},
+    "frames": [[2, 170], [3, 300], [4, 260]],
+    "ball": [null, [124, 158], [113, 74]]
+   }
+  }
+ },
  "ejderya_hoard": {
   "cells": 8,
   "pet": "ejderya",

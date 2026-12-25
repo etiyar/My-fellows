@@ -329,6 +329,9 @@ class KediWallpaperService : WallpaperService() {
 
         private var arrived = false
 
+        /** The "Celebrate now" that this wallpaper has shown. */
+        private var partied = 0L
+
         /** Motoru, serit bitmap'ini ve arka plani ayarlara gore bastan kurar. */
         private fun rebuild() {
             handler.removeCallbacks(tick)
@@ -374,6 +377,9 @@ class KediWallpaperService : WallpaperService() {
                         )
                         Native.setFestive(h, prefs.festive, prefs.festiveIsNew)
                         Native.pushDate(h)
+                        // It waits in the engine until the home screen is in front.
+                        if (prefs.party != 0L && prefs.party != partied) Native.celebrate(h)
+                        partied = prefs.party
                         // Only the first engine of a real wallpaper, not a rebuild and not the preview.
                         if (!arrived && !isPreview) {
                             Native.arrive(h)

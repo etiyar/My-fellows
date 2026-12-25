@@ -1298,6 +1298,92 @@
         ]
       }
     },
+    "snatch_right": {
+      "sheet": "sheets/snatch_right.png",
+      "frame_w": 250,
+      "frame_h": 188,
+      "frame_count": 3,
+      "ground_y": 186,
+      "frame_ms": 170,
+      "loop": false,
+      "facing": "right",
+      "frame_durations": [
+        170,
+        300,
+        260
+      ],
+      "order": [
+        0,
+        1,
+        2
+      ],
+      "scene": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0,
+        "role": "snatch",
+        "object": {
+          "role": "ball",
+          "dx": 124
+        },
+        "ball": [
+          null,
+          [
+            124,
+            158
+          ],
+          [
+            113,
+            74
+          ]
+        ]
+      }
+    },
+    "snatch_left": {
+      "sheet": "sheets/snatch_left.png",
+      "frame_w": 250,
+      "frame_h": 188,
+      "frame_count": 3,
+      "ground_y": 186,
+      "frame_ms": 170,
+      "loop": false,
+      "facing": "left",
+      "frame_durations": [
+        170,
+        300,
+        260
+      ],
+      "order": [
+        0,
+        1,
+        2
+      ],
+      "scene": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0,
+        "role": "snatch",
+        "object": {
+          "role": "ball",
+          "dx": 124
+        },
+        "ball": [
+          null,
+          [
+            124,
+            158
+          ],
+          [
+            113,
+            74
+          ]
+        ]
+      }
+    },
     "welcome_left": {
       "sheet": "sheets/welcome_left.png",
       "frame_w": 390,

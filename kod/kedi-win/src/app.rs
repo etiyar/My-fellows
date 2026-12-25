@@ -24,7 +24,7 @@ const RELEASES_PAGE: &str = "https://github.com/etiyar/My-fellows/releases/lates
 use kedi_core::objeler::{self, ObjEvent, World};
 use kedi_core::scene::{hit_test, obj_rect, render_key_scene, render_scene_with};
 use kedi_core::uygula;
-use kedi_core::settings::{Frequency, Settings};
+use kedi_core::settings::{Frequency, Settings, Toy};
 use kedi_core::temperament::Params;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -741,6 +741,11 @@ pub fn run() {
                     eff_dirty = true;
                     save_settings(&settings, &settings_path);
                 }
+                SettingsEvent::Toy(t) => {
+                    settings.toy = t;
+                    ball = None; // the other one takes its place
+                    save_settings(&settings, &settings_path);
+                }
                 SettingsEvent::ObjectEnabled(..)
                 | SettingsEvent::ObjectSize(..)
                 | SettingsEvent::ObjectOpacity(..)
@@ -792,6 +797,7 @@ pub fn run() {
                     settings.update_check = on;
                     save_settings(&settings, &settings_path);
                 }
+                SettingsEvent::Celebrate => world.festive.celebrate(),
                 SettingsEvent::UpdateNow => {
                     upd_manual = true;
                     upd.baslat(version.clone(), format!("MyFellows/{version}"));
@@ -1258,7 +1264,7 @@ pub fn run() {
         let floor_y = |x: i32| lay.top(x) + lay.h - pad;
         let ball_on = eff.ball_play != Frequency::Off;
         if ball_on && ball.is_none() {
-            ball = Some(Ball::new(lay.home(0.5)));
+            ball = Some(if settings.toy == Toy::Disc { Ball::disc(lay.home(0.5)) } else { Ball::new(lay.home(0.5)) });
         } else if !ball_on {
             ball = None;
         }
@@ -1335,6 +1341,7 @@ pub fn run() {
         world.update(dt, wmin, wmax);
         let infos = if world.edit { Vec::new() } else { world.infos() };
         for c in cats.iter_mut() {
+            c.set_snow(world.festive.is_on());
             c.feed_objects(&infos);
         }
         // Fareyle taşıma: karakterin üstünde basılı tutup çekince ya da beklerken tutulur, tuş kalkınca bırakılır.

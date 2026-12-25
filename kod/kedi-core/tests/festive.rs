@@ -159,6 +159,7 @@ fn fire_melts_the_snow_and_new_snow_covers_it() {
         let mut c = vec![cat("ejderya", 300.0, 4)];
         c[0].set_max_alt(130.0);
         let full = snow_between(&w, 0, 600);
+        c[0].set_snow(true);
         c[0].request_action(action);
         let (mut least, mut seen) = (full, std::collections::HashMap::new());
         for n in 0..3000 {
@@ -176,4 +177,114 @@ fn fire_melts_the_snow_and_new_snow_covers_it() {
         assert!(least + 50 < full, "{action}: {least} of {full} px of snow");
         assert_eq!(snow_between(&w, 0, 600), full, "{action}: covered again");
     }
+}
+
+#[test]
+fn the_button_starts_the_party_on_any_day_and_it_ends_by_itself() {
+    for ((y, m), number) in [((2026, 12), 2027), ((2027, 1), 2027)] {
+        let mut w = room(true);
+        w.festive.set_date(y, m, 5, 900);
+        assert!(!w.festive.celebrating());
+        w.festive.celebrate();
+        assert_eq!(w.festive.year_shown(), Some(number));
+        (0..620).for_each(|_| w.air(50, 56.0, 700.0, &[]));
+        assert!(!w.festive.celebrating());
+        w.festive.celebrate();
+        assert!(w.festive.celebrating(), "as often as you like");
+    }
+    let mut off = room(false);
+    off.festive.celebrate();
+    assert!(!off.festive.celebrating());
+}
+
+#[test]
+fn the_fire_breather_warms_its_place_and_sleeps_in_it() {
+    let mut w = room(true);
+    let mut c = vec![cat("ejderya", 380.0, 4)];
+    let full = snow_between(&w, 100, 600);
+    c[0].request_action("warmbed");
+    let (mut sides, mut slept, mut before) = (std::collections::BTreeSet::new(), false, String::new());
+    for _ in 0..4000 {
+        c[0].set_snow(true);
+        update_all(&mut c, 20, 56.0, 700.0);
+        w.air(20, 56.0, 700.0, &c);
+        let clip = c[0].clip_name().to_string();
+        if clip.starts_with("warmbed") {
+            sides.insert(clip.clone());
+        }
+        if clip.starts_with("sleep_") && !slept {
+            slept = true;
+            assert!(before.starts_with("beddown"), "falls asleep after {before}");
+            assert!(snow_between(&w, 100, 600) + 120 < full, "the snow is still there");
+            // The place stays free while the snow around it comes back.
+            for _ in 0..1000 {
+                update_all(&mut c, 20, 56.0, 700.0);
+                w.air(20, 56.0, 700.0, &c);
+                if !c[0].clip_name().starts_with("sleep") {
+                    break;
+                }
+                assert!(snow_between(&w, 370, 390) < 5);
+            }
+        }
+        before = clip;
+    }
+    assert!(slept && sides.len() == 2, "{sides:?}");
+    assert_eq!(snow_between(&w, 100, 600), full, "in the end the snow is back");
+}
+
+#[test]
+fn it_warms_the_floor_only_sometimes_and_only_on_snow() {
+    let warm = |snow: bool| {
+        (1..60)
+            .filter(|seed| {
+                let mut c = vec![cat("ejderya", 380.0, *seed)];
+                c[0].set_snow(snow);
+                c[0].request_action("sleep");
+                (0..200).any(|_| {
+                    update_all(&mut c, 20, 56.0, 700.0);
+                    c[0].clip_name().starts_with("warmbed")
+                })
+            })
+            .count()
+    };
+    assert_eq!(warm(false), 0);
+    assert!((8..36).contains(&warm(true)), "{} of 59", warm(true));
+}
+
+#[test]
+fn the_snow_melts_where_and_when_the_fire_touches_it() {
+    for seed in 0..6 {
+        let mut w = room(true);
+        let mut c = vec![cat("ejderya", 300.0, seed)];
+        c[0].set_snow(true);
+        c[0].request_action("fire");
+        let full = snow_between(&w, 0, 600);
+        let mut hit: Option<(u32, f32, f32)> = None;
+        for n in 0..900 {
+            update_all(&mut c, 20, 56.0, 700.0);
+            w.air(20, 56.0, 700.0, &c);
+            assert!(!c[0].clip_name().starts_with("breath"), "with snow on the floor it blows down");
+            if let Some((x, half)) = c[0].burning_floor() {
+                assert!((40.0..130.0).contains(&(x - c[0].x).abs()) && half < 60.0);
+                hit.get_or_insert((n, x, half));
+            }
+            match hit {
+                None => assert_eq!(snow_between(&w, 0, 600), full, "nothing melts before the fire is there"),
+                Some((t, x, half)) if n == t + 45 => {
+                    let (a, b) = ((x - half * 0.6) as u32, (x + half * 0.6) as u32);
+                    assert!(snow_between(&w, a, b) < 6, "the floor under the fire is bare");
+                    break;
+                }
+                _ => {}
+            }
+        }
+        assert!(hit.is_some(), "seed {seed}");
+    }
+    // Without snow it is the old, playful flame.
+    let mut c = vec![cat("ejderya", 300.0, 1)];
+    c[0].request_action("fire");
+    assert!((0..300).any(|_| {
+        update_all(&mut c, 20, 56.0, 700.0);
+        c[0].clip_name().starts_with("breath")
+    }));
 }

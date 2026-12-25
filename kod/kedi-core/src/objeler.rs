@@ -677,13 +677,21 @@ pub struct BallLook {
     pub tail_left: bool,
     /// Yükseklik yüzdesi: 100 yuvarlak, düşünce azalır.
     pub squash_pct: u32,
+    /// The flying disc, and how far it leans: -1, 0, 1.
+    pub disc: Option<i8>,
 }
 
 impl BallLook {
-    pub const DURGUN: BallLook = BallLook { step: 0, tail_left: false, squash_pct: 100 };
+    pub const DURGUN: BallLook = BallLook { step: 0, tail_left: false, squash_pct: 100, disc: None };
 
     pub fn of(b: &crate::ball::Ball) -> BallLook {
+        if b.is_disc() {
+            let lean = if b.is_held() || b.h() <= 0.0 { 0 } else if b.info().vh > 25.0 { 1 } else if b.info().vh < -70.0 { -1 } else { 0 };
+            let lean = if b.vx() < 0.0 { -lean } else { lean };
+            return BallLook { step: (b.angle() / std::f32::consts::TAU * DISC_STEPS as f32) as u32 % DISC_STEPS, tail_left: false, squash_pct: 100, disc: Some(lean) };
+        }
         BallLook {
+            disc: None,
             step: (b.angle() / std::f32::consts::TAU * BALL_STEPS as f32).round() as u32 % BALL_STEPS,
             tail_left: b.tail() < 0.0,
             squash_pct: ((b.squash() * 25.0).round() as u32) * 4,
@@ -691,11 +699,60 @@ impl BallLook {
     }
 }
 
+const DISC_STEPS: u32 = 4;
+/// The flying disc from the side: o outline, # red, + light, w cream, d dark.
+const DISC: [&str; 6] = [
+    ".......oooooooooooo.......",
+    "...oooo++++++######oooo...",
+    ".oo++++wwwwwwwwwwww####oo.",
+    "o#########################",
+    "oddddddddddddddddddddddddo",
+    ".oooooooooooooooooooooooo.",
+];
+
+fn disc_image(k: f32, look: BallLook, lean: i8) -> BallImage {
+    // Two rows of room above and below for a leaning disc.
+    let (cols, rows) = (DISC[0].len(), DISC.len() + 4);
+    let at = |x: usize, y: i32| -> Option<(u32, u32, u32)> {
+        let row = DISC.get(usize::try_from(y).ok()?)?.as_bytes();
+        // The spin: a light spot travels along the middle rows.
+        let spot = (look.step as usize * 6 + 3, look.step as usize * 6 + 6);
+        Some(match row[x] {
+            b'.' => return None,
+            b'o' => (74, 26, 32),
+            b'+' => (246, 118, 100),
+            b'w' => (252, 238, 214),
+            b'd' => (150, 34, 44),
+            _ if y == 3 && (x == 0 || x + 1 == cols) => (74, 26, 32),
+            _ if y == 3 && (spot.0..spot.1).contains(&x) => (252, 238, 214),
+            _ => (222, 58, 58),
+        })
+    };
+    let (w, h) = (((cols as f32 * k).round() as i32).max(1), ((rows as f32 * k).round() as i32).max(1));
+    let mut bgra = vec![0u8; (w * h * 4) as usize];
+    for y in 0..h {
+        for x in 0..w {
+            let (cx, cy) = (((x as f32 + 0.5) / k) as usize, ((y as f32 + 0.5) / k) as i32);
+            let cx = cx.min(cols - 1);
+            // Leaning: whole columns move up or down in pixels of the picture. The picture stands on its last row.
+            let up = (lean as f32 * (cx as f32 / (cols - 1) as f32 * 4.0 - 2.0)).round() as i32;
+            let base = if lean == 0 { 4 } else { 2 };
+            if let Some((r, g, b)) = at(cx, cy - base + up) {
+                bgra[((y * w + x) * 4) as usize..][..4].copy_from_slice(&[b as u8, g as u8, r as u8, 255]);
+            }
+        }
+    }
+    BallImage { bgra, w, h }
+}
+
 /// Yumağın resmi: `scale` dünya ölçeği ve `size_pct` (50 ile 300) ile en yakın komşu büyütülmüş.
 /// Gövde döner, ip dönmez: hep yerde ve gidişin arkasındadır. Gövde resmin yatay ortasındadır, ip yer
 /// değiştirince yumak zıplamaz.
 pub fn ball_image(scale: u32, size_pct: u16, look: BallLook) -> Option<BallImage> {
     let d = ball_def()?;
+    if let Some(lean) = look.disc {
+        return Some(disc_image(scale.max(1) as f32 * size_pct.clamp(50, 300) as f32 / 100.0, look, lean));
+    }
     let k = scale.max(1) as f32 * d.scale * size_pct.clamp(50, 300) as f32 / 100.0;
     let half = d.frame_w as f32 - YUMAK_MERKEZ;
     let w = ((2.0 * half * k).round() as i32).max(1);

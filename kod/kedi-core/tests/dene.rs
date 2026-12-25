@@ -20,6 +20,7 @@ fn beklenen(a: &str) -> &'static [&'static str] {
         "tail" => &["tail"],
         "ear" => &["ear"],
         "sleep" => &["sleep", "lie"],
+        "warmbed" => &["warmbed"],
         "fly" => &["takeoff", "fly"],
         "fire" => &["breath"],
         "flap" => &["flap"],

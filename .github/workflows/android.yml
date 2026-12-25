@@ -75,6 +75,13 @@ jobs:
             APKSIGNER="${tools}apksigner" bash kod/android/sign-rotated.sh "$apk"
           fi
 
+      # Characters that the app offers for download. Their list is TO_DOWNLOAD in kod/kedi-android/build.rs.
+      - name: Characters for download
+        working-directory: kod
+        run: |
+          cargo run --release -p kedi-core --example export_pet -- ../characters $(grep -oP 'TO_DOWNLOAD: .*= &\[\K[^]]+' kedi-android/build.rs | tr -d '",')
+          ls -l ../characters
+
       - name: APK boyutu ve yerel kutuphane denetimi
         run: |
           unzip -l kod/android/app/build/outputs/apk/release/*.apk | grep -q 'lib/arm64-v8a/libkedi_android.so' || { echo "APK'da libkedi_android.so yok"; exit 1; }
@@ -99,12 +106,12 @@ jobs:
           cp kod/android/app/build/outputs/apk/release/*.apk "$DOSYA"
           if gh release view "$ETIKET" >/dev/null 2>&1; then
             if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
-              gh release upload "$ETIKET" "$DOSYA" --clobber
+              gh release upload "$ETIKET" "$DOSYA" characters/*.karakter --clobber
             else
               echo "$ETIKET zaten yayinda, atlandi."
             fi
           else
-            gh release create "$ETIKET" "$DOSYA" --target "$GITHUB_SHA" \
+            gh release create "$ETIKET" "$DOSYA" characters/*.karakter --target "$GITHUB_SHA" \
               --title "My Fellows (Android) ${ETIKET#android-v}" \
               --notes "Android canli duvar kagidi: Hanim ve Refik. APK'yi indirip yukleyin (bilinmeyen kaynaklara izin gerekir)." \
               --prerelease

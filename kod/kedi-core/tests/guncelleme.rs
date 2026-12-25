@@ -130,3 +130,21 @@ fn drafts_foreign_addresses_and_missing_digests_are_refused() {
     assert_eq!(android_update(&format!("[{full}]"), "0.10.3").unwrap(), None);
     assert!(android_update("{\"message\":\"rate limit\"}", "0.10.3").is_err());
 }
+
+#[test]
+fn a_character_comes_from_the_release_of_this_app_and_from_nowhere_else() {
+    use kedi_core::guncelleme::character_source;
+    let digest = "ab".repeat(32);
+    let release = |v: &str, host: &str| {
+        format!(r#"{{"tag_name":"android-v{v}","prerelease":true,"assets":[{{"name":"bal.karakter","browser_download_url":"{host}/releases/download/android-v{v}/bal.karakter","digest":"sha256:{digest}"}}]}}"#)
+    };
+    let own = "https://github.com/etiyar/My-fellows";
+    let list = format!("[{},{},{}]", release("0.17.0", own), release("0.16.0", own), release("0.15.9", own));
+    let (url, sha) = character_source(&list, "0.16.0", "bal").unwrap();
+    assert_eq!((url.as_str(), sha.as_str()), ("https://github.com/etiyar/My-fellows/releases/download/android-v0.16.0/bal.karakter", digest.as_str()));
+    assert!(character_source(&list, "0.16.3", "bal").unwrap().0.contains("v0.16.0"), "a release without the file falls back");
+    assert!(character_source(&list, "0.15.0", "bal").is_err(), "never a newer one");
+    assert!(character_source(&list, "0.16.0", "ejderya").is_err() && character_source(&list, "0.16.0", "../bal").is_err());
+    assert!(character_source(&format!("[{}]", release("0.16.0", "https://example.com/x")), "0.16.0", "bal").is_err());
+    assert!(character_source(&list.replace("sha256:", "md5:"), "0.16.0", "bal").is_err());
+}

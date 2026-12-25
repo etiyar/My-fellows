@@ -18,6 +18,8 @@ const FALL_MS: u64 = 6_500;
 /// The short show after the switch is turned on, and the long one at midnight.
 const HELLO_MS: u64 = 9_000;
 const NEW_YEAR_MS: u64 = 90_000;
+/// The show that the person starts with the button.
+const PARTY_MS: u64 = 30_000;
 /// Between two rockets.
 const ROCKET_MS: u64 = 420;
 /// Whoever wakes the screen in the first hour of the year still gets the show.
@@ -33,10 +35,10 @@ const HAT_DROP: [f32; 4] = [9.0, 5.0, 2.0, 0.0];
 const MELT_MS: f32 = 900.0;
 const BARE_MS: u64 = 4_500;
 const REFILL_MS: f32 = 13_000.0;
-/// Half the width of a melted place: under a flame on the floor, and in front of a pet that breathes fire (px of the pet).
+/// Half the width of a melted place: under a flame on the floor (px of the pet).
 const FLAME_R: f32 = 17.0;
-const BREATH_R: f32 = 30.0;
-const BREATH_DX: f32 = 62.0;
+/// The place under a pet that has warmed the floor around itself.
+const BED_R: f32 = 62.0;
 const MOST_BARE: usize = 40;
 
 const CELL_W: u32 = 96;
@@ -92,6 +94,8 @@ pub struct Festive {
     show: Option<Show>,
     hello: bool,
     celebrated: Option<u16>,
+    /// Year and month, as the shell said last.
+    today: Option<(u16, u8)>,
     /// Who sits or sleeps since when.
     heads: Vec<(String, u64)>,
     bare: Vec<Bare>,
@@ -101,7 +105,7 @@ pub struct Festive {
 impl Default for Festive {
     fn default() -> Self {
         let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(7, |d| d.as_millis() as u64);
-        Festive { on: false, now: 0, range: (0.0, 0.0), next_ms: 20_000, snow: None, show: None, hello: false, celebrated: None, heads: Vec::new(), bare: Vec::new(), rng: Rng::new(seed | 1) }
+        Festive { on: false, now: 0, range: (0.0, 0.0), next_ms: 20_000, snow: None, show: None, hello: false, celebrated: None, today: None, heads: Vec::new(), bare: Vec::new(), rng: Rng::new(seed | 1) }
     }
 }
 
@@ -200,14 +204,27 @@ impl Festive {
 
     /// Local date and minute of the day, from the shell. The first minutes of a year start the show once.
     pub fn set_date(&mut self, year: u16, month: u8, day: u8, minute: u16) {
+        self.today = Some((year, month));
         if self.on && (month, day) == (1, 1) && minute < LATE_MIN && self.celebrated != Some(year) {
             self.celebrated = Some(year);
             self.start(NEW_YEAR_MS, Some(year));
         }
     }
 
+    /// "Celebrate now": the midnight show, shorter and on any day. The number is the new year that comes, or that has just begun.
+    pub fn celebrate(&mut self) {
+        if self.on {
+            self.start(PARTY_MS, self.today.map(|(y, m)| if m >= 7 { y + 1 } else { y }));
+        }
+    }
+
     pub fn celebrating(&self) -> bool {
         self.show.is_some()
+    }
+
+    /// The number over the room, while a show with one is on.
+    pub fn year_shown(&self) -> Option<u16> {
+        self.show?.year
     }
 
     /// Room it needs over the floor (game px).
@@ -250,7 +267,7 @@ impl Festive {
         }
     }
 
-    /// Fire on the floor or right in front of a pet melts the snow; later new snow covers the place again.
+    /// Fire on the floor melts the snow; later new snow covers the place again.
     fn thaw(&mut self, dt_ms: u32, cats: &[Cat]) {
         let now = self.now;
         for c in cats.iter().filter(|c| c.is_active()) {
@@ -258,8 +275,18 @@ impl Festive {
             for y in c.yangin().yamalar.iter().filter(|y| c.now_ms() < y.dogum + y.omur) {
                 self.heat(y.x, FLAME_R * k);
             }
-            if c.clip_name().starts_with("breath") && (2..=3).contains(&c.frame_index()) && c.alt() < 1.0 {
-                self.heat(c.x + BREATH_DX * k * if c.facing() == Facing::Left { -1.0 } else { 1.0 }, BREATH_R * k);
+            if let Some((x, half)) = c.burning_floor() {
+                self.heat(x, half);
+            }
+        }
+        // A place that somebody has warmed for the night stays free, without steam, until the sleeper gets up.
+        for c in cats.iter().filter(|c| c.keeps_warm()) {
+            let k = c.size_ratio().max(0.1);
+            if c.clip_name().starts_with("sleep") {
+                let near = |b: &&mut Bare| (b.x - c.x).abs() < BED_R * k && now - b.hot_at > 1600;
+                self.bare.iter_mut().filter(near).for_each(|b| b.hot_at = now - 1600);
+            } else if self.bare.iter().any(|b| (b.x - c.x).abs() < 110.0 * k) {
+                self.heat(c.x, BED_R * k);
             }
         }
         for b in &mut self.bare {

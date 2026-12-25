@@ -41,7 +41,7 @@ impl Cat {
     }
 
     /// `ahead`: px of the pet in front of its middle.
-    fn emit(&mut self, kind: Kind, ahead: f32, up: f32, drift: (f32, f32)) {
+    pub(super) fn emit(&mut self, kind: Kind, ahead: f32, up: f32, drift: (f32, f32)) {
         if !(if kind.is_mood() { self.fx_mood } else { self.fx_move }) {
             return;
         }
@@ -122,6 +122,7 @@ impl Cat {
             self.sneeze_flame();
         }
         self.seen.burst = burst;
+        self.update_breath();
         if !self.fx_move && !self.fx_mood || self.is_hidden() || self.not_here_yet() || !self.active {
             return;
         }

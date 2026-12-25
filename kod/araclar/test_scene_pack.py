@@ -18,7 +18,7 @@ CLIPS = [
 
 
 # Links of a chain that the engine plays at full speed: they start and end in motion, like the normal run.
-IN_MOTION = ("panic", "brake", "look", "ridefly", "ridelook", "rideroll", "rollout", "laugh", "tumble")
+IN_MOTION = ("panic", "brake", "look", "ridefly", "ridelook", "rideroll", "rollout", "laugh", "tumble", "snatch")
 
 
 def frame(pet, clip, i):
@@ -57,7 +57,9 @@ def test_a_scene_starts_and_ends_in_its_pose(pet, name, c):
         least = {0: 0.72, -1: 0.72}  # the crouch before the jump; at the end only head and tail are lower
     if root == "hoard":
         least = {0: 0.68, -1: 0.68}  # the first stride towards the ball, out of standing
-    ends = {"boxin": [0], "boxout": [-1], "mount": [0]}.get(root, [0, -1])
+    if root == "beddown":
+        least = {-1: 0.6}  # out of standing it folds its legs; the head is still up when it curls in (accepted by eye)
+    ends = {"beddown": [-1], "boxin": [0], "boxout": [-1], "mount": [0]}.get(root, [0, -1])
     for i in ends:
         clip, frames = c["scene"].get("to") or c["scene"]["from"] if i == -1 else c["scene"]["from"]
         pose = frame(pet, clip if clip == "sit_breath" else f"{clip}_{side}", frames - 1)

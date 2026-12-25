@@ -78,7 +78,12 @@ impl Cat {
                 if now.is_some() && !self.has_ball {
                     // The first touch: is it still where the drawing has it?
                     let near = from.is_some_and(|dx| self.ball.is_some_and(|b| !b.held && b.h < 6.0 && (b.x - self.x - dx * d).abs() < STILL_THERE));
-                    if near {
+                    let flies = self.scene_of(&self.clip).is_some_and(|s| s.role.as_deref() == Some("snatch"));
+                    let caught = flies && self.ball.is_some_and(|b| !b.held && (b.x - self.x - now.map_or(0.0, |n| n[0]) * d).abs() < 48.0 * k && (b.h - now.map_or(0.0, |n| n[1]) * k).abs() < 48.0 * k);
+                    if flies && !caught {
+                        return; // missed it: it lands with an empty mouth
+                    }
+                    if near || caught {
                         self.has_ball = true;
                     } else {
                         self.leave_scene();
@@ -108,7 +113,8 @@ impl Cat {
     pub fn ball_hold(&self) -> Option<(f32, f32)> {
         let [dx, up] = self.carry.filter(|_| self.has_ball && self.active && !self.is_carried())?;
         let k = self.size_ratio.max(0.1);
-        Some((self.x + dx * if self.facing == Facing::Left { -k } else { k }, up.max(0.0) * k))
+        let dx = dx + self.sticks_out();
+        Some((self.x + dx * if self.facing == Facing::Left { -k } else { k }, up.max(0.0) * k + self.lift))
     }
 
     /// Where a creeping pet goes: after a butterfly that flies on, or `target` as planned.

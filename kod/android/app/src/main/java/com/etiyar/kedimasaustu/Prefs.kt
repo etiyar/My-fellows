@@ -107,6 +107,15 @@ class Prefs(context: Context) {
     val festiveIsNew: Boolean
         get() = festive && System.currentTimeMillis() - festiveAt in 0..600_000L
 
+    /** When "Celebrate now" was last pressed. A room built within ten minutes of it shows the party once. */
+    var celebrateAt: Long
+        get() = sp.getLong("celebrateAt", 0L)
+        set(v) = sp.edit().putLong("celebrateAt", v).apply()
+
+    /** The party that is still to be shown, or 0. */
+    val party: Long
+        get() = celebrateAt.takeIf { festive && System.currentTimeMillis() - it in 0..600_000L } ?: 0L
+
     var featMoods: Boolean
         get() = sp.getBoolean("featMoods", true)
         set(v) = sp.edit().putBoolean("featMoods", v).apply()
@@ -176,6 +185,11 @@ class Prefs(context: Context) {
         .joinToString(",") { id -> objectPos(id)?.let { "$id@$it" } ?: id }
 
     /** Karakter eklenince ya da kaldırılınca artar; motorlar yeniden kurulur. */
+    /** The version of the app for which a downloaded character was fetched, or empty. */
+    fun characterVersion(key: String): String = sp.getString("charVersion_$key", "") ?: ""
+
+    fun setCharacterVersion(key: String, version: String) = sp.edit().putString("charVersion_$key", version).apply()
+
     fun charactersChanged() = sp.edit().putInt("charsVersion", sp.getInt("charsVersion", 0) + 1).apply()
 
     fun objectOn(id: String): Boolean = objectIds.split(",").contains(id)

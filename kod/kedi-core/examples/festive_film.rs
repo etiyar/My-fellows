@@ -23,6 +23,7 @@ fn main() {
         .collect();
     for (c, who) in cats.iter_mut().zip(a[5..].chunks(3)) {
         c.set_max_alt(130.0);
+        c.set_snow(true);
         if who[2] != "-" {
             c.request_action(&who[2]);
         }

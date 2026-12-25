@@ -390,3 +390,46 @@ fn efektler_tetiklenir_ve_acma_kapama_calisir() {
     e.welcome();
     assert_eq!(e.take_effect(), -1);
 }
+
+/// Every character that the app offers can be exported, installed and lives on a narrow screen.
+#[test]
+fn a_downloaded_character_moves_in() {
+    let list: serde_json::Value = serde_json::from_str(kedi_android::CATALOGUE).unwrap();
+    let list = list.as_array().unwrap();
+    assert!(!list.is_empty());
+    let d = tempfile::tempdir().unwrap();
+    drop(Engine::new(d.path(), 1440, 3200, 3, 0, "yatak,mama,su", 0).unwrap());
+    for o in list {
+        let key = o["key"].as_str().unwrap();
+        assert!(o["name"].as_str().is_some_and(|n| !n.is_empty()) && (1..=8).contains(&o["mb"].as_u64().unwrap()));
+        let png: Vec<u8> = o["sheet"].as_str().unwrap().as_bytes().chunks(2).map(|c| u8::from_str_radix(std::str::from_utf8(c).unwrap(), 16).unwrap()).collect();
+        assert!(image::load_from_memory(&png).unwrap().width() as u64 >= o["w"].as_u64().unwrap());
+        let file = d.path().join(format!("{key}.karakter"));
+        kedi_core::karakter::export(std::path::Path::new("../../kediler"), key, &file).unwrap();
+        assert_eq!(kedi_android::import_character(d.path(), &file).unwrap(), key);
+        assert!(kedi_android::character_update(d.path(), &file).is_none(), "the same file is no update");
+    }
+    let mut e = Engine::new(d.path(), 1440, 3200, 3, 0, "yatak,mama,su", 0).unwrap();
+    let (w, h) = e.strip_size();
+    let mut buf = vec![0u8; (w * h * 4) as usize];
+    e.set_features(true, true, true, true, false, true, true, true, true, true);
+    e.set_festive(true, true);
+    let mut moved = std::collections::HashSet::new();
+    for n in 0..9000 {
+        e.step(80);
+        if n % 40 == 0 {
+            e.render(&mut buf);
+        }
+        for p in e.durum().split(' ') {
+            let (name, rest) = p.split_once(':').unwrap();
+            let x: f32 = rest.split_once('@').unwrap().1.parse().unwrap();
+            assert!((-80.0..=560.0).contains(&x), "{p}");
+            if rest.starts_with("walk") {
+                moved.insert(name.to_string());
+            }
+        }
+    }
+    for o in list {
+        assert!(moved.contains(o["key"].as_str().unwrap()), "{moved:?}");
+    }
+}

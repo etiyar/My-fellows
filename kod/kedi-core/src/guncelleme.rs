@@ -125,18 +125,42 @@ pub fn android_update(json: &str, current: &str) -> Result<Option<AndroidUpdate>
     let tag = &release.tag_name;
     let name = format!("MyFellows-{tag}.apk");
     let url = format!("{GUVENLI_ONEK}releases/download/{tag}/{name}");
-    let asset = release
-        .assets
-        .iter()
-        .find(|a| a.name == name && a.browser_download_url == url)
-        .ok_or_else(|| t("Sürümde beklenen paket yok").to_string())?;
-    let sha256 = asset
+    let sha256 = digest_of(release, &name, &url, t("Sürümde beklenen paket yok"))?;
+    Ok(Some(AndroidUpdate { version: version.to_string(), url, sha256 }))
+}
+
+/// The checksum that GitHub gives for this file of the release.
+fn digest_of(release: &Release, name: &str, url: &str, missing: &str) -> Result<String, String> {
+    let asset = release.assets.iter().find(|a| a.name == name && a.browser_download_url == url).ok_or_else(|| missing.to_string())?;
+    asset
         .digest
         .as_deref()
         .and_then(|d| d.strip_prefix("sha256:"))
         .filter(|h| h.len() == 64 && h.bytes().all(|b| b.is_ascii_hexdigit()))
-        .ok_or_else(|| t("Paketin doğrulama özeti yok").to_string())?;
-    Ok(Some(AndroidUpdate { version: version.to_string(), url, sha256: sha256.to_ascii_lowercase() }))
+        .map(str::to_ascii_lowercase)
+        .ok_or_else(|| t("Paketin doğrulama özeti yok").to_string())
+}
+
+/// (address, SHA-256) of the `.karakter` file of `key`. It belongs to the Android release of this version of the app; if
+/// that one is gone, the newest one that is not newer than the app is taken.
+pub fn character_source(json: &str, version: &str, key: &str) -> Result<(String, String), String> {
+    let missing = t("Karakter dosyası bu sürümde yok");
+    if crate::karakter::key_from_name(key).as_deref() != Some(key) {
+        return Err(missing.into());
+    }
+    let list: Vec<Release> = serde_json::from_str(json).map_err(|e| tf("Yanıt çözümlenemedi: {}", &[&e.to_string()]))?;
+    let name = format!("{key}.karakter");
+    let mut best: Option<(&Release, &str)> = None;
+    for release in list.iter().filter(|r| !r.draft && r.prerelease && r.assets.iter().any(|a| a.name == name)) {
+        let Some(v) = release.tag_name.strip_prefix("android-v") else { continue };
+        if !daha_yeni(version, v) && best.is_none_or(|b| daha_yeni(b.1, v)) {
+            best = Some((release, v));
+        }
+    }
+    let (release, _) = best.ok_or_else(|| missing.to_string())?;
+    let url = format!("{GUVENLI_ONEK}releases/download/{}/{name}", release.tag_name);
+    let sha256 = digest_of(release, &name, &url, missing)?;
+    Ok((url, sha256))
 }
 
 /// Android'de sürüm denetimi yoktur.
