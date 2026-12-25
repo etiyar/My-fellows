@@ -34,7 +34,7 @@ pub const ACTION_LIST: [(&str, &str); 6] = [
 pub const ACTION_EXTRA: [(&str, &str); 3] = [("Uçuş", "fly"), ("Kanat çırpma", "flap"), ("Ateş", "fire")];
 
 /// Tepsideki "Eylem başlat" öğeleri: (etiket, eylem adı).
-pub const TRIGGER_LIST: [(&str, &str); 24] = [
+pub const TRIGGER_LIST: [(&str, &str); 25] = [
     ("Yürü", "walk"),
     ("Koş", "run"),
     ("Pati vur", "swat"),
@@ -59,6 +59,7 @@ pub const TRIGGER_LIST: [(&str, &str); 24] = [
     ("Kelebeği izle", "butterfly"),
     ("Sahne oynat", "scene"),
     ("Kızdır", "tease"),
+    ("Sırtta uçuş", "ride"),
 ];
 
 /// Paketteki klipler bu eylemi oynatmaya yetiyor mu? (Motorun eylem seçme koşullarıyla aynı.)
@@ -87,6 +88,7 @@ pub fn can_do(pack: &Pack, action: &str) -> bool {
             pack.clips.values().any(|c| c.scene.as_ref().is_some_and(|s| s.role.as_deref() == Some("tease")))
                 && SIDES.iter().all(|s| ["panic", "brake", "look"].iter().all(|c| pack.has(&format!("{c}_{s}"))))
         }
+        "ride" => crate::dene::ride_scene(pack).is_some(),
         "wake" => true,
         a => has(a),
     }
@@ -134,6 +136,8 @@ pub struct CatInfo {
     pub can_fire: bool,
     /// Ateş geçişi çizimi var.
     pub strafe: bool,
+    /// Pets this one can take on its back (guests of its `ride` scene).
+    pub riders: Vec<String>,
     /// Denenebilen eylemler: (etiket, eylem adı).
     pub tests: Vec<(&'static str, &'static str)>,
 }
@@ -154,6 +158,7 @@ impl CatInfo {
             can_flap: can_do(pack, "flap"),
             can_fire: can_do(pack, "fire"),
             strafe: can_do(pack, "strafe"),
+            riders: pack.clips.values().filter_map(|c| c.scene.as_ref()).filter(|s| s.role.as_deref() == Some("ride")).flat_map(|s| s.guests.iter().map(|g| g.pet.clone())).collect(),
             tests: {
                 let buyuk = crate::behavior::Cat::new(key, std::sync::Arc::new(pack.clone()), crate::temperament::Params::from_temperament(&crate::temperament::Temperament::dengeli()), crate::rng::Rng::new(1), 0.0).buyuk();
                 triggers_for(pack).into_iter().filter(|t| !(buyuk && matches!(t.1, "bed" | "box"))).collect()
@@ -1053,6 +1058,10 @@ impl Panel {
             // Somebody who breathes fire has to be there to answer.
             "tease" => self.cats.iter().any(|c| c.strafe && self.settings.cat(&c.key).enabled),
             "fly" => who.iter().all(|i| self.settings.cat(&self.cats[*i].key).area != FlightArea::Ground),
+            // The passenger has to be on the desktop, and the carrier allowed to leave the floor.
+            "ride" => who.iter().all(|i| {
+                self.settings.cat(&self.cats[*i].key).area != FlightArea::Ground && self.cats.iter().any(|c| self.cats[*i].riders.contains(&c.key) && self.settings.cat(&c.key).enabled)
+            }),
             _ => true,
         };
         let Some(first) = who.first() else { return Vec::new() };

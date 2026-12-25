@@ -38,7 +38,7 @@ fn dolu_panel() -> Panel {
         tests: Vec::new(),
         strafe: false,
         key: "top".into(), name: "Top".into(), can_walk: true, can_run: true, can_stretch: true, can_yawn: true, can_roll: true,
-        can_sleep: true, can_fly: true, can_flap: true, can_fire: true,
+        can_sleep: true, can_fly: true, can_flap: true, can_fire: true, riders: Vec::new(),
     };
     let mut p = Panel::new(&s, &[hepsi], false);
     p.set_character_updates(vec![("top".into(), "Top".into())]);

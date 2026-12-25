@@ -30,6 +30,14 @@ fn riding() -> Vec<Cat> {
 }
 
 #[test]
+fn the_test_menu_starts_a_ride() {
+    let mut c = vec![cat("ejderya", 200.0, 1), cat("refik", 170.0, 2)];
+    until(&mut c, 2, |_| false);
+    c[0].try_action("ride");
+    assert!(until(&mut c, 20, |c| c[0].clip_name().starts_with("ridefly")), "{}", c[0].clip_name());
+}
+
+#[test]
 fn a_ride_ends_with_a_parachute() {
     let mut c = riding();
     assert!(until(&mut c, 12, |c| !c[1].is_hidden()));
