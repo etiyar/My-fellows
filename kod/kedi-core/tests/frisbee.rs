@@ -110,3 +110,24 @@ fn every_look_of_the_disc_is_a_picture() {
         }
     }
 }
+
+#[test]
+fn it_picks_the_disc_up_even_when_somebody_sits_there() {
+    for (sitter, vx) in [(700.0, 480.0), (700.0, 520.0), (640.0, 520.0), (560.0, 400.0), (760.0, 560.0)] {
+        for seed in 1..4 {
+            let mut c = vec![cat("bal", 200.0, seed), cat("refik", sitter, seed)];
+            c[1].set_ball_play(Frequency::Off);
+            let mut b = Ball::disc(260.0);
+            for n in 0..70 {
+                b.hold(260.0 + vx * 0.02 * (n - 65).max(0) as f32, 180.0, 20);
+                tick(&mut c, &mut b);
+            }
+            b.release();
+            let had = (0..320).any(|_| {
+                tick(&mut c, &mut b);
+                c[0].ball_hold().is_some()
+            });
+            assert!(had, "somebody at {sitter}, thrown at {vx}, seed {seed}: disc {} dog {} in {}", b.x(), c[0].x, c[0].clip_name());
+        }
+    }
+}

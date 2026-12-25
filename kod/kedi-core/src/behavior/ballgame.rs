@@ -29,7 +29,9 @@ impl Cat {
         if at < lo || at > hi || (at - self.x).abs() > FETCH_FAR || !there && (at - self.x) * d < 0.0 {
             return None;
         }
-        (self.clear_of(at, 60.0) && (there || self.can_walk_to(at - self.x, way))).then_some(at)
+        // A pet that has run after a disc and stands at it already takes it, even if somebody sits beside it.
+        let at_it = b.disc && self.clip.starts_with("stand") && (at - self.x).abs() < 60.0;
+        ((at_it || self.clear_of(at, 60.0)) && (there || self.can_walk_to(at - self.x, way))).then_some(at)
     }
 
     /// The way with the ball in the mouth, and the drawing that puts it down.
