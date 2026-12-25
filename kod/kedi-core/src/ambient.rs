@@ -169,7 +169,7 @@ impl Ambient {
         }
         self.now += dt_ms as u64;
         let now = self.now;
-        let pets: Vec<&Cat> = cats.iter().filter(|c| c.is_active()).collect();
+        let pets: Vec<&Cat> = cats.iter().filter(|c| c.is_active() && c.ledge().is_none()).collect();
         self.next_ms -= dt_ms as i64;
         if self.next_ms <= 0 {
             self.next_ms = minutes(GAP_MIN, &mut self.rng);

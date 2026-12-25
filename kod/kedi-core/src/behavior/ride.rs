@@ -12,7 +12,7 @@ const CHUTE_CHANCE: f32 = 0.6;
 const RIDE_PX_S: f32 = 95.0;
 const RIDE_RISE_MS: i64 = 1300;
 const RIDE_ROOM: f32 = 380.0;
-const RIDE_ALT: f32 = 180.0;
+pub(super) const RIDE_ALT: f32 = 180.0;
 const RIDE_MS: (u32, u32) = (2500, 6000);
 /// For so long after the landing somebody may come and say hello.
 const WELCOME_MS: i64 = 20_000;
@@ -113,12 +113,21 @@ impl Cat {
         self.pack.clips.iter().find(|(n, c)| n.ends_with(side) && c.scene.as_ref().is_some_and(|s| s.role.as_deref() == Some(role))).map(|(n, _)| n)
     }
 
+    pub(super) fn flies_high_enough(&self) -> bool {
+        self.max_alt >= RIDE_ALT
+    }
+
+    /// Room ahead that a ride needs.
+    pub(super) fn ride_room(&self) -> f32 {
+        RIDE_ROOM * self.size_ratio.max(0.1)
+    }
+
     /// Room and height to take somebody for a ride on this side.
     pub(super) fn can_ride(&self, side: &str, from: f32, lo: f32, hi: f32) -> bool {
         let ahead = if side == "left" { from - lo } else { hi - from };
-        self.max_alt >= RIDE_ALT
+        self.flies_high_enough()
             && self.can_fly_side(side)
-            && ahead >= RIDE_ROOM * self.size_ratio.max(0.1)
+            && ahead >= self.ride_room()
             && ["ridefly", "ridelook", "rideroll"].iter().all(|c| self.pack.has(&format!("{c}_{side}")))
     }
 

@@ -176,6 +176,13 @@ impl Cat {
                 }
                 wait = 60;
             }
+            _ if stepped && self.scene_of(&self.clip).is_some_and(|s| s.clash.get(frame as usize).is_some_and(|c| c.is_some())) => {
+                let [x, up] = self.scene_of(&self.clip).and_then(|s| s.clash[frame as usize]).unwrap_or_default();
+                for _ in 0..9 {
+                    let (v, rise) = (150.0 * (self.fx_rng.next_f32() - 0.5), 20.0 + 90.0 * self.fx_rng.next_f32());
+                    self.emit(Kind::Spark, x, up, (v, rise));
+                }
+            }
             _ if began && self.scene_of(&self.clip).is_some_and(|s| s.role.as_deref() == Some("tease")) => {
                 self.sign(Kind::Exclaim);
                 for i in 0..5 {

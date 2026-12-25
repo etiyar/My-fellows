@@ -156,7 +156,7 @@ impl Cat {
     }
 
     /// The fire comes: turns on the spot and runs, over the edge of the screen and in again on the other side.
-    fn run_for_it(&mut self, dir: f32, lo: f32, hi: f32) {
+    pub(super) fn run_for_it(&mut self, dir: f32, lo: f32, hi: f32) {
         self.queue.clear();
         self.facing = if dir > 0.0 { Facing::Right } else { Facing::Left };
         self.pose = Pose::Side;

@@ -189,6 +189,12 @@ impl Ball {
         self.bounces = 0;
     }
 
+    /// Leaves the hand at once with this speed.
+    pub fn throw(&mut self, x: f32, h: f32, vx: f32, vh: f32) {
+        (self.x, self.h, self.vx, self.vh) = (x, h, vx, vh);
+        (self.held, self.by_pet, self.since_release_ms, self.bounces) = (false, false, 0, 0);
+    }
+
     /// Kedi vurur: `dir` -1 ya da 1.
     pub fn kick(&mut self, dir: f32, speed: f32) {
         if self.held {

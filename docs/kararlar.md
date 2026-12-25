@@ -277,3 +277,16 @@ Her hayvanın ayar panelinde "Masaüstünde" şalteri var (`CatSettings.enabled`
 - Android does not carry Bal and Ejderya in the APK. The release page of the same version has them as `.karakter` files, and the app takes only a file whose SHA-256 is the one GitHub gives. Their list is `TO_DOWNLOAD` in `kod/kedi-android/build.rs`.
 - There is no switch per character on Android. Whoever is installed is on the screen, and "Remove" sends it away.
 - Snow melts only where drawn fire touches the floor (`burns` in `scenes.json`). With snow on the floor the dragon therefore uses a drawing of its own that blows down. The flame in the air (`breath`) melts nothing.
+
+## 0.17.0
+- A window edge is a floor of its own (`behavior/floors.rs`). Heights of a pet count from the floor it is on, and pets on different floors do not know of each other. The shell draws every edge in a small window of its own, so nothing has to cover the whole screen.
+- Pets get onto a window only by hand. Climbing up by themselves would need drawings of a jump up.
+- The list of windows is read only while somebody is up there or could land there.
+- A scene gets a button in the test menu by a `label` in `scenes.json`. The button brings the pets to their places (`behavior/together.rs`); a plain wish only works when everybody happens to sit right.
+- The disc flies the same for every size, so a small pet runs faster for its legs and jumps higher for its body.
+- Slapstick (`behavior/prank.rs`, `sky.rs`): rockets, jets and bombs are toys. Nobody is hurt; whoever is near a bang is black with soot and dizzy for a while. Who takes part is said by scene roles in `scenes.json` (`rocket`, `raid`, `sooty`), not by names.
+- The rocket is decided when it is fired (about 4 in 10 hit), so the flight can be played for the end it will have. A hit ends with the white flag, a melted one with a fire chase.
+- The pet takes aim at one target and keeps it, also when the target starts to walk before the shot.
+- Whoever plays a drawn scene stands in front of whoever watches.
+- Blades of light are drawn by code over plain sword hilts in the art (`blades`), so they can glow and flash (`clash`).
+- No drawings of characters that belong to somebody else.

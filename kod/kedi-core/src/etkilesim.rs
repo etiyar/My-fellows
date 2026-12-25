@@ -59,7 +59,8 @@ pub fn welcome(cats: &mut [Cat]) {
             let d = cats[j].x - cats[i].x;
             let near = (20.0..=PAIR_GAP + 40.0).contains(&d.abs());
             let both = 1u8; // PAIR_ACTIONS[0]: pair_greet
-            if !near || !cats[i].is_active() || !cats[j].is_active() || cats[i].pair_mask() & cats[j].pair_mask() & both == 0 {
+            let apart = cats[i].ledge().map(|l| l.id) != cats[j].ledge().map(|l| l.id);
+            if !near || apart || !cats[i].is_active() || !cats[j].is_active() || cats[i].pair_mask() & cats[j].pair_mask() & both == 0 {
                 continue;
             }
             if cats[i].is_asleep() || cats[j].is_asleep() {

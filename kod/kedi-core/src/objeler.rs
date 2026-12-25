@@ -270,6 +270,8 @@ pub struct Obj {
     vy: f32,
     pause_ms: i64,
     startle_ms: i64,
+    /// Somebody calls it (`lure`): it hurries.
+    called_ms: i64,
     /// Peşinden dolandığı kelebek (sırası) ve kalan süre.
     friend: Option<usize>,
     friend_ms: i64,
@@ -342,6 +344,7 @@ impl Obj {
         self.retarget_ms -= dt;
         self.pause_ms = (self.pause_ms - dt).max(0);
         self.startle_ms = (self.startle_ms - dt).max(0);
+        self.called_ms = (self.called_ms - dt).max(0);
         self.friend_ms = (self.friend_ms - dt).max(0);
         if self.friend_ms == 0 {
             self.friend = None;
@@ -381,6 +384,8 @@ impl Obj {
         let dist = (dx * dx + dy * dy).sqrt().max(0.001);
         let speed = if self.startle_ms > 0 {
             BUTTERFLY_FLEE
+        } else if self.called_ms > 0 {
+            BUTTERFLY_FLEE * (dist / 20.0).clamp(0.25, 1.0)
         } else if self.pause_ms > 0 {
             3.0
         } else {
@@ -419,6 +424,8 @@ pub struct World {
     pub ambient: crate::ambient::Ambient,
     /// The festive mode (`festive.rs`).
     pub festive: crate::festive::Festive,
+    /// A butterfly that is only here for a while.
+    visitor: Option<(Obj, i64)>,
 }
 
 impl World {
@@ -475,6 +482,7 @@ impl World {
                     vy: 0.0,
                     pause_ms: 0,
                     startle_ms: 0,
+                    called_ms: 0,
                     friend: None,
                     friend_ms: 0,
                     left: n % 2 == 1,
@@ -483,6 +491,13 @@ impl World {
                 });
             }
             }
+        }
+        // Somebody who switches the butterfly on keeps that one.
+        if self.visitor.as_ref().is_some_and(|v| next.iter().any(|o| o.id == v.0.id)) {
+            self.visitor = None;
+        }
+        if let Some(o) = self.visitor.as_ref().and_then(|v| self.objs.iter().find(|o| o.id == v.0.id)) {
+            next.push(o.clone());
         }
         self.objs = next;
     }
@@ -502,6 +517,14 @@ impl World {
     pub fn update(&mut self, dt_ms: u32, min_x: f32, max_x: f32) {
         let dt = dt_ms as i64;
         let edit = self.edit;
+        if let Some((o, left)) = &mut self.visitor {
+            *left -= dt;
+            if *left <= 0 {
+                let id = o.id.clone();
+                self.objs.retain(|o| o.id != id);
+                self.visitor = None;
+            }
+        }
         for o in self.objs.iter_mut() {
             o.anim_ms += dt;
             o.hold_ms = (o.hold_ms - dt).max(0);
@@ -522,6 +545,33 @@ impl World {
                 o.fly(i, dt_ms.min(100), min_x, max_x, &others);
             }
         }
+    }
+
+    /// Makes sure that there is a butterfly: a visitor comes for `ms` if the user has none.
+    pub fn invite_butterfly(&mut self, x: f32, ms: i64) {
+        if self.objs.iter().any(|o| o.def.role == Role::Butterfly) {
+            return;
+        }
+        let Some(d) = placeable().find(|d| d.role == Role::Butterfly) else { return };
+        let mut s = Settings::default();
+        s.objects = vec![ObjectSettings { enabled: true, lift: BUTTERFLY_HIGH, ..ObjectSettings::for_def(d) }];
+        let mut w = World::new();
+        w.sync(&s, true, x, x);
+        if let Some(o) = w.objs.pop() {
+            self.objs.push(o.clone());
+            self.visitor = Some((o, ms));
+        }
+    }
+
+    /// The nearest butterfly flies there next. True: it is there.
+    pub fn lure(&mut self, x: f32, lift: f32) -> bool {
+        let near = self.objs.iter_mut().filter(|o| o.def.role == Role::Butterfly && o.startle_ms == 0).min_by(|a, b| (a.bx - x).abs().total_cmp(&(b.bx - x).abs()));
+        if let Some(o) = near {
+            (o.tx, o.ty, o.friend, o.pause_ms) = (x, lift.clamp(BUTTERFLY_LOW, BUTTERFLY_HIGH), None, 0);
+            (o.retarget_ms, o.called_ms) = (1000, 300);
+            return (o.bx - x).abs() < 30.0 && (o.by - o.ty).abs() < 14.0;
+        }
+        false
     }
 
     /// A pet jumps at it: the butterfly goes up over the paws at `x`.

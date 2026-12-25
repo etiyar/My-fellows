@@ -902,7 +902,7 @@ dependencies = [
 
 [[package]]
 name = "kedi-win"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "embed-resource",
  "kedi-core",

@@ -52,6 +52,12 @@ pub struct Tutus {
 
 impl Tutus {
     /// Moves the whole grip sideways (the roaming area's origin changed).
+    /// Its heights count from another floor.
+    pub fn shift_up(&mut self, d: f32) {
+        self.h += d;
+        self.hedef.1 += d;
+    }
+
     pub fn shift_x(&mut self, d: f32) {
         self.x += d;
         self.hedef.0 += d;

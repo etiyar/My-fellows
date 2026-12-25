@@ -18,6 +18,8 @@ pub(super) const QUICK: i64 = 3;
 pub(super) const RUSH: f32 = 1.9;
 /// Slower throws are no throws.
 const THROW: f32 = 110.0;
+/// A pet that was busy still goes after a throw that is not older than this.
+const LATE_MS: i64 = 8000;
 /// The walls of the toy are a little outside the range of the pets.
 const WALL: f32 = 36.0;
 
@@ -38,6 +40,8 @@ pub(super) struct Game {
     held_ms: i64,
     /// This throw has been looked at.
     seen: bool,
+    /// It left the hand fast enough to be a throw.
+    thrown: bool,
     /// Px per ms while it is on the way up.
     drift: f32,
     /// How much higher than in the drawing it jumps (game px).
@@ -46,6 +50,21 @@ pub(super) struct Game {
 }
 
 impl Cat {
+    /// The disc flies at the same speed and height for every size, so a small pet runs faster for its legs, jumps higher
+    /// for its body and reaches a little farther.
+    fn small(&self) -> f32 {
+        (1.0 / self.size_ratio.clamp(0.3, 1.0)).sqrt()
+    }
+
+    fn top_speed(&self) -> f32 {
+        RUSH * self.small()
+    }
+
+    /// How much lower and higher than in the drawing it can jump (px at size 1).
+    fn jump_range(&self) -> (f32, f32) {
+        (HIGHER.0, HIGHER.1 + 90.0 * (self.small() * self.small() - 1.0))
+    }
+
     fn catches(&self) -> bool {
         ["left", "right"].iter().all(|s| ["snatch", "run", "stand", "turn", "giveball"].iter().all(|c| self.pack.has(&format!("{c}_{s}"))))
     }
@@ -66,7 +85,7 @@ impl Cat {
     pub(super) fn update_frisbee(&mut self, dt_ms: u32, lo: f32, hi: f32) {
         let dt = dt_ms as i64;
         let disc = self.ball.filter(|b| b.disc && self.ball_play != Frequency::Off);
-        let able = self.active && self.feat_scenes && !self.asleep && !self.force_sleep && !self.flee && !self.is_carried() && !self.is_airborne() && !self.is_hidden();
+        let able = self.active && self.feat_scenes && !self.force_sleep && !self.flee && !self.is_carried() && !self.is_airborne() && !self.is_hidden();
         let Some(b) = disc.filter(|_| able && self.catches()) else {
             if self.disc.stage == Stage::Jump {
                 (self.lift, self.lift_v) = (0.0, 0.0);
@@ -77,6 +96,9 @@ impl Cat {
         self.disc.held_ms = if b.hand { self.disc.held_ms + dt } else { 0 };
         if b.hand {
             self.disc.seen = false;
+            self.disc.thrown = false;
+        } else if !b.held && b.since_release_ms <= 200 && b.vx.abs() > THROW && b.h > 12.0 {
+            self.disc.thrown = true;
         }
         if self.disc.stage == Stage::Jump {
             if self.clip.starts_with("snatch") {
@@ -107,6 +129,11 @@ impl Cat {
             _ => false,
         };
         let standing = self.disc.stage == Stage::Ready && matches!(self.state, State::Sleeping { .. });
+        // Whatever it does, the disc is better: a sleeper wakes, a walker stops.
+        let wanted = b.hand && self.disc.held_ms > NOTICE_MS || self.disc.thrown && !self.disc.seen && !b.held;
+        if wanted && self.disc.stage == Stage::Off && !idle && !self.on_stage() && !self.has_ball {
+            self.leave_it();
+        }
         if b.hand {
             if idle && self.disc.held_ms > NOTICE_MS && (b.x - self.x).abs() > 30.0 {
                 let to = if b.x > self.x { Facing::Right } else { Facing::Left };
@@ -120,8 +147,8 @@ impl Cat {
         }
         if !self.disc.seen && !b.held {
             // Still getting up: it looks again when it stands.
-            self.disc.seen = idle || standing || b.since_release_ms > 700;
-            if (idle || standing) && b.since_release_ms <= 700 && b.h > 12.0 && b.vx.abs() > THROW {
+            self.disc.seen = idle || standing || b.since_release_ms > LATE_MS;
+            if self.disc.thrown && (idle || standing) && b.since_release_ms <= LATE_MS {
                 self.go_after(lo, hi);
                 return;
             }
@@ -137,9 +164,28 @@ impl Cat {
         }
     }
 
+    /// Ends what it does right now, the way it would end anyway.
+    fn leave_it(&mut self) {
+        if self.scene_of(&self.clip).is_some() {
+            self.leave_scene();
+        } else if let State::Walk { target, .. } = &mut self.state {
+            if (*target - self.x).abs() > 12.0 {
+                *target = self.x;
+                (self.obj_use, self.forced) = (None, None);
+                self.queue.clear();
+                self.queue.push_back(Step::Ready { ms: 8000 });
+                self.disc.stage = Stage::Ready;
+            }
+        } else if let State::Sleeping { left_ms } | State::SideIdle { left_ms } = &mut self.state {
+            *left_ms = 0;
+        } else if let State::Sit { .. } = self.state {
+            self.forced = None;
+        }
+    }
+
     /// How much faster than the clip it runs right now.
     pub(super) fn rush(&self) -> f32 {
-        if self.disc.stage == Stage::After && self.clip.starts_with("run") { RUSH } else { 1.0 }
+        if self.disc.stage == Stage::After && self.clip.starts_with("run") { self.top_speed() } else { 1.0 }
     }
 
     fn ahead(&self) -> f32 {
@@ -184,7 +230,7 @@ impl Cat {
         let k = self.size_ratio.max(0.1);
         for (ms, x, h) in flight(b, lo - WALL, hi + WALL) {
             let higher = (h - MOUTH.1 * k) / k;
-            if higher < HIGHER.0 + 6.0 || higher > HIGHER.1 - 6.0 {
+            if higher < self.jump_range().0 + 6.0 || higher > self.jump_range().1 - 6.0 {
                 continue;
             }
             for f in [self.facing, if self.facing == Facing::Left { Facing::Right } else { Facing::Left }] {
@@ -196,13 +242,35 @@ impl Cat {
                     continue;
                 }
                 let up: i64 = self.up_steps(f).iter().map(|s| if let Step::Quick { clip, .. } = s { self.pack.get(clip).map_or(0, |c| c.total_ms() as i64 / QUICK) } else { 0 }).sum();
-                let speed = self.pack.get(&format!("run_{}", side(f))).and_then(|c| c.ground_speed).unwrap_or(120.0) * k * RUSH;
+                let speed = self.pack.get(&format!("run_{}", side(f))).and_then(|c| c.ground_speed).unwrap_or(120.0) * k * self.top_speed();
                 if up + (way / speed * 1000.0) as i64 + LEAP_MS <= ms {
                     return Some((at, f));
                 }
             }
         }
         None
+    }
+
+    /// A throw from the hand beside it that it can catch after a short run: (x, height, speed ahead, speed up).
+    pub(super) fn best_throw(&self, lo: f32, hi: f32) -> Option<(f32, f32, f32, f32)> {
+        let k = self.size_ratio.max(0.1);
+        let mut best: Option<(f32, (f32, f32, f32, f32))> = None;
+        for dir in [1.0f32, -1.0] {
+            let x = (self.x - dir * 60.0).clamp(lo, hi);
+            for vx in (4..=16).map(|i| i as f32 * 40.0 * dir) {
+                for (h, vh) in [(170.0, 0.0), (170.0, 90.0), (170.0, 200.0), (120.0, 0.0), (120.0, 120.0), (80.0, 60.0)] {
+                    let mut b = crate::ball::Ball::disc(x);
+                    b.throw(x, h, vx, vh);
+                    let Some((at, f)) = self.meeting(&b.info(), lo, hi) else { continue };
+                    // A run of about two bodies, in the way of the throw.
+                    let off = ((at - self.x) * dir - 150.0 * k).abs() + if (f == Facing::Left) == (dir < 0.0) { 0.0 } else { 300.0 };
+                    if best.as_ref().is_none_or(|b| off < b.0) {
+                        best = Some((off, (x, h, vx, vh)));
+                    }
+                }
+            }
+        }
+        best.map(|b| b.1)
     }
 
     fn go_after(&mut self, lo: f32, hi: f32) {
@@ -237,7 +305,7 @@ impl Cat {
         // While it runs, the run carries it on, so it jumps a little earlier.
         let early = if matches!(self.state, State::Walk { .. }) { 16.0 * k } else { 0.0 };
         let higher = h - MOUTH.1 * k;
-        if (off * d - early).abs() > REACH * k || higher < HIGHER.0 * k || higher > HIGHER.1 * k {
+        if (off * d - early).abs() > REACH * k * self.small() || higher < self.jump_range().0 * k || higher > self.jump_range().1 * k {
             return;
         }
         let to = (self.x + off).clamp(lo, hi);

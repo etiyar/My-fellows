@@ -14,6 +14,8 @@ const CATCH_DX: (f32, f32) = (20.0, 130.0);
 const CATCH_UP: (f32, f32) = (55.0, 112.0);
 /// The paws at the top of the jump, and the time the jump has to get there (frames 1 and 2 of the drawing).
 const PAWS_DX: f32 = 40.0;
+/// Where a butterfly has to be for a good jump (px ahead, px up).
+pub(super) const LURE: (f32, f32) = (70.0, 80.0);
 const LEAP_MS: f32 = 200.0;
 
 /// A butterfly moves on, so the creeping pet follows it for this long.

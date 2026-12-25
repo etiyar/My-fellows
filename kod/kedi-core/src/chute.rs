@@ -38,6 +38,10 @@ impl Chute {
         (self.x, self.up, self.lean) = (x, chest + NECK * self.size, angle.tan() * 0.8);
     }
 
+    pub fn shift_up(&mut self, d: f32) {
+        self.up += d;
+    }
+
     pub fn shift_x(&mut self, d: f32) {
         self.x += d;
     }

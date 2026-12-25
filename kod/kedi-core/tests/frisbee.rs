@@ -131,3 +131,36 @@ fn it_picks_the_disc_up_even_when_somebody_sits_there() {
         }
     }
 }
+
+#[test]
+fn a_throw_is_answered_whatever_it_does_and_whatever_its_size() {
+    for size in [1.0f32, 0.67, 0.5, 0.33] {
+        let (mut went, mut brought, n) = (0, 0, 40);
+        for seed in 1..=n {
+            let mut c = vec![cat("bal", 100.0 + (seed * 83 % 600) as f32, seed)];
+            c[0].set_size_ratio(size);
+            let mut b = Ball::disc(400.0);
+            // It lives its life: sits, walks, sleeps, yawns.
+            for _ in 0..1000 + seed * 137 {
+                tick(&mut c, &mut b);
+            }
+            let dir = if c[0].x < 400.0 { 1.0 } else { -1.0 };
+            let from = c[0].x - dir * 30.0;
+            for t in 0..40 {
+                b.hold(from + dir * 8.0 * (t - 34).max(0) as f32, 60.0 + 100.0 * size, 20);
+                tick(&mut c, &mut b);
+            }
+            b.release();
+            let (mut ran, mut had) = (false, false);
+            for _ in 0..600 {
+                tick(&mut c, &mut b);
+                ran |= ["run", "walk", "fetch", "snatch"].iter().any(|k| c[0].clip_name().starts_with(k));
+                had |= c[0].ball_hold().is_some();
+            }
+            went += ran as u32;
+            brought += had as u32;
+        }
+        println!("size {size}: went {went}, brought {brought} of {n}");
+        assert!(went * 100 >= 85 * n as u32 && brought * 100 >= 60 * n as u32, "size {size}: went {went}, brought {brought} of {n}");
+    }
+}

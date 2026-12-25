@@ -21,9 +21,12 @@ mod chase;
 mod ballgame;
 use ballgame::STALK_MS;
 mod night;
+mod prank;
 mod ride;
 mod warm_bed;
 mod frisbee;
+pub mod floors;
+pub mod together;
 
 #[derive(Clone, Debug)]
 enum State {
@@ -166,6 +169,11 @@ enum Step {
     Around,
     Slide,
     Ride,
+    /// Slapstick (`behavior/prank.rs`): the rocket goes off, the red button is pushed.
+    Fire,
+    Button,
+    /// Over the end of a window edge.
+    LeapOff,
     /// Back to the floor from any height.
     FlyDown,
     Dare(String),
@@ -500,6 +508,20 @@ pub struct Cat {
     alt: f32,
     /// Hareket alanının izin verdiği en büyük yükseklik (sprite pikseli); 0: uçmaz.
     max_alt: f32,
+    /// The same without the limits of a window edge.
+    free_alt: f32,
+    /// What it has set off, what flies because of it, and how long it stays black.
+    prank: Option<prank::Prank>,
+    prank_cd_ms: i64,
+    /// Whom it has taken aim at.
+    prank_to: Option<String>,
+    sky: crate::sky::Sky,
+    soot_until: u64,
+    /// The window edge it stands on, the one it has just left, how long it stays, and the height of what is below it.
+    floor: Option<floors::Ledge>,
+    skip: Option<u64>,
+    stay_ms: i64,
+    under: f32,
     flee: bool,
     flee_cd_ms: i64,
     /// Uyku modu: karakter yatar ve uyanmaz (uyku klibi yoksa oturup kıpırdamaz).
@@ -681,6 +703,16 @@ impl Cat {
             size_ratio: 1.0,
             alt: 0.0,
             max_alt: 0.0,
+            free_alt: 0.0,
+            prank: None,
+            prank_cd_ms: 5 * 60_000,
+            prank_to: None,
+            sky: Default::default(),
+            soot_until: 0,
+            floor: None,
+            skip: None,
+            stay_ms: 0,
+            under: 0.0,
             flee: false,
             flee_cd_ms: 0,
             force_sleep: false,
@@ -901,6 +933,9 @@ impl Cat {
         // Whatever it was part of is over: nothing in the air or in the hand comes back later.
         (self.chute, self.aloft, self.tasima) = (None, None, None);
         self.old_chutes.clear();
+        (self.floor, self.skip) = (None, None);
+        (self.prank, self.sky, self.soot_until) = (None, Default::default(), 0);
+        self.limit_alt();
         if on {
             self.queue.clear();
             self.asleep = false;
@@ -980,7 +1015,8 @@ impl Cat {
 
     /// Hareket alanının en büyük yüksekliği (sprite pikseli). 0 ya da çok küçükse karakter uçmaz.
     pub fn set_max_alt(&mut self, a: f32) {
-        self.max_alt = if a >= MIN_FLIGHT_ALT { a } else { 0.0 };
+        self.free_alt = a;
+        self.limit_alt();
     }
 
     /// Zeminden yükseklik (sprite pikseli); yerdeyse 0.
@@ -1072,6 +1108,7 @@ impl Cat {
             return;
         }
         let r = self.size_ratio.max(0.1);
+        self.leave_ledge();
         if self.scene_of(&self.clip).is_some() {
             // A scene may draw the pet away from its place: it is taken where it is seen.
             if let Some((back, front, _)) = self.outline() {
@@ -1145,7 +1182,7 @@ impl Cat {
             return;
         };
         t.birak();
-        let (vx, ayak) = (t.vx, t.ayak());
+        let (vx, ayak) = (t.vx, t.ayak() - self.under);
         if vx.abs() > 40.0 {
             self.facing = if vx > 0.0 { Facing::Right } else { Facing::Left };
         }
@@ -1228,7 +1265,7 @@ impl Cat {
                     }
                 }
                 let Some(t) = self.tasima.as_mut() else { return self.go_sit() };
-                let (ax, ah) = if kanat { (-1.4 * t.vx, tasima::kanat_ivmesi(ms, t.ayak(), t.vh, itis)) } else { (0.0, 0.0) };
+                let (ax, ah) = if kanat { (-1.4 * t.vx, tasima::kanat_ivmesi(ms, (t.ayak() - self.under).max(0.0), t.vh, itis)) } else { (0.0, 0.0) };
                 let carpma = t.havada(dt_ms, ax, ah, lo, hi);
                 let vx = t.vx;
                 self.place_carried();
@@ -1281,10 +1318,10 @@ impl Cat {
         let r = self.size_ratio.max(0.1);
         let [suzul, frenle, deg] = ["glide", "brake", "touch"].map(|a| self.clip_for(a, s));
         // Frenleme geri dönmez: klip değişince ayak yüksekliği de değişir, aşamalar gidip gelmesin.
-        if self.clip == deg || (self.clip == frenle && t.ayak() < BRAKE_TOUCH * r && self.pack.has(&deg)) {
+        if self.clip == deg || (self.clip == frenle && (t.ayak() - self.under) < BRAKE_TOUCH * r && self.pack.has(&deg)) {
             return deg;
         }
-        if self.clip == frenle || (t.vh < 0.0 && t.ayak() < BRAKE_FROM * r && self.pack.has(&frenle)) {
+        if self.clip == frenle || (t.vh < 0.0 && (t.ayak() - self.under) < BRAKE_FROM * r && self.pack.has(&frenle)) {
             return frenle;
         }
         let hizli = if self.clip == suzul { GLIDE_MIN * 0.6 } else { GLIDE_MIN };
@@ -1498,6 +1535,8 @@ impl Cat {
 
     /// Her karede topun durumunu bildirir (`None`: top yok). `nearest`: top bu kediye en yakın.
     pub fn feed_ball(&mut self, info: Option<BallInfo>, nearest: bool) {
+        // Up on a window the toys on the floor are out of reach.
+        let info = info.filter(|_| self.floor.is_none());
         // Only a throw of the user starts a game: a ball that a pet puts down stays where it is.
         if info.is_some_and(|b| b.hand) {
             self.ball_roll_done = false;
@@ -1513,6 +1552,7 @@ impl Cat {
 
     /// Her karede masaüstü objelerinin durumunu bildirir. Liste değişmediyse hiçbir şey kopyalanmaz.
     pub fn feed_objects(&mut self, objs: &[ObjInfo]) {
+        let objs = if self.floor.is_some() { &[] } else { objs };
         if self.objects.as_slice() != objs {
             self.objects.clear();
             self.objects.extend_from_slice(objs);
@@ -1620,6 +1660,8 @@ impl Cat {
 
     /// Her karede imleç durumunu bildirir (`None`: imleç bilinmiyor).
     pub fn feed_cursor(&mut self, info: Option<CursorInfo>) {
+        let up = self.floor.map_or(0.0, |f| f.h);
+        let info = info.map(|i| CursorInfo { above: i.above - up, ..i });
         if let Some(i) = info {
             if i.moved {
                 self.cursor_active_ms = 1500;
@@ -1833,6 +1875,8 @@ impl Cat {
             "sun" => "sun",
             "scene" => "scene",
             "tease" => "tease",
+            "rocket" => "rocket",
+            "raid" => "raid",
             "butterfly" => "butterfly",
             "wake" | "pet" => {
                 self.pet();
@@ -1861,6 +1905,12 @@ impl Cat {
         if self.aloft.is_some() {
             return; // rides on somebody else
         }
+        self.drop_everything();
+        self.request_action(action);
+    }
+
+    /// Leaves whatever it does and sits. In the air or in the hand it only forgets its plans.
+    fn drop_everything(&mut self) {
         (self.arriving, self.leaving, self.chase_dir) = (None, false, None);
         if !self.is_airborne() && !self.is_carried() {
             self.queue.clear();
@@ -1873,7 +1923,6 @@ impl Cat {
             self.clip.clear();
             self.state = State::Sit { idle_left_ms: 0, blink_in_ms: 3000, blinking: false };
         }
-        self.request_action(action);
     }
 
     /// Tüye yürüyüp pati at ya da atıl. Uyuyan ya da eylemin ortasındaki kedi şimdilik bakmaz.
@@ -2252,6 +2301,7 @@ impl Cat {
         self.zoomies_ms = (self.zoomies_ms - dt_ms as i64).max(0);
         self.annoyed_ms = (self.annoyed_ms - dt_ms as i64).max(0);
         self.tease_cd_ms = (self.tease_cd_ms - dt_ms as i64).max(0);
+        self.prank_cd_ms = (self.prank_cd_ms - dt_ms as i64).max(0);
         self.welcome_ms = (self.welcome_ms - dt).max(0);
         if self.chute.as_ref().is_some_and(|c| c.is_over(self.now_ms)) {
             self.chute = None;
@@ -2480,7 +2530,11 @@ impl Cat {
                 }
             }
             State::SideIdle { left_ms } => {
-                let mut left = if self.follow_butterfly() { 0 } else { left_ms - dt };
+                if self.follow_butterfly() {
+                    // The jump or the swat is the next step: a new choice would throw it away.
+                    return self.next_step(lo, hi);
+                }
+                let mut left = left_ms - dt;
                 if self.force_sleep {
                     if self.can_sleep() {
                         left = 0;
@@ -2726,6 +2780,9 @@ impl Cat {
     /// Flames on the ground close by: flinch, run off and groom at a safe distance, with the clips the pet has.
     /// A sleeper wakes first and reacts if the flames are still there. Fire that follows makes it move on.
     fn react_to_fire(&mut self, flames: &[f32], lo: f32, hi: f32) {
+        if matches!(self.state, State::Daring { .. }) || self.prank.is_some() {
+            return; // it has asked for it, and runs in its own time
+        }
         // Whoever breathes fire does not mind it.
         if self.can_fire() || self.is_carried() || self.is_airborne() || self.inside().is_some() || self.is_guest() {
             return;
@@ -2835,6 +2892,9 @@ impl Cat {
     /// so nothing turns around or jumps.
     pub fn shift_x(&mut self, d: f32) {
         self.x += d;
+        if let Some(f) = &mut self.floor {
+            (f.l, f.r, f.win_l) = (f.l + d, f.r + d, f.win_l + d);
+        }
         match &mut self.state {
             State::Walk { target, .. } | State::Fly { target, .. } | State::Dash { target } => *target += d,
             State::Strafe { x0, .. } => *x0 += d,
@@ -2867,6 +2927,7 @@ impl Cat {
         if let Some(a) = &mut self.aloft {
             a.0 += d;
         }
+        self.sky.shift_x(d);
         for y in self.yangin.yamalar.iter_mut() {
             y.x += d;
         }
@@ -3029,6 +3090,12 @@ impl Cat {
                     self.state = State::Sleeping { left_ms: ms };
                     self.set_clip(&clip);
                     self.player.tick(total);
+                    return;
+                }
+                Some(Step::Fire) => self.fire_rocket(),
+                Some(Step::Button) => self.push_button(lo, hi),
+                Some(Step::LeapOff) => {
+                    self.leap_off();
                     return;
                 }
                 Some(Step::Dash { target, leave }) => {
@@ -3438,7 +3505,7 @@ impl Cat {
         self.mouse_target = bx;
         let dx = bx - self.x;
         let toward = if dx >= 0.0 { Facing::Right } else { Facing::Left };
-        if toward != self.facing && dx.abs() > 30.0 {
+        if toward != self.facing && dx.abs() > 30.0 * self.size_ratio.clamp(0.1, 1.0) {
             let clip = self.clip_for("turn", side(toward));
             if let Some(total) = self.pack.get(&clip).map(|c| c.total_ms() as u32) {
                 self.facing = toward;
@@ -3654,6 +3721,12 @@ impl Cat {
         if tease > 0.0 {
             options.push(("tease", tease));
         }
+        let (rocket, raid) = self.prank_weights(lo, hi);
+        for (name, w) in [("rocket", rocket), ("raid", raid)] {
+            if w > 0.0 {
+                options.push((name, w));
+            }
+        }
         let scenes = self.scene_weight(lo, hi, side_only);
         if scenes > 0.0 {
             options.push(("scene", self.params.w_yawn.max(self.params.w_stretch) * scenes.min(2.0) * 0.6));
@@ -3726,9 +3799,9 @@ impl Cat {
         }
         self.last_action = chosen;
         self.bfly = None;
-        if chosen == "scene" || chosen == "tease" {
+        if matches!(chosen, "scene" | "tease" | "rocket" | "raid") {
             self.obj_use = None;
-            let ok = if chosen == "tease" { self.tease_steps(lo, hi, &mut steps) } else { self.scene_steps(lo, hi, side_only, &mut steps) };
+            let ok = if chosen == "rocket" || chosen == "raid" { self.prank_steps(chosen == "rocket", lo, hi, &mut steps) } else if chosen == "tease" { self.tease_steps(lo, hi, &mut steps) } else { self.scene_steps(lo, hi, side_only, &mut steps) };
             if ok.is_none() {
                 self.return_to_front(lo, hi);
                 return;
@@ -4220,6 +4293,7 @@ pub fn update_all(cats: &mut [Cat], dt_ms: u32, min_x: f32, max_x: f32) {
     // Flames that are still burning (not just smoke and soot).
     let flames: Vec<f32> = cats
         .iter()
+        .filter(|c| c.active)
         .flat_map(|c| c.yangin.yamalar.iter().filter(|y| c.now_ms < y.dogum + y.omur).map(|y| y.x))
         .collect();
     for i in 0..cats.len() {
@@ -4250,7 +4324,7 @@ pub fn update_all(cats: &mut [Cat], dt_ms: u32, min_x: f32, max_x: f32) {
             .iter()
             .enumerate()
             .filter(|(j, c)| *j != i && c.active)
-            .map(|(_, c)| scenes::Other { name: c.name.clone(), x: c.x, free: c.free_guest(), size: c.size_ratio, burns: c.ready_to_burn(lo, hi), stage: c.on_stage(), warm: c.is_warm() })
+            .map(|(_, c)| scenes::Other { name: c.name.clone(), x: c.x, free: c.free_guest(), size: c.size_ratio, burns: c.ready_to_burn(lo, hi), stage: c.on_stage(), target: c.is_target(), warm: c.is_warm() })
             .collect();
         cats[i].set_others(others);
         if yawning {
@@ -4275,6 +4349,7 @@ pub fn update_all(cats: &mut [Cat], dt_ms: u32, min_x: f32, max_x: f32) {
         }
     }
     scenes::link(cats);
+    prank::direct(cats, dt_ms, min_x.min(max_x), min_x.max(max_x));
     chase::direct(cats, min_x.min(max_x), min_x.max(max_x));
     ride::direct(cats);
     night::direct(cats);

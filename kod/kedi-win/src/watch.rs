@@ -1,6 +1,6 @@
 //! Tam ekran uygulama ve ekran kilidi algılama.
-use kedi_core::layout::Rect;
-use windows_sys::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
+use kedi_core::layout::{Rect, Win};
+use windows_sys::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS};
 use windows_sys::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
 use windows_sys::Win32::Foundation::*;
 use windows_sys::Win32::Graphics::Gdi::*;
@@ -140,6 +140,47 @@ unsafe extern "system" fn collect(hw: HWND, lp: LPARAM) -> BOOL {
         }
     }
     1
+}
+
+unsafe extern "system" fn collect_window(hw: HWND, lp: LPARAM) -> BOOL {
+    let list = &mut *(lp as *mut Vec<Win>);
+    if IsWindowVisible(hw) == 0 || IsIconic(hw) != 0 {
+        return 1;
+    }
+    let style = GetWindowLongPtrW(hw, GWL_EXSTYLE) as u32;
+    // Bubbles, tool tips and our own overlays are no windows to stand on, and what the mouse goes through hides nothing.
+    if style & (WS_EX_TOOLWINDOW | WS_EX_TRANSPARENT) != 0 || cloaked(hw) {
+        return 1;
+    }
+    // Invisible sheets of recorders and overlays.
+    if style & WS_EX_TOPMOST != 0 && style & WS_EX_NOACTIVATE != 0 {
+        return 1;
+    }
+    let (mut alpha, mut flags) = (255u8, 0u32);
+    if style & WS_EX_LAYERED != 0 && GetLayeredWindowAttributes(hw, std::ptr::null_mut(), &mut alpha, &mut flags) != 0 && flags & LWA_ALPHA != 0 && alpha == 0 {
+        return 1;
+    }
+    let mut name = [0u16; 64];
+    let n = GetClassNameW(hw, name.as_mut_ptr(), 64);
+    if matches!(String::from_utf16_lossy(&name[..n.max(0) as usize]).as_str(), "Progman" | "WorkerW" | "Shell_TrayWnd" | "Shell_SecondaryTrayWnd" | "MyFellowsOverlay") {
+        return 1;
+    }
+    // The frame that is seen, without the invisible border around it.
+    let mut r = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+    let ok = DwmGetWindowAttribute(hw, DWMWA_EXTENDED_FRAME_BOUNDS as _, &mut r as *mut RECT as *mut _, std::mem::size_of::<RECT>() as u32) == 0;
+    if (ok || GetWindowRect(hw, &mut r) != 0) && r.right - r.left > 1 && r.bottom - r.top > 1 {
+        list.push(Win { id: hw as u64, rect: Rect { l: r.left, t: r.top, r: r.right, b: r.bottom } });
+    }
+    1
+}
+
+/// The windows of all programs, front to back.
+pub fn windows() -> Vec<Win> {
+    let mut list: Vec<Win> = Vec::new();
+    unsafe {
+        EnumWindows(Some(collect_window), &mut list as *mut Vec<Win> as LPARAM);
+    }
+    list
 }
 
 /// Görünür penceresi olan çalışan programların exe adları (sıralı). Uygulama kuralı seçimi için.

@@ -11,6 +11,8 @@ use kedi_core::etkilesim::{self, Taps};
 use kedi_core::ortam::Environment;
 use kedi_core::layout::HoverTimer;
 use kedi_core::modlar::{Context, Effective};
+use kedi_core::behavior::floors::{self, Ledge};
+use kedi_core::behavior::together::{Status, Together};
 use kedi_core::dene::Dongu;
 use kedi_core::panel::CatInfo;
 use kedi_core::pack::Pack;
@@ -203,17 +205,45 @@ fn walk_range(game_w: f32) -> (f32, f32) {
     (56.0, (game_w - 56.0).max(57.0))
 }
 
+/// Room for rockets and jets (game px).
+fn sky_top(cats: &[Cat]) -> f32 {
+    cats.iter().filter(|c| c.is_active()).map(|c| c.sky().top()).fold(0.0, f32::max)
+}
+
 /// Üst pencere yüksekliği: kediler ve görünür objeler (16 pikselin katına yuvarlanır, sık boyut değişmesin).
 fn ov_h(cats: &[Cat], settings: &Settings, eff: &Effective, world: &World, scale: u32) -> i32 {
     // Elde ya da düşerken karakter ekranın her yerinde olabilir.
-    if cats.iter().any(|c| c.is_active() && c.needs_full_height()) {
+    if cats.iter().any(|c| c.is_active() && c.ledge().is_none() && c.needs_full_height()) {
         let tallest = window::monitors().iter().map(|m| m.work.b - m.work.t).max().unwrap_or(0);
         return work_height().max(tallest).max(64);
     }
     let base = uygula::overlay_h(cats, settings, eff, work_height());
-    let top = world.top_px(scale);
+    let top = world.top_px(scale).max((sky_top(cats) * scale as f32) as i32);
     let need = if top > 0 { (top + 8 + (-settings.ground_offset).max(0) + 15) / 16 * 16 } else { 0 };
     base.max(need).min(work_height().max(64))
+}
+
+/// The window edges somebody could stand on, front to back.
+fn ledges(lay: &Layout, covered: &[Rect], pad: i32) -> Vec<Ledge> {
+    let wins = watch::windows();
+    let sc = lay.scale.max(1) as f32;
+    layout::visible_tops(&wins, &lay.strip.screens, (floors::MIN_WIDTH * sc) as i32)
+        .into_iter()
+        .filter(|e| !covers(covered, &lay.strip.screens[e.3]))
+        .map(|(i, l, r, k)| {
+            let (w, s) = (wins[i], lay.strip.screens[k]);
+            let game = |x: i32| (x - lay.x) as f32 / sc;
+            Ledge {
+                id: w.id,
+                l: game(l),
+                r: game(r),
+                h: (s.b - pad - w.rect.t) as f32 / sc,
+                room: (w.rect.t - s.t) as f32 / sc,
+                win_l: game(w.rect.l),
+                win_w: (w.rect.r - w.rect.l) as f32 / sc,
+            }
+        })
+        .collect()
 }
 
 /// Topun ekran resmi: yumak sprite'ı; bulunamazsa eski çizgi topu büyütür. (BGRA, genişlik, yükseklik)
@@ -333,6 +363,10 @@ fn cat_infos(cats: &[Cat], names: &[String]) -> Vec<CatInfo> {
             info
         })
         .collect()
+}
+
+fn shown_name(cats: &[Cat], names: &[String], key: &str) -> String {
+    cats.iter().position(|c| c.name == key).and_then(|i| names.get(i)).cloned().unwrap_or_else(|| key.to_string())
 }
 
 /// "Dene" sekmesinden gelen eylemleri başlatır; test günlüğü açıksa yazar.
@@ -470,6 +504,10 @@ pub fn run() {
     let mut held: Option<usize> = None;
     let mut last_hit: Option<usize> = None;
     let mut carry_layout = false;
+    let mut perch_at: Vec<Ledge> = Vec::new();
+    let mut perch_moved = Instant::now().checked_sub(Duration::from_secs(9)).unwrap_or_else(Instant::now);
+    // One small window for every window edge with pets on it: (its window, the edge, the last picture).
+    let mut perches: Vec<(HWND, Option<(u64, i32)>, Option<u64>)> = Vec::new();
     let mut ambient_top = 0.0f32;
     let mut ball_was_down = false;
     let mut ball_shown = false;
@@ -548,6 +586,8 @@ pub fn run() {
     let mut test_mode = false;
     // "Dene" sekmesindeki sırayla deneme.
     let mut dongu: Option<Dongu> = None;
+    // A scene from the "Together" part, on its way.
+    let mut show: Option<Together> = None;
     let mut test_start = Instant::now();
     let mut test_last: Vec<String> = vec![String::new(); cats.len()];
     let mut hidden = false;
@@ -766,6 +806,22 @@ pub fn run() {
                 SettingsEvent::Test(adim) => {
                     dene(&mut cats, &adim, test_mode.then_some(test_start));
                     test_weather(&mut world, &cats, &adim, settings.ambient);
+                }
+                SettingsEvent::Together(root) => {
+                    if show.take().is_some_and(|s| s.owns_ball()) {
+                        ball = None;
+                    }
+                    let mut first = None;
+                    settings_win::with_panel(settings_hwnd, |p| first = p.tested_key());
+                    let (lo, hi) = walk_range(lay.game_w);
+                    let said = match Together::new(&mut cats, &root, first.as_deref(), lo, hi) {
+                        Ok(s) => {
+                            show = Some(s);
+                            t("Yerlerine geliyorlar...").to_string()
+                        }
+                        Err(why) => why.text(|k| shown_name(&cats, &cat_names, k)),
+                    };
+                    settings_win::with_panel(settings_hwnd, |p| p.set_together_status(&said));
                 }
                 SettingsEvent::TestCycle(adimlar) => {
                     dongu = (!adimlar.is_empty()).then(|| Dongu::new(adimlar));
@@ -1192,6 +1248,10 @@ pub fn run() {
             if let Some(k) = hittable.take() {
                 window::set_hittable(overlays[k], false);
             }
+            for p in perches.iter_mut().filter(|p| p.1.is_some()) {
+                window::set_visible(p.0, false);
+                (p.1, p.2) = (None, None);
+            }
             last_key = None; // tekrar görünürken sahne baştan verilsin
             std::thread::sleep(Duration::from_millis(if suspended { 400 } else { 100 }));
             last = Instant::now();
@@ -1262,7 +1322,23 @@ pub fn run() {
         // Oyun topu: imleçle tutulur, bırakılınca düşer ve yuvarlanır; en yakın kedi ona koşar.
         // The floor on the screen under screen column `x`.
         let floor_y = |x: i32| lay.top(x) + lay.h - pad;
-        let ball_on = eff.ball_play != Frequency::Off;
+        if let Some(s) = show.as_mut() {
+            let (lo, hi) = walk_range(lay.game_w);
+            let st = s.tick(&mut cats, &mut world, &mut ball, dt, lo, hi);
+            let said = match &st {
+                Status::Coming => t("Yerlerine geliyorlar...").to_string(),
+                Status::Playing => t("Oynuyor.").to_string(),
+                Status::Over => String::new(),
+                Status::Failed(why) => why.text(|k| shown_name(&cats, &cat_names, k)),
+            };
+            settings_win::with_panel(settings_hwnd, |p| p.set_together_status(&said));
+            if matches!(st, Status::Over | Status::Failed(_)) {
+                show = None;
+                eff_dirty = true; // the pets get their own settings for the toy back
+            }
+        }
+        let show_has_ball = show.as_ref().is_some_and(|s| s.holds_ball());
+        let ball_on = eff.ball_play != Frequency::Off || show.as_ref().is_some_and(|s| s.owns_ball());
         if ball_on && ball.is_none() {
             ball = Some(if settings.toy == Toy::Disc { Ball::disc(lay.home(0.5)) } else { Ball::new(lay.home(0.5)) });
         } else if !ball_on {
@@ -1308,7 +1384,7 @@ pub fn run() {
             if down && !ball_was_down && ball_over && !b.is_held() && !world.edit {
                 b.hold(b.x(), b.h(), dt);
             }
-            if b.is_held() {
+            if b.is_held() && !show_has_ball {
                 if down {
                     let gx = ((mx - lay.x) as f32 / sc).clamp(20.0, lay.game_w - 20.0);
                     let gh = ((floor_y(mx) - my) as f32 / sc - bh as f32 / sc / 2.0).max(0.0);
@@ -1377,18 +1453,30 @@ pub fn run() {
                 held = None;
             }
         }
-        let carried = cats.iter().any(|c| c.is_active() && c.needs_full_height());
+        let carried = cats.iter().any(|c| c.is_active() && c.ledge().is_none() && c.needs_full_height());
         if carried != carry_layout {
             carry_layout = carried;
             window::LAYOUT_DIRTY.store(true, Ordering::Relaxed); // pencere ekran boyuna çıkar ya da geri iner
         }
         // Weather needs room over the floor, and gives it back when it is over.
-        if world.air_top() != ambient_top {
-            ambient_top = world.air_top();
+        let air_top = world.air_top().max(sky_top(&cats));
+        if air_top != ambient_top {
+            ambient_top = air_top;
             window::LAYOUT_DIRTY.store(true, Ordering::Relaxed);
         }
         let (walk_min, walk_max) = walk_range(lay.game_w);
-        kedi_core::behavior::update_all(&mut cats, dt, walk_min, walk_max);
+        // The list of windows is only read while somebody is up there or could land there.
+        let up = settings.windows && cats.iter().any(|c| c.is_active() && (c.ledge().is_some() || c.is_carried()));
+        let edges = if up { ledges(&lay, &covered, pad) } else { Vec::new() };
+        floors::update_floors(&mut cats, &edges, dt, walk_min, walk_max);
+        // Somebody has just begun to fall or has landed: the old picture stays until the window has its new height.
+        // The window under somebody is being moved: keep up with it.
+        let at: Vec<Ledge> = cats.iter().filter_map(|c| c.ledge().copied()).collect();
+        if at.len() == perch_at.len() && at.iter().zip(&perch_at).any(|(a, b)| a.id == b.id && (a.win_l, a.h) != (b.win_l, b.h)) {
+            perch_moved = Instant::now();
+        }
+        perch_at = at;
+        let resizing = carry_layout != cats.iter().any(|c| c.is_active() && c.ledge().is_none() && c.needs_full_height());
         world.air(dt, walk_min, walk_max, &cats);
         for c in cats.iter_mut() {
             for ev in c.take_object_events() {
@@ -1422,13 +1510,64 @@ pub fn run() {
                 }
             }
         }
-        let refs: Vec<&Cat> = cats.iter().collect();
+        // Pets on the floor of the screen; the others have pictures of their own.
+        let low: Vec<usize> = (0..cats.len()).filter(|i| cats[*i].ledge().is_none()).collect();
+        let refs: Vec<&Cat> = low.iter().map(|i| &cats[*i]).collect();
         let ground = lay.h - pad;
         // imleç yoklaması: kedinin üstündeyse pencere fareyi alır, değilse alttakine geçer
         let (cx, cy) = window::cursor_pos();
         // An unseen pet or ball under a full screen program cannot be touched.
         let unseen = covers(&covered, &lay.strip.screens[lay.strip.at(cx)]);
-        let hit = if world.edit || unseen { None } else { hit_test(&refs, scale, ground, cx - lay.x, cy - lay.top(cx)) };
+        let hit = if world.edit || unseen { None } else { hit_test(&refs, scale, ground, cx - lay.x, cy - lay.top(cx)).map(|i| low[i]) };
+        // The pets on window edges, edge by edge.
+        let mut on_edges: Vec<(Ledge, Vec<usize>)> = Vec::new();
+        for (i, c) in cats.iter().enumerate().filter(|(_, c)| c.is_active()) {
+            let Some(l) = c.ledge() else { continue };
+            match on_edges.iter_mut().find(|e| (e.0.id, e.0.l) == (l.id, l.l)) {
+                Some(e) => e.1.push(i),
+                None => on_edges.push((*l, vec![i])),
+            }
+        }
+        while perches.len() < on_edges.len() {
+            perches.push((window::create_overlay(1, 1, 0, 0), None, None));
+        }
+        let mut hit = hit;
+        let mut perch_hit: Option<usize> = None;
+        for (k, (l, who)) in on_edges.iter().enumerate() {
+            let floor = floor_y(lay.x + ((l.l + l.r) / 2.0 * sc) as i32) - (l.h * sc).round() as i32;
+            let some: Vec<&Cat> = who.iter().map(|i| &cats[*i]).collect();
+            // As high as they need, but not over the top of the screen.
+            let need = some.iter().map(|c| ((c.canvas_h() as f32 + c.max_alt_px()) * c.size_ratio() * sc) as i32).max().unwrap_or(0) + 60 * scale as i32;
+            let above = need.min((l.room * sc) as i32).max(1);
+            let h = above + 8 * scale as i32;
+            if hit.is_none() && !world.edit && !unseen {
+                if let Some(i) = hit_test(&some, scale, above, cx - lay.x, cy - (floor - above)) {
+                    (hit, perch_hit) = (Some(who[i]), Some(k));
+                }
+            }
+            // Only the columns around them: a wide window would cost as much as the whole floor.
+            let reach = some.iter().map(|c| (c.x * sc) as i32).fold((i32::MAX, i32::MIN), |r, x| (r.0.min(x), r.1.max(x)));
+            let side = 260 * scale as i32;
+            let (from, to) = (((reach.0 - side).max(0)) / 64 * 64, (reach.1 + side).min(lay.w));
+            let key = render_key_scene(&some, None, lay.w as u32, h as u32, scale, above, eff.opacity) ^ ((floor as u64) << 32 | from as u64) ^ ((to as u64) << 16);
+            let p = &mut perches[k];
+            if p.2 != Some(key) {
+                let buf = render_scene_with(&some, None, lay.w as u32, h as u32, scale, above, eff.opacity, 0);
+                let part = layout::columns(&buf, lay.w, from, to - from);
+                window::present_at(p.0, &part, to - from, h, lay.x + from, floor - above);
+                if p.1.is_none() {
+                    window::set_visible(p.0, true);
+                    window::keep_on_top(p.0);
+                }
+                (p.1, p.2) = (Some((l.id, l.l as i32)), Some(key));
+            }
+        }
+        if !resizing {
+            for p in perches.iter_mut().skip(on_edges.len()).filter(|p| p.1.is_some()) {
+                window::set_visible(p.0, false);
+                (p.1, p.2) = (None, None);
+            }
+        }
         // Düzenleme kipi: imleç bir objenin üstünde mi, sürükleme.
         let mut obj_hit: Option<usize> = None;
         if world.edit && world.visible && !unseen {
@@ -1476,7 +1615,10 @@ pub fn run() {
         last_hit = hit;
         let want_hit = hit.is_some() || obj_hit.is_some() || drag.is_some() || held.is_some() || press.is_some();
         // Only the window under the cursor takes the mouse.
-        let want = want_hit.then(|| lay.strip.at(cx));
+        let want = (want_hit && perch_hit.is_none()).then(|| lay.strip.at(cx));
+        for (k, p) in perches.iter().enumerate() {
+            window::set_hittable(p.0, perch_hit == Some(k));
+        }
         if want != hittable {
             if let Some(k) = hittable {
                 window::set_hittable(overlays[k], false);
@@ -1505,7 +1647,7 @@ pub fn run() {
         }
         let pet = hover.update(dt, hit.is_some() && !down, PET_HOLD_MS);
         let key = render_key_scene(&refs, Some(&world), lay.w as u32, lay.h as u32, scale, ground, eff.opacity);
-        if shock_ms > 0 || last_key != Some(key) {
+        if !resizing && (shock_ms > 0 || last_key != Some(key)) {
             let mut buf = render_scene_with(&refs, Some(&world), lay.w as u32, lay.h as u32, scale, ground, eff.opacity, settings.shadow_pct);
             if shock_ms > 0 {
                 let xs: Vec<f32> = cats.iter().filter(|c| c.is_active()).map(|c| c.x).collect();
@@ -1533,6 +1675,9 @@ pub fn run() {
             for &w in &overlays {
                 window::keep_on_top(w);
             }
+            for p in perches.iter().filter(|p| p.1.is_some()) {
+                window::keep_on_top(p.0);
+            }
             if ball_shown {
                 window::keep_on_top(ball_hwnd);
             }
@@ -1542,7 +1687,7 @@ pub fn run() {
         }
         let spent = now.elapsed().as_millis() as u64;
         // Elde sallanırken ve düşerken akıcı, öbür zamanlarda pil ve işlemci dostu.
-        let akici = carry_layout || ball.as_ref().is_some_and(Ball::needs_smooth);
+        let akici = carry_layout || sky_top(&cats) > 0.0 || perch_moved.elapsed() < Duration::from_millis(400) || ball.as_ref().is_some_and(Ball::needs_smooth);
         let frame_ms = if akici { SMOOTH_FRAME_MS } else { FRAME_MS };
         std::thread::sleep(Duration::from_millis(frame_ms.saturating_sub(spent)));
     }

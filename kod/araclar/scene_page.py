@@ -365,6 +365,60 @@ The canopy is above the middle of the bar in every cell. The pixel sizes count i
 """
 
 
+BAZOOKA = """THE PROP: a big toy cannon tube, olive green with two darker rings, 62 pixels long and 14 pixels thick, open at both ends, no text. The cat holds it with its front paws. Do not draw a rocket, fire or smoke, the app adds them.
+
+SCENE: side view, facing {side}. Slapstick like in an old cartoon: the cat plays a prank with a toy cannon.
+ 1. Finished: standing.
+ 2. The cat sits on its hind legs and pulls the tube out from behind its back with both front paws. Half of the tube is still hidden behind the body. A sly half closed eye.
+ 3. Sitting upright, the tube lies level on its near shoulder and points to the right, both front paws hold it from below. The cheek leans on the tube.
+ 4. The same pose, not one pixel moved, only the eye is squeezed almost shut, it takes aim.
+ 5. The recoil: the tube has jumped up and points steeply to the upper right, the cat leans far back on its tail, the eye wide open, the ears blown back, the fur ruffled.
+ 6. It has fallen on its bottom: the hind legs stick out to the front, the tube lies across its lap, the ears are flat, a surprised eye.
+ 7. Sitting upright, the tube stands on the floor beside it like a walking stick, one front paw is raised high in triumph, the eye closed with joy, the mouth is a short closed line.
+ 8. Sitting, the tube is gone, it looks far to the right with a stretched neck, the ears point forward, curious.
+The hips are on exactly the same place in cells 2, 3, 4, 7 and 8.
+"""
+SOOT = """SCENE: side view, facing {side}. Slapstick like in an old cartoon: a toy rocket has gone off next to the dragon. It is only dirty and dizzy, nobody is hurt, no blood, no wounds. Do not draw fire, smoke or stars, the app adds them.
+In cells 2 to 7 the dragon is covered with black soot: big dark grey patches on the head, chest and wings, the teal shows through between them, the wing edges are ruffled.
+ 1. Finished: standing.
+ 2. Falling through the air, belly up, the four legs and both wings spread loosely, the head hangs back, the tongue hangs out of the mouth. Its back is about 30 pixels above the bar.
+ 3. It lies flat on its belly on the floor, all four legs spread out, the wings lie flat left and right, the chin is on the floor, the tongue hangs out, the eye is a small spiral.
+ 4. It has lifted its head a little and coughs: the mouth is open, the eye squeezed shut. The body still lies flat.
+ 5. Still lying on its belly, the head up, one front paw holds up a thin brown stick with a small white cloth flag. The flag is above its head and hangs to the left. A sorry half closed eye.
+ 6. The same pose, not one pixel of the body moved, the stick leans to the other side and the flag hangs to the right.
+ 7. It sits, the head low, the wings hang down, the ears droop, it looks at us out of the corner of its eye.
+ 8. It shakes itself like a wet dog: standing, the head turned, the wings half open, the soot is almost gone, only a few dark patches are left.
+In cells 3, 4, 5 and 6 the belly is on exactly the same place on the floor.
+"""
+DUEL = """THE PROP: each cat holds one short dark grey stick, 12 pixels long and 4 pixels thick, in its front paws. It is only a handle. Do not draw a blade, a sword, light or sparks, the app adds them. No clothes, no capes, no helmets.
+
+SCENE: side view, two house cats in a play duel. The white cat is on the left and faces right, the dark tabby is on the right and faces left. They stand on their hind legs like real cats that box, with bent knees, a long back and the tail on the floor for balance.
+ 1. Finished: they look at each other.
+ 2. Both stand upright on their hind legs, 60 pixels apart, the handle in both front paws in front of the belly, the ears turned a little to the side, serious.
+ 3. Both have the paws raised, the handles are level with their chins, the bodies lean towards each other.
+ 4. The white cat strikes from above, the paws high over its head. The tabby bends its knees and holds its handle up in front of its forehead.
+ 5. The tabby strikes low from the side, the paws at the height of its hip. The white cat has pulled in its belly and lifts one hind foot.
+ 6. They push: both lean far forward, the paws of both meet in the middle at the height of the chest, the ears are flat, the eyes narrow.
+ 7. The tabby stands and looks down at the handle in its paws, puzzled, the ears hang to the side. The white cat stands upright and calm, its handle points to the floor.
+ 8. The white cat sits on all fours and licks its front paw, no handle. The tabby sits on its bottom, the hind legs to the front, the handle lies on the floor in front of it.
+The hind feet of both cats are on exactly the same places in cells 2, 3, 4, 6 and 7. The heads keep their size.
+EYES of the white cat: strict side view of the head, only its right eye is visible: olive green with a black pupil.
+"""
+CASE = """THE PROP: a small black suitcase, 40 pixels wide and 26 pixels high, with a silver edge. Inside the lid is a grey panel, on the lower half is one big round red button, 10 pixels wide. No text, no signs, no flags.
+
+SCENE: side view, facing {side}. Slapstick like in an old cartoon: the cat has a mysterious suitcase with a big red button.
+ 1. Finished: standing.
+ 2. The cat sits. The closed suitcase stands on the floor in front of it, both front paws are on the lid. A sly half closed eye.
+ 3. The lid is open, it points straight up at the far side, the red button is visible. The cat bends over it, the eye wide open.
+ 4. The same suitcase. The cat has turned its head back over its shoulder and checks that nobody is looking.
+ 5. The same suitcase. One front paw is lifted high above the button, the toes spread, the eye narrow.
+ 6. The paw is flat on the button and pushes it down, the head is low, the eye squeezed shut.
+ 7. The same suitcase. The cat looks steeply up to the sky, the neck stretched, the mouth a little open, the ears turned to the side.
+ 8. The cat has pulled the closed suitcase over its head like a roof and holds it with both front paws, only the nose, the chest and the legs are visible below.
+The hips, the tail and the suitcase are on exactly the same place in cells 2 to 7.
+"""
+
+
 FRISBEE = """THE CYAN DISC: a small flat cyan bar, 26 pixels wide and 5 pixels high, stands for a flying disc seen from the side. It is a stand-in: one flat colour #00FFFF, no shading, no outline. In cells 2 and 3 it is finished: keep it exactly where it is. In cell 4 draw the same bar where the text says.
 
 SCENE: side view, facing {side}. The dog leaps up and catches a flying disc with its mouth.
@@ -445,6 +499,15 @@ def loaf(key, side):
 
 
 SCENES = {
+    "refik_bazooka": dict(single("refik", "right", BAZOOKA, AS_FINISHED, {0: [("refik", "stand", 3, -20, "right")]}, who=REFIK, done="row 1 cell 1"), cool=True, shrink=0.76, fur=0.78,
+                          extra=[(52, 62, 40), (76, 92, 56), (102, 122, 72), (134, 152, 98), (34, 38, 34)]),
+    "ejderya_soot": dict(single("ejderya", "right", SOOT, AS_FINISHED, {0: [("ejderya", "stand", 3, 0, "right")]}, 160, EJDERYA, "row 1 cell 1", pets="dragon"), shrink=0.9, soot=(2, 3, 4, 5, 6, 7),
+                         extra=[(26, 26, 30), (42, 42, 48), (62, 62, 68), (244, 244, 240), (206, 208, 214), (118, 82, 50), (214, 96, 108)]),
+    "pair_duel": dict(cols=4, body=DUEL, eyes=AS_FINISHED, bar=170, done="row 1 cell 1", pets="two cats", who=f"{HANIM}. {REFIK}", cool=True, extra=[(58, 60, 68), (92, 96, 106)],
+                      close={4: (78, 105, 84, 112), 7: (67, 102, 73, 109)},  # her blind eye
+                      draw={0: [("hanim", "stand", 0, -46, "right"), ("refik", "stand", 0, 46, "left")]}),
+    "refik_case": dict(single("refik", "right", CASE, AS_FINISHED, {0: [("refik", "stand", 3, -20, "right")]}, who=REFIK, done="row 1 cell 1"), cool=True,
+                       extra=[(24, 24, 28), (44, 44, 50), (92, 96, 104), (158, 162, 170), (206, 34, 34), (250, 84, 70), (134, 18, 24)]),
     "refik_watch_feather": dict(single("refik", "right", WATCH, AS_FINISHED, {i: [("refik", "turn", 3, -20, "right")] for i in (0, 4)}, who=REFIK), cool=True, marks={1: (45, 25), 2: (50, 70), 3: (30, 125), 5: (45, 25), 6: (50, 70), 7: (30, 125)}),
     "refik_edge_stretch": dict(single("refik", "right", EDGE, AS_FINISHED, {0: [("refik", "stand", 3, -22, "right")]}, who=REFIK, done="row 1 cell 1"), cool=True, wall=50),
     "refik_loaf_knead": single("refik", "right", LOAF, AS_FINISHED, loaf("refik", "right"), who=REFIK),
@@ -613,6 +676,8 @@ def cut(name, picture):
         colours = np.unique(np.array(q.getpalette()[:s["colours"] * 3], np.uint8).reshape(-1, 3), axis=0)
     if s.get("fire"):  # the colours of the flames in the engine (fx.rs, gecis.rs)
         colours = np.concatenate([colours, np.uint8([(255, 244, 196), (255, 238, 150), (255, 206, 90), (255, 176, 60), (255, 140, 48), (232, 84, 36), (176, 52, 28)])])
+    if "extra" in s:  # the colours of a prop
+        colours = np.concatenate([colours, np.uint8(s["extra"])])
     if s.get("smoke"):
         colours = np.concatenate([colours, np.uint8([[v, v + 2, v + 6] for v in (130, 155, 175, 195)])])
     if s.get("cool"):
@@ -620,6 +685,11 @@ def cut(name, picture):
         light = clean.mean(-1)
         brown = (clean[..., 0] - clean[..., 2] > 8) & (clean[..., 0] - clean[..., 2] < 60) & (light < 165) & (clean[..., 1] < clean[..., 0] + 4)
         clean = np.where(brown[..., None], light[..., None] * np.float32((0.97, 0.98, 1.05)), clean)
+    if "fur" in s:
+        # The generator drew the dark tabby too light. White stays white.
+        light = clean.mean(-1)
+        k = np.interp(light, (55, 70, 135, 170), (1, s["fur"], s["fur"], 1))
+        clean = np.where((np.ptp(clean, axis=-1) < 26)[..., None], clean * k[..., None], clean)
     if "teal" in s:
         # The skin of the wings was drawn lighter than any colour of the pet.
         pale = (clean[..., 1] > 145) & (clean[..., 0] < 125) & (clean[..., 1] - clean[..., 0] > 40)
@@ -644,6 +714,11 @@ def cut(name, picture):
             eye[eye[..., 3] > 0] = fur
             line = eye[(y1 - y0) // 2, :3]
             line[line[..., 3] > 0] = (214, 140, 134, 255)
+        if i + 1 in s.get("soot", ()):  # the generator drew only a few spots
+            ys, xs = np.mgrid[0:g.shape[0], 0:g.shape[1]]
+            wave = np.sin(xs * 0.42 + ys * 0.17) + np.sin(ys * 0.51 - xs * 0.13) + np.sin((xs + ys) * 0.29)
+            skin = (g[..., 3] > 0) & (g[..., 1].astype(int) > g[..., 0].astype(int) + 14) & (wave > -0.5)
+            g[skin, :3] = (g[skin, :3].astype(float).mean(-1, keepdims=True) * 0.55 + 12).astype(np.uint8)
         frames.append(g)
         ys = np.where(g[..., 3].any(1))[0]
         if s["bar"] and len(ys) and abs(pp.CELL_GROUND - int(ys.max())) > 3:

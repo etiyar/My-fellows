@@ -293,6 +293,8 @@ pub struct Settings {
     pub pair_play: bool,
     /// Characters also roam the screens beside the main one.
     pub side_screens: bool,
+    /// Pets may stand on the top edge of windows.
+    pub windows: bool,
     /// Kendi bakımları (yalanma, kuyruk, kulak).
     pub self_care: bool,
     /// Drawn scenes (loaf, box, sleeping together, arrivals).
@@ -341,6 +343,7 @@ impl Default for Settings {
             greet: true,
             pair_play: true,
             side_screens: true,
+            windows: true,
             self_care: true,
             scenes: true,
             ambient: true,
