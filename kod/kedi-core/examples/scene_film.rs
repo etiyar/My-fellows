@@ -1,5 +1,5 @@
 //! Films a drawn scene from the engine: raw RGB frames (30 per second) on stdout, one line per frame on stderr.
-//! cargo run --release -p kedi-core --example scene_film -- PET SCENE START_X SECONDS [OTHER_PET X]... | ffmpeg ...
+//! cargo run --release -p kedi-core --example scene_film -- PET SCENE|:ACTION START_X SECONDS [OTHER_PET X]... | ffmpeg ...
 use kedi_core::behavior::{update_all, Cat};
 use kedi_core::pack::Pack;
 use kedi_core::rng::Rng;
@@ -29,7 +29,10 @@ fn main() {
             Cat::new(pet, Arc::new(pack), Params::from_temperament(&Temperament::dengeli()), Rng::new(3 + i as u64), x.parse().unwrap())
         })
         .collect();
-    cats[0].request_scene(&a[1]);
+    match a[1].strip_prefix(':') {
+        Some(action) => cats[0].request_action(action),
+        None => cats[0].request_scene(&a[1]),
+    }
     let mut out = std::io::stdout().lock();
     for n in 0..secs * 30 {
         for _ in 0..3 {

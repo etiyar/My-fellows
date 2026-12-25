@@ -375,3 +375,57 @@ impl Cat {
         self.state = State::Waiting { left_ms: WAIT_MS };
     }
 }
+
+/// How far outside the screen a pet starts, and the pause between two arrivals.
+const OUTSIDE: f32 = 140.0;
+const ARRIVAL_GAP_MS: i64 = 1100;
+
+impl Cat {
+    /// The app has just started: this pet comes in from the nearer edge, each in its own way (flying, running, walking).
+    /// `slot`: its turn. Its place stays the one it had.
+    pub fn arrive(&mut self, slot: usize) {
+        self.arriving = Some(slot as i64 * ARRIVAL_GAP_MS + 1);
+    }
+
+    /// Wider bounds as long as the pet is still outside. Starts the way in when its turn has come.
+    pub(super) fn arrival(&mut self, dt: i64, lo: f32, hi: f32) -> (f32, f32) {
+        let Some(wait) = self.arriving else { return (lo, hi) };
+        if !self.feat_scenes || hi - lo < 200.0 || self.force_sleep {
+            self.arriving = None;
+            return (lo, hi);
+        }
+        if wait > 0 {
+            self.arriving = Some((wait - dt).max(0));
+            if wait > dt {
+                return (lo, hi);
+            }
+            let home = self.x.clamp(lo, hi);
+            let from_left = home - lo <= hi - home;
+            self.x = if from_left { lo - OUTSIDE } else { hi + OUTSIDE };
+            self.facing = if from_left { Facing::Right } else { Facing::Left };
+            self.pose = Pose::Side;
+            self.queue.clear();
+            let s = side(self.facing);
+            let stand = Step::Play { clip: format!("stand_{s}"), reverse: true, hold: false };
+            let runs = self.pack.has(&format!("run_{s}")) && self.params.w_run >= self.params.w_walk * 0.5;
+            if self.can_fly_side(s) && self.max_alt > 60.0 {
+                self.alt = self.max_alt * 0.8;
+                self.queue.push_back(Step::Cruise { target: home, alt: self.alt, land: true });
+                self.queue.push_back(Step::Land);
+            } else {
+                self.queue.push_back(Step::Walk { target: home, run: runs });
+                self.queue.push_back(stand);
+            }
+            self.state = State::OneShot { left_ms: 0, hold_left_ms: 0, peak: None };
+        } else if (lo..=hi).contains(&self.x) || self.is_carried() {
+            self.arriving = None;
+            return (lo, hi);
+        }
+        (lo - OUTSIDE, hi + OUTSIDE)
+    }
+
+    /// Its turn has not come yet: nothing to see.
+    pub(super) fn not_here_yet(&self) -> bool {
+        self.arriving.is_some_and(|w| w > 0)
+    }
+}

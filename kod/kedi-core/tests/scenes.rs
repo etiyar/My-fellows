@@ -1,0 +1,248 @@
+//! Drawn scenes and effects with the real packs.
+use kedi_core::behavior::{update_all, Cat};
+use kedi_core::fx::Kind;
+use kedi_core::objeler::World;
+use kedi_core::pack::Pack;
+use kedi_core::rng::Rng;
+use kedi_core::settings::Settings;
+use kedi_core::temperament::{Params, Temperament};
+use std::path::Path;
+use std::sync::Arc;
+
+fn cat(name: &str, x: f32, seed: u64) -> Cat {
+    let pack = Pack::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../kediler/{name}/paketler/temel"))).0;
+    Cat::new(name, Arc::new(pack), Params::from_temperament(&Temperament::dengeli()), Rng::new(seed), x)
+}
+
+/// Every clip that carries a scene, without the side.
+fn scene_names(c: &Cat) -> Vec<String> {
+    let mut v: Vec<String> = c
+        .pack
+        .clips
+        .iter()
+        .filter(|(_, k)| k.scene.as_ref().is_some_and(|s| s.object.is_none() && s.guest.is_none()))
+        .map(|(n, _)| n.trim_end_matches("_right").trim_end_matches("_left").to_string())
+        .collect();
+    v.sort();
+    v.dedup();
+    v
+}
+
+#[test]
+fn every_scene_for_one_plays_and_ends_sitting() {
+    for pet in ["hanim", "refik", "bal", "ejderya"] {
+        for name in scene_names(&cat(pet, 500.0, 1)) {
+            let mut c = [cat(pet, 500.0, 1)];
+            c[0].request_scene(&name);
+            let (mut played, mut done) = (false, false);
+            for _ in 0..6000 {
+                update_all(&mut c, 20, 0.0, 1000.0);
+                let now = c[0].clip_name().starts_with(&name);
+                played |= now;
+                done |= played && !now && c[0].clip_name().starts_with("sit_");
+            }
+            assert!(played && done, "{pet} {name}: played {played}, back to sitting {done}");
+        }
+    }
+}
+
+/// Runs until the drawing for two is on the screen. Returns (host, guest).
+fn two(name: &str, host: &str, guest: &str) -> Vec<Cat> {
+    let mut c = vec![cat(host, 300.0, 1), cat(guest, 520.0, 2)];
+    c[0].request_scene(name);
+    for _ in 0..3000 {
+        update_all(&mut c, 20, 0.0, 1000.0);
+        if c[0].clip_name().starts_with(name) {
+            break;
+        }
+    }
+    c
+}
+
+#[test]
+fn the_guest_is_hidden_exactly_as_long_as_the_drawing_shows_it() {
+    let mut c = two("yinyang", "hanim", "refik");
+    assert!(c[0].clip_name().starts_with("yinyang"), "{}", c[0].clip_name());
+    let mut frames = 0;
+    while c[0].clip_name().starts_with("yinyang") {
+        assert!(c[1].is_hidden() && c[1].current_clip().is_none());
+        update_all(&mut c, 20, 0.0, 1000.0);
+        frames += 1;
+        assert!(frames < 6000);
+    }
+    update_all(&mut c, 20, 0.0, 1000.0);
+    assert!(!c[1].is_hidden() && c[1].current_clip().is_some());
+}
+
+#[test]
+fn a_host_that_is_picked_up_or_stroked_gives_the_guest_back() {
+    for way in ["grab", "pet", "off"] {
+        let mut c = two("yinyang", "hanim", "refik");
+        assert!(c[1].is_hidden(), "{way}");
+        match way {
+            "grab" => {
+                let x = c[0].x;
+                c[0].grab(x, 60.0)
+            }
+            "pet" => c[0].pet(),
+            _ => c[0].set_active(false),
+        }
+        for _ in 0..5 {
+            update_all(&mut c, 20, 0.0, 1000.0);
+        }
+        assert!(!c[1].is_hidden(), "{way}: the guest stayed away");
+    }
+}
+
+#[test]
+fn an_absent_guest_or_scenes_switched_off_start_nothing() {
+    for off in [false, true] {
+        let mut c = vec![cat("hanim", 300.0, 1), cat("refik", 520.0, 2)];
+        if off {
+            c[0].set_scenes(false);
+        } else {
+            c[1].set_active(false);
+        }
+        c[0].request_scene("yinyang");
+        for _ in 0..3000 {
+            update_all(&mut c, 20, 0.0, 1000.0);
+            assert!(!c[0].clip_name().starts_with("yinyang"));
+        }
+    }
+}
+
+fn with_box(name: &str, x: f32) -> (Cat, World) {
+    let mut s = Settings::default();
+    s.ensure_objects();
+    for o in s.objects.iter_mut() {
+        o.enabled = o.id == "kutu";
+        o.x = 0.5;
+    }
+    let mut w = World::new();
+    w.sync(&s, true, 0.0, 1000.0);
+    let mut c = cat(name, x, 3);
+    c.feed_objects(&w.infos());
+    c.request_action("box");
+    (c, w)
+}
+
+#[test]
+fn the_way_into_the_box_and_out_is_drawn_from_both_sides() {
+    for pet in ["hanim", "refik"] {
+        for x in [200.0, 800.0] {
+            let (mut c, w) = with_box(pet, x);
+            let mut seen: Vec<String> = Vec::new();
+            for _ in 0..4000 {
+                c.feed_objects(&w.infos());
+                c.update(20, 0.0, 1000.0);
+                let n = c.clip_name().split('_').next().unwrap().to_string();
+                if seen.last() != Some(&n) {
+                    seen.push(n);
+                }
+                if seen.iter().any(|s| s == "boxout") && c.inside().is_none() && c.clip_name().starts_with("sit") {
+                    break;
+                }
+            }
+            let at = |n: &str| seen.iter().position(|s| s == n).unwrap_or_else(|| panic!("{pet} from {x}: no {n} in {seen:?}"));
+            assert!(at("boxin") < at("boxout"), "{seen:?}");
+            assert!(c.lift() < 0.1 && (c.x - 500.0).abs() > 60.0, "{pet} stands next to the box: {}", c.x);
+        }
+    }
+}
+
+#[test]
+fn a_box_pulled_away_in_the_middle_leaves_the_pet_on_the_floor() {
+    for stop in ["boxin", "sit_", "boxpeek", "boxout"] {
+        let (mut c, w) = with_box("refik", 200.0);
+        let mut climbed = false;
+        for _ in 0..3000 {
+            c.feed_objects(&w.infos());
+            c.update(20, 0.0, 1000.0);
+            climbed |= c.clip_name().starts_with("boxin");
+            if climbed && c.clip_name().starts_with(stop) {
+                break;
+            }
+        }
+        for _ in 0..200 {
+            c.feed_objects(&[]);
+            c.update(20, 0.0, 1000.0);
+        }
+        assert!(c.inside().is_none() && c.lift() < 0.1, "{stop}: {} {}", c.clip_name(), c.lift());
+        assert!(!c.clip_name().starts_with("box"), "{stop}: {}", c.clip_name());
+    }
+}
+
+#[test]
+fn signs_and_dust_appear_and_can_be_switched_off() {
+    for on in [true, false] {
+        let mut c = cat("refik", 300.0, 1);
+        c.set_effects(on, on);
+        c.pet();
+        c.update(20, 0.0, 1000.0);
+        assert_eq!(c.fx().has(Kind::Heart), on);
+        c.request_action("run");
+        let mut dust = false;
+        for _ in 0..600 {
+            c.update(20, 0.0, 1000.0);
+            dust |= c.fx().has(Kind::Dust) && c.fx().has(Kind::Speed);
+        }
+        assert_eq!(dust, on);
+        for _ in 0..400 {
+            c.update(20, 0.0, 1000.0);
+            assert!(c.fx().list.len() <= 28);
+        }
+    }
+}
+
+#[test]
+fn effects_never_change_what_a_pet_does() {
+    let run = |on: bool| {
+        let mut c = cat("hanim", 400.0, 9);
+        c.set_effects(on, on);
+        (0..20_000)
+            .map(|_| {
+                c.update(20, 0.0, 1000.0);
+                (c.clip_name().to_string(), c.x.to_bits())
+            })
+            .collect::<Vec<_>>()
+    };
+    assert!(run(true) == run(false));
+}
+
+#[test]
+fn everybody_arrives_from_the_edge_at_its_own_place() {
+    let mut c: Vec<Cat> = ["hanim", "refik", "bal", "ejderya"].iter().enumerate().map(|(i, n)| cat(n, 150.0 + 230.0 * i as f32, i as u64)).collect();
+    let homes: Vec<f32> = c.iter().map(|c| c.x).collect();
+    c[3].set_max_alt(250.0);
+    for (i, c) in c.iter_mut().enumerate() {
+        c.arrive(i);
+    }
+    let mut ways = vec![String::new(); 4];
+    let mut outside = [false; 4];
+    for _ in 0..900 {
+        update_all(&mut c, 20, 0.0, 1000.0);
+        for (i, c) in c.iter().enumerate() {
+            outside[i] |= c.x < -20.0 || c.x > 1020.0;
+            if ways[i].is_empty() && c.current_clip().is_some() && outside[i] {
+                ways[i] = c.clip_name().split('_').next().unwrap().to_string();
+            }
+        }
+    }
+    assert!(outside.iter().all(|o| *o), "{outside:?}");
+    assert_eq!(ways[3], "fly", "{ways:?}");
+    for (c, home) in c.iter().zip(homes) {
+        assert!((0.0..=1000.0).contains(&c.x) && (c.x - home).abs() < 400.0, "{} {}", c.name, c.x);
+    }
+}
+
+#[test]
+fn a_sleeping_pet_shows_it() {
+    let mut c = cat("hanim", 400.0, 1);
+    c.request_action("sleep");
+    let mut seen = false;
+    for _ in 0..1500 {
+        c.update(20, 0.0, 1000.0);
+        seen |= c.fx().has(Kind::Sleep);
+    }
+    assert!(seen);
+}

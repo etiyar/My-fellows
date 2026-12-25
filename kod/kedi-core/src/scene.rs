@@ -107,6 +107,8 @@ pub fn render_key_scene(
         if c.yangin().yaniyor() || c.ates_akisi().is_some() {
             (c.now_ms() / 45).hash(&mut h);
         }
+        c.fx().key(c.now_ms()).hash(&mut h);
+        c.fade().map(|f| (f.0, (f.1 * 12.0) as u32)).hash(&mut h);
         c.tilt().map(|(a, g)| (a.to_bits(), g.map(f32::to_bits))).hash(&mut h);
     }
     h.finish()
@@ -399,6 +401,9 @@ pub fn render_scene_with(
     }
     if icerde == sira.len() {
         on_kenarlar(&mut out);
+    }
+    for c in cats.iter().filter(|c| c.is_active()) {
+        crate::fx::draw(&mut out, width, height, c.fx(), c.now_ms(), scale as f32, draw_scale(c, scale), ground_px);
     }
     if let Some(w) = world {
         if w.visible && w.edit {

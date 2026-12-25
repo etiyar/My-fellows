@@ -13,6 +13,8 @@ use std::sync::Arc;
 
 #[path = "behavior/scenes.rs"]
 mod scenes;
+#[path = "behavior/moods.rs"]
+mod moods;
 
 #[derive(Clone, Debug)]
 enum State {
@@ -358,6 +360,14 @@ pub struct Cat {
     scene_wish: Option<String>,
     guests: Vec<(String, f32, bool)>,
     invite: Option<scenes::Invite>,
+    /// Coming in from the edge after the start: ms until its turn, 0 = on the way.
+    arriving: Option<i64>,
+    /// Effects drawn by code: own random numbers, so they never change what the pet does.
+    fx: crate::fx::Fx,
+    fx_rng: Rng,
+    fx_move: bool,
+    fx_mood: bool,
+    seen: moods::Seen,
     /// Şarj şoku sonrası koşuşturma: kalan süre.
     zoomies_ms: i64,
     /// Bir sonraki kendiliğinden hızlı tura kalan uyanık süre. Üreteci ayrı: öteki seçimlerin sırası değişmez.
@@ -541,6 +551,12 @@ impl Cat {
             scene_wish: None,
             guests: Vec::new(),
             invite: None,
+            arriving: None,
+            fx: Default::default(),
+            fx_rng: Rng::new(0x5EED ^ x.to_bits() as u64),
+            fx_move: true,
+            fx_mood: true,
+            seen: Default::default(),
             zoomies_ms: 0,
             tur_kalan_ms: 0,
             tur_rng: Rng::new(name.bytes().fold(x.to_bits() as u64 + 7, |a, b| a.wrapping_mul(31) + b as u64)),
@@ -641,7 +657,7 @@ impl Cat {
 
     /// Çizilecek klip, yoksa None (ör. paket tamamen boşsa).
     pub fn current_clip(&self) -> Option<&Clip> {
-        if self.is_hidden() {
+        if self.is_hidden() || self.not_here_yet() {
             return None;
         }
         self.pack.get(&self.clip)
@@ -1272,6 +1288,14 @@ impl Cat {
         steps.push(Step::Takeoff { to_alt: 0.0 });
         steps.push(Step::Cruise { target: bas, alt: high, land: false });
         steps.push(Step::Strafe { dir, pass, low, boy });
+        if self.feat_scenes && self.rng.next_f32() < 0.5 {
+            // Breathes fire on the way down and lands right behind its own flames.
+            let past = bas + dir * (gecis::DALIS_DX * r + gecis::HIZ * r * pass as f32 / 1000.0);
+            let far = (gecis::YUKSELIS_DX * r).max(low * r / DESCENT_SLOPE);
+            steps.push(Step::Cruise { target: (past + dir * far).clamp(lo, hi), alt: low, land: true });
+            steps.push(Step::Land);
+            return true;
+        }
         // Yaktıktan sonra hemen konmaz: biraz daha uçar, döner, öyle iner.
         let ileri = (son + dir * 90.0 * r).clamp(lo, hi);
         let geri = (ileri - dir * (260.0 + 220.0 * self.rng.next_f32()) * r).clamp(lo, hi);
@@ -2014,6 +2038,12 @@ impl Cat {
     }
 
     pub fn update(&mut self, dt_ms: u32, min_x: f32, max_x: f32) {
+        let (min_x, max_x) = self.arrival(dt_ms as i64, min_x.min(max_x), min_x.max(max_x));
+        self.advance(dt_ms, min_x, max_x);
+        self.update_effects();
+    }
+
+    fn advance(&mut self, dt_ms: u32, min_x: f32, max_x: f32) {
         let dt = dt_ms as i64;
         self.now_ms += dt_ms as u64;
         self.yangin.temizle(self.now_ms);
@@ -2389,7 +2419,11 @@ impl Cat {
                         self.yangin.ekle(x, self.now_ms, dir > 0.0, &mut self.rng);
                     }
                 }
-                if t >= gecis::DALIS_MS + pass + gecis::YUKSELIS_MS {
+                let sinks = matches!(self.queue.front(), Some(Step::Cruise { land: true, .. }));
+                if sinks && t >= gecis::DALIS_MS + pass {
+                    self.next_step(lo, hi);
+                    self.fly_v = dir * gecis::HIZ * r;
+                } else if t >= gecis::DALIS_MS + pass + gecis::YUKSELIS_MS {
                     self.next_step(lo, hi);
                 } else {
                     self.state = State::Strafe { t, pass, x0, dir, high, low, boy, yama };
@@ -2474,7 +2508,7 @@ impl Cat {
     /// A sleeper wakes first and reacts if the flames are still there. Fire that follows makes it move on.
     fn react_to_fire(&mut self, flames: &[f32], lo: f32, hi: f32) {
         // Whoever breathes fire does not mind it.
-        if self.can_fire() || self.is_carried() || self.is_airborne() || self.inside().is_some() {
+        if self.can_fire() || self.is_carried() || self.is_airborne() || self.inside().is_some() || self.is_hidden() {
             return;
         }
         let gap = |x: f32| flames.iter().map(|f| (f - x).abs()).fold(f32::MAX, f32::min);
@@ -2517,6 +2551,9 @@ impl Cat {
         }
         let run = self.pack.has(&format!("run_{away}"));
         self.burn_cd_ms = BURN_CD_MS;
+        if first {
+            self.singe();
+        }
         self.queue.clear();
         let play = |clip: String, reverse: bool| Step::Play { clip, reverse, hold: false };
         let root = self.clip.split('_').next().unwrap_or("");
