@@ -85,3 +85,5 @@ Do this at the end of every release or stage. Ask: what took us two rounds? Then
 - **Every height is a promise that the window can break.** When the flight area shrinks, whatever flies has to sink into it, not jump.
 - **Ask where the others are going, not only where they are.** Two pets chose the same warm place because each saw it empty.
 - **A small window needs small weather.** The desktop window is a low strip, so rain from the top of the screen would begin in mid air. A little cloud brings its own sky.
+- **Show the size, do not write it.** The first page of the festive things gave sizes in pixels, and hats came back as big as a cat. With a finished cat in every cell everything had the right size at once, and the hat sat on its head. The cut takes the cat out again (`scene_pack.py`, `lift_hat`).
+- **A pose that melts away belongs to a place.** When the pet is put somewhere else in the same moment, the old pose must not follow it there.

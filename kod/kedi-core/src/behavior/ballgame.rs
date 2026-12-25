@@ -5,6 +5,8 @@ use super::*;
 /// How far it walks to a ball it wants, and how far it carries it.
 const FETCH_FAR: f32 = 500.0;
 const CARRY_PX: (u32, u32) = (120, 260);
+/// Room for head and ball in front of the pet that carries it (px at size 1).
+const EDGE_ROOM: f32 = 100.0;
 /// The ball may have rolled on while the pet came.
 const STILL_THERE: f32 = 26.0;
 /// Where the paws meet the butterfly at the top of the jump (px ahead and px up at size 1).
@@ -37,7 +39,17 @@ impl Cat {
             return Vec::new();
         }
         let d = if side == "left" { -1.0 } else { 1.0 };
-        let to = (place + d * self.rng.range_u32(CARRY_PX.0, CARRY_PX.1) as f32).clamp(lo, hi);
+        // The ball is ahead of the mouth: it stays on the screen, and is not put down on somebody.
+        let k = self.size_ratio.max(0.1);
+        let far = if d > 0.0 { (hi - EDGE_ROOM * k - place).max(0.0) } else { (place - lo - EDGE_ROOM * k).max(0.0) };
+        let mut to = place;
+        for _ in 0..4 {
+            let at = place + d * (self.rng.range_u32(CARRY_PX.0, CARRY_PX.1) as f32).min(far);
+            if self.clear_of(at + d * EDGE_ROOM / 2.0 * k, EDGE_ROOM / 2.0 * k) {
+                to = at;
+                break;
+            }
+        }
         let mut steps = Vec::new();
         if (to - place).abs() > 50.0 {
             steps.push(Step::WalkTo { target: to, run: false });
@@ -79,8 +91,10 @@ impl Cat {
             }
             _ if self.has_ball && self.clip.starts_with("walk") && !self.is_carried() => {
                 let give = self.clip_for("giveball", side(self.facing));
-                if let Some(at) = self.scene_of(&give).and_then(|s| s.walk.get(frame)) {
-                    self.carry = Some(*at);
+                match self.scene_of(&give).and_then(|s| s.walk.get(frame)).copied() {
+                    Some(at) => self.carry = Some(at),
+                    // No drawing for a walk with the ball (it was chased away from it): the ball stays behind.
+                    None => (self.has_ball, self.carry) = (false, None),
                 }
             }
             _ => (self.has_ball, self.carry) = (false, None),
@@ -99,10 +113,15 @@ impl Cat {
 
     /// Where a creeping pet goes: after a butterfly that flies on, or `target` as planned.
     pub(super) fn stalk_aim(&mut self, target: f32, dt: i64) -> f32 {
-        if self.stalk_ms <= 0 || !self.clip.starts_with("stalk") || !self.pack.has(&self.clip_for("catch", side(self.facing))) {
+        if !self.clip.starts_with("stalk") || !self.pack.has(&self.clip_for("catch", side(self.facing))) {
             return target;
         }
         self.stalk_ms -= dt;
+        // It never creeps backwards: a target that it has passed on the way after the butterfly is reached.
+        let target = if (target - self.x) * if self.facing == Facing::Left { -1.0 } else { 1.0 } < 0.0 { self.x } else { target };
+        if self.stalk_ms <= 0 {
+            return target;
+        }
         let Some(bx) = self.bfly.as_ref().and_then(|id| self.objects.iter().find(|o| o.id == *id)).map(|o| o.x) else { return target };
         let d = if self.facing == Facing::Left { -1.0 } else { 1.0 };
         let left = (bx - self.x) * d - CATCH_DX.1 * 0.7 * self.size_ratio.max(0.1);

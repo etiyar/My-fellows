@@ -2,6 +2,7 @@
 //! Kotlin kabuğu (kod/android) şeridi bitmap olarak yüzeye basar. Çekirdek (kedi-core) platformdan bağımsızdır,
 //! bu dosyadaki `Engine` Linux'ta da test edilir. JNI köprüsü `jni.rs` içinde.
 use kedi_core::ambient::{Ambient, Show};
+use kedi_core::festive::Festive;
 use kedi_core::behavior::{update_all, Cat, CursorInfo};
 use kedi_core::efekt::{self, SOK_MS};
 use kedi_core::etkilesim::{self, Gesture, Taps};
@@ -243,7 +244,7 @@ impl Engine {
         // The strip is made once, so it always has room for the tallest weather.
         let mut tallest = Ambient::default();
         tallest.request(Show::Rain, 0.0);
-        let h = calm_h.max((tallest.top() * scale as f32).ceil() as i32 + 8).min(screen_h);
+        let h = calm_h.max((tallest.top().max(Festive::tallest()) * scale as f32).ceil() as i32 + 8).min(screen_h);
         Ok(Engine {
             shadow_pct,
             cats,
@@ -724,6 +725,24 @@ impl Engine {
         self.feat_shock = shock;
         self.feat_dim = dim;
         self.last_key = None;
+    }
+
+    /// The festive mode. `hello`: the person has just turned it on, so a short show plays.
+    pub fn set_festive(&mut self, on: bool, hello: bool) {
+        if on && hello {
+            self.world.festive.greet();
+        }
+        self.settings.festive = on;
+        let (mn, mx) = Self::range(self.game_w);
+        self.world.festive.set_on(on && self.world.visible, mn, mx);
+        self.last_key = None;
+    }
+
+    /// Local date and minute of the day, for the first minutes of a new year.
+    pub fn set_date(&mut self, year: i32, month: i32, day: i32, minute: i32) {
+        if let (Ok(y), Ok(m), Ok(d), Ok(min)) = (u16::try_from(year), u8::try_from(month), u8::try_from(day), u16::try_from(minute)) {
+            self.world.festive.set_date(y, m, d, min);
+        }
     }
 
     /// The wallpaper has just started: the active pets come in from the edge, one after another.

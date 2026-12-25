@@ -251,6 +251,7 @@ class AyarActivity : Activity() {
 
         kok.addView(baslik("Ne yapsınlar"), ust(dp(22)))
         val k = cam(LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }, dp(24))
+        anahtar(k, "Yılbaşı modu", "Kar, ışıklar, ağaç, şapkalar ve gece yarısı havai fişek", { prefs.festive }, { prefs.festive = it })
         anahtar(k, "Birlikte oynasınlar", "Selamlaşma, birbirini yalama ve oyun kavgası", { prefs.featPair }, { prefs.featPair = it })
         anahtar(k, "Kendi bakımları", "Tüy yalama, kuyruk sallama, kulak oynatma", { prefs.featCare }, { prefs.featCare = it })
         anahtar(k, "Çizili sahneler", "Yoğurma, kutu oyunu, sarılıp uyuma, kuyruk kovalama", { prefs.featScenes }, { prefs.featScenes = it })

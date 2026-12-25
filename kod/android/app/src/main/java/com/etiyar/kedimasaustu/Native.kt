@@ -85,6 +85,21 @@ object Native {
         scenes: Boolean, effects: Boolean, moods: Boolean, ambient: Boolean
     )
 
+    /** The festive mode. [hello]: it was turned on a moment ago, so a short show plays. */
+    external fun setFestive(h: Long, on: Boolean, hello: Boolean)
+
+    /** Local date (month 1..12) and minute of the day: the engine greets a new year at midnight. */
+    external fun setDate(h: Long, year: Int, month: Int, day: Int, minute: Int)
+
+    /** Tells the engine the date and time of now. */
+    fun pushDate(h: Long) {
+        val c = java.util.Calendar.getInstance()
+        setDate(
+            h, c.get(java.util.Calendar.YEAR), c.get(java.util.Calendar.MONTH) + 1, c.get(java.util.Calendar.DAY_OF_MONTH),
+            c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE)
+        )
+    }
+
     /** The wallpaper has just started: pets come in from the edge. Call after [setFeatures]. */
     external fun arrive(h: Long)
 

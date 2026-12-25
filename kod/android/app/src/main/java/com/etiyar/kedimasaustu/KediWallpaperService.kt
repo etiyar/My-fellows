@@ -372,6 +372,8 @@ class KediWallpaperService : WallpaperService() {
                             h, prefs.featPair, prefs.featCare, prefs.featClock, prefs.featShock, prefs.featDim, prefs.featGestures,
                             prefs.featScenes, prefs.featEffects, prefs.featMoods, prefs.featAmbient
                         )
+                        Native.setFestive(h, prefs.festive, prefs.festiveIsNew)
+                        Native.pushDate(h)
                         // Only the first engine of a real wallpaper, not a rebuild and not the preview.
                         if (!arrived && !isPreview) {
                             Native.arrive(h)
@@ -492,6 +494,7 @@ class KediWallpaperService : WallpaperService() {
                     charging = st == BatteryManager.BATTERY_STATUS_CHARGING || st == BatteryManager.BATTERY_STATUS_FULL
                 }
                 Native.setEnvironment(h, hour, pct, charging)
+                Native.pushDate(h)
                 lowBattery = prefs.lowBatteryPause && pct in 0..14 && !charging
             } catch (e: Throwable) {
                 Log.e(TAG, "Ortam bildirilemedi", e)

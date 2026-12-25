@@ -277,10 +277,10 @@ const POST_TOO_CLOSE: f32 = 4.0;
 pub(crate) const HOP_PAY: f32 = 3.0;
 /// Obje hedefi yürüme aralığının dışına bu kadardan fazla taşıyorsa eylem seçilmez.
 const OBJ_RANGE_SLACK: f32 = 40.0;
-/// Kelebeğe tepki verilen en büyük yatay uzaklık.
 /// How long an old pose melts away at the edges of a drawn scene, and the clips at full speed that never do.
 const MELT_MS: u64 = 140;
 const IN_MOTION: [&str; 9] = ["panic", "brake", "look", "ride", "rollout", "laugh", "tumble", "fly", "walk"];
+/// The farthest butterfly that gets a reaction (px to the side).
 const BUTTERFLY_DX: f32 = 450.0;
 /// Kendiliğinden hızlı turlar arası uyanık süre ve turun uzunluğu.
 const TUR_ARASI_MS: (u32, u32) = (240_000, 600_000);
@@ -408,7 +408,8 @@ pub struct Cat {
     /// How long it may still creep after a butterfly.
     stalk_ms: i64,
     /// The pose that melts away over the first frames of a drawn scene, or over what follows it: clip, frame, since.
-    melt: Option<(String, u32, u64)>,
+    /// and the place (x, lift) it was drawn at.
+    melt: Option<(String, u32, u64, (f32, f32))>,
     /// Has come down on a parachute a moment ago.
     welcome_ms: i64,
     /// As a guest in the air: x, height and speed it falls from when the drawing ends, and the way it looks.
@@ -697,7 +698,7 @@ impl Cat {
         if self.clip != name && self.alt == 0.0 && !self.is_carried() && !self.is_hidden() && (melts(&self.clip) || melts(name)) && !IN_MOTION.iter().any(|m| name.starts_with(m)) {
             let frame = self.player.frame();
             let shown = self.pack.get(&self.clip).map(|c| c.frame_count);
-            self.melt = shown.map(|n| (self.clip.clone(), frame.min(n.max(1) - 1), self.now_ms));
+            self.melt = shown.map(|n| (self.clip.clone(), frame.min(n.max(1) - 1), self.now_ms, (self.x, self.lift())));
         } else if self.clip != name {
             self.melt = None;
         }
@@ -705,9 +706,11 @@ impl Cat {
 
     /// The pose that is melting away: (clip, frame, percent still there).
     pub fn melting(&self) -> Option<(&Clip, u32, u32)> {
-        let (clip, frame, since) = self.melt.as_ref()?;
+        let (clip, frame, since, (x, lift)) = self.melt.as_ref()?;
         let t = self.now_ms.saturating_sub(*since);
-        if t >= MELT_MS || self.is_carried() || self.is_hidden() {
+        // A pet that was put somewhere else (into the box, out of it) leaves no ghost beside it.
+        let moved = (self.x - x).abs() > 6.0 || (self.lift() - lift).abs() > 2.0;
+        if moved || t >= MELT_MS || self.is_carried() || self.is_hidden() {
             return None;
         }
         Some((self.pack.get(clip)?, *frame, 100 - (t * 100 / MELT_MS) as u32))
@@ -1483,7 +1486,8 @@ impl Cat {
 
     /// Her karede topun durumunu bildirir (`None`: top yok). `nearest`: top bu kediye en yakın.
     pub fn feed_ball(&mut self, info: Option<BallInfo>, nearest: bool) {
-        if info.is_some_and(|b| b.held) {
+        // Only a throw of the user starts a game: a ball that a pet puts down stays where it is.
+        if info.is_some_and(|b| b.hand) {
             self.ball_roll_done = false;
         }
         self.ball = info;
@@ -1504,8 +1508,6 @@ impl Cat {
         }
     }
 
-    /// Gidilen obje taşındıysa ya da kalktıysa eski yerinden vazgeçer: kedi oturur, obje görünürse yeni yerine
-    /// gider. Yoksa eski yere yürüyüp boşluktan yer.
     /// Upright at the post: the front paws come down before anything else happens.
     fn climb_down(&mut self) {
         if self.clip.starts_with("scratchin") && matches!(self.state, State::OneShot { .. }) {
@@ -1539,6 +1541,8 @@ impl Cat {
         })
     }
 
+    /// The object it walks to was moved or taken away: it sits down and goes to the new place if there is one.
+    /// Otherwise it would walk to the old place and eat from nothing.
     fn follow_object(&mut self) {
         if let Some((eylem, id)) = &self.obj_retry {
             if self.objects.iter().any(|o| o.id == *id && o.on_ground()) {
@@ -2823,6 +2827,9 @@ impl Cat {
             }
         }
         self.mouse_target += d;
+        if let Some(m) = &mut self.melt {
+            m.3 .0 += d;
+        }
         if let Some(p) = &mut self.prey {
             p.0 += d;
         }

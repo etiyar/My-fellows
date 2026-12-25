@@ -21,6 +21,7 @@ Any other key of a clip goes into the pack as it is and is read by the engine (b
 "loop": true makes a clip that runs until the engine stops it.
 
     python scene_pack.py parachute      # the picture of the parachute in the engine
+    python scene_pack.py festive        # tree, presents and hats of the festive mode
     python scene_pack.py bal ejderya    # pets whose pack cannot be built again by paketle.py: only the scenes are replaced
 """
 import json
@@ -29,6 +30,7 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
+from scipy import ndimage
 
 ROOT = Path(__file__).resolve().parents[2]
 SCENES = ROOT / "uretim" / "scenes"
@@ -106,6 +108,52 @@ def parachute():
     Image.fromarray(np.concatenate(out, axis=1)).save(ROOT / "kod/kedi-core/data/efektler/parasut.png")
 
 
+def lift_hat(cell):
+    """The hat alone, without the head it was drawn on: the red cloth, the white fur next to it, and a new dark outline."""
+    r, g, b = (cell[..., i].astype(int) for i in range(3))
+    on = cell[..., 3] > 0
+    red = on & (r > 100) & (r - g > 60) & (r - b > 45)
+    lab, n = ndimage.label(red, np.ones((3, 3)))
+    hat = lab == 1 + int(np.argmax(ndimage.sum(red, lab, range(1, n + 1))))
+    fur = on & (np.minimum(np.minimum(r, g), b) > 178)
+    for _ in range(14):
+        hat |= ndimage.binary_dilation(hat, np.ones((5, 5))) & fur
+    hat = ndimage.binary_closing(hat, np.ones((3, 3))) & on
+    out = np.where(hat[..., None], cell, 0).astype(np.uint8)
+    # What the closing took from the head between cloth and fur becomes a dark seam.
+    head = hat & ~red & (np.minimum(np.minimum(r, g), b) < 150)
+    out[head] = (92, 22, 38, 255)
+    bright = hat & (cell[..., :3].astype(int).sum(2) > 330)
+    edge = ndimage.binary_dilation(bright) & ~hat
+    out[edge] = (58, 52, 70, 255)
+    return out
+
+
+FESTIVE_CELL = (96, 140)
+
+
+def festive():
+    """Tree, presents and hats of the festive mode: kod/kedi-core/data/efektler/festive.png, one cell each. Things stand on
+    the bottom row, a hat has the middle of its cloth in the middle of the cell. Cells 6 and 8 of the page are spare."""
+    a = np.asarray(Image.open(SCENES / "festive_sheet.png").convert("RGBA"))
+    w, (cw, ch) = a.shape[1] // 8, FESTIVE_CELL
+    out = []
+    for i in (0, 1, 2, 3, 4, 6):
+        cell = a[:, i * w:(i + 1) * w]
+        cell = cell[:, 76:] if i < 4 else lift_hat(cell)  # the cat sits left of column 76
+        ys, xs = np.where(cell[..., 3].any(1))[0], np.where(cell[..., 3].any(0))[0]
+        part = cell[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+        c = np.zeros((ch, cw, 4), np.uint8)
+        x = (cw - part.shape[1]) // 2
+        c[ch - part.shape[0]:, x:x + part.shape[1]] = part
+        print(f"festive {i + 1}: {part.shape[1]}x{part.shape[0]}, on the page at {xs.min()},{ys.min()}")
+        out.append(c)
+    Image.fromarray(np.concatenate(out, axis=1)).save(ROOT / "kod/kedi-core/data/efektler/festive.png")
+
+
+PICTURES = {"parachute": parachute, "festive": festive}
+
+
 def refresh(pet):
     """Replaces only the scene clips of an existing pack."""
     folder = ROOT / "kediler" / pet / "paketler" / "temel"
@@ -119,4 +167,4 @@ def refresh(pet):
 
 if __name__ == "__main__":
     for pet in sys.argv[1:]:
-        parachute() if pet == "parachute" else refresh(pet)
+        PICTURES[pet]() if pet in PICTURES else refresh(pet)

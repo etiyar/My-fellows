@@ -95,6 +95,18 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("featAmbient", true)
         set(v) = sp.edit().putBoolean("featAmbient", v).apply()
 
+    /** The festive mode. */
+    var festive: Boolean
+        get() = sp.getBoolean("festive", false)
+        set(v) = sp.edit().putBoolean("festive", v).putLong("festiveAt", if (v) System.currentTimeMillis() else 0L).apply()
+
+    /** When the festive mode was last turned on. A room built soon after that starts with the short show. */
+    val festiveAt: Long
+        get() = sp.getLong("festiveAt", 0L)
+
+    val festiveIsNew: Boolean
+        get() = festive && System.currentTimeMillis() - festiveAt in 0..600_000L
+
     var featMoods: Boolean
         get() = sp.getBoolean("featMoods", true)
         set(v) = sp.edit().putBoolean("featMoods", v).apply()

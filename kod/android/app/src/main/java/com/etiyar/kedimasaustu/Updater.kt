@@ -98,9 +98,37 @@ object Updater {
                     else -> fail(app, answer.removePrefix("error:"))
                 }
             } catch (e: Exception) {
-                fail(app, e.message)
+                when (e) {
+                    is java.net.UnknownHostException, is java.net.SocketException, is java.net.SocketTimeoutException -> offline(app, current)
+                    else -> fail(app, e.message)
+                }
             }
         }.start()
+    }
+
+    /** No way to the internet. The phone may block it for this app alone, so the box also leads to the app's settings. */
+    private fun offline(app: Context, current: String) {
+        show(false, null)
+        main.post {
+            val screen = front?.takeUnless { it.isFinishing || it.isDestroyed }
+            if (screen == null) {
+                toast(app, Dil.t("İnternete ulaşılamadı"))
+                return@post
+            }
+            android.app.AlertDialog.Builder(screen)
+                .setTitle(Dil.t("İnternete ulaşılamadı"))
+                .setMessage(Dil.t("Bağlantını denetle. Başka uygulamalar bağlanıyorsa telefon bu uygulamanın internetini kapatmış olabilir: uygulama ayarlarında ağ iznine bak."))
+                .setPositiveButton(Dil.t("Tekrar dene")) { _, _ -> start(screen, current) }
+                .setNeutralButton(Dil.t("Uygulama ayarlarını aç")) { _, _ ->
+                    try {
+                        screen.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + app.packageName)))
+                    } catch (e: Exception) {
+                        toast(app, Dil.t("Güncellenemedi: {}", e.message))
+                    }
+                }
+                .setNegativeButton(Dil.t("Şimdi değil"), null)
+                .show()
+        }
     }
 
     private fun download(app: Context, version: String, url: String, sha256: String) {

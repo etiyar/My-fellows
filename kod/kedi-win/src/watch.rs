@@ -88,6 +88,15 @@ pub fn local_clock() -> (u16, u8) {
     }
 }
 
+/// Local date: year, month (1 to 12), day.
+pub fn local_date() -> (u16, u8, u8) {
+    unsafe {
+        let mut t: windows_sys::Win32::Foundation::SYSTEMTIME = std::mem::zeroed();
+        GetLocalTime(&mut t);
+        (t.wYear, t.wMonth as u8, t.wDay as u8)
+    }
+}
+
 /// Pencerenin sahibi programın exe adı (küçük harf), bulunamazsa None.
 fn exe_of(hw: HWND) -> Option<String> {
     unsafe {

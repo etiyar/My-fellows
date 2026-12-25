@@ -166,3 +166,71 @@ fn an_old_pose_melts_and_then_costs_nothing() {
     }
     assert!((4..=20).contains(&seen), "{seen}");
 }
+
+/// The audit of the branch found these: a creeping pet walked backwards, and a ball was carried off the screen.
+#[test]
+fn a_creeping_pet_never_goes_backwards() {
+    for pet in ["refik", "hanim"] {
+        for seed in 0..16 {
+            let mut s = Settings::default();
+            s.ensure_objects();
+            for o in s.objects.iter_mut() {
+                o.enabled = o.id.starts_with("kelebek");
+                o.x = 0.5;
+            }
+            let mut w = World::new();
+            w.sync(&s, true, 0.0, 700.0);
+            let mut c = vec![cat(pet, 330.0, seed)];
+            for n in 0..6000 {
+                if n % 700 == 0 {
+                    c[0].request_action("butterfly");
+                }
+                w.update(20, 0.0, 700.0);
+                c[0].feed_objects(&w.infos());
+                let (before, clip) = (c[0].x, c[0].clip_name().to_string());
+                update_all(&mut c, 20, 0.0, 700.0);
+                if clip.starts_with("stalk") && c[0].clip_name() == clip {
+                    let d = if clip.ends_with("left") { -1.0 } else { 1.0 };
+                    assert!((c[0].x - before) * d >= -0.01, "{pet} {seed}: {before} to {} in {clip}", c[0].x);
+                }
+                for e in c[0].take_object_events() {
+                    match e {
+                        ObjEvent::Startle(id, x) => w.startle(&id, x as f32),
+                        ObjEvent::Rise(id, x) => w.rise(&id, x as f32),
+                        _ => {}
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_carried_ball_stays_on_the_screen_and_rests_where_it_is_put() {
+    for seed in 0..20 {
+        for (start, ball) in [(1000.0, 1250.0), (400.0, 150.0)] {
+            let mut c = vec![cat("bal", start, seed)];
+            let mut b = Ball::new(ball);
+            tick(&mut c, &mut b);
+            c[0].request_scene("fetch");
+            let (mut had, mut put) = (false, None);
+            for _ in 0..1500 {
+                tick(&mut c, &mut b);
+                let has = c[0].ball_hold();
+                if let Some((x, _)) = has {
+                    assert!((0.0..=1400.0).contains(&x), "seed {seed}: the ball is at {x}");
+                }
+                if had && has.is_none() && put.is_none() {
+                    put = Some((b.x(), 0));
+                }
+                if let Some((x, n)) = &mut put {
+                    *n += 1;
+                    if *n < 150 {
+                        assert!((b.x() - *x).abs() < 12.0, "seed {seed}: put down at {x}, now at {}", b.x());
+                    }
+                }
+                had = has.is_some();
+            }
+        }
+    }
+}

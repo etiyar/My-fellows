@@ -24,6 +24,14 @@ An example to copy by hand is [`sablon/pet.json`](sablon/pet.json).
 
 Every field is optional. A character without a pet file works, with a grey icon and the balanced temperament.
 
+## Where the hat of the festive mode sits
+
+A finished character may have a `hat` entry in its `kedi.json`. Without it the character wears none.
+
+`"hat": {"size": 1, "clips": {"sit_breath": [[16, 64], [16, 65]]}, "mirror": []}`
+
+`clips` holds one point for every frame of a sitting or sleeping clip: pixels to the right of the middle of the frame, and pixels over the ground, of the bottom middle of the hat. `size` is 1 for a head as wide as that of a cat drawn 80 pixels tall. `mirror` lists the clips where the point of the hat has to fall to the other side.
+
 ## Where a carried pet hangs
 
 A clip in `runtime.json` may have `grip_px`: `[x, height]`, the point where the hand holds the body, measured from the middle of the frame and from the ground. Without it the app guesses from the height of the drawing. That is fine for a pet seen from the front. A pet seen from the side needs it.

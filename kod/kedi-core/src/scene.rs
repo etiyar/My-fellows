@@ -360,6 +360,7 @@ pub fn render_scene_with(
         }
     }
     if let Some(w) = world.filter(|w| w.visible) {
+        w.festive.draw_back(&mut out, width, height, scale as f32, ground_px);
         w.ambient.draw_back(&mut out, width, height, scale as f32, ground_px);
     }
     for o in objs.iter().filter(|o| o.def().role != Role::Butterfly) {
@@ -421,6 +422,9 @@ pub fn render_scene_with(
                 &|x, y| clip.pixel(frame, x, y),
             );
         }
+        if let Some(w) = world.filter(|w| w.visible) {
+            w.festive.draw_hat(&mut out, width, height, c, (x0, y0), s);
+        }
         // The pose before the scene, or the last one of it, melts away on top.
         if let Some((old, frame, percent)) = c.melting() {
             if let Some((x, y, s)) = place_of(c, old, scale, ground_px) {
@@ -436,6 +440,7 @@ pub fn render_scene_with(
         crate::fx::draw(&mut out, width, height, c.fx(), c.now_ms(), scale as f32, draw_scale(c, scale), ground_px);
     }
     if let Some(w) = world.filter(|w| w.visible) {
+        w.festive.draw_front(&mut out, width, height, scale as f32, ground_px);
         w.ambient.draw_front(&mut out, width, height, scale as f32, ground_px);
     }
     if let Some(w) = world {

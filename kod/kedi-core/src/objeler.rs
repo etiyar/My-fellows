@@ -417,6 +417,8 @@ pub struct World {
     pub refill_after_ms: i64,
     /// Weather and night (`ambient.rs`). The shell calls `air` once per tick.
     pub ambient: crate::ambient::Ambient,
+    /// The festive mode (`festive.rs`).
+    pub festive: crate::festive::Festive,
 }
 
 impl World {
@@ -428,6 +430,7 @@ impl World {
     pub fn sync(&mut self, s: &Settings, visible: bool, min_x: f32, max_x: f32) {
         self.visible = visible;
         self.ambient.set_on(s.ambient && visible);
+        self.festive.set_on(s.festive && visible, min_x, max_x);
         let mut next = Vec::new();
         for os in s.objects.iter().filter(|o| o.enabled) {
             let Some(d) = def(&os.id) else { continue };
@@ -484,9 +487,15 @@ impl World {
         self.objs = next;
     }
 
-    /// Weather and night, after the pets have moved.
+    /// Room that weather and decorations need over the floor (game px).
+    pub fn air_top(&self) -> f32 {
+        self.ambient.top().max(self.festive.top())
+    }
+
+    /// Weather, night and decorations, after the pets have moved.
     pub fn air(&mut self, dt_ms: u32, min_x: f32, max_x: f32, cats: &[crate::behavior::Cat]) {
         self.ambient.update(dt_ms, min_x, max_x, cats);
+        self.festive.update(dt_ms, cats);
     }
 
     /// Zamanı ilerletir: kap dolumu, kelebek uçuşu.
@@ -515,7 +524,7 @@ impl World {
         }
     }
 
-    /// Kedi üstüne atladı: kelebek yukarı ve öteye kaçar.
+    /// A pet jumps at it: the butterfly goes up over the paws at `x`.
     pub fn rise(&mut self, id: &str, x: f32) {
         if let Some(o) = self.objs.iter_mut().find(|o| o.id == id && o.def.role == Role::Butterfly) {
             o.startle_ms = 700;
@@ -526,6 +535,7 @@ impl World {
         }
     }
 
+    /// The pet has reached it: the butterfly flees up and away.
     pub fn startle(&mut self, id: &str, from_x: f32) {
         if let Some(o) = self.objs.iter_mut().find(|o| o.id == id && o.def.role == Role::Butterfly) {
             let dir = if o.bx >= from_x { 1.0 } else { -1.0 };
@@ -613,7 +623,7 @@ impl World {
             })
             .max()
             .unwrap_or(0)
-            .max((self.ambient.top() * ws).ceil() as i32)
+            .max((self.air_top() * ws).ceil() as i32)
     }
 
     /// Sahnenin değişip değişmediğini anlamak için özet.
@@ -623,6 +633,7 @@ impl World {
         self.visible.hash(&mut h);
         self.edit.hash(&mut h);
         self.ambient.key().hash(&mut h);
+        self.festive.key().hash(&mut h);
         if self.visible {
             for o in &self.objs {
                 o.id.hash(&mut h);

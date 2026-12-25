@@ -27,6 +27,9 @@ class PreviewView(context: Context, private val prefs: Prefs, private val radius
     private var strip: Bitmap? = null
     private var buffer: ByteBuffer? = null
     private var stripH = 0
+
+    /** The turning on of the festive mode that has had its short show here. */
+    private var greeted = 0L
     private var tuy: Tuy? = null
     private val handler = Handler(Looper.getMainLooper())
     private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -80,6 +83,8 @@ class PreviewView(context: Context, private val prefs: Prefs, private val radius
                 h, prefs.featPair, prefs.featCare, prefs.featClock, prefs.featShock, prefs.featDim, prefs.featGestures,
                 prefs.featScenes, prefs.featEffects, prefs.featMoods, prefs.featAmbient
             )
+            Native.setFestive(h, prefs.festive, prefs.festiveIsNew && prefs.festiveAt != greeted)
+            greeted = prefs.festiveAt
             Native.setEnvironment(h, Calendar.getInstance().get(Calendar.HOUR_OF_DAY), -1, false)
             Native.setManualRefill(h, prefs.manualRefill)
             Native.setButterflies(h, prefs.butterflies)

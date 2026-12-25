@@ -810,7 +810,10 @@ pub fn run() {
                     }
                     env_at = None;
                     last_key = None;
-                    if x == kedi_core::panel::Extra::Ambient {
+                    if x == kedi_core::panel::Extra::Festive && on {
+                        world.festive.greet();
+                    }
+                    if matches!(x, kedi_core::panel::Extra::Ambient | kedi_core::panel::Extra::Festive) {
                         world_dirty = true;
                     }
                     if x == kedi_core::panel::Extra::Screens {
@@ -1024,6 +1027,7 @@ pub fn run() {
                     c.shift_x(shift);
                 }
                 world.ambient.shift_x(shift);
+                world.festive.shift_x(shift);
                 ball = None;
             }
             let screens_changed = next.strip != lay.strip;
@@ -1209,6 +1213,8 @@ pub fn run() {
         frame_no += 1;
         if env_at.map_or(true, |t| t.elapsed() >= Duration::from_secs(2)) {
             env_at = Some(Instant::now());
+            let (year, month, day) = watch::local_date();
+            world.festive.set_date(year, month, day, watch::local_clock().0);
             let (battery_pct, charging) = watch::power();
             let env = Environment { hour: Some((watch::local_clock().0 / 60) as u8), battery_pct, charging };
             for c in cats.iter_mut() {
@@ -1370,8 +1376,8 @@ pub fn run() {
             window::LAYOUT_DIRTY.store(true, Ordering::Relaxed); // pencere ekran boyuna çıkar ya da geri iner
         }
         // Weather needs room over the floor, and gives it back when it is over.
-        if world.ambient.top() != ambient_top {
-            ambient_top = world.ambient.top();
+        if world.air_top() != ambient_top {
+            ambient_top = world.air_top();
             window::LAYOUT_DIRTY.store(true, Ordering::Relaxed);
         }
         let (walk_min, walk_max) = walk_range(lay.game_w);

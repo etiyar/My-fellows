@@ -289,6 +289,8 @@ pub struct Settings {
     pub scenes: bool,
     /// Weather and night: rain and snow from a small cloud, leaves, fireflies, a shooting star.
     pub ambient: bool,
+    /// Snow, lights, tree, hats and fireworks for the turn of the year.
+    pub festive: bool,
     /// Dust and smoke effects drawn by code.
     pub effects: bool,
     /// Hearts, sleep signs and other mood signs.
@@ -331,6 +333,7 @@ impl Default for Settings {
             self_care: true,
             scenes: true,
             ambient: true,
+            festive: false,
             effects: true,
             mood_signs: true,
             update_check: true,

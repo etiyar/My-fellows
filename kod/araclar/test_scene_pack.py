@@ -52,6 +52,11 @@ def test_a_scene_starts_and_ends_in_its_pose(pet, name, c):
         least[0] = 0.85  # the guest is in its jump already, and flies off with the carrier afterwards
     if root == "tailchase":
         least[-1] = 0.7  # sits dizzy with its head tilted: the body is in place, only the head straightens (accepted by eye)
+    # Accepted by eye (25 Dec 2026): the hind part is in place and the old pose melts away on top.
+    if root == "catch":
+        least = {0: 0.72, -1: 0.72}  # the crouch before the jump; at the end only head and tail are lower
+    if root == "hoard":
+        least = {0: 0.68, -1: 0.68}  # the first stride towards the ball, out of standing
     ends = {"boxin": [0], "boxout": [-1], "mount": [0]}.get(root, [0, -1])
     for i in ends:
         clip, frames = c["scene"].get("to") or c["scene"]["from"] if i == -1 else c["scene"]["from"]

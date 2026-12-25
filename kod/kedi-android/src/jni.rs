@@ -180,6 +180,24 @@ pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_setFeatures(
 }
 
 #[no_mangle]
+pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_setFestive(_env: JNIEnv, _this: JObject, h: jlong, on: jboolean, hello: jboolean) {
+    if let Some(e) = motor(h) {
+        if let Err(p) = catch_unwind(AssertUnwindSafe(|| e.set_festive(on != 0, hello != 0))) {
+            hata_yaz(panik_metni(p));
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_setDate(_env: JNIEnv, _this: JObject, h: jlong, year: jint, month: jint, day: jint, minute: jint) {
+    if let Some(e) = motor(h) {
+        if let Err(p) = catch_unwind(AssertUnwindSafe(|| e.set_date(year, month, day, minute))) {
+            hata_yaz(panik_metni(p));
+        }
+    }
+}
+
+#[no_mangle]
 pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_arrive(_env: JNIEnv, _this: JObject, h: jlong) {
     if let Some(e) = motor(h) {
         if let Err(p) = catch_unwind(AssertUnwindSafe(|| e.arrive())) {

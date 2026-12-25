@@ -265,3 +265,9 @@ Her hayvanın ayar panelinde "Masaüstünde" şalteri var (`CatSettings.enabled`
 - Scenes are data: `uretim/scenes/scenes.json`, packed into the pet packs by `scene_pack.py`. The engine knows no pet and no scene by name.
 - A scene for two is one drawing in one pack. It hides the guest while it plays.
 - Effects are drawn by code with their own random numbers and never change behaviour.
+
+## 0.16.0
+- The festive mode is one switch, on or off, and off by default. It never turns itself on by the date. Only the fireworks at midnight look at the calendar, and the shells tell the core the local date.
+- It is decoration: no pet reacts to it, and the tree cannot be moved.
+- Hats are worn only sitting and asleep. `hat` in `kedi.json` says where the head is, so a character without that entry wears none.
+- The snowfall comes now and then, because falling snow has to be drawn all the time. A still room changes its picture once per twinkle (1.4 s).

@@ -1040,7 +1040,7 @@
     },
     "hoard_right": {
       "sheet": "sheets/hoard_right.png",
-      "frame_w": 114,
+      "frame_w": 130,
       "frame_h": 78,
       "frame_count": 9,
       "ground_y": 69,
@@ -1078,36 +1078,36 @@
         "fade": 200,
         "object": {
           "role": "ball",
-          "dx": 40
+          "dx": 32
         },
         "ball": [
           null,
           [
-            40,
+            32,
             0
           ],
           [
-            28,
+            20,
             0
           ],
           [
-            28,
+            20,
             0
           ],
           [
-            28,
+            20,
             0
           ],
           [
-            28,
+            20,
             0
           ],
           [
-            28,
+            20,
             0
           ],
           [
-            40,
+            32,
             0
           ],
           null
@@ -1116,7 +1116,7 @@
     },
     "hoard_left": {
       "sheet": "sheets/hoard_left.png",
-      "frame_w": 114,
+      "frame_w": 130,
       "frame_h": 78,
       "frame_count": 9,
       "ground_y": 69,
@@ -1154,36 +1154,36 @@
         "fade": 200,
         "object": {
           "role": "ball",
-          "dx": 40
+          "dx": 32
         },
         "ball": [
           null,
           [
-            40,
+            32,
             0
           ],
           [
-            28,
+            20,
             0
           ],
           [
-            28,
+            20,
             0
           ],
           [
-            28,
+            20,
             0
           ],
           [
-            28,
+            20,
             0
           ],
           [
-            28,
+            20,
             0
           ],
           [
-            40,
+            32,
             0
           ],
           null

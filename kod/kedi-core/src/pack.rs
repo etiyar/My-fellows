@@ -154,6 +154,37 @@ impl Clip {
 #[derive(Default, Clone, Debug)]
 pub struct Pack {
     pub clips: HashMap<String, Clip>,
+    /// Where a hat sits (`hat` in `kedi.json`). None: this pet wears none.
+    pub hat: Option<Hat>,
+}
+
+/// The place of a hat on the head, for the clips in which the pet wears it.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct Hat {
+    /// Size of the drawn hat in px of the pet (1: as big as on a cat).
+    #[serde(default = "one")]
+    pub size: f32,
+    /// Clip: for every frame (px right of the middle of the frame, px over the ground) of the lowest row of the hat.
+    pub clips: HashMap<String, Vec<[f32; 2]>>,
+    /// Clips in which the point of the hat falls to the other side.
+    #[serde(default)]
+    pub mirror: Vec<String>,
+}
+
+fn one() -> f32 {
+    1.0
+}
+
+impl Hat {
+    /// `dir`: the folder of the pack, two levels below the folder of the pet.
+    fn load(dir: &Path) -> Option<Hat> {
+        #[derive(Deserialize)]
+        struct Raw {
+            hat: Option<Hat>,
+        }
+        let text = std::fs::read_to_string(dir.parent()?.parent()?.join("kedi.json")).ok()?;
+        serde_json::from_str::<Raw>(&text).ok()?.hat.filter(|h| (0.2..=6.0).contains(&h.size))
+    }
 }
 
 #[derive(Deserialize)]
@@ -193,7 +224,7 @@ impl Pack {
     /// Paketi okur. Bozuk ya da eksik klipler atlanır, uyarı listesine yazılır. Asla çökmez.
     pub fn load(dir: &Path) -> (Pack, Vec<String>) {
         let mut warnings = Vec::new();
-        let mut pack = Pack::default();
+        let mut pack = Pack { hat: Hat::load(dir), ..Pack::default() };
         let text = match std::fs::read_to_string(dir.join("runtime.json")) {
             Ok(t) => t,
             Err(e) => {

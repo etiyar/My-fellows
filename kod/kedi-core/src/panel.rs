@@ -270,12 +270,14 @@ pub enum Extra {
     Scenes,
     Effects,
     Ambient,
+    Festive,
     Moods,
     Screens,
 }
 
 impl Extra {
-    pub const ALL: [(Extra, &'static str); 12] = [
+    pub const ALL: [(Extra, &'static str); 13] = [
+        (Extra::Festive, "Yılbaşı modu"),
         (Extra::Shadow, "Zemin gölgesi"),
         (Extra::Shock, "Şarja takınca elektrik çarpsın"),
         (Extra::Clock, "Saate ve pile uysunlar"),
@@ -302,6 +304,7 @@ impl Extra {
             Extra::Scenes => s.scenes,
             Extra::Effects => s.effects,
             Extra::Ambient => s.ambient,
+            Extra::Festive => s.festive,
             Extra::Moods => s.mood_signs,
             Extra::Screens => s.side_screens,
         }
@@ -319,6 +322,7 @@ impl Extra {
             Extra::Scenes => s.scenes = on,
             Extra::Effects => s.effects = on,
             Extra::Ambient => s.ambient = on,
+            Extra::Festive => s.festive = on,
             Extra::Moods => s.mood_signs = on,
             Extra::Screens => s.side_screens = on,
         }
