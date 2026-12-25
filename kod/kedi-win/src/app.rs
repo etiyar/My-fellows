@@ -338,7 +338,7 @@ fn cat_infos(cats: &[Cat], names: &[String]) -> Vec<CatInfo> {
 fn dene(cats: &mut [Cat], adim: &[(usize, &'static str)], gunluk: Option<Instant>) {
     for &(i, a) in adim {
         if let Some(c) = cats.get_mut(i) {
-            c.dene(a);
+            c.try_action(a);
             if let Some(bas) = gunluk {
                 log_test(&format!("{:8.1} s  {}  İSTEK {a}", bas.elapsed().as_secs_f32(), c.name));
             }
