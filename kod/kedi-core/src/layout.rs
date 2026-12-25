@@ -113,6 +113,30 @@ pub fn columns(buf: &[u8], full_w: i32, x: i32, w: i32) -> Vec<u8> {
     out
 }
 
+/// A window on the desktop, front to back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Win {
+    pub id: u64,
+    pub rect: Rect,
+}
+
+/// The parts of the top edges that nothing in front covers: (index of the window, left, right, index of the screen).
+/// `wins` is ordered front to back. Edges narrower than `min_w` are left out.
+pub fn visible_tops(wins: &[Win], screens: &[Rect], min_w: i32) -> Vec<(usize, i32, i32, usize)> {
+    let mut out = Vec::new();
+    for (i, w) in wins.iter().enumerate() {
+        let r = w.rect;
+        let wide = |s: &Rect| r.r.min(s.r) - r.l.max(s.l);
+        let Some((k, s)) = screens.iter().enumerate().filter(|(_, s)| r.t >= s.t && r.t < s.b).max_by_key(|(_, s)| wide(s)) else { continue };
+        let mut parts = vec![(r.l.max(s.l), r.r.min(s.r))];
+        for front in wins[..i].iter().map(|w| w.rect).filter(|f| f.t <= r.t && f.b > r.t) {
+            parts = parts.into_iter().flat_map(|(a, b)| [(a, b.min(front.l)), (a.max(front.r), b)]).filter(|(a, b)| b > a).collect();
+        }
+        out.extend(parts.into_iter().filter(|(a, b)| b - a >= min_w).map(|(a, b)| (i, a, b, k)));
+    }
+    out
+}
+
 /// Üst pencerenin yüksekliği: en büyük tuval yüksekliği x ölçek + 8 piksel pay.
 pub fn overlay_height(max_canvas_h: u32, scale: u32) -> i32 {
     (max_canvas_h * scale.max(1) + 8) as i32

@@ -3,6 +3,7 @@
 //! bu dosyadaki `Engine` Linux'ta da test edilir. JNI köprüsü `jni.rs` içinde.
 use kedi_core::ambient::{Ambient, Show};
 use kedi_core::festive::Festive;
+use kedi_core::behavior::together::{offers, Status, Together};
 use kedi_core::behavior::{update_all, Cat, CursorInfo};
 use kedi_core::efekt::{self, SOK_MS};
 use kedi_core::etkilesim::{self, Gesture, Taps};
@@ -135,6 +136,8 @@ pub struct Engine {
     demo: bool,
     demo_ms: i32,
     demo_i: usize,
+    /// The scene the test mode has asked for, on its way.
+    show: Option<Together>,
     hour: Option<u8>,
     /// Gizliyken ya da çizilemezken zamanı ilerletmemek kabuğun işi; motor yalnız `step` ile ilerler.
     pub frames: u64,
@@ -288,6 +291,7 @@ impl Engine {
             demo: false,
             demo_ms: 0,
             demo_i: 0,
+            show: None,
             hour: None,
             frames: 0,
         })
@@ -353,6 +357,12 @@ impl Engine {
             c.set_snow(self.world.festive.is_on());
             c.feed_objects(&infos);
         }
+        if let Some(s) = self.show.as_mut() {
+            // No toy to throw on the phone: scenes that need one are not asked for.
+            if matches!(s.tick(&mut self.cats, &mut self.world, &mut None, dt, mn, mx), Status::Over | Status::Failed(_)) {
+                self.show = None;
+            }
+        }
         update_all(&mut self.cats, dt, mn, mx);
         self.world.air(dt, mn, mx, &self.cats);
         for c in self.cats.iter_mut() {
@@ -390,10 +400,14 @@ impl Engine {
     /// Hızlı test modu: eylemleri sırayla istetir, kapları dolu tutar, arada tüy bırakır.
     pub fn set_demo(&mut self, on: bool) {
         self.demo = on;
+        self.show = None;
         self.demo_ms = 0;
     }
 
     fn demo_step(&mut self, dt: i32) {
+        if self.show.is_some() {
+            return; // one thing at a time
+        }
         self.demo_ms -= dt;
         if self.demo_ms > 0 {
             return;
@@ -401,7 +415,17 @@ impl Engine {
         self.demo_ms = DEMO_ARA_MS;
         self.world.fill_all();
         let infos = self.world.infos();
-        if self.demo_i % 4 == 1 {
+        if self.demo_i % 6 == 5 {
+            // The drawn scenes in turn, everybody brought to the right place first.
+            let mut roots: Vec<String> = self.cats.iter().filter(|c| c.is_active()).flat_map(|c| offers(&c.pack)).map(|o| o.root).collect();
+            roots.sort();
+            roots.dedup();
+            roots.retain(|r| !self.cats.iter().any(|c| c.pack.clips.iter().any(|(n, k)| n.starts_with(r.as_str()) && k.scene.as_ref().is_some_and(|s| s.role.as_deref() == Some("snatch")))));
+            if !roots.is_empty() {
+                let (mn, mx) = Self::range(self.game_w);
+                self.show = Together::new(&mut self.cats, &roots[self.demo_i / 6 % roots.len()], None, mn, mx).ok();
+            }
+        } else if self.demo_i % 4 == 1 {
             // Efekt turu: halka, havai fişek, çiçek sırayla (açma kapamaya bakmaz).
             let (mn, mx) = Self::range(self.game_w);
             match (self.demo_i / 4) % 3 {

@@ -367,6 +367,9 @@ impl Cat {
 
     /// Walks to `at` and sits there, facing the user. True: it is there and has nothing to do.
     fn wait_at(&mut self, at: f32) -> bool {
+        if self.floor.is_some() && !self.is_carried() {
+            self.drop_off(0.0, 0.0); // down from the window first
+        }
         if !matches!(self.state, State::Sit { .. }) || self.is_airborne() {
             return false;
         }

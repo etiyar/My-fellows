@@ -277,3 +277,10 @@ Her hayvanın ayar panelinde "Masaüstünde" şalteri var (`CatSettings.enabled`
 - Android does not carry Bal and Ejderya in the APK. The release page of the same version has them as `.karakter` files, and the app takes only a file whose SHA-256 is the one GitHub gives. Their list is `TO_DOWNLOAD` in `kod/kedi-android/build.rs`.
 - There is no switch per character on Android. Whoever is installed is on the screen, and "Remove" sends it away.
 - Snow melts only where drawn fire touches the floor (`burns` in `scenes.json`). With snow on the floor the dragon therefore uses a drawing of its own that blows down. The flame in the air (`breath`) melts nothing.
+
+## 0.17.0
+- A window edge is a floor of its own (`behavior/floors.rs`). Heights of a pet count from the floor it is on, and pets on different floors do not know of each other. The shell draws every edge in a small window of its own, so nothing has to cover the whole screen.
+- Pets get onto a window only by hand. Climbing up by themselves would need drawings of a jump up.
+- The list of windows is read only while somebody is up there or could land there.
+- A scene gets a button in the test menu by a `label` in `scenes.json`. The button brings the pets to their places (`behavior/together.rs`); a plain wish only works when everybody happens to sit right.
+- The disc flies the same for every size, so a small pet runs faster for its legs and jumps higher for its body.

@@ -24,6 +24,7 @@ mod night;
 mod ride;
 mod warm_bed;
 mod frisbee;
+pub mod floors;
 pub mod together;
 
 #[derive(Clone, Debug)]
@@ -167,6 +168,8 @@ enum Step {
     Around,
     Slide,
     Ride,
+    /// Over the end of a window edge.
+    LeapOff,
     /// Back to the floor from any height.
     FlyDown,
     Dare(String),
@@ -501,6 +504,13 @@ pub struct Cat {
     alt: f32,
     /// Hareket alanının izin verdiği en büyük yükseklik (sprite pikseli); 0: uçmaz.
     max_alt: f32,
+    /// The same without the limits of a window edge.
+    free_alt: f32,
+    /// The window edge it stands on, the one it has just left, how long it stays, and the height of what is below it.
+    floor: Option<floors::Ledge>,
+    skip: Option<u64>,
+    stay_ms: i64,
+    under: f32,
     flee: bool,
     flee_cd_ms: i64,
     /// Uyku modu: karakter yatar ve uyanmaz (uyku klibi yoksa oturup kıpırdamaz).
@@ -682,6 +692,11 @@ impl Cat {
             size_ratio: 1.0,
             alt: 0.0,
             max_alt: 0.0,
+            free_alt: 0.0,
+            floor: None,
+            skip: None,
+            stay_ms: 0,
+            under: 0.0,
             flee: false,
             flee_cd_ms: 0,
             force_sleep: false,
@@ -902,6 +917,8 @@ impl Cat {
         // Whatever it was part of is over: nothing in the air or in the hand comes back later.
         (self.chute, self.aloft, self.tasima) = (None, None, None);
         self.old_chutes.clear();
+        (self.floor, self.skip) = (None, None);
+        self.limit_alt();
         if on {
             self.queue.clear();
             self.asleep = false;
@@ -981,7 +998,8 @@ impl Cat {
 
     /// Hareket alanının en büyük yüksekliği (sprite pikseli). 0 ya da çok küçükse karakter uçmaz.
     pub fn set_max_alt(&mut self, a: f32) {
-        self.max_alt = if a >= MIN_FLIGHT_ALT { a } else { 0.0 };
+        self.free_alt = a;
+        self.limit_alt();
     }
 
     /// Zeminden yükseklik (sprite pikseli); yerdeyse 0.
@@ -1073,6 +1091,7 @@ impl Cat {
             return;
         }
         let r = self.size_ratio.max(0.1);
+        self.leave_ledge();
         if self.scene_of(&self.clip).is_some() {
             // A scene may draw the pet away from its place: it is taken where it is seen.
             if let Some((back, front, _)) = self.outline() {
@@ -1146,7 +1165,7 @@ impl Cat {
             return;
         };
         t.birak();
-        let (vx, ayak) = (t.vx, t.ayak());
+        let (vx, ayak) = (t.vx, t.ayak() - self.under);
         if vx.abs() > 40.0 {
             self.facing = if vx > 0.0 { Facing::Right } else { Facing::Left };
         }
@@ -1229,7 +1248,7 @@ impl Cat {
                     }
                 }
                 let Some(t) = self.tasima.as_mut() else { return self.go_sit() };
-                let (ax, ah) = if kanat { (-1.4 * t.vx, tasima::kanat_ivmesi(ms, t.ayak(), t.vh, itis)) } else { (0.0, 0.0) };
+                let (ax, ah) = if kanat { (-1.4 * t.vx, tasima::kanat_ivmesi(ms, (t.ayak() - self.under).max(0.0), t.vh, itis)) } else { (0.0, 0.0) };
                 let carpma = t.havada(dt_ms, ax, ah, lo, hi);
                 let vx = t.vx;
                 self.place_carried();
@@ -1282,10 +1301,10 @@ impl Cat {
         let r = self.size_ratio.max(0.1);
         let [suzul, frenle, deg] = ["glide", "brake", "touch"].map(|a| self.clip_for(a, s));
         // Frenleme geri dönmez: klip değişince ayak yüksekliği de değişir, aşamalar gidip gelmesin.
-        if self.clip == deg || (self.clip == frenle && t.ayak() < BRAKE_TOUCH * r && self.pack.has(&deg)) {
+        if self.clip == deg || (self.clip == frenle && (t.ayak() - self.under) < BRAKE_TOUCH * r && self.pack.has(&deg)) {
             return deg;
         }
-        if self.clip == frenle || (t.vh < 0.0 && t.ayak() < BRAKE_FROM * r && self.pack.has(&frenle)) {
+        if self.clip == frenle || (t.vh < 0.0 && (t.ayak() - self.under) < BRAKE_FROM * r && self.pack.has(&frenle)) {
             return frenle;
         }
         let hizli = if self.clip == suzul { GLIDE_MIN * 0.6 } else { GLIDE_MIN };
@@ -1499,6 +1518,8 @@ impl Cat {
 
     /// Her karede topun durumunu bildirir (`None`: top yok). `nearest`: top bu kediye en yakın.
     pub fn feed_ball(&mut self, info: Option<BallInfo>, nearest: bool) {
+        // Up on a window the toys on the floor are out of reach.
+        let info = info.filter(|_| self.floor.is_none());
         // Only a throw of the user starts a game: a ball that a pet puts down stays where it is.
         if info.is_some_and(|b| b.hand) {
             self.ball_roll_done = false;
@@ -1514,6 +1535,7 @@ impl Cat {
 
     /// Her karede masaüstü objelerinin durumunu bildirir. Liste değişmediyse hiçbir şey kopyalanmaz.
     pub fn feed_objects(&mut self, objs: &[ObjInfo]) {
+        let objs = if self.floor.is_some() { &[] } else { objs };
         if self.objects.as_slice() != objs {
             self.objects.clear();
             self.objects.extend_from_slice(objs);
@@ -1621,6 +1643,8 @@ impl Cat {
 
     /// Her karede imleç durumunu bildirir (`None`: imleç bilinmiyor).
     pub fn feed_cursor(&mut self, info: Option<CursorInfo>) {
+        let up = self.floor.map_or(0.0, |f| f.h);
+        let info = info.map(|i| CursorInfo { above: i.above - up, ..i });
         if let Some(i) = info {
             if i.moved {
                 self.cursor_active_ms = 1500;
@@ -3041,6 +3065,10 @@ impl Cat {
                     self.player.tick(total);
                     return;
                 }
+                Some(Step::LeapOff) => {
+                    self.leap_off();
+                    return;
+                }
                 Some(Step::Dash { target, leave }) => {
                     self.start_dash(target, leave);
                     return;
@@ -4230,6 +4258,7 @@ pub fn update_all(cats: &mut [Cat], dt_ms: u32, min_x: f32, max_x: f32) {
     // Flames that are still burning (not just smoke and soot).
     let flames: Vec<f32> = cats
         .iter()
+        .filter(|c| c.active)
         .flat_map(|c| c.yangin.yamalar.iter().filter(|y| c.now_ms < y.dogum + y.omur).map(|y| y.x))
         .collect();
     for i in 0..cats.len() {

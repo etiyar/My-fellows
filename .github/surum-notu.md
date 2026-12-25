@@ -1,22 +1,16 @@
 **New in this version**
-- Festive mode for the turn of the year: snow and a string of lights on the floor, a decorated tree with presents, snowfall now and then, and Santa hats for pets that sit or sleep. The dragon blows its fire down at the floor, the snow melts where the flames touch it, and new snow slowly covers the place again. At midnight on New Year's Eve there are fireworks and the number of the new year. It is off at first. Windows: Settings, General, **Festive mode**. Android: Behaviour, **Festive mode**. **Celebrate now** under the switch starts the show on any day.
-- Android: Bal and Ejderya can move in. Settings, Characters, **Download**.
-- New toy for Bal: a frisbee. He runs after it, often catches it in the air and brings it back. Settings, General, **Toy** (Windows).
-- Ejderya sometimes breathes fire on its sleeping place, then lies down on the warm floor (Windows and Android, needs scenes).
-- Bal fetches the yarn ball and carries it in his mouth. Ejderya curls up around it and sleeps (Windows).
-- Hanım and Refik jump at butterflies. The butterfly always gets away.
-- Android: when an update check finds no internet, a box says so, with **Try again** and **Open app settings**.
-- Fixed: an old parachute stays in the air when a pet is dropped again, poses at the edges of a scene melt into each other, and a pet on the scratching post climbs down before it flees.
+- Pets can stand on windows (Windows). Pick one up, drop it over the top edge of any window, and it lives there: it walks, sits, sleeps, and after a while jumps off the end. Ejderya glides down, the cats sometimes open a parachute. It goes with the window when you move it and falls when you close, shrink or cover it. Settings, General, **They may stand on windows**.
+- Settings, Try has a new part, **Together**, with a button for every scene with more than one pet: the ride on the dragon, the naps together, the tail heart, the frisbee, the butterfly and more. Everybody walks to the right place first. If a scene cannot play, a line says why.
+- Android: the quick test mode also plays the scenes together.
+- Fixed: Bal ignored about half of all frisbee throws. Now he wakes up or stops walking for it, and a smaller Bal can catch it in the air too. The toy is under Settings, Behaviour: switch **Ball** on, then choose **Frisbee**.
+- Fixed: the jump at a butterfly was often forgotten in the moment it began.
 
 **Bu sürümde yeni**
-- Yılbaşı modu: yerde kar ve ışık dizisi, süslü bir ağaç ve hediyeler, ara ara kar yağışı, oturan ve uyuyan karakterlere Noel şapkası. Ejderya başını eğip yere ateş püskürtür, alevin değdiği yerde kar erir, sonra oraya yeniden kar yağar. Yılbaşı gecesi saat 12'de havai fişek patlar ve yeni yılın rakamları çıkar. Başta kapalıdır. Windows: Ayarlar, Genel, **Yılbaşı modu**. Android: Davranışlar, **Yılbaşı modu**. Anahtarın altındaki **Şimdi kutla** gösteriyi istediğin gün başlatır.
-- Android: Bal ve Ejderya da telefona gelebilir. Ayarlar, Karakterler, **İndir**.
-- Bal'a yeni oyuncak: frizbi. Peşinden koşar, çoğu zaman havada kapar ve geri getirir. Ayarlar, Genel, **Oyuncak** (Windows).
-- Ejderya bazen uyumadan önce yattığı yere ateş üfler, sonra ılık zemine kıvrılır (Windows ve Android, çizili sahneler açıkken).
-- Bal yumağı getirir ve ağzında taşır. Ejderya yumağa sarılıp uyur (Windows).
-- Hanım ve Refik kelebeğe zıplar. Kelebek hep kaçar.
-- Android: güncelleme denetimi internete ulaşamazsa bunu söyleyen bir kutu çıkar, içinde **Tekrar dene** ve **Uygulama ayarlarını aç** var.
-- Düzeltildi: karakter yeniden bırakılınca eski paraşüt havada kalır, sahne kenarlarında pozlar birbirine erir, tırmalama direğindeki karakter kaçmadan önce iner.
+- Karakterler pencerelerin üstünde durabilir (Windows). Birini fareyle kaldır, herhangi bir pencerenin üst kenarına bırak: orada yürür, oturur, uyur, bir süre sonra kenardan atlar. Ejderya süzülerek iner, kediler bazen paraşüt açar. Pencereyi taşırsan birlikte gider; kapatır, küçültür ya da üstünü örtersen düşer. Ayarlar, Genel, **Pencerelerin üstünde dursunlar**.
+- Ayarlar, Dene sekmesinde yeni bölüm: **Birlikte**. Birden çok karakterli her sahnenin düğmesi var: sırtta uçuş, birlikte uykular, kuyruk kalbi, frizbi, kelebek ve ötekiler. Herkes önce yerine yürür. Sahne oynayamazsa nedeni yazar.
+- Android: hızlı test modu birlikte sahneleri de oynatır.
+- Düzeltildi: Bal frizbi atışlarının yaklaşık yarısını görmezden geliyordu. Artık uyanır ya da yürüyüşünü bırakır, küçük boydaki Bal da havada kapabilir. Oyuncak: Ayarlar, Davranış, **Top** açık olsun, sonra **Frizbi**'yi seç.
+- Düzeltildi: kelebeğe sıçrayış çoğu zaman tam başlarken unutuluyordu.
 
 **Updating from KediMasaustu:** close the old app, copy `MyFellows.exe` into your old folder, start it and delete `KediMasaustu.exe`. Your settings and characters stay.
 **KediMasaustu'dan güncelleme:** eski uygulamayı kapat, `MyFellows.exe` dosyasını eski klasörüne kopyala, onu başlat ve `KediMasaustu.exe` dosyasını sil. Ayarların ve karakterlerin kalır.

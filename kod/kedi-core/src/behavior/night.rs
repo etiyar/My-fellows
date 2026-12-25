@@ -40,6 +40,9 @@ impl Cat {
 pub(super) fn direct(cats: &mut [Cat]) {
     let sleepers: Vec<(usize, f32)> = cats.iter().enumerate().filter(|(_, c)| c.active && c.asleep && !c.is_carried()).map(|(i, c)| (i, c.x)).collect();
     for i in 0..cats.len() {
+        if !cats[i].active {
+            continue;
+        }
         let near = BUDDY_SLEEP_GAP + 40.0 + cats[i].pay;
         cats[i].glow = cats[i].is_warm() && cats[i].fx_move && sleepers.iter().any(|(j, x)| *j != i && (x - cats[i].x).abs() < near);
     }

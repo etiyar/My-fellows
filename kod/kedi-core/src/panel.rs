@@ -283,10 +283,11 @@ pub enum Extra {
     Festive,
     Moods,
     Screens,
+    Windows,
 }
 
 impl Extra {
-    pub const ALL: [(Extra, &'static str); 13] = [
+    pub const ALL: [(Extra, &'static str); 14] = [
         (Extra::Festive, "Yılbaşı modu"),
         (Extra::Shadow, "Zemin gölgesi"),
         (Extra::Shock, "Şarja takınca elektrik çarpsın"),
@@ -300,6 +301,7 @@ impl Extra {
         (Extra::Ambient, "Hava ve gece"),
         (Extra::Moods, "Duygu işaretleri"),
         (Extra::Screens, "Yan ekranlarda da dolaşsınlar"),
+        (Extra::Windows, "Pencerelerin üstünde dursunlar"),
     ];
 
     pub fn get(self, s: &Settings) -> bool {
@@ -317,6 +319,7 @@ impl Extra {
             Extra::Festive => s.festive,
             Extra::Moods => s.mood_signs,
             Extra::Screens => s.side_screens,
+            Extra::Windows => s.windows,
         }
     }
 
@@ -335,6 +338,7 @@ impl Extra {
             Extra::Festive => s.festive = on,
             Extra::Moods => s.mood_signs = on,
             Extra::Screens => s.side_screens = on,
+            Extra::Windows => s.windows = on,
         }
     }
 }
