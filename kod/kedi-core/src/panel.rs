@@ -34,7 +34,7 @@ pub const ACTION_LIST: [(&str, &str); 6] = [
 pub const ACTION_EXTRA: [(&str, &str); 3] = [("Uçuş", "fly"), ("Kanat çırpma", "flap"), ("Ateş", "fire")];
 
 /// Tepsideki "Eylem başlat" öğeleri: (etiket, eylem adı).
-pub const TRIGGER_LIST: [(&str, &str); 22] = [
+pub const TRIGGER_LIST: [(&str, &str); 23] = [
     ("Yürü", "walk"),
     ("Koş", "run"),
     ("Pati vur", "swat"),
@@ -57,6 +57,7 @@ pub const TRIGGER_LIST: [(&str, &str); 22] = [
     ("Kutuya gir", "box"),
     ("Güneşlen", "sun"),
     ("Kelebeği izle", "butterfly"),
+    ("Sahne oynat", "scene"),
 ];
 
 /// Paketteki klipler bu eylemi oynatmaya yetiyor mu? (Motorun eylem seçme koşullarıyla aynı.)
@@ -78,6 +79,8 @@ pub fn can_do(pack: &Pack, action: &str) -> bool {
         "strafe" => can_do(pack, "fly") && SIDES.iter().any(|s| crate::gecis::var(pack, s)),
         "box" => pack.has("sit_breath"),
         "butterfly" => has("turn") || (has("stalk") && has("pounce")),
+        // Only scenes the pet starts by itself: object scenes are tried through their object.
+        "scene" => pack.clips.values().any(|c| c.scene.as_ref().is_some_and(|s| s.object.is_none() && s.weight > 0.0)),
         "wake" => true,
         a => has(a),
     }
@@ -251,11 +254,14 @@ pub enum Extra {
     Greet,
     Pairs,
     Care,
+    Scenes,
+    Effects,
+    Moods,
     Screens,
 }
 
 impl Extra {
-    pub const ALL: [(Extra, &'static str); 8] = [
+    pub const ALL: [(Extra, &'static str); 11] = [
         (Extra::Shadow, "Zemin gölgesi"),
         (Extra::Shock, "Şarja takınca elektrik çarpsın"),
         (Extra::Clock, "Saate ve pile uysunlar"),
@@ -263,6 +269,9 @@ impl Extra {
         (Extra::Greet, "Dönünce karşılasınlar"),
         (Extra::Pairs, "Birlikte oynasınlar"),
         (Extra::Care, "Kendi bakımları"),
+        (Extra::Scenes, "Çizili sahneler"),
+        (Extra::Effects, "Toz ve duman efektleri"),
+        (Extra::Moods, "Duygu işaretleri"),
         (Extra::Screens, "Yan ekranlarda da dolaşsınlar"),
     ];
 
@@ -275,6 +284,9 @@ impl Extra {
             Extra::Greet => s.greet,
             Extra::Pairs => s.pair_play,
             Extra::Care => s.self_care,
+            Extra::Scenes => s.scenes,
+            Extra::Effects => s.effects,
+            Extra::Moods => s.mood_signs,
             Extra::Screens => s.side_screens,
         }
     }
@@ -288,6 +300,9 @@ impl Extra {
             Extra::Greet => s.greet = on,
             Extra::Pairs => s.pair_play = on,
             Extra::Care => s.self_care = on,
+            Extra::Scenes => s.scenes = on,
+            Extra::Effects => s.effects = on,
+            Extra::Moods => s.mood_signs = on,
             Extra::Screens => s.side_screens = on,
         }
     }

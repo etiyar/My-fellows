@@ -327,6 +327,8 @@ class KediWallpaperService : WallpaperService() {
             stripH = 0
         }
 
+        private var arrived = false
+
         /** Motoru, serit bitmap'ini ve arka plani ayarlara gore bastan kurar. */
         private fun rebuild() {
             handler.removeCallbacks(tick)
@@ -367,8 +369,14 @@ class KediWallpaperService : WallpaperService() {
                         Native.setEffects(h, prefs.fxRing, prefs.fxFirework, prefs.fxFlower)
                         tuyDurum = -1L to -1L
                         Native.setFeatures(
-                            h, prefs.featPair, prefs.featCare, prefs.featClock, prefs.featShock, prefs.featDim, prefs.featGestures
+                            h, prefs.featPair, prefs.featCare, prefs.featClock, prefs.featShock, prefs.featDim, prefs.featGestures,
+                            prefs.featScenes, prefs.featEffects, prefs.featMoods
                         )
+                        // Only the first engine of a real wallpaper, not a rebuild and not the preview.
+                        if (!arrived && !isPreview) {
+                            Native.arrive(h)
+                            arrived = true
+                        }
                         envLeftMs = 0
                     }
                 }

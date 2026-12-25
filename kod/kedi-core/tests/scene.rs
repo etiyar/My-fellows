@@ -24,6 +24,8 @@ fn one_pixel_clip(w: u32, h: u32, ground_y: u32, px: u32, py: u32, rgb: [u8; 3])
         frame_durations: Vec::new(),
         mouth: Vec::new(),
         contact: None,
+        order: Vec::new(),
+        scene: None,
         rgba,
     }
 }

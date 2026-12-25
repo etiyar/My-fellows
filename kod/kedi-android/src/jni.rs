@@ -167,9 +167,21 @@ pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_setFeatures(
     shock: jboolean,
     dim: jboolean,
     gestures: jboolean,
+    scenes: jboolean,
+    effects: jboolean,
+    moods: jboolean,
 ) {
     if let Some(e) = motor(h) {
-        if let Err(p) = catch_unwind(AssertUnwindSafe(|| e.set_features(pair != 0, care != 0, clock != 0, shock != 0, dim != 0, gestures != 0))) {
+        if let Err(p) = catch_unwind(AssertUnwindSafe(|| e.set_features(pair != 0, care != 0, clock != 0, shock != 0, dim != 0, gestures != 0, scenes != 0, effects != 0, moods != 0))) {
+            hata_yaz(panik_metni(p));
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_arrive(_env: JNIEnv, _this: JObject, h: jlong) {
+    if let Some(e) = motor(h) {
+        if let Err(p) = catch_unwind(AssertUnwindSafe(|| e.arrive())) {
             hata_yaz(panik_metni(p));
         }
     }

@@ -29,6 +29,8 @@ Sen çalışırken görev çubuğunda gezerler, oturur, gerinir, uyur ve kendi i
 
 Dahası da var: karton kutu, güneş lekesi, kelebek, uyku saati, fareden kaçtıkları iş odağı modu ve her karaktere ayrı boy. Windows'ta ana ekranın yanındaki ekranlara da geçerler.
 
+Hanım ve Refik somun gibi oturur, yoğurur, kutuya girip kenarından bakar ve birbirlerine sarılıp uyur. Küçük efektler toz, hız çizgileri, kalpler, uyku işaretleri, sert inişten sonra yıldızlar ve ateş yakınında tüten kuyruk gösterir. Uygulama açılırken herkes ekranın kenarından gelir, ejderha da inerken bazen ateş püskürtür. Çizili sahneler, toz ve duman efektleri ile duygu işaretlerinin her birinin ayrı anahtarı var.
+
 <details>
 <summary><b>Başka hareketler</b></summary>
 <br>

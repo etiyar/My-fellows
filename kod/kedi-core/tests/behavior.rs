@@ -28,6 +28,8 @@ pub fn fake_clip(
         frame_durations: Vec::new(),
         mouth: Vec::new(),
         contact: None,
+        order: Vec::new(),
+        scene: None,
         rgba: vec![255; (w * count * h * 4) as usize],
     }
 }

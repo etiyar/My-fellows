@@ -647,7 +647,14 @@ fn custom_temperament_shows_its_label() {
 fn pair_and_care_switches_live_on_general_tab() {
     let mut p = panel();
     p.set_tab(Tab::Genel);
-    for (x, id) in [(Extra::Pairs, "Extra(Pairs)"), (Extra::Care, "Extra(Care)")] {
+    let switches = [
+        (Extra::Pairs, "Extra(Pairs)"),
+        (Extra::Care, "Extra(Care)"),
+        (Extra::Scenes, "Extra(Scenes)"),
+        (Extra::Effects, "Extra(Effects)"),
+        (Extra::Moods, "Extra(Moods)"),
+    ];
+    for (x, id) in switches {
         assert_eq!(click(&mut p, id), vec![PanelEvent::Extra(x, false)]);
         assert!(!x.get(p.settings()));
         assert_eq!(click(&mut p, id), vec![PanelEvent::Extra(x, true)]);
@@ -728,4 +735,15 @@ fn karakter_guncellemesi_sorulur_ve_cevapla_kapanir() {
         assert_eq!(ev, vec![PanelEvent::CharacterUpdate("bal".into(), evet)]);
         assert!(!p.labels().iter().any(|l| l.starts_with("Bal: farklı")));
     }
+}
+
+#[test]
+fn scene_test_needs_a_scene_clip_without_an_object() {
+    use kedi_core::panel::triggers_for;
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../kediler/hanim/paketler/temel");
+    let mut pack = kedi_core::pack::Pack::load(&dir).0;
+    let has = |p: &kedi_core::pack::Pack| triggers_for(p).iter().any(|t| *t == ("Sahne oynat", "scene"));
+    assert!(has(&pack));
+    pack.clips.retain(|_, c| c.scene.as_ref().is_none_or(|s| s.object.is_some()));
+    assert!(!has(&pack));
 }
