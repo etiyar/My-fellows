@@ -1417,8 +1417,8 @@
           4
         ],
         "to": [
-          "turn",
-          4
+          "sit_breath",
+          1
         ],
         "weight": 0.6
       }
@@ -1474,8 +1474,8 @@
           4
         ],
         "to": [
-          "turn",
-          4
+          "sit_breath",
+          1
         ],
         "weight": 0.6
       }

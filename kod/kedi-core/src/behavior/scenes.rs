@@ -215,7 +215,7 @@ impl Cat {
         if front {
             steps.push(play(&turn, false));
         }
-        self.pose = Pose::Side;
+        self.pose = if scene.to.as_ref().is_some_and(|t| t.0 == "sit_breath") { Pose::Front } else { Pose::Side };
         Some(())
     }
 
