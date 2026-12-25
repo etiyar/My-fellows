@@ -118,6 +118,12 @@ enum Step {
         reverse: bool,
         hold: bool,
     },
+    /// The first `frames` frames of a clip only, forward or back to its start (a bridge into a half pose).
+    Part {
+        clip: String,
+        frames: u32,
+        reverse: bool,
+    },
     /// Yan oturuşta imlece bakarak `ms` bekle.
     Watch {
         ms: i64,
@@ -217,6 +223,11 @@ const EAT_REACH: f32 = 38.0;
 /// merkezden hanim'de 32 ile 33, refik'te 34 ile 36 piksel uzakta (pati ucu). Direk yüzü patinin ucunda
 /// olsun diye en küçük ölçümden iki piksel eksik alındı.
 const SCRATCH_REACH: f32 = 30.0;
+/// Share of the scratching post's base that its column takes (18 of 46 px). A clip with a `contact` stands
+/// so that the paws press on the edge of the column, for every size of pet and post.
+const POST_COLUMN: f32 = 18.0 / 46.0;
+/// A pet closer to the post than this many pixels too much first steps away, then comes back.
+const POST_TOO_CLOSE: f32 = 4.0;
 /// Yatağa ya da kutuya girerken ayağın ön kenarın üstünden geçtiği pay.
 pub(crate) const HOP_PAY: f32 = 3.0;
 /// Obje hedefi yürüme aralığının dışına bu kadardan fazla taşıyorsa eylem seçilmez.
@@ -243,6 +254,8 @@ const BOX_SIT_MS: (u32, u32) = (8000, 20000);
 /// Kap ve direk eylemlerinde klibin tekrar sayısı.
 const EAT_REPS: (u32, u32) = (3, 5);
 const SCRATCH_REPS: (u32, u32) = (2, 4);
+/// Pets that climb up to the post first have a shorter loop.
+const SCRATCH_REPS_CLIMB: (u32, u32) = (4, 7);
 /// Kaçış: imleç bu kadar yakında ve hareket halindeyse karakter uzaklaşır (oyun pikseli).
 const FLEE_DX: f32 = 150.0;
 const FLEE_ABOVE: f32 = 220.0;
@@ -421,6 +434,15 @@ pub const MIN_GAP: f32 = 64.0;
 const BAT_RUN_DIST: f32 = 70.0;
 /// Bu yüksekliğin altındaki tüye ayağa kalkılmaz.
 const PREY_LOW: f32 = 30.0;
+/// Up to this height a sitting cat hits the feather with `bat_*`. Higher up it reaches on its hind legs.
+const PREY_MID: f32 = 70.0;
+/// Where the paw of `bat_*` and `pin_*` is in the hit frame: this far in front of the middle, and the slack.
+const PAW_AHEAD: f32 = 58.0;
+const PAW_SLACK: f32 = 16.0;
+/// The hit frame of `bat_*` and `pin_*` (the third one).
+const PAW_FRAME: u32 = 2;
+/// How fast a feather sinks on average (px/s), to guess its height when the cat arrives.
+const PREY_SINK: f32 = 38.0;
 /// Bundan yakın duran iki kedi üst üste görünür (eşli eylem mesafesi `PAIR_GAP` altında kalmalı).
 const STACK_GAP: f32 = 44.0;
 /// Oturuşu bundan uzun karakter (büyük köpek) kedi boyundaki yatağa ve kutuya sığmaz.
@@ -646,7 +668,7 @@ impl Cat {
             return;
         }
         let kopru = match kok {
-            "walk" | "run" | "stalk" | "stretch" | "eat" | "drink" | "scratch" | "pounce" => "stand",
+            "walk" | "run" | "stalk" | "stretch" | "eat" | "drink" | "scratch" | "scratchin" | "pounce" => "stand",
             "lie" | "roll" => "lie",
             _ => "",
         };
@@ -655,6 +677,7 @@ impl Cat {
         let kopru_var = !kopru.is_empty() && self.pack.has(&klip);
         if self.pack.has(&format!("turn_{yon}")) && (kopru_var || (kopru.is_empty() && self.pose == Pose::Side)) {
             self.queue.clear();
+            self.climb_down();
             if kopru_var {
                 self.queue.push_back(Step::Play { clip: klip, reverse: true, hold: false });
             }
@@ -1017,7 +1040,13 @@ impl Cat {
                 let left = left_ms - dt;
                 // Önce değer (sondan bir önceki kare), sonra çömelir ve doğrulur (son kare).
                 let n = self.current_clip().map_or(1, |c| c.frame_count);
-                self.player.seek(if left * 3 > total_ms * 2 { n.saturating_sub(2) } else { n - 1 });
+                self.player.seek(if self.clip.starts_with("landing") {
+                    self.landing_frame(left, total_ms, derin)
+                } else if left * 3 > total_ms * 2 {
+                    n.saturating_sub(2)
+                } else {
+                    n - 1
+                });
                 if left > 0 {
                     self.state = State::Landing { left_ms: left, total_ms, derin };
                 } else {
@@ -1074,6 +1103,16 @@ impl Cat {
         self.x += (eski_dx - self.grip_dx) * self.size_ratio.max(0.1);
     }
 
+    /// Frame of the landing clip (contact, crouch, rising). The crouch lasts longer after a hard fall,
+    /// and a soft landing only touches the ground.
+    fn landing_frame(&self, left: i64, total_ms: i64, derin: bool) -> u32 {
+        let n = self.current_clip().map_or(1, |c| c.frame_count);
+        let gone = 1.0 - left as f32 / total_ms.max(1) as f32;
+        let (down, up) = if derin { (0.2, 0.75) } else { (0.3, 0.7) };
+        let f = if total_ms <= 90 || gone < down { 0 } else if gone < up { 1 } else { 2 };
+        f.min(n - 1)
+    }
+
     fn touch_down(&mut self, carpma: f32, vx: f32) {
         self.tasima = None;
         self.alt = 0.0;
@@ -1093,7 +1132,12 @@ impl Cat {
                 return;
             }
         }
-        let c = self.clip_for(if self.has_flight_clips() { "land" } else { "pounce" }, s);
+        let own = self.clip_for("landing", s);
+        let c = if self.has_flight_clips() || !self.pack.has(&own) {
+            self.clip_for(if self.has_flight_clips() { "land" } else { "pounce" }, s)
+        } else {
+            own
+        };
         if self.pack.has(&c) {
             self.set_clip(&c);
             self.keep_chest(eski_dx);
@@ -1267,6 +1311,36 @@ impl Cat {
 
     /// Gidilen obje taşındıysa ya da kalktıysa eski yerinden vazgeçer: kedi oturur, obje görünürse yeni yerine
     /// gider. Yoksa eski yere yürüyüp boşluktan yer.
+    /// Upright at the post: the front paws come down before anything else happens.
+    fn climb_down(&mut self) {
+        if self.clip.starts_with("scratch") {
+            let clip = self.clip_for("scratchin", side(self.facing));
+            if self.pack.has(&clip) {
+                self.queue.push_back(Step::Play { clip, reverse: true, hold: false });
+            }
+        }
+    }
+
+    /// Where to stand at the post: (place, facing, ready). `ready` is false when the pet is too close:
+    /// it then walks to the place, away from the post, and tries again from there.
+    fn scratch_target(&self, o: &ObjInfo, lo: f32, hi: f32) -> Option<(f32, Facing, bool)> {
+        let dir = if o.x >= self.x { 1.0f32 } else { -1.0 };
+        let toward = |d: f32| if d > 0.0 { Facing::Right } else { Facing::Left };
+        let Some(contact) = self.pack.get(&self.clip_for("scratch", side(toward(dir)))).and_then(|c| c.contact) else {
+            return self.reach_target(o, SCRATCH_REACH, lo, hi).map(|(t, f)| (t, f, true));
+        };
+        let reach = contact * self.size_ratio.max(0.1) + o.half_w * POST_COLUMN;
+        let place = o.x - dir * reach;
+        if (place - self.x) * dir >= -POST_TOO_CLOSE {
+            // Paws in the air look wrong: the pet uses the post only where it can stand exactly right.
+            return (place >= lo && place <= hi && self.can_walk_to(place - self.x, toward(dir))).then_some((place, toward(dir), true));
+        }
+        [-dir, dir].into_iter().find_map(|d| {
+            let away = o.x + d * (reach + 30.0);
+            (away >= lo && away <= hi && self.can_walk_to(away - self.x, toward(d))).then_some((away, toward(d), false))
+        })
+    }
+
     fn follow_object(&mut self) {
         if let Some((eylem, id)) = &self.obj_retry {
             if self.objects.iter().any(|o| o.id == *id && o.on_ground()) {
@@ -1290,13 +1364,14 @@ impl Cat {
         }
         let yolda = self.queue.iter().any(|a| matches!(a, Step::WalkTo { .. }));
         let yuruyor = matches!(self.state, State::Walk { .. });
-        let basinda = ["eat_", "drink_", "scratch_"].iter().any(|k| self.clip.starts_with(k));
+        let basinda = ["eat_", "drink_", "scratch_", "scratchin_"].iter().any(|k| self.clip.starts_with(k));
         if !(yolda || yuruyor || basinda) {
             return; // işi bitmiş ya da çoktan yatmış
         }
         self.queue.clear();
         self.asleep = false;
         self.pose = Pose::Side;
+        self.climb_down();
         if yuruyor || basinda || self.clip.starts_with("stand_") {
             let kalk = self.clip_for("stand", side(self.facing));
             self.queue.push_back(Step::Play { clip: kalk, reverse: true, hold: false });
@@ -1563,6 +1638,34 @@ impl Cat {
     /// Tüye yürüyüp pati at ya da atıl. Uyuyan ya da eylemin ortasındaki kedi şimdilik bakmaz.
     pub fn set_prey(&mut self, p: Option<(f32, f32)>) {
         self.prey = p;
+    }
+
+    /// Will the feather be low enough for a sitting hit (`bat_*`, `pin_*`) when the cat gets there?
+    fn sits_to_hit(&self, dir: f32) -> bool {
+        let Some((x, lift)) = self.prey else { return false };
+        let s = if dir > 0.0 { "right" } else { "left" };
+        let secs = 1.0 + (x - self.x).abs() / 90.0;
+        self.pack.has(&self.clip_for("bat", s))
+            && self.pack.has(&self.clip_for("pin", s))
+            && lift - PREY_SINK * secs <= PREY_MID * self.size_ratio.max(0.1)
+    }
+
+    /// Does a paw touch something at `x`, `lift` pixels above the ground, in this very frame?
+    pub fn paw_hits(&self, x: f32, lift: f32) -> bool {
+        let k = self.size_ratio.max(0.1);
+        let ahead = if self.facing == Facing::Right { x - self.x } else { self.x - x };
+        let (ahead, up, frame) = (ahead / k, lift / k, self.frame_index());
+        let old = (0.0..=55.0).contains(&ahead);
+        let paw = frame == PAW_FRAME && (ahead - PAW_AHEAD).abs() <= PAW_SLACK + 6.0;
+        match self.clip.split('_').next().unwrap_or("") {
+            "swat" => (2..=5).contains(&frame) && old,
+            "reach" => (3..=5).contains(&frame) && old,
+            "ballhit" => (2..=5).contains(&frame) && old && up < 30.0,
+            "bat" => paw && (20.0..=PREY_MID + 8.0).contains(&up),
+            "pin" => paw && up < PREY_LOW + 4.0,
+            "pounce" => (3..=6).contains(&frame) && (-10.0..=65.0).contains(&ahead) && up < 45.0,
+            _ => false,
+        }
     }
 
     pub fn bat(&mut self, x: f32) {
@@ -2373,12 +2476,13 @@ impl Cat {
         if !(on_feet && self.facing == to) {
             let old = side(self.facing);
             let bridge = match root {
-                "walk" | "run" | "stalk" | "stretch" | "eat" | "drink" | "scratch" | "pounce" | "stand" => "stand",
+                "walk" | "run" | "stalk" | "stretch" | "eat" | "drink" | "scratch" | "scratchin" | "pounce" | "stand" => "stand",
                 "lie" | "roll" => "lie",
                 _ => "",
             };
             let mut side_on = self.pose == Pose::Side || root == "turn";
             if !bridge.is_empty() {
+                self.climb_down();
                 self.queue.push_back(play(self.clip_for(bridge, old), true));
                 side_on = true;
             }
@@ -2555,6 +2659,17 @@ impl Cat {
                     self.set_clip_dir(&clip, reverse);
                     return;
                 }
+                Some(Step::Part { clip, frames, reverse }) => {
+                    let Some(c) = self.pack.get(&clip) else { continue };
+                    let frames = frames.clamp(1, c.frame_count);
+                    let left_ms = c.first_ms(frames) as i64;
+                    self.state = State::OneShot { left_ms, hold_left_ms: 0, peak: None };
+                    self.set_clip_dir(&clip, reverse);
+                    if reverse {
+                        self.player.seek(frames - 1);
+                    }
+                    return;
+                }
                 Some(Step::Pair { base }) => {
                     // Yanımda uyanık, aynı klibi olan komşu yoksa adımı atla.
                     let ok = self.buddies.iter().enumerate().any(|(i, b)| {
@@ -2620,13 +2735,29 @@ impl Cat {
                 Some(Step::Strike) => {
                     let Some((px, lift)) = self.prey else { continue };
                     let onde = if self.facing == Facing::Right { px - self.x } else { self.x - px };
-                    if !(-10.0..=70.0).contains(&onde) {
+                    let k = self.size_ratio.max(0.1);
+                    if !(-10.0..=(PAW_AHEAD + PAW_SLACK).max(70.0 / k)).contains(&(onde / k)) {
                         continue;
                     }
                     let s = side(self.facing);
-                    let dene: [&str; 2] = if lift < PREY_LOW { ["ballhit", "swat"] } else { ["reach", "swat"] };
+                    // The two sitting hits only when the feather is where their paw lands, else the older clips.
+                    let paw = (onde / k - PAW_AHEAD).abs() <= PAW_SLACK;
+                    let dene: &[&str] = match lift / k {
+                        l if l < PREY_LOW && paw => &["pin", "ballhit", "swat"],
+                        l if l < PREY_LOW => &["ballhit", "swat"],
+                        l if l <= PREY_MID && paw => &["bat", "reach", "swat"],
+                        _ => &["reach", "swat"],
+                    };
                     let Some(clip) = dene.iter().map(|b| self.clip_for(b, s)).find(|c| self.pack.has(c)) else { continue };
+                    // `pin` starts half risen: through the first frames of standing up, and back the same way.
+                    let half = clip.starts_with("pin").then(|| self.clip_for("stand", s)).filter(|c| self.pack.has(c));
+                    if let Some(stand) = &half {
+                        self.queue.push_front(Step::Part { clip: stand.clone(), frames: 2, reverse: true });
+                    }
                     self.queue.push_front(Step::Play { clip, reverse: false, hold: false });
+                    if let Some(clip) = half {
+                        self.queue.push_front(Step::Part { clip, frames: 2, reverse: false });
+                    }
                 }
                 Some(Step::WalkTo { target, .. }) if (target - self.x).abs() < 1.5 => continue,
                 Some(Step::Walk { target, .. }) if (target - self.x).abs() < 1.5 => continue,
@@ -2944,8 +3075,12 @@ impl Cat {
         let w_sleep = self.params.w_sleep;
         for (name, role, mult, clip) in [("eat", Role::Food, 0.5, "eat"), ("drink", Role::Water, 0.4, "drink"), ("scratch", Role::Scratch, 0.35, "scratch")] {
             let Some(o) = self.nearest_obj(role, role != Role::Scratch) else { continue };
-            let reach = if role == Role::Scratch { SCRATCH_REACH } else { EAT_REACH };
-            let Some((_, f)) = self.reach_target(o, reach, lo, hi) else { continue };
+            let plan = if role == Role::Scratch {
+                self.scratch_target(o, lo, hi).map(|(t, f, _)| (t, f))
+            } else {
+                self.reach_target(o, EAT_REACH, lo, hi)
+            };
+            let Some((_, f)) = plan else { continue };
             if self.pack.has(&format!("{clip}_{}", side(f))) {
                 out.push((name, wt(name, w_walk * mult)));
             }
@@ -3301,6 +3436,7 @@ impl Cat {
         // Obje eylemleri: hedef ve yön. Obje kümesi karar anında yeniden bakılır.
         self.obj_use = None;
         let mut obj_id: Option<String> = None;
+        let mut step_back = false;
         if matches!(chosen, "eat" | "drink" | "scratch" | "bed" | "sun" | "box") {
             let (role, fill0) = match chosen {
                 "eat" => (Role::Food, true),
@@ -3313,7 +3449,10 @@ impl Cat {
             let found = self.nearest_obj(role, fill0).cloned();
             let plan = found.as_ref().and_then(|o| match chosen {
                 "eat" | "drink" => self.reach_target(o, EAT_REACH, lo, hi),
-                "scratch" => self.reach_target(o, SCRATCH_REACH, lo, hi),
+                "scratch" => self.scratch_target(o, lo, hi).map(|(t, f, ready)| {
+                    step_back = !ready;
+                    (t, f)
+                }),
                 _ => Some((o.x.clamp(lo, hi), self.obj_face(o.x))),
             });
             // Kapta ya da direkte öteki kedi varsa üstüne binmez, sonra gelir.
@@ -3333,7 +3472,8 @@ impl Cat {
         if is_bat {
             // Tüyün bir pati boyu gerisinde dur; her seferinde biraz farklı.
             let dir = if self.mouse_target >= self.x { 1.0f32 } else { -1.0 };
-            let gap = 18.0 + self.rng.next_f32() * 18.0;
+            let r = self.rng.next_f32();
+            let gap = if self.sits_to_hit(dir) { (PAW_AHEAD - 6.0 + r * 12.0) * self.size_ratio.max(0.1) } else { 18.0 + r * 18.0 };
             let t = if (self.mouse_target - self.x).abs() <= gap + 8.0 { self.x } else { (self.mouse_target - dir * gap).clamp(lo, hi) };
             let f = if dir > 0.0 { Facing::Right } else { Facing::Left };
             self.turn_to(f, &mut steps);
@@ -3403,9 +3543,29 @@ impl Cat {
                 let stand = self.clip_for("stand", s);
                 steps.push(play(stand.clone(), false, false));
                 steps.push(Step::WalkTo { target: walk_target.unwrap_or(self.x), run: false });
-                let (a, b) = if chosen == "scratch" { SCRATCH_REPS } else { EAT_REPS };
+                if step_back {
+                    // Too close to the post: walk off, then the same action starts again from there.
+                    steps.push(play(stand, true, false));
+                    self.forced = Some("scratch");
+                    self.queue = steps.into();
+                    self.next_step(lo, hi);
+                    return;
+                }
+                let climb = self.clip_for("scratchin", s);
+                let climb = (chosen == "scratch" && self.pack.has(&climb)).then_some(climb);
+                let (a, b) = match (chosen, &climb) {
+                    ("scratch", Some(_)) => SCRATCH_REPS_CLIMB,
+                    ("scratch", None) => SCRATCH_REPS,
+                    _ => EAT_REPS,
+                };
+                if let Some(c) = &climb {
+                    steps.push(play(c.clone(), false, false));
+                }
                 for _ in 0..self.rng.range_u32(a, b) {
                     steps.push(play(self.clip_for(chosen, s), false, false));
+                }
+                if let Some(c) = climb {
+                    steps.push(play(c, true, false));
                 }
                 if chosen != "scratch" {
                     if let Some(id) = obj_id {

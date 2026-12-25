@@ -27,9 +27,12 @@ Do this at the end of every release or stage. Ask: what took us two rounds? Then
 - **A smooth painting is fine.** Some pages come back without hard pixels. `process --smooth` turns them into pixels; do not ask again only for that.
 - **Size is never right.** The same character comes back larger or smaller on every page. Cut first, then measure and correct ([Chapter 10](10-size.md)).
 
+- **Save the picture with the Download button.** A copied preview is about half the size, and the 1 px outline is gone before you cut. The tools refuse small pictures.
+
 ## Movement
 
 - **Look at the change between clips, not only at the clips.** Two good clips can still jump when one follows the other. Most of our faults were there.
+- **Look inside the bridge clips.** A clip whose start pose fits no pose may fit an inner frame of a bridge clip. Look there before you accept a debt entry.
 - **Keep one point still.** While a pet is carried, its chest stays where it is when the drawing changes and the feet move. We first kept the feet still, and the body dropped 30 to 40 pixels at the moment of release.
 - **Physics chooses the frame.** For swinging and falling, do not play a clip on a timer. Let speed and angle pick the frame.
 - **Do not pick a target once and forget it.** A cat on its way to its bowl kept walking to the old place after the bowl was moved, and ate from the empty floor. Check the target again whenever the world changes.
@@ -44,6 +47,7 @@ Do this at the end of every release or stage. Ask: what took us two rounds? Then
 ## Objects
 
 - **An action with an object must be drawn with that object.** We reused the normal sleeping clip for the bed and the box. The cat floats on them instead of sinking in. Eating looks right because it was drawn for a bowl.
+- **Give the generator a flat cyan stand-in for the object.** The paws touch something real, and `prop_page.py` removes the stand-in and reads scale and place from it.
 - **Climb over the rim, do not fade in.** The bed and the box now have a rim height and a seat height. The pet hops over the rim by the laws of gravity, and moves behind the front edge only while it is above it. No new drawing was needed.
 - **Art pixels of objects and pets must have the same size.** Scaling an object by 0.6 or 1.5 makes its pixels finer or coarser than the pet's, and the eye sees it at once.
 

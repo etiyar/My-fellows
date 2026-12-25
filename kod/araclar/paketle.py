@@ -74,6 +74,11 @@ KLIPLER = {
     # Feather catch: from a side sit, up on the hind legs with a paw in the air, then the side sit again.
     "reach_right": ("tuy_yakalama_sag_sheet", 120, False, "right"),
     "reach_left": ("tuy_yakalama_sol_sheet", 120, False, "left"),
+    # Feather at head height, sitting, and feather near the floor, pinned with both paws (prop_page.py feather).
+    "bat_right": ("tuye_vurma_sag_sheet", 120, False, "right"),
+    "bat_left": ("tuye_vurma_sol_sheet", 120, False, "left"),
+    "pin_right": ("tuyu_tutma_sag_sheet", 120, False, "right"),
+    "pin_left": ("tuyu_tutma_sol_sheet", 120, False, "left"),
     # Sneaking: 8 frame low walk loop, body stays in place; the speed is in the app (about 35 px/s).
     "stalk_right": ("sinsi_yuruyus_sag_sheet", 190, True, "right"),
     "stalk_left": ("sinsi_yuruyus_sol_sheet", 190, True, "left"),
@@ -143,6 +148,9 @@ KLIPLER = {
     "lift_left": ("kaldirma_sol_sheet", 200, False, "left"),
     "drop_right": ("dusus_sag_sheet", 200, False, "right"),
     "drop_left": ("dusus_sol_sheet", 200, False, "left"),
+    # Landing on four feet after a fall: contact, crouch, rising.
+    "landing_right": ("konma_sag_sheet", 140, False, "right"),
+    "landing_left": ("konma_sol_sheet", 140, False, "left"),
     # Winged landing (dragon only): side glide, braking near the ground, reaching with the feet.
     "glide_right": ("suzulme_sag_sheet", 200, False, "right"),
     "glide_left": ("suzulme_sol_sheet", 200, False, "left"),
@@ -166,6 +174,9 @@ KLIPLER = {
     "eat_left": ("mama_yeme_sol_sheet", 220, True, "left"),
     "drink_right": ("su_yeme_sag_sheet", 200, True, "right"),
     "drink_left": ("su_yeme_sol_sheet", 200, True, "left"),
+    # Climbing up to the post (also played backwards). Drawn with the post by prop_page.py.
+    "scratchin_right": ("direge_kalkma_sag_sheet", 150, False, "right"),
+    "scratchin_left": ("direge_kalkma_sol_sheet", 150, False, "left"),
     "scratch_right": ("tirmalama_sag_sheet", 140, True, "right"),
     "scratch_left": ("tirmalama_sol_sheet", 140, True, "left"),
 }
@@ -311,7 +322,7 @@ def paketle(kedi, rapor, klip_silinsin=False):
             if klip.startswith(EJDERHA_ONEKLERI):
                 if meta.get("tur") == "ejderha":
                     rapor.append(f"{kedi}/{klip}: not drawn yet ({ek})")
-            elif klip.startswith(("run_", "swat_", "reach_", "stalk_", "pounce_", "ballhit_", "pair_", "lick_", "tail_", "ear_", "shock_", "eat_", "drink_", "scratch_", "held_", "lift_", "drop_")):
+            elif klip.startswith(("run_", "swat_", "reach_", "bat_", "pin_", "stalk_", "pounce_", "ballhit_", "pair_", "lick_", "tail_", "ear_", "shock_", "eat_", "drink_", "scratch_", "scratchin_", "held_", "lift_", "drop_", "landing_")):
                 rapor.append(f"{kedi}/{klip}: not drawn yet ({ek})")
             elif not klip.startswith(("sleepin_", "sleep_")) or "_flop_" not in klip and "_head_" not in klip:
                 rapor.append(f"{kedi}/{klip}: not drawn yet ({ek})")
@@ -358,6 +369,9 @@ def paketle(kedi, rapor, klip_silinsin=False):
                 raise SystemExit(f"{klip}: \"sure\" is {sure}. Give {n} times, one per frame, each from 1 to 60000 ms.")
         if sure and len(sure) == n:
             clips[klip]["frame_durations"] = list(sure)
+        contact = meta.get("contact", {}).get(klip.rsplit("_", 1)[0])
+        if contact:
+            clips[klip]["contact_px"] = contact
         if klip.startswith("run_"):
             clips[klip]["ground_speed_px_s"] = round(float(kosu["speed"]) * buyume, 1)  # a longer step gives a higher speed
         if klip.startswith("stalk_") and buyume != 1.0:

@@ -18,6 +18,7 @@ Make the pages in this order: `look`, `start`, `rest`, `held`, then any others. 
 | `play` | dog | kosma, top_vurus | running and playing |
 | `meal` | cat | mama_yeme, su_yeme, top_vurus | eating, drinking and the like |
 | `meal` | dog | mama_yeme, su_yeme | eating, drinking and the like |
+| `fall` | dog | kaldirma, dusus, konma | it is lifted, dropped and lands on four feet |
 | `landing` | dragon | suzulme, frenleme, degme | it glides and lands after a throw |
 | `fire` | dragon | sinsi_yuruyus, kanat_cirpma, ates_ufleme | stalking, flapping and breathing fire |
 | `flight` | dragon | havalanma, ucus, inis | it can fly |
@@ -52,7 +53,7 @@ Dogs have an extra page, `turn`, which redraws only the turn and the lie down.
 
 The app draws the bowl and the ball. The message therefore asks for the pose made for the object, without the object itself. Keep it that way: a clip that was made for something else looks wrong next to an object.
 
-A bed, a box or a scratching post is different. The pet touches it all over, so it must be drawn together with it. No page does this yet.
+A scratching post is different. The pet touches it all over, so it must be drawn together with it: see [Chapter 12](12-objects.md). The bed and the box use the normal clips for now.
 
 ## Being carried
 

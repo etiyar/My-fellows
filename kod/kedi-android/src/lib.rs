@@ -350,11 +350,7 @@ impl Engine {
         // Temas yalnız vuruş karelerinde ve pati tüyün yanındayken.
         for f in self.feathers.iter_mut() {
             for c in self.cats.iter() {
-                let (klip, kare) = (c.clip_name(), c.frame_index());
-                let onde = if c.facing == kedi_core::pack::Facing::Right { f.x - c.x } else { c.x - f.x };
-                let pati = ((klip.starts_with("swat") && (2..=5).contains(&kare)) || (klip.starts_with("reach") && (3..=5).contains(&kare)) || (klip.starts_with("ballhit") && (2..=5).contains(&kare) && f.lift < 30.0)) && (0.0..=55.0).contains(&onde);
-                let atilma = klip.starts_with("pounce") && (3..=6).contains(&kare) && (-10.0..=65.0).contains(&onde) && f.lift < 45.0;
-                if (pati || atilma) && f.kick(c.x) {
+                if c.paw_hits(f.x, f.lift) && f.kick(c.x) {
                     break;
                 }
             }

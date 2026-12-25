@@ -301,7 +301,7 @@
       "ms": 200,
       "bas": "asili",
       "son": "asili",
-      "hareket": "Being lifted, side view, facing right. The chest is pulled up, the back is long and stretched, the front paws hang limp, only the toes of the hind legs still touch the ground."
+      "hareket": "Being lifted by the chest, side view, facing right. The spine is tilted about 55 degrees, chest and head high, rump low. The back is long and stretched, the loose belly sags. The front legs hang limp with drooping wrists, only the toes of the hind legs still touch the ground. This is not a walking pose."
     },
     {
       "ad": "dusus",
@@ -316,7 +316,22 @@
       "ms": 200,
       "bas": "asili",
       "son": "asili",
-      "hareket": "Falling just before landing, side view, facing right. The back is rounded, the front legs reach down and forward, the hind legs are bent under the belly and reach down, the head looks at the ground. Calm face."
+      "hareket": "Falling just before landing, side view, facing right. The back is clearly rounded like an arch, its highest point in the middle. The head looks down at the ground, the ears fly up a little, the tail is raised in a curve. The front legs reach down and forward, the hind legs are pulled up under the belly. No paw touches the ground. Calm face."
+    },
+    {
+      "ad": "konma",
+      "kare": 3,
+      "tuval": [
+        112,
+        96
+      ],
+      "yonlu": true,
+      "zorunlu": false,
+      "havada": false,
+      "ms": 140,
+      "bas": "asili",
+      "son": "ayakta",
+      "hareket": "Landing on four feet, side view, facing right. Frame 1, first contact: the front paws are flat on the ground and take the weight, the elbows start to bend, the rump is higher than the shoulders. Frame 2, deepest crouch: all four paws flat on the ground, elbows and knees strongly bent, the chest a hand width above the ground. It does not lie down and does not sit. Frame 3, rising: all four paws still flat on the same spots, the legs half straight, the head comes up. No paw leaves the ground and the feet do not slide."
     }
   ],
   "paketler": {
@@ -341,6 +356,11 @@
       "tutulma",
       "kaldirma",
       "dusus"
+    ],
+    "fall": [
+      "kaldirma",
+      "dusus",
+      "konma"
     ],
     "care": [
       "gerinme",

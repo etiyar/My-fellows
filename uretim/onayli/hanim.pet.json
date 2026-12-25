@@ -12,7 +12,15 @@
     "frame_ms": 90
   },
   "pad_walk_80_to_96": true,
+  "contact": {
+    "scratch": 44,
+    "scratchin": 44
+  },
   "canvas": {
+    "scratch": [176, 140],
+    "scratchin": [176, 140],
+    "bat": [176, 140],
+    "pin": [176, 140],
     "sit": [80, 80],
     "yawn": [80, 80],
     "turn": [80, 80],
@@ -31,6 +39,22 @@
     "sleep_flop": [112, 80]
   },
   "duzeltme": {
+    "bat": {
+      "sira": [1, 2, 3, 4, 1],
+      "sure": [90, 110, 170, 130, 110]
+    },
+    "pin": {
+      "sira": [1, 2, 3, 2, 1],
+      "sure": [90, 110, 260, 120, 110]
+    },
+    "scratchin": {
+      "sira": [1, 2, 3],
+      "sure": [110, 150, 130]
+    },
+    "scratch": {
+      "sira": [1, 2, 3, 4],
+      "sure": [170, 110, 170, 110]
+    },
     "yawn": {
       "sira": [1, 2, 3, 4, 4, 3, 2, 1]
     },
@@ -159,5 +183,11 @@
       "pusu": ["stalk_right", 0, [100, 45, 132, 75]],
       "on": ["sit_breath", 0, [31, 1, 63, 31]]
     }
+  },
+  "page_words": {
+    "hide_left": [64, 26, 67, 29],
+    "identity": "Hanım, a white cat with two dark patches on the head, a dark ringed tail, pink ears and a small pink nose, exactly as in the finished cells",
+    "eyes_right": "EYES: strict side view of the head in all cells, only ONE eye is visible. It is her right eye: open, olive green with a black pupil.",
+    "eyes_left": "EYES: strict side view of the head in all cells, only ONE eye is visible. It is her left eye, which is blind: closed in all 8 cells, only a short thin pink line. Never draw an open eye."
   }
 }

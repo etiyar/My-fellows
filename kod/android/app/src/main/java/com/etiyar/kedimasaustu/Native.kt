@@ -90,6 +90,9 @@ object Native {
     /** Ana ekran sayfasi kaydirildi. */
     external fun scrolled(h: Long)
 
+    /** Release list JSON to "new:<version>\n<url>\n<sha256>", "none" or "error:<message>". */
+    external fun checkUpdate(json: String, current: String): String
+
     external fun lastError(): String
 
     external fun destroy(h: Long)

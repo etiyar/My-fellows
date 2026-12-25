@@ -254,3 +254,9 @@ Her hayvanın ayar panelinde "Masaüstünde" şalteri var (`CatSettings.enabled`
 - Android releases move to a private signing key by key rotation (`kod/android/README.md`). The owner creates and keeps the key.
 - The scratching post will be 130 px. Scratching and the feather are for Hanım and Refik only (planned for 0.11).
 
+## 0.11.0
+- The Android app has the internet and install permissions for one thing: the **Check for updates** button. It never checks by itself.
+- The scratching post is 130 game pixels tall and drawn at scale 1.
+- Art that touches an object is made one way only: a cyan stand-in on the page, then the contact check of `prop_page.py`. The pet file gives the contact distance, and the engine uses the post only where the pet can stand exactly there.
+- The height of the feather picks the clip: `pin` near the floor, `bat` at head height (both only when the paw would land on it), the older reach higher up.
+- `pin` starts and ends half risen (pose `yari_kalkik`). The engine gets there with the first two frames of `stand` and goes back the same way.

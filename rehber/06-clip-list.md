@@ -32,16 +32,20 @@ The cut files are named `<key>_<part>_sheet.png`, or `<key>_<part>_sag_sheet.png
 | 4 | ballhit | top_vurus | 8 | hitting the yarn ball |
 | 4 | swat | pati_vurma | 8 | batting at the cursor |
 | 4 | reach | tuy_yakalama | 8 | reaching for a feather in the air |
+| 4 | bat | tuye_vurma | 5 | hitting a feather at head height, sitting |
+| 4 | pin | tuyu_tutma | 5 | pinning a feather near the floor |
 | 4 | shock | sok | 8 | the charging effect on the phone |
 | 5 | eat | mama_yeme | 4 | eating from the bowl |
 | 5 | drink | su_yeme | 4 | drinking |
-| 5 | scratch | tirmalama | 6 | scratching the post |
+| 5 | scratchin | direge_kalkma | 3 | climbing up to the post. Played backwards: getting down |
+| 5 | scratch | tirmalama | 4 | scratching the post |
 | 6 | pair_greet | selam | 8 | two pets touch noses |
 | 6 | pair_groom | birbirini_yalama | 8 | one washes the other |
 | 6 | pair_play | oyun_kavgasi | 8 | play fight |
 | 8 | held | tutulma | 4 | hanging from the hand. 1 straight, 2 legs left, 3 legs right, 4 blink |
 | 8 | lift | kaldirma | 1 | front lifted, hind feet still on the ground |
 | 8 | drop | dusus | 1 | falling |
+| 8 | landing | konma | 3 | landing on four feet after a fall |
 <!-- /generated -->
 
 ## Flying characters

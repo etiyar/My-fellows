@@ -26,11 +26,13 @@
   "yeme": "Eating with the head down",
   "havada": "In the air, wings open",
   "ates": "In a fire dive",
-  "asili": "Hanging from a hand"
+  "asili": "Hanging from a hand",
+  "yari_kalkik": "Half risen: the second frame of standing up, the engine plays that part of `stand` as the bridge"
  },
  "elle_pozlar": [
   "asili",
-  "ates"
+  "ates",
+  "yari_kalkik"
  ],
  "olcu": {
   "aciklama": "Colour matching. Tuned on Hanım and Refik: the same pose scores above 0.65, a different pose below 0.50.",
@@ -54,6 +56,7 @@
   "care": "small moves such as stretching",
   "play": "running and playing",
   "meal": "eating, drinking and the like",
+  "fall": "it is lifted, dropped and lands on four feet",
   "landing": "it glides and lands after a throw",
   "fire": "stalking, flapping and breathing fire",
   "flight": "it can fly"
@@ -89,6 +92,10 @@
     "uyku_head": [
      "sleep_head",
      0
+    ],
+    "yari_kalkik": [
+     "stand",
+     1
     ],
     "pusu": [
      "stalk",
@@ -499,6 +506,32 @@
      "yer_degistirir": true
     },
     {
+     "ad": "bat",
+     "use": "hitting a feather at head height, sitting",
+     "dosya": "tuye_vurma",
+     "ders": 4,
+     "tip": "eylem",
+     "bas": "yan_oturma",
+     "son": "yan_oturma",
+     "kare": 5,
+     "ms": 120,
+     "zorunlu": false,
+     "yer_degistirir": true
+    },
+    {
+     "ad": "pin",
+     "use": "pinning a feather near the floor",
+     "dosya": "tuyu_tutma",
+     "ders": 4,
+     "tip": "eylem",
+     "bas": "yari_kalkik",
+     "son": "yari_kalkik",
+     "kare": 5,
+     "ms": 120,
+     "zorunlu": false,
+     "yer_degistirir": true
+    },
+    {
      "ad": "shock",
      "use": "the charging effect on the phone",
      "dosya": "sok",
@@ -546,6 +579,18 @@
      "hareket": "Side view, facing right. Standing with the head down at a water bowl that is NOT drawn, lapping with a small pink tongue. Only the head and tongue move. Frame 4 leads back into frame 1."
     },
     {
+     "ad": "scratchin",
+     "use": "climbing up to the post. Played backwards: getting down",
+     "dosya": "direge_kalkma",
+     "ders": 5,
+     "tip": "kopru",
+     "bas": "ayakta",
+     "son": "arka_ayak",
+     "kare": 3,
+     "ms": 150,
+     "zorunlu": false
+    },
+    {
      "ad": "scratch",
      "use": "scratching the post",
      "dosya": "tirmalama",
@@ -553,7 +598,7 @@
      "tip": "dongu",
      "bas": "arka_ayak",
      "son": "arka_ayak",
-     "kare": 6,
+     "kare": 4,
      "ms": 140,
      "zorunlu": false
     },
@@ -1039,7 +1084,7 @@
       112,
       120
      ],
-     "hareket": "Being lifted, side view, facing right. The chest is pulled up, the back is long and stretched, the front paws hang limp, only the toes of the hind legs still touch the ground."
+     "hareket": "Being lifted by the chest, side view, facing right. The spine is tilted about 55 degrees, chest and head high, rump low. The back is long and stretched, the loose belly sags. The front legs hang limp with drooping wrists, only the toes of the hind legs still touch the ground. This is not a walking pose."
     },
     {
      "ad": "drop",
@@ -1057,7 +1102,25 @@
       112
      ],
      "havada": true,
-     "hareket": "Falling just before landing, side view, facing right. The back is rounded, the front legs reach down and forward, the hind legs are bent under the belly and reach down, the head looks at the ground. Calm face."
+     "hareket": "Falling just before landing, side view, facing right. The back is clearly rounded like an arch, its highest point in the middle. The head looks down at the ground, the ears fly up a little, the tail is raised in a curve. The front legs reach down and forward, the hind legs are pulled up under the belly. No paw touches the ground. Calm face."
+    },
+    {
+     "ad": "landing",
+     "use": "landing on four feet after a fall",
+     "dosya": "konma",
+     "ders": 8,
+     "tip": "eylem",
+     "bas": "asili",
+     "son": "ayakta",
+     "kare": 3,
+     "ms": 140,
+     "zorunlu": false,
+     "yer_degistirir": true,
+     "tuval": [
+      112,
+      96
+     ],
+     "hareket": "Landing on four feet, side view, facing right. Frame 1, first contact: the front paws are flat on the ground and take the weight, the elbows start to bend, the rump is higher than the shoulders. Frame 2, deepest crouch: all four paws flat on the ground, elbows and knees strongly bent, the chest a hand width above the ground. It does not lie down and does not sit. Frame 3, rising: all four paws still flat on the same spots, the legs half straight, the head comes up. No paw leaves the ground and the feet do not slide."
     }
    ],
    "sablon": {
@@ -1083,6 +1146,11 @@
       "tutulma",
       "kaldirma",
       "dusus"
+     ],
+     "fall": [
+      "kaldirma",
+      "dusus",
+      "konma"
      ],
      "care": [
       "gerinme",

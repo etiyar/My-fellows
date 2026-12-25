@@ -152,6 +152,7 @@ Clip names such as `yurume` (walk) are in [Chapter 6](06-clip-list.md).
 | [9](09-curriculum.md) | The movement curriculum |
 | [10](10-size.md) | Size |
 | [11](11-lessons.md) | What we learned |
+| [12](12-objects.md) | Objects |
 
 ## Good to know
 

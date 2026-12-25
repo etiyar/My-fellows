@@ -167,3 +167,27 @@ fn birakinca_ve_yerden_kesilirken_bas_ziplamaz() {
         assert!(c.clip_name().starts_with("drop") && (bas(&c) - once).abs() < 8.0, "{ad}: {once} -> {}", bas(&c));
     }
 }
+
+#[test]
+fn a_pet_with_landing_art_touches_down_crouches_and_rises() {
+    let frames = |height: f32| {
+        let mut c = kedi("bal", 2);
+        kos(&mut c, 300);
+        c.grab(600.0, 45.0);
+        for _ in 0..40 {
+            c.drag_to(600.0, 45.0 + height);
+            c.update(33, LO, HI);
+        }
+        c.let_go();
+        let mut seen: Vec<u32> = Vec::new();
+        for _ in 0..500 {
+            c.update(8, LO, HI);
+            if c.clip_name().starts_with("landing") && seen.last() != Some(&c.frame_index()) {
+                seen.push(c.frame_index());
+            }
+        }
+        seen
+    };
+    assert_eq!(frames(500.0), vec![0, 1, 2]);
+    assert_eq!(frames(3.0), vec![0], "a soft landing only touches the ground");
+}
