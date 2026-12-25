@@ -1342,6 +1342,52 @@
         ]
       }
     },
+    "tails": {
+      "sheet": "sheets/tails.png",
+      "frame_w": 216,
+      "frame_h": 87,
+      "frame_count": 7,
+      "ground_y": 85,
+      "frame_ms": 500,
+      "loop": false,
+      "facing": "none",
+      "frame_durations": [
+        500,
+        1600,
+        900,
+        4200,
+        600,
+        900,
+        500
+      ],
+      "order": [
+        0,
+        1,
+        2,
+        3,
+        2,
+        1,
+        0
+      ],
+      "scene": {
+        "from": [
+          "sit_breath",
+          1
+        ],
+        "weight": 0.6,
+        "fade": 320,
+        "guests": [
+          {
+            "pet": "refik",
+            "dx": 80,
+            "from": [
+              "sit_breath",
+              1
+            ]
+          }
+        ]
+      }
+    },
     "panic_right": {
       "sheet": "sheets/panic_right.png",
       "frame_w": 164,

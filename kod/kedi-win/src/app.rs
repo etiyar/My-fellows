@@ -3,6 +3,7 @@ use crate::settings_win::{self, SettingsEvent};
 use crate::klasor::Watcher;
 use crate::tray::{Tray, TrayCmd};
 use crate::{autostart, watch, window};
+use kedi_core::ambient::Show;
 use kedi_core::ball::{self, Ball};
 use kedi_core::behavior::{Cat, CursorInfo};
 use kedi_core::efekt::{self, SOK_MS};
@@ -346,6 +347,15 @@ fn dene(cats: &mut [Cat], adim: &[(usize, &'static str)], gunluk: Option<Instant
     }
 }
 
+/// The "weather" entry of the test menu: one random show over the first tested pet, however many are tested.
+fn test_weather(world: &mut World, cats: &[Cat], adim: &[(usize, &'static str)], on: bool) {
+    let Some(&(i, _)) = adim.iter().find(|a| a.1 == "weather") else { return };
+    let Some(c) = cats.get(i).filter(|_| on && world.visible) else { return };
+    let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64);
+    let pick = Rng::new(seed | 1).range_u32(0, Show::ALL.len() as u32 - 1);
+    world.ambient.request(Show::ALL[pick as usize], c.x);
+}
+
 /// Ayar panelinin karakter listesini, kaldırılanları ve simgeleri güncel durumla eşler.
 fn push_panel(
     hwnd: windows_sys::Win32::Foundation::HWND,
@@ -460,6 +470,7 @@ pub fn run() {
     let mut held: Option<usize> = None;
     let mut last_hit: Option<usize> = None;
     let mut carry_layout = false;
+    let mut ambient_top = 0.0f32;
     let mut ball_was_down = false;
     let mut ball_shown = false;
     let mut ball_hittable = false;
@@ -749,6 +760,7 @@ pub fn run() {
                 }
                 SettingsEvent::Test(adim) => {
                     dene(&mut cats, &adim, test_mode.then_some(test_start));
+                    test_weather(&mut world, &cats, &adim, settings.ambient);
                 }
                 SettingsEvent::TestCycle(adimlar) => {
                     dongu = (!adimlar.is_empty()).then(|| Dongu::new(adimlar));
@@ -798,6 +810,9 @@ pub fn run() {
                     }
                     env_at = None;
                     last_key = None;
+                    if x == kedi_core::panel::Extra::Ambient {
+                        world_dirty = true;
+                    }
                     if x == kedi_core::panel::Extra::Screens {
                         window::LAYOUT_DIRTY.store(true, Ordering::Relaxed);
                     }
@@ -1008,6 +1023,7 @@ pub fn run() {
                 for c in cats.iter_mut() {
                     c.shift_x(shift);
                 }
+                world.ambient.shift_x(shift);
                 ball = None;
             }
             let screens_changed = next.strip != lay.strip;
@@ -1182,6 +1198,7 @@ pub fn run() {
         if let Some(d) = dongu.as_mut() {
             if let Some(adim) = d.ilerle(dt) {
                 dene(&mut cats, &adim, test_mode.then_some(test_start));
+                test_weather(&mut world, &cats, &adim, settings.ambient);
             }
             if d.bitti() {
                 dongu = None;
@@ -1352,7 +1369,14 @@ pub fn run() {
             carry_layout = carried;
             window::LAYOUT_DIRTY.store(true, Ordering::Relaxed); // pencere ekran boyuna çıkar ya da geri iner
         }
-        kedi_core::behavior::update_all(&mut cats, dt, 56.0, (lay.game_w - 56.0).max(57.0));
+        // Weather needs room over the floor, and gives it back when it is over.
+        if world.ambient.top() != ambient_top {
+            ambient_top = world.ambient.top();
+            window::LAYOUT_DIRTY.store(true, Ordering::Relaxed);
+        }
+        let (walk_min, walk_max) = walk_range(lay.game_w);
+        kedi_core::behavior::update_all(&mut cats, dt, walk_min, walk_max);
+        world.air(dt, walk_min, walk_max, &cats);
         for c in cats.iter_mut() {
             for ev in c.take_object_events() {
                 match ev {

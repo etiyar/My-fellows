@@ -10,6 +10,7 @@ pub mod dil;
 pub mod efekt;
 pub mod etkilesim;
 pub mod font;
+pub mod ambient;
 pub mod chute;
 pub mod fx;
 pub mod gecis;

@@ -197,7 +197,7 @@
   "clips": {
    "edge": {
     "from": ["stand", 4],
-    "weight": 0,
+    "weight": 0.7,
     "object": {
      "role": "edge",
      "dx": 72
@@ -229,10 +229,24 @@
  },
  "pair_tails": {
   "cells": 4,
-  "todo": {
-   "tails": [[2, 900], [3, 400], [4, 1800]]
-  },
-  "clips": {}
+  "pet": "hanim",
+  "side": "front",
+  "origin": -40,
+  "clips": {
+   "tails": {
+    "from": ["sit_breath", 1],
+    "weight": 0.6,
+    "fade": 320,
+    "guests": [
+     {
+      "pet": "refik",
+      "dx": 80,
+      "from": ["sit_breath", 1]
+     }
+    ],
+    "frames": [[1, 500], [2, 1600], [3, 900], [4, 4200], [3, 600], [2, 900], [1, 500]]
+   }
+  }
  },
  "bal_refik_nap": {
   "cells": 4,
@@ -397,11 +411,20 @@
  },
  "ejderya_meal": {
   "cells": 8,
-  "todo": {
-   "eat": [[1, 300], [2, 250], [3, 220], [4, 350], [3, 220], [4, 350]],
-   "drink": [[5, 300], [6, 250], [7, 180], [6, 180], [7, 180], [8, 400]]
-  },
-  "clips": {}
+  "pet": "ejderya",
+  "mirror": true,
+  "clips": {
+   "eat": {
+    "plain": true,
+    "loop": true,
+    "frames": [[2, 220], [3, 220], [4, 260], [4, 220]]
+   },
+   "drink": {
+    "plain": true,
+    "loop": true,
+    "frames": [[6, 200], [7, 200], [6, 200], [7, 200]]
+   }
+  }
  },
  "ejderya_care_roll": {
   "cells": 8,

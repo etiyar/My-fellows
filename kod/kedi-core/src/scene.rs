@@ -109,6 +109,7 @@ pub fn render_key_scene(
         }
         c.fx().key(c.now_ms()).hash(&mut h);
         c.fade().map(|f| (f.0, (f.1 * 12.0) as u32)).hash(&mut h);
+        c.glows().hash(&mut h);
         c.chute().map(|k| k.key(c.now_ms(), scale.max(1) as f32)).hash(&mut h);
         c.tilt().map(|(a, g)| (a.to_bits(), g.map(f32::to_bits))).hash(&mut h);
     }
@@ -244,7 +245,12 @@ pub fn render_scene(
 
 /// Yumuşak zemin gölgesi: ağırlık merkezi `(cx, cy)`, yarıçaplar `(rx, ry)`, en koyu alfa `alpha` (0..=255).
 /// Kenara doğru yumuşakça sönen elips; çıktı BGRA, önceden çarpılmış alfa (diğer çizimlerle aynı).
-fn soft_shadow(out: &mut [u8], width: u32, height: u32, (cx, cy): (f32, f32), (rx, ry): (f32, f32), alpha: f32) {
+fn soft_shadow(out: &mut [u8], width: u32, height: u32, at: (f32, f32), size: (f32, f32), alpha: f32) {
+    // Koyu mavimsi gri: siyahtan daha doğal.
+    soft_spot(out, width, height, at, size, alpha, (28, 24, 40));
+}
+
+fn soft_spot(out: &mut [u8], width: u32, height: u32, (cx, cy): (f32, f32), (rx, ry): (f32, f32), alpha: f32, (r, g, b): (u32, u32, u32)) {
     if rx < 1.0 || ry < 1.0 || alpha <= 0.0 {
         return;
     }
@@ -262,8 +268,7 @@ fn soft_shadow(out: &mut [u8], width: u32, height: u32, (cx, cy): (f32, f32), (r
             if a == 0 {
                 continue;
             }
-            // Koyu mavimsi gri: siyahtan daha doğal.
-            let (pr, pg, pb) = (28u32 * a / 255, 24 * a / 255, 40 * a / 255);
+            let (pr, pg, pb) = (r * a / 255, g * a / 255, b * a / 255);
             let o = ((py as u32 * width + px as u32) * 4) as usize;
             let inv = 255 - a;
             out[o] = (pb + out[o] as u32 * inv / 255) as u8;
@@ -350,6 +355,9 @@ pub fn render_scene_with(
             soft_shadow(&mut out, width, height, (place.0, ground_px as f32 - ry * 0.55), (place.1, ry), base * fade);
         }
     }
+    if let Some(w) = world.filter(|w| w.visible) {
+        w.ambient.draw_back(&mut out, width, height, scale as f32, ground_px);
+    }
     for o in objs.iter().filter(|o| o.def().role != Role::Butterfly) {
         draw_obj(&mut out, width, height, o, scale, ground_px, false);
         // Boş obje bütün hâliyle karakterlerin arkasında kalır; ön kenar yalnız içindekini örter.
@@ -360,6 +368,12 @@ pub fn render_scene_with(
     // Kelebek kedilerin yüzünü örtmesin diye arkalarında uçar.
     for o in objs.iter().filter(|o| o.def().role == Role::Butterfly) {
         draw_obj(&mut out, width, height, o, scale, ground_px, false);
+    }
+    // The warmth of a sleeping fire breather, in the rhythm of its breath.
+    for c in cats.iter().filter(|c| c.is_active() && c.glows()) {
+        let s = draw_scale(c, scale);
+        let breath = if c.frame_index() % 2 == 0 { 1.0 } else { 0.86 };
+        soft_spot(&mut out, width, height, (c.x * scale as f32, ground_px as f32 - 14.0 * s), (150.0 * s, 46.0 * s), 74.0 * breath * opacity as f32 / 100.0, (255, 150, 62));
     }
     for c in cats.iter().filter(|c| c.is_active() && c.yangin().yaniyor()) {
         let s = draw_scale(c, scale);
@@ -410,6 +424,9 @@ pub fn render_scene_with(
     }
     for c in cats.iter().filter(|c| c.is_active()) {
         crate::fx::draw(&mut out, width, height, c.fx(), c.now_ms(), scale as f32, draw_scale(c, scale), ground_px);
+    }
+    if let Some(w) = world.filter(|w| w.visible) {
+        w.ambient.draw_front(&mut out, width, height, scale as f32, ground_px);
     }
     if let Some(w) = world {
         if w.visible && w.edit {

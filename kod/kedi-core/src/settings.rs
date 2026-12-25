@@ -287,6 +287,8 @@ pub struct Settings {
     pub self_care: bool,
     /// Drawn scenes (loaf, box, sleeping together, arrivals).
     pub scenes: bool,
+    /// Weather and night: rain and snow from a small cloud, leaves, fireflies, a shooting star.
+    pub ambient: bool,
     /// Dust and smoke effects drawn by code.
     pub effects: bool,
     /// Hearts, sleep signs and other mood signs.
@@ -328,6 +330,7 @@ impl Default for Settings {
             side_screens: true,
             self_care: true,
             scenes: true,
+            ambient: true,
             effects: true,
             mood_signs: true,
             update_check: true,

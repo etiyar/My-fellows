@@ -1,6 +1,7 @@
 //! Android canlı duvar kağıdı motoru: Hanım ve Refik'i ekranın altındaki bir şeritte simüle eder ve çizer.
 //! Kotlin kabuğu (kod/android) şeridi bitmap olarak yüzeye basar. Çekirdek (kedi-core) platformdan bağımsızdır,
 //! bu dosyadaki `Engine` Linux'ta da test edilir. JNI köprüsü `jni.rs` içinde.
+use kedi_core::ambient::{Ambient, Show};
 use kedi_core::behavior::{update_all, Cat, CursorInfo};
 use kedi_core::efekt::{self, SOK_MS};
 use kedi_core::etkilesim::{self, Gesture, Taps};
@@ -92,6 +93,8 @@ pub struct Engine {
     game_w: f32,
     /// Ekranın üst kenarından şeridin üst kenarına uzaklık (dokunma eşlemesi için).
     strip_top: i32,
+    /// Strip height without the room for the weather: a tap above it still drops a feather.
+    calm_h: i32,
     /// Ekran yüksekliği (havai fişek gökyüzünde patlar).
     screen_h: i32,
     /// Efekt tetikleyicileri açık mı: büyü halkası, havai fişek, çiçek.
@@ -236,7 +239,11 @@ impl Engine {
         let base = uygula::overlay_h(&cats, &settings, &eff, screen_h);
         let top = world.top_px(scale);
         let need = if top > 0 { (top + 8 + 15) / 16 * 16 } else { 0 };
-        let h = base.max(need).min(screen_h);
+        let calm_h = base.max(need).min(screen_h);
+        // The strip is made once, so it always has room for the tallest weather.
+        let mut tallest = Ambient::default();
+        tallest.request(Show::Rain, 0.0);
+        let h = calm_h.max((tallest.top() * scale as f32).ceil() as i32 + 8).min(screen_h);
         Ok(Engine {
             shadow_pct,
             cats,
@@ -248,6 +255,7 @@ impl Engine {
             scale,
             game_w,
             strip_top: screen_h - h - bottom_margin_px.max(0),
+            calm_h,
             screen_h,
             fx_on: [true; 3],
             fx_queue: Vec::new(),
@@ -339,6 +347,7 @@ impl Engine {
             c.feed_objects(&infos);
         }
         update_all(&mut self.cats, dt, mn, mx);
+        self.world.air(dt, mn, mx, &self.cats);
         for c in self.cats.iter_mut() {
             for ev in c.take_object_events() {
                 match ev {
@@ -547,7 +556,7 @@ impl Engine {
             }
         }
         // Şeridin üstündeki boşluğa dokunma: oradan bir tüy süzülür.
-        if self.feat_gestures && py < 0 {
+        if self.feat_gestures && py < self.h - self.calm_h {
             let (mn, mx) = Self::range(self.game_w);
             let sc = self.scale as f32;
             let lift = (self.ground() - py) as f32 / sc;
@@ -702,7 +711,9 @@ impl Engine {
 
     /// Özellik anahtarları: eşli eylemler, bakım hareketleri, saat ve pil etkisi, şarj şoku, gece kararması.
     #[allow(clippy::too_many_arguments)]
-    pub fn set_features(&mut self, pair: bool, care: bool, clock: bool, shock: bool, dim: bool, gestures: bool, scenes: bool, effects: bool, moods: bool) {
+    pub fn set_features(&mut self, pair: bool, care: bool, clock: bool, shock: bool, dim: bool, gestures: bool, scenes: bool, effects: bool, moods: bool, ambient: bool) {
+        self.settings.ambient = ambient;
+        self.world.ambient.set_on(ambient && self.world.visible);
         self.feat_gestures = gestures;
         for c in self.cats.iter_mut() {
             c.set_features(pair, care, clock);

@@ -17,6 +17,7 @@ mod scenes;
 mod moods;
 #[path = "behavior/chase.rs"]
 mod chase;
+mod night;
 mod ride;
 
 #[derive(Clone, Debug)]
@@ -390,6 +391,7 @@ pub struct Cat {
     /// Annoyed: the next fire pass goes this way.
     chase_dir: Option<f32>,
     chute: Option<crate::chute::Chute>,
+    glow: bool,
     /// Has come down on a parachute a moment ago.
     welcome_ms: i64,
     /// As a guest in the air: x, height and speed it falls from when the drawing ends, and the way it looks.
@@ -589,6 +591,7 @@ impl Cat {
             tease_cd_ms: 60_000,
             chase_dir: None,
             chute: None,
+            glow: false,
             welcome_ms: 0,
             aloft: None,
             invite: None,
@@ -1911,6 +1914,10 @@ impl Cat {
     }
 
     /// Kabuk saat ve pil durumunu bildirir. Şarj takılınca kısa süre mama iştahı artar.
+    pub fn environment(&self) -> Environment {
+        self.env
+    }
+
     pub fn set_environment(&mut self, env: Environment) {
         if env.charging && !self.env.charging && self.env.battery_pct.is_some() {
             self.treat_ms = 20_000;
@@ -2099,7 +2106,9 @@ impl Cat {
         }
         let s = side(self.facing);
         let can_lie = !self.sleep_styles(s).is_empty() && self.pack.has(&format!("lie_{s}"));
-        if can_lie && self.params.w_sleep > 0.0 && near(true, 0.0) && self.buddy_target(true, lo, hi).is_some() {
+        if can_lie && self.params.w_sleep > 0.0 && self.warm_place(lo, hi).is_some() {
+            out.push(("snuggle", self.params.w_sleep * 2.2));
+        } else if can_lie && self.params.w_sleep > 0.0 && near(true, 0.0) && self.buddy_target(true, lo, hi).is_some() {
             out.push(("snuggle", self.params.w_sleep * 0.9));
         }
         out
@@ -3732,7 +3741,8 @@ impl Cat {
         }
         // Arkadaşça eylemler: komşunun yanına yürü (yatana yatmak için de).
         if matches!(chosen, "visit" | "snuggle" | "pair_greet" | "pair_groom" | "pair_play") {
-            let Some((t, f)) = self.buddy_target(chosen == "snuggle", lo, hi) else {
+            let warm = if chosen == "snuggle" { self.warm_place(lo, hi) } else { None };
+            let Some((t, f)) = warm.or_else(|| self.buddy_target(chosen == "snuggle", lo, hi)) else {
                 self.return_to_front(lo, hi);
                 return;
             };
@@ -4105,7 +4115,7 @@ pub fn update_all(cats: &mut [Cat], dt_ms: u32, min_x: f32, max_x: f32) {
             .iter()
             .enumerate()
             .filter(|(j, c)| *j != i && c.active)
-            .map(|(_, c)| scenes::Other { name: c.name.clone(), x: c.x, free: c.free_guest(), size: c.size_ratio, burns: c.ready_to_burn(lo, hi), stage: c.on_stage() })
+            .map(|(_, c)| scenes::Other { name: c.name.clone(), x: c.x, free: c.free_guest(), size: c.size_ratio, burns: c.ready_to_burn(lo, hi), stage: c.on_stage(), warm: c.is_warm() })
             .collect();
         cats[i].set_others(others);
         if yawning {
@@ -4132,4 +4142,5 @@ pub fn update_all(cats: &mut [Cat], dt_ms: u32, min_x: f32, max_x: f32) {
     scenes::link(cats);
     chase::direct(cats, min_x.min(max_x), min_x.max(max_x));
     ride::direct(cats);
+    night::direct(cats);
 }

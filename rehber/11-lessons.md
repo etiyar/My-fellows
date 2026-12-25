@@ -83,3 +83,5 @@ Do this at the end of every release or stage. Ask: what took us two rounds? Then
 - **What others react to is no decoration.** The flame of a sneeze burns the floor even with the effects switched off.
 - **Switching off is an event like any other.** A pet that is switched off in the air, in the hand or in a drawing must leave nothing behind, and a repeated "on" must change nothing: the shells send it with every settings change.
 - **Every height is a promise that the window can break.** When the flight area shrinks, whatever flies has to sink into it, not jump.
+- **Ask where the others are going, not only where they are.** Two pets chose the same warm place because each saw it empty.
+- **A small window needs small weather.** The desktop window is a low strip, so rain from the top of the screen would begin in mid air. A little cloud brings its own sky.

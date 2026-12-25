@@ -413,16 +413,19 @@ pub struct World {
     pub edit: bool,
     /// Boşalan kabın kendiliğinden dolma süresi.
     pub refill_after_ms: i64,
+    /// Weather and night (`ambient.rs`). The shell calls `air` once per tick.
+    pub ambient: crate::ambient::Ambient,
 }
 
 impl World {
     pub fn new() -> World {
-        World { objs: Vec::new(), visible: true, edit: false, refill_after_ms: REFILL_MS }
+        World { visible: true, refill_after_ms: REFILL_MS, ..World::default() }
     }
 
     /// Ayarlardaki açık objeleri kurar. `min_x`, `max_x`: kedilerin yürüme aralığı (oyun pikseli).
     pub fn sync(&mut self, s: &Settings, visible: bool, min_x: f32, max_x: f32) {
         self.visible = visible;
+        self.ambient.set_on(s.ambient && visible);
         let mut next = Vec::new();
         for os in s.objects.iter().filter(|o| o.enabled) {
             let Some(d) = def(&os.id) else { continue };
@@ -477,6 +480,11 @@ impl World {
             }
         }
         self.objs = next;
+    }
+
+    /// Weather and night, after the pets have moved.
+    pub fn air(&mut self, dt_ms: u32, min_x: f32, max_x: f32, cats: &[crate::behavior::Cat]) {
+        self.ambient.update(dt_ms, min_x, max_x, cats);
     }
 
     /// Zamanı ilerletir: kap dolumu, kelebek uçuşu.
@@ -593,6 +601,7 @@ impl World {
             })
             .max()
             .unwrap_or(0)
+            .max((self.ambient.top() * ws).ceil() as i32)
     }
 
     /// Sahnenin değişip değişmediğini anlamak için özet.
@@ -601,6 +610,7 @@ impl World {
         let mut h = std::collections::hash_map::DefaultHasher::new();
         self.visible.hash(&mut h);
         self.edit.hash(&mut h);
+        self.ambient.key().hash(&mut h);
         if self.visible {
             for o in &self.objs {
                 o.id.hash(&mut h);

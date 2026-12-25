@@ -10,8 +10,12 @@ pub fn ride_scene(pack: &Pack) -> Option<String> {
 }
 
 impl Cat {
-    /// An entry of the test menu: most are actions, the ride is a scene asked for by name.
+    /// An entry of the test menu: most are actions, the ride is a scene asked for by name, the weather is the shell's.
     pub fn try_action(&mut self, action: &str) {
+        // The weather is not an action of a pet: the shell starts it in the world and leaves the pet alone.
+        if action == "weather" {
+            return;
+        }
         if action != "ride" {
             return self.dene(action);
         }

@@ -183,6 +183,36 @@ impl Cat {
                     self.emit(Kind::Tuft, v * 0.6, 62.0, (v, rise));
                 }
             }
+            // The old movements get something too.
+            (_, "eat" | "drink") if stepped && frame % 2 == 1 => {
+                if let Some((_, front, _)) = self.outline() {
+                    let kind = if root == "eat" { Kind::Crumb } else { Kind::Drop };
+                    for _ in 0..2 {
+                        let (v, rise) = (34.0 * (self.fx_rng.next_f32() - 0.5), 24.0 + 26.0 * self.fx_rng.next_f32());
+                        self.emit(kind, front - 5.0, 12.0, (v, rise));
+                    }
+                }
+            }
+            (_, "scratch") if stepped => {
+                if let Some((_, front, top)) = self.outline() {
+                    let (v, rise) = (-30.0 * self.fx_rng.next_f32(), 20.0 * self.fx_rng.next_f32());
+                    self.emit(Kind::Chip, front - 1.0, top * 0.82, (v, rise));
+                }
+            }
+            (_, "lick") if stepped && frame + 1 == self.current_clip().map_or(1, |c| c.frame_count) => {
+                if let Some((back, front, top)) = self.outline() {
+                    self.emit(Kind::Shine, back + (front - back) * 0.62, top * 0.5, (0.0, 0.0));
+                }
+            }
+            (_, "takeoff") if began => self.dust(4, 0.0),
+            (_, "land" | "pounce") if stepped && frame + 2 == self.current_clip().map_or(2, |c| c.frame_count) => self.dust(3, 6.0),
+            (_, "flap") if stepped && frame % 3 == 1 => self.dust(2, 0.0),
+            (_, "roll" | "bellyroll" | "rough") if stepped && self.fx_rng.next_f32() < 0.4 => self.dust(1, 0.0),
+            (_, "pair") if stepped && !began && self.clip.starts_with("pair_play") && self.fx_rng.next_f32() < 0.2 => {
+                let v = 40.0 * (self.fx_rng.next_f32() - 0.5);
+                self.emit(Kind::Tuft, 20.0, 40.0, (v, 20.0));
+            }
+            (_, "breath") if stepped && frame >= 2 => self.emit(Kind::Ember, 60.0, 30.0, (20.0, 16.0)),
             // A yawning fire breather blows smoke rings.
             (_, "yawn") if due && self.can_fire() && frame * 2 >= self.current_clip().map_or(1, |c| c.frame_count) => {
                 if let Some((_, front, top)) = self.outline() {

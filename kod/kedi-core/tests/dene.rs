@@ -47,7 +47,8 @@ fn gorunen_her_hareket_oynar() {
         let paket = std::sync::Arc::new(Pack::load(&kok.join(ad).join("paketler/temel")).0);
         s.cat_mut(ad).enabled = true;
         let panel = Panel::new(&s, &[CatInfo::from_pack(ad, ad, &paket)], false);
-        for (_, a) in panel.test_actions() {
+        // The weather is started by the shell in the world (tests/night.rs), not by a pet.
+        for (_, a) in panel.test_actions().into_iter().filter(|t| t.1 != "weather") {
             for profil in [Profile::Dengeli, Profile::SakinNazli, Profile::EnerjikDeli] {
                 let p = Params::from_temperament(&profil.preset().unwrap());
                 let mut c = Cat::new(ad, paket.clone(), p, Rng::new(3), 400.0);
