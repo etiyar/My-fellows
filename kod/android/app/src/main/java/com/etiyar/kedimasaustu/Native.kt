@@ -79,10 +79,10 @@ object Native {
     /** Yerel saat (0..23) ve pil yuzdesi; bilinmiyorsa -1. Kediler davranisini buna gore kaydirir. */
     external fun setEnvironment(h: Long, hour: Int, battery: Int, charging: Boolean)
 
-    /** Ozellik anahtarlari: esli eylemler, bakim hareketleri, saat ve pil etkisi, sarj soku, gece kararmasi, sahneler, efektler. */
+    /** Ozellik anahtarlari: esli eylemler, bakim hareketleri, saat ve pil etkisi, sarj soku, gece kararmasi, sahneler, efektler; weather and night. */
     external fun setFeatures(
         h: Long, pair: Boolean, care: Boolean, clock: Boolean, shock: Boolean, dim: Boolean, gestures: Boolean,
-        scenes: Boolean, effects: Boolean, moods: Boolean
+        scenes: Boolean, effects: Boolean, moods: Boolean, ambient: Boolean
     )
 
     /** The wallpaper has just started: pets come in from the edge. Call after [setFeatures]. */

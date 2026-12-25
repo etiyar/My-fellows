@@ -34,7 +34,7 @@ pub const ACTION_LIST: [(&str, &str); 6] = [
 pub const ACTION_EXTRA: [(&str, &str); 3] = [("Uçuş", "fly"), ("Kanat çırpma", "flap"), ("Ateş", "fire")];
 
 /// Tepsideki "Eylem başlat" öğeleri: (etiket, eylem adı).
-pub const TRIGGER_LIST: [(&str, &str); 25] = [
+pub const TRIGGER_LIST: [(&str, &str); 26] = [
     ("Yürü", "walk"),
     ("Koş", "run"),
     ("Pati vur", "swat"),
@@ -60,6 +60,7 @@ pub const TRIGGER_LIST: [(&str, &str); 25] = [
     ("Sahne oynat", "scene"),
     ("Kızdır", "tease"),
     ("Sırtta uçuş", "ride"),
+    ("Hava olayı", "weather"),
 ];
 
 /// Paketteki klipler bu eylemi oynatmaya yetiyor mu? (Motorun eylem seçme koşullarıyla aynı.)
@@ -89,7 +90,8 @@ pub fn can_do(pack: &Pack, action: &str) -> bool {
                 && SIDES.iter().all(|s| ["panic", "brake", "look"].iter().all(|c| pack.has(&format!("{c}_{s}"))))
         }
         "ride" => crate::dene::ride_scene(pack).is_some(),
-        "wake" => true,
+        // The sky belongs to nobody, so every pet offers it.
+        "wake" | "weather" => true,
         a => has(a),
     }
 }
@@ -267,12 +269,13 @@ pub enum Extra {
     Care,
     Scenes,
     Effects,
+    Ambient,
     Moods,
     Screens,
 }
 
 impl Extra {
-    pub const ALL: [(Extra, &'static str); 11] = [
+    pub const ALL: [(Extra, &'static str); 12] = [
         (Extra::Shadow, "Zemin gölgesi"),
         (Extra::Shock, "Şarja takınca elektrik çarpsın"),
         (Extra::Clock, "Saate ve pile uysunlar"),
@@ -282,6 +285,7 @@ impl Extra {
         (Extra::Care, "Kendi bakımları"),
         (Extra::Scenes, "Çizili sahneler"),
         (Extra::Effects, "Toz ve duman efektleri"),
+        (Extra::Ambient, "Hava ve gece"),
         (Extra::Moods, "Duygu işaretleri"),
         (Extra::Screens, "Yan ekranlarda da dolaşsınlar"),
     ];
@@ -297,6 +301,7 @@ impl Extra {
             Extra::Care => s.self_care,
             Extra::Scenes => s.scenes,
             Extra::Effects => s.effects,
+            Extra::Ambient => s.ambient,
             Extra::Moods => s.mood_signs,
             Extra::Screens => s.side_screens,
         }
@@ -313,6 +318,7 @@ impl Extra {
             Extra::Care => s.self_care = on,
             Extra::Scenes => s.scenes = on,
             Extra::Effects => s.effects = on,
+            Extra::Ambient => s.ambient = on,
             Extra::Moods => s.mood_signs = on,
             Extra::Screens => s.side_screens = on,
         }
@@ -1058,6 +1064,7 @@ impl Panel {
             // Somebody who breathes fire has to be there to answer.
             "tease" => self.cats.iter().any(|c| c.strafe && self.settings.cat(&c.key).enabled),
             "fly" => who.iter().all(|i| self.settings.cat(&self.cats[*i].key).area != FlightArea::Ground),
+            "weather" => self.settings.ambient,
             // The passenger has to be on the desktop, and the carrier allowed to leave the floor.
             "ride" => who.iter().all(|i| {
                 self.settings.cat(&self.cats[*i].key).area != FlightArea::Ground && self.cats.iter().any(|c| self.cats[*i].riders.contains(&c.key) && self.settings.cat(&c.key).enabled)

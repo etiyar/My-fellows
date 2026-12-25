@@ -255,6 +255,7 @@ class AyarActivity : Activity() {
         anahtar(k, "Kendi bakımları", "Tüy yalama, kuyruk sallama, kulak oynatma", { prefs.featCare }, { prefs.featCare = it })
         anahtar(k, "Çizili sahneler", "Yoğurma, kutu oyunu, sarılıp uyuma, kuyruk kovalama", { prefs.featScenes }, { prefs.featScenes = it })
         anahtar(k, "Toz ve duman efektleri", "Toz, hız çizgileri, sert inişte yıldız, tüten kuyruk", { prefs.featEffects }, { prefs.featEffects = it })
+        anahtar(k, "Hava ve gece", "Yağmur, kar, yaprak, ateş böceği, kayan yıldız", { prefs.featAmbient }, { prefs.featAmbient = it })
         anahtar(k, "Duygu işaretleri", "Kalpler ve uyku işaretleri", { prefs.featMoods }, { prefs.featMoods = it })
         anahtar(k, "Saate ve piline uysunlar", "Geceleri uykulu, şarj düşünce yorgun", { prefs.featClock }, { prefs.featClock = it })
         anahtar(k, "Şarja takınca elektrik çarpsın", "Kısa bir şok, sonra koşuşturma", { prefs.featShock }, { prefs.featShock = it })

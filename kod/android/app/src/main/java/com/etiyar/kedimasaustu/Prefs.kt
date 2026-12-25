@@ -91,6 +91,10 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("featEffects", true)
         set(v) = sp.edit().putBoolean("featEffects", v).apply()
 
+    var featAmbient: Boolean
+        get() = sp.getBoolean("featAmbient", true)
+        set(v) = sp.edit().putBoolean("featAmbient", v).apply()
+
     var featMoods: Boolean
         get() = sp.getBoolean("featMoods", true)
         set(v) = sp.edit().putBoolean("featMoods", v).apply()

@@ -78,7 +78,7 @@ class PreviewView(context: Context, private val prefs: Prefs, private val radius
             }
             Native.setFeatures(
                 h, prefs.featPair, prefs.featCare, prefs.featClock, prefs.featShock, prefs.featDim, prefs.featGestures,
-                prefs.featScenes, prefs.featEffects, prefs.featMoods
+                prefs.featScenes, prefs.featEffects, prefs.featMoods, prefs.featAmbient
             )
             Native.setEnvironment(h, Calendar.getInstance().get(Calendar.HOUR_OF_DAY), -1, false)
             Native.setManualRefill(h, prefs.manualRefill)

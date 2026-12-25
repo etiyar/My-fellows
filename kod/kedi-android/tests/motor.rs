@@ -126,7 +126,7 @@ fn sarj_soku_yalniz_takilinca_ve_ayar_aciksa_calisir() {
     assert!(!e.render(&mut buf), "şok bitince sahne durağan");
     // Kapalıyken tetiklenmez.
     let mut k = Engine::new(d.path(), 1080, 2400, 3, 120, "", 35).unwrap();
-    k.set_features(true, true, true, false, true, true, true, true, true);
+    k.set_features(true, true, true, false, true, true, true, true, true, true);
     k.set_environment(12, 50, false);
     k.step(40);
     k.render(&mut buf);
@@ -141,7 +141,7 @@ fn gece_kararmasi_renkleri_koyulastirir() {
     let d = tempfile::tempdir().unwrap();
     let toplam = |hour: i32, dim: bool| {
         let mut e = Engine::new(d.path(), 1080, 2400, 3, 120, "", 0).unwrap();
-        e.set_features(true, true, true, true, dim, true, true, true, true);
+        e.set_features(true, true, true, true, dim, true, true, true, true, true);
         e.set_environment(hour, 50, false);
         let (w, h) = e.strip_size();
         let mut buf = vec![0u8; (w * h * 4) as usize];
@@ -201,7 +201,7 @@ fn sallayinca_kediler_saskina_doner_ve_anahtar_kapaliyken_donmez() {
     }
     assert!(sok > 0, "sallayınca shock klibi oynamadı");
     let (_d2, mut k) = yeni(false);
-    k.set_features(true, true, true, true, false, false, true, true, true);
+    k.set_features(true, true, true, true, false, false, true, true, true, true);
     for _ in 0..10 {
         k.step(80);
     }

@@ -1,16 +1,16 @@
 **New in this version**
-- Parachute (Windows): a pet without wings that is dropped from high up often opens a small red and cream parachute, swings under it, and the canopy folds up on the floor.
-- The ride (Windows): Refik jumps on the dragon's back and they fly off. The dragon rolls over and laughs, Refik falls and opens his parachute. It needs a flight height of at least **Low**.
-- Bal (Windows) comes over and licks the face of the one that has just landed.
-- The dragon (Windows) blows smoke rings when it yawns.
-- The parachute, the ride and the welcome follow the **Drawn scenes** switch, the smoke rings follow **Dust and smoke effects**.
+- Weather and night: now and then a small cloud rains or snows over a pet and leaves a puddle and wet paw prints, leaves fall, and at night there are fireflies and a shooting star.
+- Warm nights (Windows): the others sleep beside the sleeping dragon, which glows softly.
+- Refik stretches up the edge of the screen.
+- Small effects for old movements: crumbs, water drops, wood chips at the scratching post, a sparkle after washing, dust on landing.
+- Weather has its own switch, **Weather and night**. Warm nights need the time of day behaviour, the stretch follows **Drawn scenes**, the glow and the small effects follow **Dust and smoke effects**.
 
 **Bu sürümde yeni**
-- Paraşüt (Windows): yüksekten bırakılan kanatsız bir karakter çoğu zaman kırmızı krem küçük bir paraşüt açar, altında sallanır, kubbe de yerde katlanır.
-- Sırtta uçuş (Windows): Refik ejderhanın sırtına atlar ve uçarlar. Ejderha takla atıp güler, Refik düşer ve paraşütünü açar. Uçuş yüksekliği en az **Alçak** olmalıdır.
-- Bal (Windows) yere yeni ineni karşılayıp yüzünü yalar.
-- Ejderha (Windows) esnerken dumandan halkalar çıkarır.
-- Paraşüt, sırtta uçuş ve karşılama **Çizili sahneler** anahtarına, duman halkaları **Toz ve duman efektleri** anahtarına bağlıdır.
+- Hava ve gece: arada bir küçük bir bulut bir karakterin üstüne yağmur ya da kar yağdırır, su birikintisi ve ıslak pati izleri kalır, yapraklar düşer, geceleri ateş böcekleri ve kayan yıldız çıkar.
+- Sıcak geceler (Windows): diğerleri uyuyan ejderhanın yanında uyur, ejderha da hafifçe parlar.
+- Refik ekranın kenarına doğru gerinir.
+- Eski hareketlere küçük efektler: kırıntı, su damlası, tırmalama tahtasında talaş, yalanmadan sonra parıltı, yere inişte toz.
+- Havanın kendi anahtarı var: **Hava ve gece**. Sıcak geceler saate uyma davranışını ister, gerinme **Çizili sahneler**, parıltı ve küçük efektler **Toz ve duman efektleri** anahtarına bağlıdır.
 
 **Updating from KediMasaustu:** close the old app, copy `MyFellows.exe` into your old folder, start it and delete `KediMasaustu.exe`. Your settings and characters stay.
 **KediMasaustu'dan güncelleme:** eski uygulamayı kapat, `MyFellows.exe` dosyasını eski klasörüne kopyala, onu başlat ve `KediMasaustu.exe` dosyasını sil. Ayarların ve karakterlerin kalır.

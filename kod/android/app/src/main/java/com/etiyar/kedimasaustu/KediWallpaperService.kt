@@ -370,7 +370,7 @@ class KediWallpaperService : WallpaperService() {
                         tuyDurum = -1L to -1L
                         Native.setFeatures(
                             h, prefs.featPair, prefs.featCare, prefs.featClock, prefs.featShock, prefs.featDim, prefs.featGestures,
-                            prefs.featScenes, prefs.featEffects, prefs.featMoods
+                            prefs.featScenes, prefs.featEffects, prefs.featMoods, prefs.featAmbient
                         )
                         // Only the first engine of a real wallpaper, not a rebuild and not the preview.
                         if (!arrived && !isPreview) {
