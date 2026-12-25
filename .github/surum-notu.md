@@ -1,12 +1,12 @@
 **New in this version**
-- Parachute: a pet without wings that is dropped from high up often opens a small red and cream parachute, swings under it, and the canopy folds up on the floor.
+- Parachute (Windows): a pet without wings that is dropped from high up often opens a small red and cream parachute, swings under it, and the canopy folds up on the floor.
 - The ride (Windows): Refik jumps on the dragon's back and they fly off. The dragon rolls over and laughs, Refik falls and opens his parachute. It needs a flight height of at least **Low**.
 - Bal (Windows) comes over and licks the face of the one that has just landed.
 - The dragon (Windows) blows smoke rings when it yawns.
 - The parachute, the ride and the welcome follow the **Drawn scenes** switch, the smoke rings follow **Dust and smoke effects**.
 
 **Bu sürümde yeni**
-- Paraşüt: yüksekten bırakılan kanatsız bir karakter çoğu zaman kırmızı krem küçük bir paraşüt açar, altında sallanır, kubbe de yerde katlanır.
+- Paraşüt (Windows): yüksekten bırakılan kanatsız bir karakter çoğu zaman kırmızı krem küçük bir paraşüt açar, altında sallanır, kubbe de yerde katlanır.
 - Sırtta uçuş (Windows): Refik ejderhanın sırtına atlar ve uçarlar. Ejderha takla atıp güler, Refik düşer ve paraşütünü açar. Uçuş yüksekliği en az **Alçak** olmalıdır.
 - Bal (Windows) yere yeni ineni karşılayıp yüzünü yalar.
 - Ejderha (Windows) esnerken dumandan halkalar çıkarır.
