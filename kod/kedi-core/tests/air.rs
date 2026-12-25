@@ -119,3 +119,66 @@ fn the_winged_need_no_parachute_and_low_falls_neither() {
         }
     }
 }
+
+#[test]
+fn switching_off_in_the_air_leaves_nothing_behind() {
+    for who in ["rider", "chute"] {
+        let mut c = riding();
+        if who == "chute" {
+            assert!(until(&mut c, 12, |c| c[1].chute().is_some()));
+            until(&mut c, 1, |_| false);
+        }
+        c[1].set_active(false);
+        until(&mut c, 2, |_| false);
+        c[1].set_active(true);
+        assert!(!c[1].is_hidden() && c[1].chute().is_none() && c[1].tilt().is_none() && c[1].alt() == 0.0, "{who}");
+        assert!(!c[1].clip_name().is_empty());
+        assert!(until(&mut c, 20, |c| c.iter().all(|c| !c.needs_full_height() && c.alt() == 0.0)), "{who}");
+    }
+}
+
+#[test]
+fn a_guest_that_leaves_before_the_start_is_not_drawn_on_the_back() {
+    let mut c = vec![cat("ejderya", 200.0, 1), cat("refik", 170.0, 2)];
+    c[0].request_scene("mount");
+    assert!(until(&mut c, 12, |c| c[1].clip_name().starts_with("stand")));
+    c[1].grab(170.0, 60.0);
+    assert!(!until(&mut c, 6, |c| c[0].clip_name().starts_with("ride") || c[0].clip_name().starts_with("mount")));
+    assert!(until(&mut c, 20, |c| c[0].clip_name().starts_with("sit")));
+}
+
+#[test]
+fn a_smaller_flight_area_ends_the_ride_without_a_jump() {
+    for area in [0.0, 60.0] {
+        let mut c = riding();
+        c[0].set_max_alt(area);
+        let mut last = c[0].alt();
+        assert!(until(&mut c, 20, |c| {
+            assert!((last - c[0].alt()).abs() < 25.0, "{last} to {}", c[0].alt());
+            last = c[0].alt();
+            c[0].alt() == 0.0
+        }));
+    }
+}
+
+#[test]
+fn a_repeated_switch_does_not_freeze_a_waiting_host() {
+    let mut c = vec![cat("ejderya", 200.0, 1), cat("refik", 170.0, 2)];
+    c[0].request_scene("mount");
+    let mut flew = false;
+    for _ in 0..3000 {
+        c[0].set_active(true);
+        c[1].set_active(true);
+        update_all(&mut c, 20, 0.0, 1400.0);
+        flew |= c[0].clip_name().starts_with("ridefly");
+    }
+    assert!(flew);
+}
+
+#[test]
+fn small_pets_have_parachutes_too() {
+    let mut c = vec![cat("ejderya", 200.0, 1), cat("refik", 180.0, 2)];
+    c.iter_mut().for_each(|c| c.set_size_ratio(0.5));
+    c[0].request_scene("mount");
+    assert!(until(&mut c, 40, |c| c[1].chute().is_some()));
+}

@@ -25,13 +25,14 @@ impl Cat {
 
     /// The window has to reach the top of the screen: carried by hand, falling, or a canopy still in the air.
     pub fn needs_full_height(&self) -> bool {
-        self.is_carried() || self.chute.as_ref().is_some_and(|c| c.is_high(self.now_ms))
+        // Above its flight area it is on its way down into it.
+        self.is_carried() || self.alt > self.max_alt.max(40.0) + 12.0 || self.chute.as_ref().is_some_and(|c| c.is_high(self.now_ms))
     }
 
     /// Called when the pet is let go. True: it hangs on a parachute from now on.
     pub(super) fn open_chute(&mut self, feet: f32, sure: bool) -> bool {
         let s = side(self.facing);
-        if !self.feat_scenes || self.has_flight_clips() || feet < CHUTE_FROM * if sure { 0.6 } else { 1.0 } || !self.pack.has(&format!("held_{s}")) {
+        if !self.feat_scenes || self.has_flight_clips() || feet < if sure { 20.0 * self.size_ratio } else { CHUTE_FROM } || !self.pack.has(&format!("held_{s}")) {
             return false;
         }
         if !sure && self.fx_rng.next_f32() > CHUTE_CHANCE {
@@ -115,17 +116,27 @@ impl Cat {
     /// The passenger is on: up, along, and at the end the trick.
     pub(super) fn start_ride(&mut self, lo: f32, hi: f32) {
         let s = side(self.facing);
+        if self.max_alt < RIDE_ALT {
+            // The flight area has changed while the guest got on.
+            self.queue = self.bridge(&("stand".to_string(), 4), s, true).into();
+            return self.next_step(lo, hi);
+        }
         let k = self.size_ratio.max(0.1);
         let ahead = if s == "left" { self.x - lo } else { hi - self.x };
         // The last 200 px are for the trick and the way down.
         let most = ((ahead - 200.0 * k) / (RIDE_PX_S * k) * 1000.0) as i64 - RIDE_RISE_MS / 2;
         let ms = (self.rng.range_u32(RIDE_MS.0, RIDE_MS.1) as i64).min(most).max(600);
         self.set_clip(&format!("ridefly_{s}"));
-        self.state = State::Ride { t: 0, ms, high: (self.max_alt * 0.96).clamp(RIDE_ALT * 0.96, 420.0) };
+        self.state = State::Ride { t: 0, ms, high: (self.max_alt * 0.96).min(420.0) };
     }
 
     pub(super) fn update_ride(&mut self, dt: i64, lo: f32, hi: f32) {
         let State::Ride { t, ms, high } = self.state else { return };
+        if self.max_alt < high {
+            self.queue.clear();
+            self.fly_down(lo, hi);
+            return self.next_step(lo, hi);
+        }
         let t = t + dt;
         let k = self.size_ratio.max(0.1);
         let d = if self.facing == Facing::Left { -1.0 } else { 1.0 };
@@ -165,7 +176,7 @@ impl Cat {
         if to < lo || to > hi {
             to = self.x - d * 260.0;
         }
-        self.queue.push_back(Step::Cruise { target: to.clamp(lo, hi), alt: self.alt, land: true });
+        self.queue.push_back(Step::Cruise { target: to.clamp(lo, hi), alt: self.alt.min(self.max_alt.max(30.0)), land: true });
         self.queue.push_back(Step::Land);
     }
 
@@ -181,16 +192,18 @@ impl Cat {
     }
 
     /// Says hello to a friend that has just come down.
-    pub(super) fn welcome(&mut self, landed: &[(String, f32)]) {
+    pub(super) fn welcome(&mut self, landed: &[(String, f32)]) -> bool {
         if landed.is_empty() || self.forced.is_some() || !self.free_guest() {
-            return;
+            return false;
         }
-        let Some(name) = self.role_clip("welcome", "right").or(self.role_clip("welcome", "left")).cloned() else { return };
+        let Some(name) = self.role_clip("welcome", "right").or(self.role_clip("welcome", "left")).cloned() else { return false };
         let guests = self.pack.get(&name).and_then(|c| c.scene.as_ref()).map(|s| s.guests.clone()).unwrap_or_default();
         if landed.iter().any(|(n, x)| (x - self.x).abs() < WELCOME_FAR && guests.iter().any(|g| g.pet == *n)) {
             let root = name.trim_end_matches("_right").trim_end_matches("_left").to_string();
             self.request_scene(&root);
+            return true;
         }
+        false
     }
 }
 
@@ -200,13 +213,8 @@ pub(super) fn direct(cats: &mut [Cat]) {
     if landed.is_empty() {
         return;
     }
-    for c in cats.iter_mut().filter(|c| c.active) {
-        c.welcome(&landed);
-        if c.forced == Some("scene") {
-            break; // one friend is enough
-        }
-    }
-    if cats.iter().any(|c| c.forced == Some("scene")) {
+    // One friend is enough.
+    if cats.iter_mut().filter(|c| c.active).any(|c| c.welcome(&landed)) {
         for c in cats.iter_mut().filter(|c| landed.iter().any(|l| l.0 == c.name)) {
             c.welcome_ms = 0;
         }

@@ -79,7 +79,7 @@ impl Cat {
     }
 
     /// The bridge into the first frame of a scene and back.
-    fn bridge(&self, from: &(String, u32), side: &str, reverse: bool) -> Vec<Step> {
+    pub(super) fn bridge(&self, from: &(String, u32), side: &str, reverse: bool) -> Vec<Step> {
         let part = |clip: String, frames: u32| Step::Part { clip, frames, reverse };
         let mut out = Vec::new();
         match from.0.as_str() {
@@ -469,7 +469,12 @@ pub(super) fn link(cats: &mut [Cat]) {
         }
     }
     for i in 0..cats.len() {
-        let Some(inv) = cats[i].invite.clone() else { continue };
+        let Some(inv) = cats[i].invite.clone() else {
+            if matches!(cats[i].state, State::Waiting { .. }) {
+                cats[i].give_up_waiting();
+            }
+            continue;
+        };
         let State::Waiting { left_ms } = cats[i].state else {
             cats[i].invite = None;
             continue;
@@ -493,7 +498,7 @@ pub(super) fn link(cats: &mut [Cat]) {
         }
     }
     // A guest waits in its pose, is hidden while the drawing shows it, and goes on when the host is done.
-    for j in 0..cats.len() {
+    for j in (0..cats.len()).filter(|j| cats[*j].active).collect::<Vec<_>>() {
         let State::Hidden { host, .. } = &cats[j].state else { continue };
         let me = cats[j].name.clone();
         let host = cats.iter().find(|c| c.active && c.name == *host && !c.is_carried());
@@ -539,11 +544,17 @@ impl Cat {
     /// Nobody comes: the drawing for two is skipped, the bridge back stays.
     fn give_up_waiting(&mut self) {
         self.invite = None;
+        // The ride has no bridge of its own back to the floor.
+        let ride = self.queue.iter().any(|s| matches!(s, Step::Ride));
         let queue = std::mem::take(&mut self.queue);
         self.queue = queue
             .into_iter()
-            .filter(|s| !matches!(s, Step::Invite(_)) && !matches!(s, Step::Play { clip, .. } if self.scene_of(clip).is_some()))
+            .filter(|s| !matches!(s, Step::Invite(_) | Step::Ride) && !matches!(s, Step::Play { clip, .. } if self.scene_of(clip).is_some()))
             .collect();
+        if ride {
+            let back = self.bridge(&("stand".to_string(), 4), side(self.facing), true);
+            self.queue.extend(back);
+        }
         self.state = State::OneShot { left_ms: 0, hold_left_ms: 0, peak: None };
     }
 
