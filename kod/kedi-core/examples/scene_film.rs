@@ -8,9 +8,9 @@ use kedi_core::temperament::{Params, Temperament};
 use std::io::Write;
 use std::sync::Arc;
 
-const W: u32 = 960;
+const W: u32 = 1440;
 const H: u32 = 540;
-const SCALE: u32 = 3;
+const SCALE: u32 = 2;
 const BACK: [u32; 3] = [196, 208, 222];
 
 fn main() {
@@ -29,6 +29,12 @@ fn main() {
             Cat::new(pet, Arc::new(pack), Params::from_temperament(&Temperament::dengeli()), Rng::new(3 + i as u64), x.parse().unwrap())
         })
         .collect();
+    for (i, c) in cats.iter_mut().enumerate() {
+        c.set_max_alt(75.0);
+        if a[1] == "arrive" {
+            c.arrive(i);
+        }
+    }
     match a[1].strip_prefix(':') {
         Some(action) => cats[0].request_action(action),
         None => cats[0].request_scene(&a[1]),

@@ -89,13 +89,14 @@ def test_frame_count_matches_width(kedi):
     for ad, c in clips.items():
         w, h = Image.open(p / c["sheet"]).size
         assert w % c["frame_w"] == 0, ad
-        assert c["frame_count"] == w // c["frame_w"], ad
+        assert (max(c["order"]) + 1 if "order" in c else c["frame_count"]) == w // c["frame_w"], ad
         assert h == c["frame_h"], ad
 
 
 @pytest.mark.parametrize("kedi", KEDILER)
 def test_all_clips_present(kedi):
     _, clips = runtime(kedi)
+    clips = {k: v for k, v in clips.items() if "scene" not in v}
     if not clips:
         pytest.skip(f"{kedi} bu calisma klasorunde paketlenmemis")
     ejderha = paketle.meta_oku(kedi).get("tur") == "ejderha"

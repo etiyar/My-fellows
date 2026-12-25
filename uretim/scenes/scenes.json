@@ -142,6 +142,7 @@
   "cells": 6,
   "pet": "hanim",
   "side": "left",
+  "across": {"2": 9},
   "clips": {
    "boxin": {
     "from": ["stand", 4],

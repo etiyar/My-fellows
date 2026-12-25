@@ -33,7 +33,8 @@ class Paket:
         self.klasor = Path(klasor)
         self.ad = self.klasor.name
         self.dip = self.klasor / "paketler/temel"
-        self.klipler = json.loads((self.dip / "runtime.json").read_text(encoding="utf-8"))["clips"]
+        # Drawn scenes have a table and a test of their own (scene_pack.py): their first and last frame are finished cells.
+        self.klipler = {a: k for a, k in json.loads((self.dip / "runtime.json").read_text(encoding="utf-8"))["clips"].items() if "scene" not in k}
         meta = json.loads((self.klasor / "kedi.json").read_text(encoding="utf-8")) if (self.klasor / "kedi.json").exists() else {}
         self.tur = meta.get("tur") or ("ejderha" if any(c.startswith("fly") for c in self.klipler) else "kedi")
         bilgi = KOK / "uretim/onayli" / f"{self.ad}.pet.json"

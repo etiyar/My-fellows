@@ -6,14 +6,17 @@ paketle.py calls `add`. One entry per page:
   "side"    the way the pet looks on the page: right (default), left or front
   "mirror"  true: the other direction is the mirrored drawing (never for a pet with a mark on one side)
   "origin"  px from the middle of the cell to the place of the pet; the engine puts the pet there
-  "down"    {"cell": px} moves a cell that was drawn too high
+  "down"    {"cell": px} moves a cell that was drawn too high, "across" one that stands too far left (minus: right)
   "clips"   {name: {"from": [clip, frames], "frames": [[cell, ms], ...], ...}}
 `from`: the pet gets into the first cell with the first frames of that clip, and back the same way.
 A cell that plays more than once is stored once; "order" in the pack says which picture a frame shows.
 Any other key of a clip goes into the pack as it is and is read by the engine (behavior/scenes.rs):
   "weight", "repeat" [min, max], "fade" ms, "guest" {"pet", "dx", "from"}, "object" {"role", "dx"}.
+
+    python scene_pack.py bal ejderya    # pets whose pack cannot be built again by paketle.py: only the scenes are replaced
 """
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -29,7 +32,7 @@ def table():
     return json.loads((SCENES / "scenes.json").read_text(encoding="utf-8"))
 
 
-def clip_sheet(cells, frames, origin, down):
+def clip_sheet(cells, frames, origin, down, across):
     """(sheet, frame width, frame height, ground row, order): each cell once, cut to one tight canvas with the origin in the middle."""
     used = sorted({c for c, _ in frames})
     h, w = cells[0].shape[:2]
@@ -37,6 +40,7 @@ def clip_sheet(cells, frames, origin, down):
     for c in used:
         a, d = cells[c - 1], down.get(str(c), 0)
         moved[c] = np.pad(a, ((max(d, 0), max(-d, 0)), (0, 0), (0, 0)))[max(-d, 0):][:h] if d else a
+        moved[c] = np.roll(moved[c], across.get(str(c), 0), 1)
     mask = np.any([m[..., 3] > 0 for m in moved.values()], axis=0)
     ys, xs = np.where(mask.any(1))[0], np.where(mask.any(0))[0]
     middle = w // 2 + origin
@@ -61,7 +65,7 @@ def add(pet, folder, clips):
         side = e.get("side", "right")
         for name, c in e["clips"].items():
             extra = {k: v for k, v in c.items() if k != "frames"}
-            sheet, fw, fh, ground, order = clip_sheet(cells, c["frames"], c.get("origin", e.get("origin", 0)), e.get("down", {}))
+            sheet, fw, fh, ground, order = clip_sheet(cells, c["frames"], c.get("origin", e.get("origin", 0)), e.get("down", {}), e.get("across", {}))
             extra.pop("origin", None)
             for s in [side] + ([OTHER[side]] if e.get("mirror") else []):
                 img = sheet if s == side else np.concatenate(
@@ -76,3 +80,18 @@ def add(pet, folder, clips):
                     "frame_durations": [ms for _, ms in c["frames"]], "order": order, "scene": extra,
                 }
                 print(f"{pet} {full}: {fw}x{fh} x{len(c['frames'])} (scene)")
+
+
+def refresh(pet):
+    """Replaces only the scene clips of an existing pack."""
+    folder = ROOT / "kediler" / pet / "paketler" / "temel"
+    runtime = json.loads((folder / "runtime.json").read_text(encoding="utf-8"))
+    for name in [n for n, c in runtime["clips"].items() if "scene" in c]:
+        (folder / runtime["clips"].pop(name)["sheet"]).unlink(missing_ok=True)
+    add(pet, folder, runtime["clips"])
+    (folder / "runtime.json").write_text(json.dumps(runtime, indent=2, ensure_ascii=False), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    for pet in sys.argv[1:]:
+        refresh(pet)
