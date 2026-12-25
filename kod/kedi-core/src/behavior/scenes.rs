@@ -4,7 +4,7 @@ use super::*;
 use crate::pack::Scene;
 
 /// How long the pet that invites waits for the other one to get into the pose.
-const WAIT_MS: i64 = 5000;
+const WAIT_MS: i64 = 12_000;
 /// A drawn object only fits when pet and object have about the same size setting.
 const FIT: f32 = 0.12;
 /// A scene for two starts when the guest is closer than this.
@@ -17,6 +17,18 @@ pub(super) struct Invite {
     /// Where the guest has to be, and the way it looks.
     pub x: f32,
     pub facing: Facing,
+}
+
+/// What a pet knows about another one.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Other {
+    pub name: String,
+    pub x: f32,
+    /// Sits and has nothing to do: can be a guest.
+    pub free: bool,
+    pub size: f32,
+    /// Could start a fire pass right now.
+    pub burns: bool,
 }
 
 impl Cat {
@@ -37,12 +49,17 @@ impl Cat {
 
     /// Hidden because the drawing of the partner shows this pet too.
     pub fn is_hidden(&self) -> bool {
+        matches!(self.state, State::Hidden { gone: true, .. })
+    }
+
+    /// Ready for a scene of another pet, or already part of its drawing.
+    pub(super) fn is_guest(&self) -> bool {
         matches!(self.state, State::Hidden { .. })
     }
 
-    /// In a scene for two right now, with this guest.
-    pub fn scene_guest(&self) -> Option<&str> {
-        self.scene_of(&self.clip).and_then(|s| s.guest.as_ref()).map(|g| g.pet.as_str())
+    /// Who else is in the drawing that is on the screen right now.
+    pub fn scene_guests(&self) -> Vec<String> {
+        self.scene_of(&self.clip).map(|s| s.guests.iter().map(|g| g.pet.clone()).collect()).unwrap_or_default()
     }
 
     /// Two frames that melt into each other: (frame before, how far 0..1). Only clips with `fade`.
@@ -96,15 +113,15 @@ impl Cat {
                 continue;
             }
             let half = clip.frame_w as f32 * k / 2.0;
-            if s.guest.is_none() && (self.x - half < lo - 60.0 || self.x + half > hi + 60.0) || !self.has_bridge(&s.from, side) {
+            let alone = s.guests.is_empty();
+            if alone && (self.x - half < lo - 60.0 || self.x + half > hi + 60.0) || !self.has_bridge(&s.from, side) {
                 continue;
             }
-            if let Some(g) = &s.guest {
-                if !self.feat_pair || self.guest_place(g.dx, &g.pet, side, lo, hi).is_none() {
-                    continue;
-                }
-            } else if !self.clear_of(self.x, half.max(40.0)) {
+            if alone && !self.clear_of(self.x, half.max(40.0)) {
                 continue; // a wide drawing over another pet
+            }
+            if !alone && (!self.feat_pair || self.scene_place(&s.guests, side, lo, hi).is_none()) {
+                continue;
             }
             out.push((name.clone(), s.weight.max(0.01)));
         }
@@ -116,13 +133,24 @@ impl Cat {
         self.scenes_now(lo, hi, side_only).iter().map(|s| s.1).sum()
     }
 
-    /// Where this pet walks for a scene with `guest`, who stays where it is.
-    fn guest_place(&self, dx: f32, guest: &str, side: &str, lo: f32, hi: f32) -> Option<f32> {
-        let (gx, free, size) = self.guests.iter().find(|g| g.0 == guest).map(|g| (g.1, g.2, g.3))?;
-        let free = free && (size / self.size_ratio.max(0.1) - 1.0).abs() <= FIT; // one drawing has one scale
-        let d = if side == "left" { -dx } else { dx };
-        let place = gx - d * self.size_ratio.max(0.1);
-        (free && place >= lo && place <= hi && (gx - self.x).abs() < GUEST_FAR).then_some(place)
+    /// Where this pet walks for a scene. The first guest stays where it is, the others come to their places.
+    fn scene_place(&self, guests: &[crate::pack::Guest], side: &str, lo: f32, hi: f32) -> Option<f32> {
+        let k = self.size_ratio.max(0.1);
+        let d = if side == "left" { -k } else { k };
+        let mut place = None;
+        for g in guests {
+            let n = self.others.iter().find(|n| n.name == g.pet)?;
+            // One drawing has one scale.
+            if !n.free || (n.size / k - 1.0).abs() > FIT || (n.x - self.x).abs() > GUEST_FAR {
+                return None;
+            }
+            let at = place.get_or_insert(n.x - g.dx * d).to_owned() + g.dx * d;
+            if at < lo || at > hi {
+                return None;
+            }
+        }
+        // It has to come the way it looks in the drawing.
+        place.filter(|p| *p >= lo && *p <= hi && ((p - self.x).abs() <= 3.0 || (p - self.x) * d > 0.0 && self.can_walk_to(p - self.x, if d > 0.0 { Facing::Right } else { Facing::Left })))
     }
 
     /// The steps of the chosen scene. None: nothing fits any more.
@@ -153,11 +181,10 @@ impl Cat {
         } else if self.pose == Pose::Front {
             steps.push(play(&turn, false));
         }
-        if let Some(g) = &scene.guest {
-            let place = self.guest_place(g.dx, &g.pet, side, lo, hi)?;
+        if !scene.guests.is_empty() {
+            let place = self.scene_place(&scene.guests, side, lo, hi)?;
             let stand = format!("stand_{side}");
             if (place - self.x).abs() > 3.0 {
-                // Walks there first, whatever way that is, and turns to the guest afterwards.
                 let way = if place > self.x { Facing::Right } else { Facing::Left };
                 if way != facing || !self.can_walk_to(place - self.x, way) {
                     return None;
@@ -167,14 +194,22 @@ impl Cat {
                 steps.push(play(&stand, true));
             }
             steps.extend(self.bridge(&scene.from, side, false));
-            steps.push(Step::Invite(Invite { guest: g.pet.clone(), x: place + g.dx * self.size_ratio.max(0.1) * if side == "left" { -1.0 } else { 1.0 }, facing }));
+            let d = self.size_ratio.max(0.1) * if side == "left" { -1.0 } else { 1.0 };
+            for g in &scene.guests {
+                let facing = match (g.faces, facing) {
+                    (true, Facing::Right) => Facing::Left,
+                    (true, _) => Facing::Right,
+                    (false, f) => f,
+                };
+                steps.push(Step::Invite(Invite { guest: g.pet.clone(), x: place + g.dx * d, facing }));
+            }
         } else {
             steps.extend(self.bridge(&scene.from, side, false));
         }
         for _ in 0..self.rng.range_u32(scene.repeat[0].max(1), scene.repeat[1].max(1)) {
             steps.push(play(&name, false));
         }
-        steps.extend(self.bridge(&scene.from, side, true));
+        steps.extend(self.bridge(scene.to.as_ref().unwrap_or(&scene.from), side, true));
         if front {
             steps.push(play(&turn, false));
         }
@@ -268,20 +303,39 @@ impl Cat {
             && matches!(self.state, State::Sit { .. })
     }
 
-    /// Who else is there: (name, place, free, size). `update_all` tells it on every tick.
-    pub(super) fn set_guests(&mut self, g: Vec<(String, f32, bool, f32)>) {
-        self.guests = g;
+    /// Who else is there. `update_all` tells it on every tick.
+    pub(super) fn set_others(&mut self, o: Vec<Other>) {
+        self.others = o;
     }
 
     /// The guest gets into the first pose of the scene and then vanishes into the drawing of `host`.
     pub(super) fn accept(&mut self, host: &str, inv: &Invite, from: &(String, u32)) -> bool {
         let s = side(inv.facing);
-        if !self.free_guest() || (self.x - inv.x).abs() > 8.0 || !self.has_bridge(from, s) {
+        let play = |clip: String, reverse: bool| Step::Play { clip, reverse, hold: false };
+        let way = if inv.x > self.x { Facing::Right } else { Facing::Left };
+        let far = (self.x - inv.x).abs() > 3.0;
+        if !self.free_guest() || (self.x - inv.x).abs() > GUEST_FAR || !self.has_bridge(from, s) || far && !self.pack.has(&format!("walk_{}", side(way))) {
             return false;
         }
-        self.facing = inv.facing;
         self.queue.clear();
-        self.queue.push_back(Step::Play { clip: format!("turn_{s}"), reverse: false, hold: false });
+        if far {
+            let w = side(way);
+            for (clip, reverse) in [("turn", false), ("stand", false)] {
+                self.queue.push_back(play(format!("{clip}_{w}"), reverse));
+            }
+            self.queue.push_back(Step::WalkTo { target: inv.x, run: false });
+            self.queue.push_back(play(format!("stand_{w}"), true));
+            if way != inv.facing {
+                self.queue.push_back(play(format!("turn_{w}"), true));
+                self.queue.push_back(Step::Face(inv.facing));
+            }
+            self.facing = way;
+        } else {
+            self.facing = inv.facing;
+        }
+        if !far || way != inv.facing {
+            self.queue.push_back(play(format!("turn_{s}"), false));
+        }
         self.pose = Pose::Side;
         let there = self.bridge(from, s, false);
         self.queue.extend(there);
@@ -302,25 +356,23 @@ impl Cat {
     }
 }
 
-/// Scenes for two: carries invitations over, starts the drawing when both are ready, ends it when one is gone.
+/// Scenes with guests: carries invitations over, starts the drawing when everybody is ready, ends it when somebody is gone.
 pub(super) fn link(cats: &mut [Cat]) {
     // A guest that is expected stays seated until the host is there.
     for i in (0..cats.len()).filter(|i| cats[*i].active).collect::<Vec<_>>() {
-        let Some(name) = cats[i].queue.iter().find_map(|s| match s {
-            Step::Invite(inv) => Some(inv.guest.clone()),
-            _ => None,
-        }) else {
-            continue;
-        };
-        if let Some(State::Sit { idle_left_ms, .. }) = cats.iter_mut().find(|c| c.name == name).map(|c| &mut c.state) {
-            *idle_left_ms = (*idle_left_ms).max(1500);
+        for name in cats[i].invited() {
+            if let Some(State::Sit { idle_left_ms, .. }) = cats.iter_mut().find(|c| c.name == name).map(|c| &mut c.state) {
+                *idle_left_ms = (*idle_left_ms).max(1500);
+            }
         }
     }
-    // The drawing shows the guest: it ends when the guest is somewhere else (switched off, picked for something else).
-    for i in 0..cats.len() {
-        let Some(name) = cats[i].scene_guest().map(str::to_string) else { continue };
-        let host = &cats[i].name;
-        if cats[i].active && !cats.iter().any(|c| c.active && c.name == name && matches!(&c.state, State::Hidden { host: h, .. } if h == host)) {
+    let ready = |cats: &[Cat], host: &str, name: &str| {
+        cats.iter().any(|c| c.active && c.name == name && matches!(&c.state, State::Hidden { host: h, .. } if h == host))
+    };
+    // The drawing shows the guests: it ends when one is somewhere else (switched off, picked for something else).
+    for i in (0..cats.len()).filter(|i| cats[*i].active).collect::<Vec<_>>() {
+        let host = cats[i].name.clone();
+        if cats[i].scene_guests().iter().any(|g| !ready(cats, &host, g)) {
             cats[i].leave_scene();
         }
     }
@@ -330,52 +382,68 @@ pub(super) fn link(cats: &mut [Cat]) {
             cats[i].invite = None;
             continue;
         };
+        let host = cats[i].name.clone();
         let from = cats[i].queue.iter().find_map(|s| match s {
-            Step::Play { clip, .. } => cats[i].scene_of(clip).and_then(|s| s.guest.as_ref()).map(|g| g.from.clone()),
+            Step::Play { clip, .. } => cats[i].scene_of(clip).and_then(|s| s.guests.iter().find(|g| g.pet == inv.guest)).map(|g| g.from.clone()),
             _ => None,
         });
-        let host = cats[i].name.clone();
         let guest = cats.iter().position(|c| c.active && c.name == inv.guest);
         let (Some(from), Some(j)) = (from, guest) else {
             cats[i].give_up_waiting();
             continue;
         };
-        let hidden = matches!(&cats[j].state, State::Hidden { host: h, .. } if *h == host);
         let coming = cats[j].queue.iter().any(|s| matches!(s, Step::Vanish { host: h, .. } if *h == host));
-        if hidden {
+        if ready(cats, &host, &inv.guest) {
             cats[i].invite = None;
             cats[i].state = State::OneShot { left_ms: 0, hold_left_ms: 0, peak: None };
         } else if left_ms <= 0 || (!coming && !cats[j].accept(&host, &inv, &from)) {
             cats[i].give_up_waiting();
         }
     }
+    // A guest waits in its pose, is hidden while the drawing shows it, and goes on when the host is done.
     for j in 0..cats.len() {
         let State::Hidden { host, .. } = &cats[j].state else { continue };
-        let playing = cats.iter().any(|c| {
-            c.active && c.name == *host && !c.is_carried() && c.scene_guest() == Some(cats[j].name.as_str()) || c.active && c.name == *host && c.scene_soon(&cats[j].name)
-        });
-        if !playing {
+        let me = cats[j].name.clone();
+        let host = cats.iter().find(|c| c.active && c.name == *host && !c.is_carried());
+        let drawn = host.is_some_and(|h| h.scene_guests().contains(&me));
+        let expected = host.is_some_and(|h| h.expects(&me));
+        if let State::Hidden { gone, .. } = &mut cats[j].state {
+            *gone = drawn;
+        }
+        if !drawn && !expected {
             cats[j].reappear();
         }
     }
 }
 
 impl Cat {
-    /// The clip for two is the very next thing this pet does.
-    fn scene_soon(&self, guest: &str) -> bool {
-        matches!(self.state, State::OneShot { left_ms: 0, .. })
-            && matches!(self.queue.front(), Some(Step::Play { clip, .. }) if self.scene_of(clip).and_then(|s| s.guest.as_ref()).is_some_and(|g| g.pet == guest))
+    /// Pets this one is on its way to.
+    fn invited(&self) -> Vec<String> {
+        self.queue
+            .iter()
+            .filter_map(|s| match s {
+                Step::Invite(inv) => Some(inv.guest.clone()),
+                Step::Dare(name) => Some(name.clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// The drawing with this guest is still to come.
+    fn expects(&self, guest: &str) -> bool {
+        self.queue
+            .iter()
+            .any(|s| matches!(s, Step::Play { clip, .. } if self.scene_of(clip).is_some_and(|s| s.guests.iter().any(|g| g.pet == guest))))
     }
 
     /// Nobody comes: the drawing for two is skipped, the bridge back stays.
     fn give_up_waiting(&mut self) {
         self.invite = None;
-        while let Some(Step::Play { clip, .. }) = self.queue.front() {
-            if self.scene_of(clip).is_none() {
-                break;
-            }
-            self.queue.pop_front();
-        }
+        let queue = std::mem::take(&mut self.queue);
+        self.queue = queue
+            .into_iter()
+            .filter(|s| !matches!(s, Step::Invite(_)) && !matches!(s, Step::Play { clip, .. } if self.scene_of(clip).is_some()))
+            .collect();
         self.state = State::OneShot { left_ms: 0, hold_left_ms: 0, peak: None };
     }
 
@@ -386,7 +454,7 @@ impl Cat {
 }
 
 /// How far outside the screen a pet starts, and the pause between two arrivals.
-const OUTSIDE: f32 = 140.0;
+pub(super) const OUTSIDE: f32 = 140.0;
 const ARRIVAL_GAP_MS: i64 = 1100;
 
 impl Cat {
@@ -398,6 +466,9 @@ impl Cat {
 
     /// Wider bounds as long as the pet is still outside. Starts the way in when its turn has come.
     pub(super) fn arrival(&mut self, dt: i64, lo: f32, hi: f32) -> (f32, f32) {
+        if self.leaving {
+            return (lo - OUTSIDE, hi + OUTSIDE);
+        }
         let Some(wait) = self.arriving else { return (lo, hi) };
         if !self.feat_scenes || hi - lo < 200.0 || self.force_sleep {
             self.arriving = None;

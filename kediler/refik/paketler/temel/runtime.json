@@ -1365,6 +1365,416 @@
           "dx": 72
         }
       }
+    },
+    "tailchase_right": {
+      "sheet": "sheets/tailchase_right.png",
+      "frame_w": 98,
+      "frame_h": 105,
+      "frame_count": 16,
+      "ground_y": 87,
+      "frame_ms": 200,
+      "loop": false,
+      "facing": "right",
+      "frame_durations": [
+        200,
+        420,
+        95,
+        95,
+        95,
+        95,
+        95,
+        95,
+        95,
+        95,
+        95,
+        95,
+        95,
+        95,
+        700,
+        1500
+      ],
+      "order": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        2,
+        3,
+        4,
+        5,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "scene": {
+        "from": [
+          "stand",
+          4
+        ],
+        "to": [
+          "turn",
+          4
+        ],
+        "weight": 0.6
+      }
+    },
+    "tailchase_left": {
+      "sheet": "sheets/tailchase_left.png",
+      "frame_w": 98,
+      "frame_h": 105,
+      "frame_count": 16,
+      "ground_y": 87,
+      "frame_ms": 200,
+      "loop": false,
+      "facing": "left",
+      "frame_durations": [
+        200,
+        420,
+        95,
+        95,
+        95,
+        95,
+        95,
+        95,
+        95,
+        95,
+        95,
+        95,
+        95,
+        95,
+        700,
+        1500
+      ],
+      "order": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        2,
+        3,
+        4,
+        5,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "scene": {
+        "from": [
+          "stand",
+          4
+        ],
+        "to": [
+          "turn",
+          4
+        ],
+        "weight": 0.6
+      }
+    },
+    "fright_right": {
+      "sheet": "sheets/fright_right.png",
+      "frame_w": 116,
+      "frame_h": 142,
+      "frame_count": 11,
+      "ground_y": 140,
+      "frame_ms": 150,
+      "loop": false,
+      "facing": "right",
+      "frame_durations": [
+        150,
+        200,
+        420,
+        120,
+        130,
+        120,
+        420,
+        120,
+        130,
+        300,
+        150
+      ],
+      "order": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        2,
+        3,
+        4,
+        6,
+        0
+      ],
+      "scene": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0,
+        "role": "tease"
+      }
+    },
+    "fright_left": {
+      "sheet": "sheets/fright_left.png",
+      "frame_w": 116,
+      "frame_h": 142,
+      "frame_count": 11,
+      "ground_y": 140,
+      "frame_ms": 150,
+      "loop": false,
+      "facing": "left",
+      "frame_durations": [
+        150,
+        200,
+        420,
+        120,
+        130,
+        120,
+        420,
+        120,
+        130,
+        300,
+        150
+      ],
+      "order": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        2,
+        3,
+        4,
+        6,
+        0
+      ],
+      "scene": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0,
+        "role": "tease"
+      }
+    },
+    "follow_right": {
+      "sheet": "sheets/follow_right.png",
+      "frame_w": 82,
+      "frame_h": 90,
+      "frame_count": 3,
+      "ground_y": 88,
+      "frame_ms": 400,
+      "loop": false,
+      "facing": "right",
+      "frame_durations": [
+        400,
+        400,
+        400
+      ],
+      "order": [
+        0,
+        1,
+        2
+      ],
+      "scene": {
+        "from": [
+          "turn",
+          4
+        ],
+        "weight": 0
+      }
+    },
+    "follow_left": {
+      "sheet": "sheets/follow_left.png",
+      "frame_w": 82,
+      "frame_h": 90,
+      "frame_count": 3,
+      "ground_y": 88,
+      "frame_ms": 400,
+      "loop": false,
+      "facing": "left",
+      "frame_durations": [
+        400,
+        400,
+        400
+      ],
+      "order": [
+        0,
+        1,
+        2
+      ],
+      "scene": {
+        "from": [
+          "turn",
+          4
+        ],
+        "weight": 0
+      }
+    },
+    "panic_right": {
+      "sheet": "sheets/panic_right.png",
+      "frame_w": 152,
+      "frame_h": 79,
+      "frame_count": 5,
+      "ground_y": 76,
+      "frame_ms": 62,
+      "loop": true,
+      "facing": "right",
+      "frame_durations": [
+        62,
+        62,
+        62,
+        62,
+        62
+      ],
+      "order": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "scene": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0
+      }
+    },
+    "panic_left": {
+      "sheet": "sheets/panic_left.png",
+      "frame_w": 152,
+      "frame_h": 79,
+      "frame_count": 5,
+      "ground_y": 76,
+      "frame_ms": 62,
+      "loop": true,
+      "facing": "left",
+      "frame_durations": [
+        62,
+        62,
+        62,
+        62,
+        62
+      ],
+      "order": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "scene": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0
+      }
+    },
+    "brake_right": {
+      "sheet": "sheets/brake_right.png",
+      "frame_w": 124,
+      "frame_h": 92,
+      "frame_count": 1,
+      "ground_y": 88,
+      "frame_ms": 900,
+      "loop": false,
+      "facing": "right",
+      "frame_durations": [
+        900
+      ],
+      "order": [
+        0
+      ],
+      "scene": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0
+      }
+    },
+    "brake_left": {
+      "sheet": "sheets/brake_left.png",
+      "frame_w": 124,
+      "frame_h": 92,
+      "frame_count": 1,
+      "ground_y": 88,
+      "frame_ms": 900,
+      "loop": false,
+      "facing": "left",
+      "frame_durations": [
+        900
+      ],
+      "order": [
+        0
+      ],
+      "scene": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0
+      }
+    },
+    "look_right": {
+      "sheet": "sheets/look_right.png",
+      "frame_w": 100,
+      "frame_h": 79,
+      "frame_count": 1,
+      "ground_y": 75,
+      "frame_ms": 1200,
+      "loop": false,
+      "facing": "right",
+      "frame_durations": [
+        1200
+      ],
+      "order": [
+        0
+      ],
+      "scene": {
+        "from": [
+          "turn",
+          4
+        ],
+        "weight": 0
+      }
+    },
+    "look_left": {
+      "sheet": "sheets/look_left.png",
+      "frame_w": 100,
+      "frame_h": 79,
+      "frame_count": 1,
+      "ground_y": 75,
+      "frame_ms": 1200,
+      "loop": false,
+      "facing": "left",
+      "frame_durations": [
+        1200
+      ],
+      "order": [
+        0
+      ],
+      "scene": {
+        "from": [
+          "turn",
+          4
+        ],
+        "weight": 0
+      }
     }
   }
 }

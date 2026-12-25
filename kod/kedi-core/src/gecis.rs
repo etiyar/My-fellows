@@ -86,6 +86,11 @@ impl Yangin {
         });
     }
 
+    /// One small flame that goes out quickly (a sneeze).
+    pub fn kucuk(&mut self, x: f32, simdi: u64, sag: bool) {
+        self.yamalar.push(Yama { x, dogum: simdi, omur: 1300, boy: 0.5, ayna: false, faz: (simdi % 11) as u32, sag });
+    }
+
     pub fn temizle(&mut self, simdi: u64) {
         self.yamalar.retain(|y| simdi.saturating_sub(y.dogum) < y.omur + DUMAN_MS + IZ_MS);
     }

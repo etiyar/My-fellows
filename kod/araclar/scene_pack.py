@@ -11,7 +11,9 @@ paketle.py calls `add`. One entry per page:
 `from`: the pet gets into the first cell with the first frames of that clip, and back the same way.
 A cell that plays more than once is stored once; "order" in the pack says which picture a frame shows.
 Any other key of a clip goes into the pack as it is and is read by the engine (behavior/scenes.rs):
-  "weight", "repeat" [min, max], "fade" ms, "guest" {"pet", "dx", "from"}, "object" {"role", "dx"}.
+  "to" (like from, if the last cell is another pose), "weight" (0: only the engine asks for it), "repeat" [min, max], "fade" ms,
+  "guests" [{"pet", "dx", "from", "faces"}], "object" {"role", "dx"}, "burst" frame with a small flame, "role".
+"loop": true makes a clip that runs until the engine stops it.
 
     python scene_pack.py bal ejderya    # pets whose pack cannot be built again by paketle.py: only the scenes are replaced
 """
@@ -67,6 +69,7 @@ def add(pet, folder, clips):
             extra = {k: v for k, v in c.items() if k != "frames"}
             sheet, fw, fh, ground, order = clip_sheet(cells, c["frames"], c.get("origin", e.get("origin", 0)), e.get("down", {}), e.get("across", {}))
             extra.pop("origin", None)
+            loop = extra.pop("loop", False)
             for s in [side] + ([OTHER[side]] if e.get("mirror") else []):
                 img = sheet if s == side else np.concatenate(
                     [sheet[:, i * fw:(i + 1) * fw][:, ::-1] for i in range(sheet.shape[1] // fw)], axis=1)
@@ -76,7 +79,7 @@ def add(pet, folder, clips):
                 Image.fromarray(img).save(folder / "sheets" / f"{full}.png")
                 clips[full] = {
                     "sheet": f"sheets/{full}.png", "frame_w": fw, "frame_h": fh, "frame_count": len(c["frames"]), "ground_y": ground,
-                    "frame_ms": c["frames"][0][1], "loop": False, "facing": "none" if s == "front" else s,
+                    "frame_ms": c["frames"][0][1], "loop": loop, "facing": "none" if s == "front" else s,
                     "frame_durations": [ms for _, ms in c["frames"]], "order": order, "scene": extra,
                 }
                 print(f"{pet} {full}: {fw}x{fh} x{len(c['frames'])} (scene)")

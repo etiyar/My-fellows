@@ -313,6 +313,58 @@ EYES of the cat: strict side view of the head, only its right eye is visible: ol
 """
 
 
+RIDE = """SCENE: side view, facing right. The cat jumps on the back of the dragon and they fly together.
+ROW 1, on the floor:
+ 1. Finished: they sit next to each other.
+ 2. The dragon stands on all fours with the wings folded back. The cat is in the middle of its jump: the front paws are already on the back of the dragon, the hind legs are stretched behind it in the air.
+ 3. The cat sits on the back of the dragon, right behind the neck and in front of the wings. The dragon turns its head back and looks at the cat, surprised.
+ 4. The dragon crouches, ready to take off: knees bent, both wings raised high. The cat lies flat on the back and holds on with its front paws around the neck.
+ROW 2, in the air, a loop of one wing beat. The dragon flies level, its legs hang loose:
+ 5. Both wings are up high. The cat crouches on the back, the front paws around the neck of the dragon, ears forward, eyes wide open, tail streaming back.
+ 6. Exactly the same dragon and cat, only the wings are halfway down, level with the back.
+ 7. Exactly the same dragon and cat, only the wings are fully down, below the belly.
+ 8. Like cell 6, the cat sits upright and looks around happily, the mouth closed. The dragon looks back over its shoulder with a mischievous half closed eye.
+In cells 5 to 8 the body of the dragon is on exactly the same place and its feet are about 25 pixels above the bar. The bodies touch without a gap. The near wing is drawn in front of nothing but the body of the dragon: it never hides the head of the cat.
+"""
+THROW = """SCENE: side view, facing right. In the air the dragon plays a trick on the cat: it rolls over and the cat falls off. Funny, nobody is hurt.
+ 1. Finished: the dragon flies.
+ 2. The dragon has rolled to its side, the back faces us. The cat slides over the back, all claws out, eyes very wide.
+ 3. The dragon is upside down: the belly faces up, the wings are spread. The cat hangs below it, the front paws hold the back spines of the dragon, the body and hind legs hang down.
+ 4. The dragon is upside down as in cell 3. The cat has let go: it is 12 pixels below the dragon, all four legs spread, the tail thick.
+ 5. Finished: the cat alone.
+ 6. The cat alone, falling: its back is down, all four legs are spread up and out, the eyes are very wide, the ears are blown up, the fur is ruffled.
+ 7. The dragon alone comes out of the roll: the nose points steeply up, the wings are half open.
+ 8. The dragon alone flies level, the head turned down and back, looking down with a happy open mouth, laughing. The wings are up.
+In cells 2, 3 and 4 the dragon is in the upper half of the cell and the cat stays above the bar.
+"""
+WELCOME = """SCENE: side view. The cat is on the left and faces right, the dog is on the right and faces left. The cat has just fallen from the sky and the dog welcomes it.
+ 1. Finished: they look at each other.
+ 2. The cat sits on the floor, a little dizzy, one ear bent, some fur stands up. The dog lowers its head and pushes its nose gently against the cheek of the cat.
+ 3. The dog licks the whole face of the cat from the chin up with a broad pink tongue. The cat leans back, both eyes squeezed shut, the ears flat, one front paw lifted.
+ 4. The dog holds its head a little higher again, the mouth open, happy. The cat sits stiff with half closed eyes, the wet fur on its head stands up in three points.
+The feet of the dog are on exactly the same place in all 4 cells, the cat sits on exactly the same place in cells 2, 3 and 4. The cat is small next to the dog, exactly as in the finished cell.
+"""
+CHUTE = """Fill in the attached picture and return it as one pixel-art sprite sheet with the same size and layout: 4 columns and 2 rows, 8 cells.
+
+THE OBJECT: a small toy parachute for a cat. A round canopy with six panels, red and cream in turn, with a scalloped lower edge and a dark red outline of one pixel. Six thin dark grey lines run from the lower edge of the canopy to one point. No person, no animal, no harness, no text.
+
+THE CYAN BAR: every cell has a flat cyan bar. It is a stand-in. Keep it in all 8 cells exactly as it is: same place, same size, one flat colour #00FFFF, no shading, no outline. Nothing covers it.
+
+ROW 1, opening. All lines end in one point, 2 pixels above the middle of the top edge of the bar:
+ 1. A small packed bundle, 14 pixels wide, floats 40 pixels above the bar. The lines are together, like one string.
+ 2. The canopy streams up out of the bundle, long and narrow like a closed umbrella, 22 pixels wide and 80 pixels high. The lines are tight.
+ 3. The canopy is half open, 70 pixels wide, still wrinkled.
+ 4. Fully open: the canopy is a wide round dome, 120 pixels wide and 55 pixels high, its top is 135 pixels above the bar. Seen exactly from the front, left and right are mirror images.
+ROW 2, landing. The bar is now the floor:
+ 5. The dome sinks: it is 125 pixels wide and flatter, its lower edge is 40 pixels above the bar. The lines are loose and curved.
+ 6. The canopy touches the floor on the left and right, the middle is still full of air, 35 pixels high, 135 pixels wide.
+ 7. The canopy lies on the floor, soft folds, 14 pixels high, 140 pixels wide. The lines lie on the floor.
+ 8. Flat on the floor: one thin wrinkled cloth, 7 pixels high, 140 pixels wide.
+The canopy is above the middle of the bar in every cell. The pixel sizes count in the original small pixels: the bar is {bar} pixels wide.
+{style}
+"""
+
+
 def pet(im, key, clip, index, x, ground, side="right"):
     """`x`: the middle of the frame. A left frame is drawn as it is, not mirrored."""
     f, g = pp.frame(key, clip if clip in ("sit_breath",) else f"{clip}_{side}", index)
@@ -371,9 +423,16 @@ SCENES = {
         cool=k == "refik", box_dx=[56 * d] * 3 + [-56 * d] * 3)
        for k, d, eyes, who in (("refik", 1, AS_FINISHED, REFIK), ("hanim", 1, HANIM_RIGHT, HANIM), ("hanim", -1, HANIM_LEFT.replace("all 8 cells", "all 6 cells"), HANIM))},
     "refik_panic": dict(single("refik", "right", PANIC, AS_FINISHED, {0: [("refik", "run", 1, 0, "right")]}, who=REFIK, done="row 1 cell 1"), cool=True),
-    "hanim_panic": single("hanim", "right", PANIC, HANIM_RIGHT.replace("or half closed where the cell says so", "very wide"), {0: [("hanim", "run", 1, 0, "right")]}, who=HANIM, done="row 1 cell 1"),
+    "hanim_panic": single("hanim", "right", PANIC, HANIM_RIGHT.replace("or half closed where the cell says so", "very wide"), {0: [("hanim", "run", 1, 0, "right")]}, who=HANIM, done="row 1 cell 1") | dict(close={8: (109, 128, 118, 135)}),
     "hanim_panic_left": single("hanim", "left", PANIC.replace("the eye wide open, ", ""), HANIM_LEFT, {0: [("hanim", "run", 1, 0, "left")]}, who=HANIM, done="row 1 cell 1"),
-    "ejderya_sneeze": single("ejderya", "right", SNEEZE, AS_FINISHED, {0: [("ejderya", "stand", 3, 0, "right")]}, who=EJDERYA, done="row 1 cell 1", pets="dragon"),
+    "ejderya_sneeze": dict(single("ejderya", "right", SNEEZE, AS_FINISHED, {0: [("ejderya", "stand", 3, 0, "right")]}, who=EJDERYA, done="row 1 cell 1", pets="dragon"), shrink=0.75),
+    "ejderya_refik_ride": dict(cols=4, side="right", body=RIDE, eyes=AS_FINISHED, bar=160, done="row 1 cell 1", pets="dragon and cat", who=f"{EJDERYA}. {REFIK}", cool=True,
+                               draw={0: [("refik", "stand", 0, -46, "right"), ("ejderya", "stand", 0, 36, "right")]}),
+    "ejderya_refik_throw": dict(cols=4, side="right", body=THROW, eyes=AS_FINISHED, bar=160, done="row 1 cell 1 and row 2 cell 1", pets="dragon and cat", who=f"{EJDERYA}. {REFIK}", cool=True,
+                                draw={0: [("ejderya", "fly", 1, 0, "right")], 4: [("refik", "drop", 0, 0, "right")]}),
+    "bal_refik_welcome": dict(cols=2, body=WELCOME, eyes=AS_FINISHED, bar=330, done="cell 1", pets="dog and cat", who=f"{BAL}. {REFIK}", cool=True,
+                              draw={0: [("refik", "stand", 0, -112, "right"), ("bal", "stand", 3, 38, "left")]}),
+    "parachute": dict(cols=4, text=CHUTE, bar=150, draw={}, colours=40),
     "pair_box_quarrel": dict(cols=2, cool=True, body=QUARREL, eyes="EYES of the white cat: strict side view of the head, only its right eye is visible: olive green with a black pupil.",
                              bar=0, box_dx=50, done="cell 1", pets="two cats", who=f"{HANIM}. {REFIK}",
                              draw={0: [("refik", "sit_breath", 0, 50, ""), ("hanim", "stand", 3, -78, "right")]}),
@@ -431,6 +490,9 @@ def page(name, out=None):
             tx, ty, t = x + s["tag"][0], ground + 1 - s["tag"][1], pp.TAG // 2
             im.paste(pp.CYAN, (tx - t, ty - t, tx + t, ty + t))
     im.resize((im.width * pp.ZOOM, im.height * pp.ZOOM), Image.NEAREST).save(out / f"{name}.png")
+    if "text" in s:
+        (out / f"{name}.txt").write_text(s["text"].format(bar=s["bar"], style=art_standard.STYLE), encoding="utf-8")
+        return out / f"{name}.png"
     n, one = cols * 2, s["pets"] in ("cat", "dog", "dragon")
     words = dict(cols=cols, n=n, who=(f"THE {s['pets'].upper()}: " if one else "THE PETS: ") + s["who"] + ".", done=s["done"], pets=s["pets"],
                  empty=n - len(s["draw"]), side=s.get("side", "").upper(), eyes=s["eyes"], style=art_standard.STYLE,
@@ -438,6 +500,16 @@ def page(name, out=None):
     text = HEAD + (BAR if s["bar"] else "") + (BALL.replace("{ball}", s["ball_text"]) if "ball" in s else "") + s["body"] + TAIL
     (out / f"{name}.txt").write_text(text.format(**words), encoding="utf-8")
     return out / f"{name}.png"
+
+
+def pack_colours(pets):
+    colours = np.concatenate([np.asarray(f).reshape(-1, 4) for p in sorted(pets) for c in ("stand_right", "sleep_right", "sit_breath")
+                              for f in art_standard.pack_frames(p, c)])
+    colours = np.unique(colours[colours[:, 3] > 0][:, :3], axis=0)
+    if len(colours) > 96:
+        q = Image.fromarray(colours[None]).quantize(96, method=Image.Quantize.MEDIANCUT)
+        colours = np.unique(np.array(q.getpalette()[:288], np.uint8).reshape(-1, 3), axis=0)
+    return colours
 
 
 def cut(name, picture):
@@ -469,15 +541,15 @@ def cut(name, picture):
     k = [p[2] for p in places]
     notes = [f"the cyan shapes differ in size by {max(k) / min(k) - 1:.0%}"] if max(k) / min(k) > 1.02 else []
     pets = {d[0] for draws in s["draw"].values() for d in draws}
-    colours = np.concatenate([np.asarray(f).reshape(-1, 4) for p in pets for c in ("stand_right", "sleep_right", "sit_breath")
-                              for f in art_standard.pack_frames(p, c)])
-    colours = np.unique(colours[colours[:, 3] > 0][:, :3], axis=0)
-    if len(colours) > 96:
-        q = Image.fromarray(colours[None]).quantize(96, method=Image.Quantize.MEDIANCUT)
-        colours = np.unique(np.array(q.getpalette()[:288], np.uint8).reshape(-1, 3), axis=0)
+    cover, clean = pp.unmix(a)
+    if pets:
+        colours = pack_colours(pets)
+    else:  # an object: its own colours
+        own = clean[cover > 0.98][::7].astype(np.uint8)
+        q = Image.fromarray(own[None]).quantize(s["colours"], method=Image.Quantize.MEDIANCUT)
+        colours = np.unique(np.array(q.getpalette()[:s["colours"] * 3], np.uint8).reshape(-1, 3), axis=0)
     if s.get("smoke"):
         colours = np.concatenate([colours, np.uint8([[v, v + 2, v + 6] for v in (130, 155, 175, 195)])])
-    cover, clean = pp.unmix(a)
     if s.get("cool"):
         # The generator drew the grey tabby brown: the fur gets back the grey of the approved cat.
         light = clean.mean(-1)
