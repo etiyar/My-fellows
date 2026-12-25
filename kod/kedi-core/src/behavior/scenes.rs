@@ -118,7 +118,8 @@ impl Cat {
 
     /// Where this pet walks for a scene with `guest`, who stays where it is.
     fn guest_place(&self, dx: f32, guest: &str, side: &str, lo: f32, hi: f32) -> Option<f32> {
-        let (gx, free) = self.guests.iter().find(|g| g.0 == guest).map(|g| (g.1, g.2))?;
+        let (gx, free, size) = self.guests.iter().find(|g| g.0 == guest).map(|g| (g.1, g.2, g.3))?;
+        let free = free && (size / self.size_ratio.max(0.1) - 1.0).abs() <= FIT; // one drawing has one scale
         let d = if side == "left" { -dx } else { dx };
         let place = gx - d * self.size_ratio.max(0.1);
         (free && place >= lo && place <= hi && (gx - self.x).abs() < GUEST_FAR).then_some(place)
@@ -267,8 +268,8 @@ impl Cat {
             && matches!(self.state, State::Sit { .. })
     }
 
-    /// Who else is there: (name, place, free). `update_all` tells it on every tick.
-    pub(super) fn set_guests(&mut self, g: Vec<(String, f32, bool)>) {
+    /// Who else is there: (name, place, free, size). `update_all` tells it on every tick.
+    pub(super) fn set_guests(&mut self, g: Vec<(String, f32, bool, f32)>) {
         self.guests = g;
     }
 
@@ -304,7 +305,7 @@ impl Cat {
 /// Scenes for two: carries invitations over, starts the drawing when both are ready, ends it when one is gone.
 pub(super) fn link(cats: &mut [Cat]) {
     // A guest that is expected stays seated until the host is there.
-    for i in 0..cats.len() {
+    for i in (0..cats.len()).filter(|i| cats[*i].active).collect::<Vec<_>>() {
         let Some(name) = cats[i].queue.iter().find_map(|s| match s {
             Step::Invite(inv) => Some(inv.guest.clone()),
             _ => None,
@@ -313,6 +314,14 @@ pub(super) fn link(cats: &mut [Cat]) {
         };
         if let Some(State::Sit { idle_left_ms, .. }) = cats.iter_mut().find(|c| c.name == name).map(|c| &mut c.state) {
             *idle_left_ms = (*idle_left_ms).max(1500);
+        }
+    }
+    // The drawing shows the guest: it ends when the guest is somewhere else (switched off, picked for something else).
+    for i in 0..cats.len() {
+        let Some(name) = cats[i].scene_guest().map(str::to_string) else { continue };
+        let host = &cats[i].name;
+        if cats[i].active && !cats.iter().any(|c| c.active && c.name == name && matches!(&c.state, State::Hidden { host: h, .. } if h == host)) {
+            cats[i].leave_scene();
         }
     }
     for i in 0..cats.len() {
@@ -400,6 +409,12 @@ impl Cat {
                 return (lo, hi);
             }
             let home = self.x.clamp(lo, hi);
+            // Nothing to come in with (a pack may hold a single sitting clip): it is simply there.
+            let s = side(if home - lo <= hi - home { Facing::Right } else { Facing::Left });
+            if !["walk", "run"].iter().any(|c| self.pack.has(&format!("{c}_{s}"))) {
+                self.arriving = None;
+                return (lo, hi);
+            }
             let from_left = home - lo <= hi - home;
             self.x = if from_left { lo - OUTSIDE } else { hi + OUTSIDE };
             self.facing = if from_left { Facing::Right } else { Facing::Left };

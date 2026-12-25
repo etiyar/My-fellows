@@ -246,3 +246,104 @@ fn a_sleeping_pet_shows_it() {
     }
     assert!(seen);
 }
+
+#[test]
+fn a_pet_that_cannot_walk_is_simply_there() {
+    let mut c = cat("refik", 300.0, 1);
+    let mut p = (*c.pack).clone();
+    p.clips.retain(|n, _| n == "sit_breath");
+    c = Cat::new("refik", Arc::new(p), Params::from_temperament(&Temperament::dengeli()), Rng::new(1), 300.0);
+    c.arrive(0);
+    for _ in 0..200 {
+        c.update(20, 0.0, 1000.0);
+    }
+    assert!(c.current_clip().is_some() && c.x == 300.0);
+}
+
+#[test]
+fn an_interrupted_arrival_ends_inside() {
+    for way in ["off", "try", "grab"] {
+        let mut c = cat("refik", 300.0, 1);
+        c.arrive(0);
+        for _ in 0..10 {
+            c.update(20, 0.0, 1000.0);
+        }
+        assert!(c.x < 0.0);
+        match way {
+            "off" => {
+                c.set_active(false);
+                c.set_active(true);
+            }
+            "try" => c.dene("yawn"),
+            _ => {
+                c.grab(20.0, 50.0);
+                c.let_go();
+            }
+        }
+        for _ in 0..100 {
+            c.update(20, 0.0, 1000.0);
+        }
+        assert!((0.0..=1000.0).contains(&c.x), "{way}: {}", c.x);
+    }
+}
+
+#[test]
+fn a_host_that_is_switched_off_on_the_way_lets_the_guest_go() {
+    let mut c = vec![cat("hanim", 100.0, 1), cat("refik", 480.0, 2)];
+    c[0].request_scene("yinyang");
+    for _ in 0..60 {
+        update_all(&mut c, 20, 0.0, 1000.0);
+    }
+    c[0].set_active(false);
+    let mut moved = false;
+    for _ in 0..12_000 {
+        update_all(&mut c, 20, 0.0, 1000.0);
+        moved |= !c[1].clip_name().starts_with("sit_");
+    }
+    assert!(moved);
+}
+
+#[test]
+fn the_guest_is_never_on_the_screen_twice() {
+    for off in [true, false] {
+        let mut c = two("yinyang", "hanim", "refik");
+        if off {
+            c[1].set_active(false);
+        } else {
+            c[1].dene("yawn");
+        }
+        for _ in 0..3 {
+            update_all(&mut c, 20, 0.0, 1000.0);
+        }
+        assert!(!c[0].clip_name().starts_with("yinyang"), "off {off}");
+    }
+}
+
+#[test]
+fn only_one_pet_climbs_into_a_box() {
+    for seed in 0..10 {
+        let mut s = Settings::default();
+        s.ensure_objects();
+        for o in s.objects.iter_mut() {
+            o.enabled = o.id == "kutu";
+            o.x = 0.5;
+        }
+        let mut w = World::new();
+        w.sync(&s, true, 0.0, 1000.0);
+        let mut c = vec![cat("hanim", 200.0, seed), cat("refik", 800.0, seed + 50)];
+        for c in c.iter_mut() {
+            c.feed_objects(&w.infos());
+        }
+        c[0].request_action("box");
+        for n in 0..1200 {
+            if n == 50 {
+                c[1].request_action("box");
+            }
+            for c in c.iter_mut() {
+                c.feed_objects(&w.infos());
+            }
+            update_all(&mut c, 20, 0.0, 1000.0);
+            assert!(!(c[0].inside().is_some() && c[1].inside().is_some()), "seed {seed}");
+        }
+    }
+}

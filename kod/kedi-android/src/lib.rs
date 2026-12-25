@@ -204,7 +204,7 @@ impl Engine {
                 _ => {}
             }
             // Telefon şeridi dar: iri objeler biraz küçük başlar.
-            if matches!(o.id.as_str(), "kutu" | "direk") {
+            if o.id == "direk" { // the box stays at 100: the drawn way in fits only a box of the size of the cats
                 o.size_pct = 80;
             }
             // Yumak (top) telefonda kapalı: top oyunu yok.

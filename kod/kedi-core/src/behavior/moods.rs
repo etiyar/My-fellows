@@ -25,7 +25,7 @@ impl Cat {
     }
 
     /// (first, last) column from the middle of the frame, in the direction the pet looks, and the top row over the feet.
-    fn outline(&self) -> Option<(f32, f32, f32)> {
+    pub(super) fn outline(&self) -> Option<(f32, f32, f32)> {
         let c = self.current_clip()?;
         let f = self.frame_index().min(c.frame_count - 1);
         let mid = c.frame_w as f32 / 2.0;
@@ -82,7 +82,7 @@ impl Cat {
     /// Once per tick, after the movement.
     pub(super) fn update_effects(&mut self) {
         self.fx.tidy(self.now_ms);
-        if !self.fx_move && !self.fx_mood || self.is_hidden() || !self.active {
+        if !self.fx_move && !self.fx_mood || self.is_hidden() || self.not_here_yet() || !self.active {
             return;
         }
         let root = self.clip.split('_').next().unwrap_or("").to_string();
@@ -126,7 +126,7 @@ impl Cat {
             (_, "gaze") if began && self.fx_rng.next_f32() < 0.6 => self.sign(Kind::Question),
             _ if (matches!(self.state, State::Sleeping { .. }) && self.asleep && root == "sleep" || self.sleeps_in_scene()) && due => {
                 self.sign(Kind::Sleep);
-                wait = 4200;
+                wait = 16_000; // every sign wakes the renderer: a sleeping pet must stay cheap
             }
             (_, "pair") if began => self.sign(Kind::Heart),
             _ => {}
