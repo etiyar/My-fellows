@@ -234,3 +234,74 @@ fn a_carried_ball_stays_on_the_screen_and_rests_where_it_is_put() {
         }
     }
 }
+
+#[test]
+fn a_ball_with_a_pet_does_not_keep_the_shell_at_full_speed() {
+    let mut c = vec![cat("ejderya", 300.0, 1)];
+    let mut b = Ball::new(500.0);
+    tick(&mut c, &mut b);
+    c[0].request_scene("hoard");
+    let mut held = 0;
+    for _ in 0..2000 {
+        tick(&mut c, &mut b);
+        if c[0].ball_hold().is_some() {
+            held += 1;
+            assert!(!b.needs_smooth());
+        }
+    }
+    assert!(held > 50);
+    b.kick(1.0, 300.0);
+    assert!(b.needs_smooth());
+    b.follow(None, 20);
+    b.hold(400.0, 30.0, 20);
+    assert!(b.needs_smooth());
+}
+
+#[test]
+fn a_jump_at_the_butterfly_does_not_land_on_somebody() {
+    let mut jumps = 0;
+    for seed in 0..60 {
+        let mut s = Settings::default();
+        s.ensure_objects();
+        for o in s.objects.iter_mut() {
+            o.enabled = o.id.starts_with("kelebek");
+            o.x = 0.5;
+        }
+        let mut w = World::new();
+        w.sync(&s, true, 0.0, 700.0);
+        let mut c = vec![cat("refik", 230.0, seed), cat("hanim", 430.0, seed + 100)];
+        // (who jumps, where the other one was)
+        let mut air: Option<(usize, f32)> = None;
+        for n in 0..6000 {
+            if n % 900 == 0 {
+                c[0].request_action("butterfly");
+            }
+            w.update(20, 0.0, 700.0);
+            for i in 0..2 {
+                c[i].feed_objects(&w.infos());
+            }
+            let before: Vec<bool> = c.iter().map(|k| k.clip_name().starts_with("catch")).collect();
+            update_all(&mut c, 20, 0.0, 700.0);
+            for i in 0..2 {
+                let now = c[i].clip_name().starts_with("catch");
+                if now && !before[i] {
+                    air = Some((i, c[1 - i].x));
+                    jumps += 1;
+                }
+                if let Some((who, other)) = air.filter(|a| a.0 == i && now && c[i].frame_index() >= 4) {
+                    let gap = (c[who].x - other).abs();
+                    assert!(gap >= kedi_core::behavior::MIN_GAP - 1.0, "seed {seed}: lands {gap} px from the other one");
+                    air = None;
+                }
+                for e in c[i].take_object_events() {
+                    match e {
+                        ObjEvent::Startle(id, x) => w.startle(&id, x as f32),
+                        ObjEvent::Rise(id, x) => w.rise(&id, x as f32),
+                        _ => {}
+                    }
+                }
+            }
+        }
+    }
+    assert!(jumps > 10, "{jumps} jumps");
+}

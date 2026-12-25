@@ -144,6 +144,10 @@ impl Cat {
             return false;
         }
         let leap = dx - PAWS_DX * k * dx.signum();
+        // No room to land: somebody stands there or is on the way.
+        if !self.clear_of(self.x + leap, MIN_GAP) {
+            return false;
+        }
         self.catching = Some((id.to_string(), leap));
         self.obj_events.push(ObjEvent::Rise(id.to_string(), (self.x + dx) as i32));
         self.queue.push_front(Step::Watch { ms: 3000 });

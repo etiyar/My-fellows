@@ -112,6 +112,12 @@ impl Ball {
         self.held && !self.by_pet
     }
 
+    /// Moves by its own physics or with the hand of the user, so the shell should draw it smoothly.
+    /// With a pet it moves at the pace of the drawing.
+    pub fn needs_smooth(&self) -> bool {
+        self.is_held() || !self.held && !self.is_resting()
+    }
+
     pub fn is_resting(&self) -> bool {
         !self.held && self.h <= 0.0 && self.vh == 0.0 && self.vx == 0.0
     }
