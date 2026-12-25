@@ -196,8 +196,8 @@ impl Tutus {
             }
             t += dt;
             let open = (t / 0.2).clamp(0.0, 1.0);
-            // A toy that opens at once: 62 px/s, slower close to the floor.
-            let want = -(0.8 * self.ayak() + 34.0).min(62.0);
+            // A toy that opens at once. Faster high up, so the way down from the top of a big screen stays short.
+            let want = -(0.22 * self.ayak() + 36.0);
             let brake = (15.0 * (want - self.vh)).clamp(-0.5 * YERCEKIMI, 2.5 * YERCEKIMI);
             self.vh += (-YERCEKIMI + open * (YERCEKIMI + brake)) * dt;
             let swing = (t * SWING).cos() * open;
