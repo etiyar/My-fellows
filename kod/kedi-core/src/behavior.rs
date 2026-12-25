@@ -722,6 +722,16 @@ impl Cat {
             "lie" | "roll" => "lie",
             _ => "",
         };
+        if kok == "pin" {
+            // Starts half risen, so it goes back through the same half.
+            let clip = self.clip_for("stand", side(self.facing));
+            self.queue.clear();
+            self.queue.push_back(Step::Part { clip, frames: 2, reverse: true });
+            self.pose = Pose::Side;
+            self.pending_pet = true;
+            self.state = State::OneShot { left_ms: 0, hold_left_ms: 0, peak: None };
+            return;
+        }
         let yon = side(self.facing);
         let klip = format!("{kopru}_{yon}");
         let kopru_var = !kopru.is_empty() && self.pack.has(&klip);
@@ -1371,7 +1381,10 @@ impl Cat {
     /// gider. Yoksa eski yere yürüyüp boşluktan yer.
     /// Upright at the post: the front paws come down before anything else happens.
     fn climb_down(&mut self) {
-        if self.clip.starts_with("scratch") {
+        if self.clip.starts_with("scratchin") && matches!(self.state, State::OneShot { .. }) {
+            // Half way up or down: back from the frame that is on the screen.
+            self.queue.push_back(Step::Part { clip: self.clip.clone(), frames: self.frame_index() + 1, reverse: true });
+        } else if self.clip.starts_with("scratch") {
             let clip = self.clip_for("scratchin", side(self.facing));
             if self.pack.has(&clip) {
                 self.queue.push_back(Step::Play { clip, reverse: true, hold: false });
