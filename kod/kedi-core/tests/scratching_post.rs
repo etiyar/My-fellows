@@ -1,5 +1,5 @@
 //! The scratching post with the real packs: the paws meet the column, and the pet climbs up and down.
-use kedi_core::behavior::Cat;
+use kedi_core::behavior::{Cat, CursorInfo};
 use kedi_core::objeler::{ObjInfo, World};
 use kedi_core::pack::Pack;
 use kedi_core::rng::Rng;
@@ -83,16 +83,20 @@ fn the_paws_touch_the_column_from_both_sides_and_from_too_close() {
 
 #[test]
 fn an_interrupted_pet_climbs_down_first() {
-    for case in ["petted", "post moved", "post gone"] {
+    for case in ["petted", "post moved", "post gone", "flees"] {
         let mut objs = post(0.5);
         let mut c = cat("refik", 200.0);
         play(&mut c, &objs, 40_000, |c| c.clip_name().starts_with("scratch_"));
         match case {
             "petted" => c.pet(),
+            "flees" => {
+                c.set_flee(true);
+                c.feed_cursor(Some(CursorInfo { x: c.x + 60.0, above: 30.0, moved: true }));
+            }
             "post moved" => objs[0].x += 200.0,
             _ => objs.clear(),
         }
-        let seen = play(&mut c, &objs, 10_000, |c| c.clip_name().starts_with("stand_"));
+        let seen = play(&mut c, &objs, 10_000, |c| ["stand_", "run_"].iter().any(|k| c.clip_name().starts_with(k)));
         assert!(seen.iter().any(|s| s.starts_with("scratchin_")), "{case}: {seen:?}");
     }
 }

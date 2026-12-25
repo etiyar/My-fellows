@@ -24,6 +24,18 @@ const REST_SPEED: f32 = 18.0;
 const MAX_THROW: f32 = 650.0;
 const STEP_MS: f32 = 8.0;
 
+/// The flying disc: how hard it can be thrown, how fast it loses speed, and how much of its weight the air carries.
+const DISC_THROW: f32 = 560.0;
+const DISC_DRAG: f32 = 0.75;
+const DISC_SINK_DRAG: f32 = 3.0;
+const DISC_LIFT: f32 = 0.97;
+/// At this speed the lift is down to about a third of it.
+const DISC_LIFT_SPEED: f32 = 110.0;
+/// On the floor it slides a little.
+const DISC_FRICTION: f32 = 420.0;
+/// It moves into the mouth in this time instead of jumping there.
+const EASE_MS: f32 = 110.0;
+
 /// Kedilerin gördüğü top durumu.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct BallInfo {
@@ -31,10 +43,15 @@ pub struct BallInfo {
     pub h: f32,
     /// İmleçle tutuluyor.
     pub held: bool,
+    /// Held by the hand of the user, not by a pet.
+    pub hand: bool,
     /// Yerde durgun.
     pub resting: bool,
     /// Yatay hız (işaretli, px/sn).
     pub vx: f32,
+    pub vh: f32,
+    /// A flying disc instead of the yarn ball.
+    pub disc: bool,
     /// Bırakıldığından beri geçen süre (ms); hiç tutulmadıysa çok büyük.
     pub since_release_ms: i64,
 }
@@ -46,6 +63,7 @@ pub struct Ball {
     vx: f32,
     vh: f32,
     held: bool,
+    by_pet: bool,
     since_release_ms: i64,
     bounces: u32,
     /// Dönme açısı (radyan, saat yönü artı): yuvarlandığı yolla orantılı.
@@ -54,6 +72,9 @@ pub struct Ball {
     squash_ms: f32,
     /// İpin geldiği yan: -1 solda, 1 sağda (gidişin tersi).
     tail: f32,
+    disc: bool,
+    /// Where it was when a pet took it, and for how long (ms).
+    taken: (f32, f32, f32),
 }
 
 impl Ball {
@@ -65,13 +86,25 @@ impl Ball {
             vx: 0.0,
             vh: 0.0,
             held: false,
+            by_pet: false,
             since_release_ms: i64::MAX / 4,
             bounces: 0,
             angle: 0.0,
             radius: RADIUS,
             squash_ms: 0.0,
             tail: 1.0,
+            disc: false,
+            taken: (x, 0.0, EASE_MS),
         }
+    }
+
+    /// A flying disc at rest on the floor.
+    pub fn disc(x: f32) -> Ball {
+        Ball { disc: true, ..Ball::new(x) }
+    }
+
+    pub fn is_disc(&self) -> bool {
+        self.disc
     }
 
     /// Çizilen yarıçap (oyun pikseli): dönme, alınan yolla uyuşsun diye.
@@ -105,7 +138,13 @@ impl Ball {
     }
 
     pub fn is_held(&self) -> bool {
-        self.held
+        self.held && !self.by_pet
+    }
+
+    /// Moves by its own physics or with the hand of the user, so the shell should draw it smoothly.
+    /// With a pet it moves at the pace of the drawing.
+    pub fn needs_smooth(&self) -> bool {
+        self.is_held() || !self.held && !self.is_resting()
     }
 
     pub fn is_resting(&self) -> bool {
@@ -119,6 +158,7 @@ impl Ball {
 
     /// İmleç topu tutarken her karede çağrılır: top imleci izler, hız kestirilir.
     pub fn hold(&mut self, x: f32, h: f32, dt_ms: u32) {
+        self.by_pet = false; // the hand takes it out of the mouth
         let dt = (dt_ms as f32 / 1000.0).max(0.001);
         if self.held {
             let vx = (x - self.x) / dt;
@@ -141,8 +181,10 @@ impl Ball {
             return;
         }
         self.held = false;
-        self.vx = self.vx.clamp(-MAX_THROW, MAX_THROW);
-        self.vh = self.vh.clamp(-MAX_THROW, MAX_THROW);
+        let most = if self.disc { DISC_THROW } else { MAX_THROW };
+        self.vx = self.vx.clamp(-most, most);
+        // A disc is thrown flat, whatever the hand does.
+        self.vh = if self.disc { (self.vh * 0.45).clamp(-150.0, 260.0) } else { self.vh.clamp(-MAX_THROW, MAX_THROW) };
         self.since_release_ms = 0;
         self.bounces = 0;
     }
@@ -159,13 +201,37 @@ impl Ball {
         self.bounces = 0;
     }
 
+    /// A pet has it in its mouth or paws (`at`), or has just let go. The hand of the user comes first.
+    pub fn follow(&mut self, at: Option<(f32, f32)>, dt_ms: u32) {
+        match at {
+            Some((x, h)) if !self.held || self.by_pet => {
+                if !self.by_pet {
+                    self.taken = (self.x, self.h, 0.0);
+                }
+                self.taken.2 = (self.taken.2 + dt_ms as f32).min(EASE_MS);
+                let p = if self.disc { self.taken.2 / EASE_MS } else { 1.0 };
+                self.hold(self.taken.0 + (x - self.taken.0) * p, self.taken.1 + (h - self.taken.1) * p, dt_ms);
+                self.by_pet = true;
+            }
+            None if self.by_pet => {
+                self.by_pet = false;
+                (self.vx, self.vh) = (0.0, 0.0);
+                self.release();
+            }
+            _ => {}
+        }
+    }
+
     pub fn info(&self) -> BallInfo {
         BallInfo {
             x: self.x,
             h: self.h,
             held: self.held,
+            hand: self.is_held(),
             resting: self.is_resting(),
             vx: self.vx,
+            vh: self.vh,
+            disc: self.disc,
             since_release_ms: self.since_release_ms,
         }
     }
@@ -184,7 +250,35 @@ impl Ball {
         self.x = self.x.clamp(min_x, max_x);
     }
 
+    /// One step of the disc: it glides while it is fast, then it sinks, slides a little and lies.
+    fn glide(&mut self, dt: f32, min_x: f32, max_x: f32) {
+        if self.h > 0.0 || self.vh > 0.0 {
+            let weight = 1.0 - DISC_LIFT * (1.0 - (-self.vx.abs() / DISC_LIFT_SPEED).exp());
+            self.vh -= (GRAVITY * weight + DISC_SINK_DRAG * self.vh) * dt;
+            self.vx -= self.vx * DISC_DRAG * dt;
+            self.h += self.vh * dt;
+            if self.h <= 0.0 {
+                (self.h, self.vh) = (0.0, 0.0);
+            }
+        } else {
+            self.vh = 0.0;
+            self.vx = (self.vx.abs() - DISC_FRICTION * dt).max(0.0) * self.vx.signum();
+        }
+        self.x += self.vx * dt;
+        self.angle = (self.angle + self.vx * dt / 24.0).rem_euclid(std::f32::consts::TAU);
+        if self.x < min_x || self.x > max_x {
+            self.x = self.x.clamp(min_x, max_x);
+            self.vx *= -WALL_KEEP;
+        }
+        if self.h <= 0.0 && self.vx.abs() < REST_SPEED {
+            self.vx = 0.0;
+        }
+    }
+
     fn step(&mut self, dt: f32, min_x: f32, max_x: f32) {
+        if self.disc {
+            return self.glide(dt, min_x, max_x);
+        }
         if self.h > 0.0 || self.vh != 0.0 {
             self.vh -= GRAVITY * dt;
             self.h += self.vh * dt;
@@ -228,6 +322,19 @@ impl Ball {
         }
     }
 }
+
+/// The coming flight of a disc in steps of `FLIGHT_MS`: (ms from now, x, height), until it lies.
+pub fn flight(b: &BallInfo, min_x: f32, max_x: f32) -> Vec<(i64, f32, f32)> {
+    let mut d = Ball { h: b.h, vx: b.vx, vh: b.vh, ..Ball::disc(b.x) };
+    let mut out = vec![(0, d.x, d.h)];
+    while !d.is_resting() && out.len() < 160 {
+        d.update(FLIGHT_MS as u32, min_x, max_x);
+        out.push((out.len() as i64 * FLIGHT_MS, d.x, d.h));
+    }
+    out
+}
+
+pub const FLIGHT_MS: i64 = 40;
 
 /// Topun 12x12 pikselli resmi (BGRA, önceden çarpılmış alfa), kabuk `scale` ile büyütür.
 /// Renkler: terrakota gövde, koyu kahve kontur, krem parlama.

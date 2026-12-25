@@ -24,7 +24,7 @@ const RELEASES_PAGE: &str = "https://github.com/etiyar/My-fellows/releases/lates
 use kedi_core::objeler::{self, ObjEvent, World};
 use kedi_core::scene::{hit_test, obj_rect, render_key_scene, render_scene_with};
 use kedi_core::uygula;
-use kedi_core::settings::{Frequency, Settings};
+use kedi_core::settings::{Frequency, Settings, Toy};
 use kedi_core::temperament::Params;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -741,6 +741,11 @@ pub fn run() {
                     eff_dirty = true;
                     save_settings(&settings, &settings_path);
                 }
+                SettingsEvent::Toy(t) => {
+                    settings.toy = t;
+                    ball = None; // the other one takes its place
+                    save_settings(&settings, &settings_path);
+                }
                 SettingsEvent::ObjectEnabled(..)
                 | SettingsEvent::ObjectSize(..)
                 | SettingsEvent::ObjectOpacity(..)
@@ -792,6 +797,7 @@ pub fn run() {
                     settings.update_check = on;
                     save_settings(&settings, &settings_path);
                 }
+                SettingsEvent::Celebrate => world.festive.celebrate(),
                 SettingsEvent::UpdateNow => {
                     upd_manual = true;
                     upd.baslat(version.clone(), format!("MyFellows/{version}"));
@@ -810,7 +816,10 @@ pub fn run() {
                     }
                     env_at = None;
                     last_key = None;
-                    if x == kedi_core::panel::Extra::Ambient {
+                    if x == kedi_core::panel::Extra::Festive && on {
+                        world.festive.greet();
+                    }
+                    if matches!(x, kedi_core::panel::Extra::Ambient | kedi_core::panel::Extra::Festive) {
                         world_dirty = true;
                     }
                     if x == kedi_core::panel::Extra::Screens {
@@ -1024,6 +1033,7 @@ pub fn run() {
                     c.shift_x(shift);
                 }
                 world.ambient.shift_x(shift);
+                world.festive.shift_x(shift);
                 ball = None;
             }
             let screens_changed = next.strip != lay.strip;
@@ -1209,6 +1219,8 @@ pub fn run() {
         frame_no += 1;
         if env_at.map_or(true, |t| t.elapsed() >= Duration::from_secs(2)) {
             env_at = Some(Instant::now());
+            let (year, month, day) = watch::local_date();
+            world.festive.set_date(year, month, day, watch::local_clock().0);
             let (battery_pct, charging) = watch::power();
             let env = Environment { hour: Some((watch::local_clock().0 / 60) as u8), battery_pct, charging };
             for c in cats.iter_mut() {
@@ -1252,7 +1264,7 @@ pub fn run() {
         let floor_y = |x: i32| lay.top(x) + lay.h - pad;
         let ball_on = eff.ball_play != Frequency::Off;
         if ball_on && ball.is_none() {
-            ball = Some(Ball::new(lay.home(0.5)));
+            ball = Some(if settings.toy == Toy::Disc { Ball::disc(lay.home(0.5)) } else { Ball::new(lay.home(0.5)) });
         } else if !ball_on {
             ball = None;
         }
@@ -1329,6 +1341,7 @@ pub fn run() {
         world.update(dt, wmin, wmax);
         let infos = if world.edit { Vec::new() } else { world.infos() };
         for c in cats.iter_mut() {
+            c.set_snow(world.festive.is_on());
             c.feed_objects(&infos);
         }
         // Fareyle taşıma: karakterin üstünde basılı tutup çekince ya da beklerken tutulur, tuş kalkınca bırakılır.
@@ -1370,8 +1383,8 @@ pub fn run() {
             window::LAYOUT_DIRTY.store(true, Ordering::Relaxed); // pencere ekran boyuna çıkar ya da geri iner
         }
         // Weather needs room over the floor, and gives it back when it is over.
-        if world.ambient.top() != ambient_top {
-            ambient_top = world.ambient.top();
+        if world.air_top() != ambient_top {
+            ambient_top = world.air_top();
             window::LAYOUT_DIRTY.store(true, Ordering::Relaxed);
         }
         let (walk_min, walk_max) = walk_range(lay.game_w);
@@ -1382,6 +1395,7 @@ pub fn run() {
                 match ev {
                     ObjEvent::Consumed(id) => world.consume(&id),
                     ObjEvent::Startle(id, x) => world.startle(&id, x as f32),
+                    ObjEvent::Rise(id, x) => world.rise(&id, x as f32),
                 }
             }
         }
@@ -1391,6 +1405,7 @@ pub fn run() {
                     b.kick(v, v.abs());
                 }
             }
+            b.follow(cats.iter().find_map(|c| c.ball_hold()), dt);
         }
 
         if test_mode {
@@ -1527,7 +1542,7 @@ pub fn run() {
         }
         let spent = now.elapsed().as_millis() as u64;
         // Elde sallanırken ve düşerken akıcı, öbür zamanlarda pil ve işlemci dostu.
-        let akici = carry_layout || ball.as_ref().is_some_and(|b| b.is_held() || !b.is_resting());
+        let akici = carry_layout || ball.as_ref().is_some_and(Ball::needs_smooth);
         let frame_ms = if akici { SMOOTH_FRAME_MS } else { FRAME_MS };
         std::thread::sleep(Duration::from_millis(frame_ms.saturating_sub(spent)));
     }

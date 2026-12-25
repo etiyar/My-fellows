@@ -26,6 +26,7 @@ object Updater {
     private const val RELEASES = "https://api.github.com/repos/etiyar/My-fellows/releases?per_page=30"
     private const val MAX_LIST = 2L * 1024 * 1024
     private const val MAX_APK = 80L * 1024 * 1024
+    private const val MAX_CHARACTER = 32L * 1024 * 1024
 
     private val main = Handler(Looper.getMainLooper())
     private var listener: ((Boolean, String?) -> Unit)? = null
@@ -98,16 +99,43 @@ object Updater {
                     else -> fail(app, answer.removePrefix("error:"))
                 }
             } catch (e: Exception) {
-                fail(app, e.message)
+                if (isOffline(e)) {
+                    show(false, null)
+                    main.post { offlineBox(app) { start(it, current) } }
+                } else fail(app, e.message)
             }
         }.start()
+    }
+
+    private fun isOffline(e: Exception) =
+        e is java.net.UnknownHostException || e is java.net.SocketException || e is java.net.SocketTimeoutException
+
+    /** No way to the internet. The phone may block it for this app alone, so the box also leads to the app's settings. */
+    private fun offlineBox(app: Context, again: (Activity) -> Unit) {
+        val screen = front?.takeUnless { it.isFinishing || it.isDestroyed }
+        if (screen == null) {
+            toast(app, Dil.t("İnternete ulaşılamadı"))
+            return
+        }
+        android.app.AlertDialog.Builder(screen)
+            .setTitle(Dil.t("İnternete ulaşılamadı"))
+            .setMessage(Dil.t("Bağlantını denetle. Başka uygulamalar bağlanıyorsa telefon bu uygulamanın internetini kapatmış olabilir: uygulama ayarlarında ağ iznine bak."))
+            .setPositiveButton(Dil.t("Tekrar dene")) { _, _ -> again(screen) }
+            .setNeutralButton(Dil.t("Uygulama ayarlarını aç")) { _, _ ->
+                try {
+                    screen.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + app.packageName)))
+                } catch (e: Exception) {
+                    toast(app, Dil.t("Güncellenemedi: {}", e.message))
+                }
+            }
+            .setNegativeButton(Dil.t("Şimdi değil"), null)
+            .show()
     }
 
     private fun download(app: Context, version: String, url: String, sha256: String) {
         show(true, Dil.t("İndiriliyor %{}", 0))
         val bytes = fetch(url, MAX_APK) { percent -> show(true, Dil.t("İndiriliyor %{}", percent)) }
-        val digest = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-        if (digest != sha256) return fail(app, Dil.t("İndirilen dosya doğrulanamadı"))
+        if (digest(bytes) != sha256) return fail(app, Dil.t("İndirilen dosya doğrulanamadı"))
         val file = File(app.cacheDir, "update.apk")
         file.writeBytes(bytes)
         try {
@@ -116,6 +144,46 @@ object Updater {
             file.delete()
         }
         show(false, Dil.t("v{} kuruluyor: ekrandaki soruyu onayla", version))
+    }
+
+    private fun digest(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+    private val loading = HashSet<String>()
+
+    fun isLoading(key: String) = key in loading
+
+    /**
+     * Downloads the file of a character for this version of the app. [progress] and [done] run on the main thread;
+     * [done] gets the checked file, or null after the person has been told what went wrong.
+     */
+    fun character(activity: Activity, key: String, version: String, progress: (Int) -> Unit, done: (File?) -> Unit) {
+        if (!loading.add(key)) return
+        val app = activity.applicationContext
+        Thread {
+            var file: File? = null
+            var offline = false
+            var problem: String? = null
+            try {
+                val list = String(fetch(RELEASES, MAX_LIST) {}, Charsets.UTF_8)
+                val answer = Native.characterSource(list, version, key)
+                if (answer.startsWith("ok:")) {
+                    val (url, sha256) = answer.removePrefix("ok:").split("\n")
+                    val bytes = fetch(url, MAX_CHARACTER) { percent -> main.post { progress(percent) } }
+                    if (digest(bytes) == sha256) {
+                        // The name of the file is the key of the character.
+                        file = File(app.cacheDir, "$key.karakter").apply { writeBytes(bytes) }
+                    } else problem = Dil.t("İndirilen dosya doğrulanamadı")
+                } else problem = answer.removePrefix("error:")
+            } catch (e: Exception) {
+                if (isOffline(e)) offline = true else problem = e.message ?: e.javaClass.simpleName
+            }
+            main.post {
+                loading.remove(key)
+                done(file)
+                if (offline) offlineBox(app) { character(it, key, version, progress, done) }
+                problem?.let { toast(app, Dil.t("Karakter indirilemedi: {}", it)) }
+            }
+        }.start()
     }
 
     private fun install(app: Context, apk: File) {

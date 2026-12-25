@@ -17,8 +17,13 @@ mod scenes;
 mod moods;
 #[path = "behavior/chase.rs"]
 mod chase;
+#[path = "behavior/ballgame.rs"]
+mod ballgame;
+use ballgame::STALK_MS;
 mod night;
 mod ride;
+mod warm_bed;
+mod frisbee;
 
 #[derive(Clone, Debug)]
 enum State {
@@ -141,6 +146,8 @@ enum Step {
         reverse: bool,
         hold: bool,
     },
+    /// The whole clip at double speed.
+    Quick { clip: String, reverse: bool },
     /// The first `frames` frames of a clip only, forward or back to its start (a bridge into a half pose).
     Part {
         clip: String,
@@ -166,6 +173,10 @@ enum Step {
     InBox(String),
     OnBox(String),
     OutOfBox(String, f32),
+    /// Stands still and waits for the toy in the air.
+    Ready { ms: i64 },
+    /// Picks up the toy that lies on the floor.
+    Fetch,
     /// Yan oturuşta imlece bakarak `ms` bekle.
     Watch {
         ms: i64,
@@ -274,7 +285,10 @@ const POST_TOO_CLOSE: f32 = 4.0;
 pub(crate) const HOP_PAY: f32 = 3.0;
 /// Obje hedefi yürüme aralığının dışına bu kadardan fazla taşıyorsa eylem seçilmez.
 const OBJ_RANGE_SLACK: f32 = 40.0;
-/// Kelebeğe tepki verilen en büyük yatay uzaklık.
+/// How long an old pose melts away at the edges of a drawn scene, and the clips at full speed that never do.
+const MELT_MS: u64 = 140;
+const IN_MOTION: [&str; 9] = ["panic", "brake", "look", "ride", "rollout", "laugh", "tumble", "fly", "walk"];
+/// The farthest butterfly that gets a reaction (px to the side).
 const BUTTERFLY_DX: f32 = 450.0;
 /// Kendiliğinden hızlı turlar arası uyanık süre ve turun uzunluğu.
 const TUR_ARASI_MS: (u32, u32) = (240_000, 600_000);
@@ -391,7 +405,21 @@ pub struct Cat {
     /// Annoyed: the next fire pass goes this way.
     chase_dir: Option<f32>,
     chute: Option<crate::chute::Chute>,
+    /// Canopies cut loose earlier that still float away.
+    old_chutes: Vec<crate::chute::Chute>,
     glow: bool,
+    /// Has the ball in its mouth or paws: (px ahead, px up) while it walks.
+    has_ball: bool,
+    disc: frisbee::Game,
+    bed: warm_bed::Bed,
+    carry: Option<[f32; 2]>,
+    /// The butterfly it jumps at.
+    catching: Option<(String, f32)>,
+    /// How long it may still creep after a butterfly.
+    stalk_ms: i64,
+    /// The pose that melts away over the first frames of a drawn scene, or over what follows it: clip, frame, since.
+    /// and the place (x, lift) it was drawn at.
+    melt: Option<(String, u32, u64, (f32, f32))>,
     /// Has come down on a parachute a moment ago.
     welcome_ms: i64,
     /// As a guest in the air: x, height and speed it falls from when the drawing ends, and the way it looks.
@@ -591,7 +619,15 @@ impl Cat {
             tease_cd_ms: 60_000,
             chase_dir: None,
             chute: None,
+            old_chutes: Vec::new(),
             glow: false,
+            has_ball: false,
+            disc: Default::default(),
+            bed: Default::default(),
+            carry: None,
+            catching: None,
+            stalk_ms: 0,
+            melt: None,
             welcome_ms: 0,
             aloft: None,
             invite: None,
@@ -668,12 +704,39 @@ impl Cat {
         self.set_clip_dir(name, false);
     }
 
+    /// Poses of the old sheets and of the drawn scenes do not match to the pixel: the old one melts away.
+    fn start_melt(&mut self, name: &str) {
+        let melts = |c: &str| self.scene_of(c).is_some_and(|s| s.role.as_deref() != Some("tease")) && !IN_MOTION.iter().any(|m| c.starts_with(m));
+        if self.clip != name && self.alt == 0.0 && !self.is_carried() && !self.is_hidden() && (melts(&self.clip) || melts(name)) && !IN_MOTION.iter().any(|m| name.starts_with(m)) {
+            let frame = self.player.frame();
+            let shown = self.pack.get(&self.clip).map(|c| c.frame_count);
+            self.melt = shown.map(|n| (self.clip.clone(), frame.min(n.max(1) - 1), self.now_ms, (self.x, self.lift())));
+        } else if self.clip != name {
+            self.melt = None;
+        }
+    }
+
+    /// The pose that is melting away: (clip, frame, percent still there).
+    pub fn melting(&self) -> Option<(&Clip, u32, u32)> {
+        let (clip, frame, since, (x, lift)) = self.melt.as_ref()?;
+        let t = self.now_ms.saturating_sub(*since);
+        // A pet that was put somewhere else (into the box, out of it) leaves no ghost beside it.
+        let moved = (self.x - x).abs() > 6.0 || (self.lift() - lift).abs() > 2.0;
+        if moved || t >= MELT_MS || self.is_carried() || self.is_hidden() {
+            return None;
+        }
+        Some((self.pack.get(clip)?, *frame, 100 - (t * 100 / MELT_MS) as u32))
+    }
+
     fn set_clip_dir(&mut self, name: &str, reverse: bool) {
         // Oturuşu yana bakan karakterlerde (ör. ejderha) sola bakan oturuş ayrı klip olabilir: `sit_breath_left`.
         let sola = (name.starts_with("sit_") && self.facing == Facing::Left)
             .then(|| format!("{name}_left"))
             .filter(|n| self.pack.has(n));
         let name = sola.as_deref().unwrap_or(name);
+        if self.pack.has(name) {
+            self.start_melt(name);
+        }
         match self.pack.get(name) {
             Some(cl) => {
                 self.player = Player::new(cl.frame_count, cl.frame_ms, cl.looped).with_durations(&cl.frame_durations).reversed(reverse);
@@ -837,6 +900,7 @@ impl Cat {
         }
         // Whatever it was part of is over: nothing in the air or in the hand comes back later.
         (self.chute, self.aloft, self.tasima) = (None, None, None);
+        self.old_chutes.clear();
         if on {
             self.queue.clear();
             self.asleep = false;
@@ -1434,7 +1498,8 @@ impl Cat {
 
     /// Her karede topun durumunu bildirir (`None`: top yok). `nearest`: top bu kediye en yakın.
     pub fn feed_ball(&mut self, info: Option<BallInfo>, nearest: bool) {
-        if info.is_some_and(|b| b.held) {
+        // Only a throw of the user starts a game: a ball that a pet puts down stays where it is.
+        if info.is_some_and(|b| b.hand) {
             self.ball_roll_done = false;
         }
         self.ball = info;
@@ -1455,8 +1520,6 @@ impl Cat {
         }
     }
 
-    /// Gidilen obje taşındıysa ya da kalktıysa eski yerinden vazgeçer: kedi oturur, obje görünürse yeni yerine
-    /// gider. Yoksa eski yere yürüyüp boşluktan yer.
     /// Upright at the post: the front paws come down before anything else happens.
     fn climb_down(&mut self) {
         if self.clip.starts_with("scratchin") && matches!(self.state, State::OneShot { .. }) {
@@ -1490,6 +1553,8 @@ impl Cat {
         })
     }
 
+    /// The object it walks to was moved or taken away: it sits down and goes to the new place if there is one.
+    /// Otherwise it would walk to the old place and eat from nothing.
     fn follow_object(&mut self) {
         if let Some((eylem, id)) = &self.obj_retry {
             if self.objects.iter().any(|o| o.id == *id && o.on_ground()) {
@@ -1636,6 +1701,11 @@ impl Cat {
         self.reactions += 1;
         self.mouse_req = Some(("ball", face));
         self.forced = Some("ball");
+        // A disc is no toy for paws where there is a mouth to carry it.
+        if let Some(root) = self.fetch_root().filter(|_| b.disc && self.feat_scenes) {
+            self.scene_wish = Some(root);
+            self.forced = Some("scene");
+        }
         true
     }
 
@@ -1747,6 +1817,10 @@ impl Cat {
             "ear" => "ear",
             "shock" => "shock",
             "sleep" => "sleep",
+            "warmbed" => {
+                self.bed.wish = true;
+                "sleep"
+            }
             "fly" => "fly",
             "fire" => "fire",
             "strafe" => "strafe",
@@ -2161,6 +2235,9 @@ impl Cat {
     pub fn update(&mut self, dt_ms: u32, min_x: f32, max_x: f32) {
         let (min_x, max_x) = self.arrival(dt_ms as i64, min_x.min(max_x), min_x.max(max_x));
         self.advance(dt_ms, min_x, max_x);
+        self.update_ball();
+        self.update_catch(dt_ms, min_x, max_x);
+        self.update_frisbee(dt_ms, min_x, max_x);
         self.update_effects();
     }
 
@@ -2179,6 +2256,7 @@ impl Cat {
         if self.chute.as_ref().is_some_and(|c| c.is_over(self.now_ms)) {
             self.chute = None;
         }
+        self.old_chutes.retain(|c| !c.is_over(self.now_ms));
         self.yawn_echo_ms = (self.yawn_echo_ms - dt_ms as i64).max(0);
         self.track_cursor(dt_ms as i64);
         self.kendiliginden_tur(dt);
@@ -2201,7 +2279,7 @@ impl Cat {
             _ => false,
         };
         if !frozen {
-            self.player.tick(dt_ms);
+            self.player.tick((dt_ms as f32 * self.rush()).round() as u32);
         } else if self.clip.starts_with("follow_") {
             self.look_at_prey();
         }
@@ -2284,11 +2362,11 @@ impl Cat {
             }
             State::Walk { target, tail_left_ms } => {
                 // Ekran daralmış olabilir: ulaşılamayan hedefe sonsuza dek yürümesin.
-                let target = target.clamp(lo, hi.max(lo));
+                let target = self.stalk_aim(target, dt).clamp(lo, hi.max(lo));
                 // Ayak kaymasın: klibin ölçülen zemin hızı varsa onu kullan.
                 let varsayilan = if self.clip.starts_with("stalk") { STALK_SPEED } else { self.params.walk_px_s };
                 let speed = self.current_clip().and_then(|c| c.ground_speed).unwrap_or(varsayilan);
-                let step = speed * self.size_ratio * dt as f32 / 1000.0;
+                let step = speed * self.rush() * self.size_ratio * dt as f32 / 1000.0;
                 if let Some(t) = tail_left_ms {
                     // Hedefe varıldı; adım döngüsü bitene kadar aynı yönde yürü.
                     let dir = if self.facing == Facing::Left { -1.0 } else { 1.0 };
@@ -2313,7 +2391,7 @@ impl Cat {
                     let full = step * rem / dt.max(1) as f32;
                     if rem > dt as f32 && dist.abs() < full && dist.abs() > 0.35 * full {
                         dist.abs() * dt as f32 / rem
-                    } else if dist.abs() <= 0.35 * full && rem >= 0.8 * self.player.cycle_ms() as f32 {
+                    } else if self.rush() == 1.0 && dist.abs() <= 0.35 * full && rem >= 0.8 * self.player.cycle_ms() as f32 {
                         // Döngü yeni başladı (ayakta duruş karesi) ve kalan yol çok kısa: yerinde adım atmadan bitir.
                         self.x = target.clamp(lo, hi);
                         self.next_step(lo, hi);
@@ -2615,6 +2693,7 @@ impl Cat {
         if (t - self.x).abs() < 20.0 {
             return;
         }
+        let was = self.facing;
         self.facing = if dir > 0.0 { Facing::Right } else { Facing::Left };
         let s = side(self.facing);
         let fly = self.actions.fly && self.can_fly_side(s) && self.rng.next_f32() < 0.6;
@@ -2623,6 +2702,10 @@ impl Cat {
             return;
         }
         self.queue.clear();
+        // Up on the post it comes down first, on the side it went up.
+        let new = std::mem::replace(&mut self.facing, was);
+        self.climb_down();
+        self.facing = new;
         self.pose = Pose::Front;
         self.pending_pet = false;
         self.mouse_req = None;
@@ -2766,6 +2849,9 @@ impl Cat {
             }
         }
         self.mouse_target += d;
+        if let Some(m) = &mut self.melt {
+            m.3 .0 += d;
+        }
         if let Some(p) = &mut self.prey {
             p.0 += d;
         }
@@ -2775,7 +2861,7 @@ impl Cat {
         if let Some(t) = &mut self.tasima {
             t.shift_x(d);
         }
-        if let Some(c) = &mut self.chute {
+        for c in self.chute.iter_mut().chain(&mut self.old_chutes) {
             c.shift_x(d);
         }
         if let Some(a) = &mut self.aloft {
@@ -2903,6 +2989,16 @@ impl Cat {
                     self.set_clip_dir(&clip, reverse);
                     return;
                 }
+                Some(Step::Quick { clip, reverse }) => {
+                    let Some(c) = self.pack.get(&clip) else { continue };
+                    let fast = |ms: u32| (ms / frisbee::QUICK as u32).max(1);
+                    let times: Vec<u32> = if c.frame_durations.is_empty() { vec![fast(c.frame_ms); c.frame_count as usize] } else { c.frame_durations.iter().map(|t| fast(*t)).collect() };
+                    let (count, ms) = (c.frame_count, fast(c.frame_ms));
+                    self.set_clip_dir(&clip, reverse);
+                    self.state = State::OneShot { left_ms: times.iter().sum::<u32>() as i64, hold_left_ms: 0, peak: None };
+                    self.player = Player::new(count, ms, false).with_durations(&times).reversed(reverse);
+                    return;
+                }
                 Some(Step::Part { clip, frames, reverse }) => {
                     let Some(c) = self.pack.get(&clip) else { continue };
                     let frames = frames.clamp(1, c.frame_count);
@@ -2926,6 +3022,15 @@ impl Cat {
                     return;
                 }
                 Some(Step::Face(f)) => self.facing = f,
+                Some(Step::Fetch) => self.fetch_next(lo, hi),
+                Some(Step::Ready { ms }) => {
+                    let clip = self.clip_for("stand", side(self.facing));
+                    let Some(total) = self.pack.get(&clip).map(|c| c.total_ms()) else { continue };
+                    self.state = State::Sleeping { left_ms: ms };
+                    self.set_clip(&clip);
+                    self.player.tick(total);
+                    return;
+                }
                 Some(Step::Dash { target, leave }) => {
                     self.start_dash(target, leave);
                     return;
@@ -3133,9 +3238,21 @@ impl Cat {
                     }
                     self.state = State::Walk { target, tail_left_ms: None };
                     self.set_clip(&clip);
+                    self.stalk_ms = STALK_MS;
                     return;
                 }
                 Some(Step::Pounce { dir }) => {
+                    // A butterfly up in the air is worth the high jump.
+                    let high = self.bfly.clone().and_then(|id| self.objects.iter().find(|o| o.id == id).map(|o| (id, o.x - self.x, o.lift)));
+                    if let Some((id, dx, lift)) = high {
+                        let after = std::mem::take(&mut self.queue);
+                        if dx * dir > 0.0 && self.jump_at(&id, dx, lift) {
+                            // It lands sitting: no sitting down after this one.
+                            self.bfly_swatted = true;
+                            continue;
+                        }
+                        self.queue = after;
+                    }
                     let clip = self.clip_for("pounce", side(self.facing));
                     let Some(c) = self.pack.get(&clip) else {
                         continue;
@@ -3214,6 +3331,7 @@ impl Cat {
     /// Eylem bitti: yan oturuştaysa ya kısa bekler ya da önden oturuşa döner.
     fn finish_action(&mut self, lo: f32, hi: f32) {
         self.asleep = false;
+        self.bed.warm = false;
         self.alt = 0.0;
         if self.pending_pet {
             if self.pose == Pose::Side && self.pack.has(&self.clip_for("turn", side(self.facing))) {
@@ -3327,6 +3445,10 @@ impl Cat {
                 self.set_clip(&clip);
                 self.player.tick(total);
             }
+        }
+        if !self.bfly_swatted && toward == self.facing && self.jump_at(&id, dx, lift) {
+            self.bfly_swatted = true;
+            return true;
         }
         let swat = self.clip_for("swat", side(self.facing));
         if !self.bfly_swatted && toward == self.facing && dx.abs() < SWAT_DX + 20.0 && lift < 55.0 && self.pack.has(&swat) {
@@ -3592,7 +3714,9 @@ impl Cat {
             pick -= *w;
         }
         // Uyku (uyku modu dahil): uygun bir yatak varsa çoğunlukla orada uyu.
+        let warms = chosen == "sleep" && self.warms_bed(lo, hi);
         if chosen == "sleep"
+            && !warms
             && self.actions.is_enabled("bed")
             && !self.objects.is_empty()
             && self.lie_target(Role::Bed, lo, hi).is_some()
@@ -4042,7 +4166,12 @@ impl Cat {
                 steps.push(Step::Land);
             }
             "fire" => {
-                steps.push(play(self.clip_for("breath", s), false, false));
+                if let Some(melt) = self.melts_snow(s, lo, hi) {
+                    let stand = self.clip_for("stand", s);
+                    steps.extend([play(stand.clone(), false, false), play(melt, false, false), play(stand, true, false)]);
+                } else {
+                    steps.push(play(self.clip_for("breath", s), false, false));
+                }
             }
             "strafe" => {
                 if !self.gecis_planla(lo, hi, &mut steps) {
@@ -4055,6 +4184,12 @@ impl Cat {
                 for _ in 0..n {
                     steps.push(play(self.clip_for("flap", s), false, false));
                 }
+            }
+            "sleep" if warms => {
+                let (a, b) = self.params.sleep_ms;
+                let ms = self.rng.range_u32(a, b.max(a)) as i64;
+                steps.extend(self.warm_bed_steps(ms));
+                self.asleep = true;
             }
             "sleep" => {
                 let lie = self.clip_for("lie", s);

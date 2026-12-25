@@ -180,6 +180,33 @@ pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_setFeatures(
 }
 
 #[no_mangle]
+pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_setFestive(_env: JNIEnv, _this: JObject, h: jlong, on: jboolean, hello: jboolean) {
+    if let Some(e) = motor(h) {
+        if let Err(p) = catch_unwind(AssertUnwindSafe(|| e.set_festive(on != 0, hello != 0))) {
+            hata_yaz(panik_metni(p));
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_celebrate(_env: JNIEnv, _this: JObject, h: jlong) {
+    if let Some(e) = motor(h) {
+        if let Err(p) = catch_unwind(AssertUnwindSafe(|| e.celebrate())) {
+            hata_yaz(panik_metni(p));
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_setDate(_env: JNIEnv, _this: JObject, h: jlong, year: jint, month: jint, day: jint, minute: jint) {
+    if let Some(e) = motor(h) {
+        if let Err(p) = catch_unwind(AssertUnwindSafe(|| e.set_date(year, month, day, minute))) {
+            hata_yaz(panik_metni(p));
+        }
+    }
+}
+
+#[no_mangle]
 pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_arrive(_env: JNIEnv, _this: JObject, h: jlong) {
     if let Some(e) = motor(h) {
         if let Err(p) = catch_unwind(AssertUnwindSafe(|| e.arrive())) {
@@ -347,6 +374,25 @@ pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_checkUpdate(mut env: 
     let s = match r {
         Ok(Ok(Some(u))) => format!("new:{}\n{}\n{}", u.version, u.url, u.sha256),
         Ok(Ok(None)) => "none".to_string(),
+        Ok(Err(m)) => format!("error:{m}"),
+        Err(p) => format!("error:{}", panik_metni(p)),
+    };
+    metin(env, &s)
+}
+
+/// The characters that can be downloaded (JSON, see `CATALOGUE`).
+#[no_mangle]
+pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_catalogue(env: JNIEnv, _this: JObject) -> jstring {
+    metin(env, crate::CATALOGUE)
+}
+
+/// Where the file of a character for this version of the app is: "ok:<url>\n<sha256>" or "error:<text>".
+#[no_mangle]
+pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_characterSource(mut env: JNIEnv, _this: JObject, json: JString, version: JString, key: JString) -> jstring {
+    let mut text = |s: &JString| -> String { env.get_string(s).map(|s| s.into()).unwrap_or_default() };
+    let (json, version, key) = (text(&json), text(&version), text(&key));
+    let s = match catch_unwind(AssertUnwindSafe(|| kedi_core::guncelleme::character_source(&json, &version, &key))) {
+        Ok(Ok((url, sha256))) => format!("ok:{url}\n{sha256}"),
         Ok(Err(m)) => format!("error:{m}"),
         Err(p) => format!("error:{}", panik_metni(p)),
     };

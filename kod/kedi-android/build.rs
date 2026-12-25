@@ -5,6 +5,8 @@ use std::path::{Path, PathBuf};
 /// Exe'ye gömülen karakterler. Yalnız bunlar paketlenir: depoda ya da yerelde başka karakter
 /// (ör. yalnız kendi bilgisayarında duran bir karakter) olsa bile exe'ye girmez.
 const GOMULU: &[&str] = &["hanim", "refik"];
+/// Characters that the app offers for download (`.karakter` files on the release page, made in android.yml).
+const TO_DOWNLOAD: &[&str] = &["bal", "ejderya"];
 
 fn temel_dosyalar(dir: &Path, rel: &str, out: &mut Vec<(String, PathBuf)>) {
     // Yalnız kedi.json, runtime.json ve sheets/*.png. Fotoğraf, taslak, not gibi hiçbir şey girmez.
@@ -61,6 +63,28 @@ fn gomulu_zip_uret() {
     z.finish().unwrap();
 }
 
+/// The list of characters to download: key, name, size and the sitting picture for its card, as one JSON text.
+fn catalogue() {
+    let mut out = Vec::new();
+    for key in TO_DOWNLOAD {
+        let dir = Path::new("../../kediler").join(key);
+        let read = |p: &str| fs::read(dir.join(p)).unwrap_or_else(|e| panic!("{key}/{p}: {e}"));
+        let json = |p: &str| serde_json::from_slice::<serde_json::Value>(&read(p)).unwrap();
+        let (pet, pack) = (json("kedi.json"), json("paketler/temel/runtime.json"));
+        let sit = &pack["clips"]["sit_breath"];
+        let sheet = read(&format!("paketler/temel/{}", sit["sheet"].as_str().unwrap()));
+        let bytes: u64 = fs::read_dir(dir.join("paketler/temel/sheets")).unwrap().map(|e| e.unwrap().metadata().unwrap().len()).sum();
+        let hex: String = sheet.iter().map(|b| format!("{b:02x}")).collect();
+        out.push(serde_json::json!({
+            "key": key, "name": pet["name"], "mb": (bytes as f64 / 1e6).ceil() as u64,
+            "w": sit["frame_w"], "h": sit["frame_h"], "sheet": hex,
+        }));
+    }
+    let to = PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("catalogue.json");
+    fs::write(to, serde_json::Value::Array(out).to_string()).unwrap();
+}
+
 fn main() {
     gomulu_zip_uret();
+    catalogue();
 }

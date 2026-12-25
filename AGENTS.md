@@ -17,6 +17,7 @@ When you change one thing, update the others in the same pull request. `test_tut
 |---|---|
 | New clip | `rehber/mufredat.json`, `paketle.py`, `rehber/turler` and the tables in `rehber/02` and `rehber/06` (`new_pet.py templates`, test), `SURUM` in `kedi-android` if the shared pack changes |
 | New built-in character | `.gitignore`, `README.md`, `README.tr.md`, `LICENSE-ART.md`, `NOTICE.md` (all test), release note |
+| New character for download on Android | `TO_DOWNLOAD` in `kod/kedi-android/build.rs` (the release and its test follow) |
 | New kind or wizard command | `rehber/08` and `SKILL.md` (test), `rehber/README.md` if the main way changes |
 | New scene | `uretim/scenes/scenes.json`, the sheet `uretim/scenes/<page>_sheet.png`, release note |
 | New object | `kod/uretim/objeler`, `kedi-core/data/objeler`, UI texts in `en.json` |

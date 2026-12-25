@@ -846,6 +846,242 @@
         "weight": 0.6
       }
     },
+    "fetch_right": {
+      "sheet": "sheets/fetch_right.png",
+      "frame_w": 270,
+      "frame_h": 147,
+      "frame_count": 3,
+      "ground_y": 145,
+      "frame_ms": 250,
+      "loop": false,
+      "facing": "right",
+      "frame_durations": [
+        250,
+        450,
+        700
+      ],
+      "order": [
+        0,
+        1,
+        2
+      ],
+      "scene": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0.7,
+        "role": "fetch",
+        "object": {
+          "role": "ball",
+          "dx": 75
+        },
+        "ball": [
+          null,
+          [
+            75,
+            2
+          ],
+          [
+            68,
+            92
+          ]
+        ]
+      }
+    },
+    "fetch_left": {
+      "sheet": "sheets/fetch_left.png",
+      "frame_w": 270,
+      "frame_h": 147,
+      "frame_count": 3,
+      "ground_y": 145,
+      "frame_ms": 250,
+      "loop": false,
+      "facing": "left",
+      "frame_durations": [
+        250,
+        450,
+        700
+      ],
+      "order": [
+        0,
+        1,
+        2
+      ],
+      "scene": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0.7,
+        "role": "fetch",
+        "object": {
+          "role": "ball",
+          "dx": 75
+        },
+        "ball": [
+          null,
+          [
+            75,
+            2
+          ],
+          [
+            68,
+            92
+          ]
+        ]
+      }
+    },
+    "giveball_right": {
+      "sheet": "sheets/giveball_right.png",
+      "frame_w": 270,
+      "frame_h": 148,
+      "frame_count": 4,
+      "ground_y": 146,
+      "frame_ms": 500,
+      "loop": false,
+      "facing": "right",
+      "frame_durations": [
+        500,
+        350,
+        1150,
+        250
+      ],
+      "order": [
+        1,
+        2,
+        2,
+        0
+      ],
+      "scene": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0,
+        "ball": [
+          [
+            68,
+            92
+          ],
+          [
+            90,
+            28
+          ],
+          null,
+          null
+        ],
+        "walk": [
+          [
+            96,
+            88
+          ],
+          [
+            95,
+            86
+          ],
+          [
+            95,
+            84
+          ],
+          [
+            96,
+            81
+          ],
+          [
+            97,
+            81
+          ],
+          [
+            96,
+            86
+          ],
+          [
+            95,
+            87
+          ],
+          [
+            96,
+            86
+          ]
+        ]
+      }
+    },
+    "giveball_left": {
+      "sheet": "sheets/giveball_left.png",
+      "frame_w": 270,
+      "frame_h": 148,
+      "frame_count": 4,
+      "ground_y": 146,
+      "frame_ms": 500,
+      "loop": false,
+      "facing": "left",
+      "frame_durations": [
+        500,
+        350,
+        1150,
+        250
+      ],
+      "order": [
+        1,
+        2,
+        2,
+        0
+      ],
+      "scene": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0,
+        "ball": [
+          [
+            68,
+            92
+          ],
+          [
+            90,
+            28
+          ],
+          null,
+          null
+        ],
+        "walk": [
+          [
+            96,
+            88
+          ],
+          [
+            95,
+            86
+          ],
+          [
+            95,
+            84
+          ],
+          [
+            96,
+            81
+          ],
+          [
+            97,
+            81
+          ],
+          [
+            96,
+            86
+          ],
+          [
+            95,
+            87
+          ],
+          [
+            96,
+            86
+          ]
+        ]
+      }
+    },
     "rough_left": {
       "sheet": "sheets/rough_left.png",
       "frame_w": 408,
@@ -1059,6 +1295,92 @@
               1
             ]
           }
+        ]
+      }
+    },
+    "snatch_right": {
+      "sheet": "sheets/snatch_right.png",
+      "frame_w": 250,
+      "frame_h": 188,
+      "frame_count": 3,
+      "ground_y": 186,
+      "frame_ms": 170,
+      "loop": false,
+      "facing": "right",
+      "frame_durations": [
+        170,
+        300,
+        260
+      ],
+      "order": [
+        0,
+        1,
+        2
+      ],
+      "scene": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0,
+        "role": "snatch",
+        "object": {
+          "role": "ball",
+          "dx": 124
+        },
+        "ball": [
+          null,
+          [
+            124,
+            158
+          ],
+          [
+            113,
+            74
+          ]
+        ]
+      }
+    },
+    "snatch_left": {
+      "sheet": "sheets/snatch_left.png",
+      "frame_w": 250,
+      "frame_h": 188,
+      "frame_count": 3,
+      "ground_y": 186,
+      "frame_ms": 170,
+      "loop": false,
+      "facing": "left",
+      "frame_durations": [
+        170,
+        300,
+        260
+      ],
+      "order": [
+        0,
+        1,
+        2
+      ],
+      "scene": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0,
+        "role": "snatch",
+        "object": {
+          "role": "ball",
+          "dx": 124
+        },
+        "ball": [
+          null,
+          [
+            124,
+            158
+          ],
+          [
+            113,
+            74
+          ]
         ]
       }
     },

@@ -16,7 +16,10 @@ fn draw_scale(c: &Cat, world_scale: u32) -> f32 {
 /// Karakter `c`'nin çıktı piksel koordinatındaki sol-üst köşesi ve kendi çizim ölçeği.
 /// Yükseklik (`alt`) karakterin kendi sprite pikselidir.
 fn placement(c: &Cat, world_scale: u32, ground_px: i32) -> Option<(i32, i32, f32)> {
-    let clip = c.current_clip()?;
+    place_of(c, c.current_clip()?, world_scale, ground_px)
+}
+
+fn place_of(c: &Cat, clip: &crate::pack::Clip, world_scale: u32, ground_px: i32) -> Option<(i32, i32, f32)> {
     let s = draw_scale(c, world_scale);
     let x0 = (c.x * world_scale.max(1) as f32 - clip.frame_w as f32 * s / 2.0).round() as i32;
     let y0 = ground_px - ((clip.ground_y as f32 + c.alt()) * s + c.lift() * world_scale.max(1) as f32).round() as i32;
@@ -109,8 +112,9 @@ pub fn render_key_scene(
         }
         c.fx().key(c.now_ms()).hash(&mut h);
         c.fade().map(|f| (f.0, (f.1 * 12.0) as u32)).hash(&mut h);
+        c.melting().map(|(k, f, p)| (k.name.as_str(), f, p / 12)).hash(&mut h);
         c.glows().hash(&mut h);
-        c.chute().map(|k| k.key(c.now_ms(), scale.max(1) as f32)).hash(&mut h);
+        c.chutes().for_each(|k| k.key(c.now_ms(), scale.max(1) as f32).hash(&mut h));
         c.tilt().map(|(a, g)| (a.to_bits(), g.map(f32::to_bits))).hash(&mut h);
     }
     h.finish()
@@ -356,6 +360,7 @@ pub fn render_scene_with(
         }
     }
     if let Some(w) = world.filter(|w| w.visible) {
+        w.festive.draw_back(&mut out, width, height, scale as f32, ground_px);
         w.ambient.draw_back(&mut out, width, height, scale as f32, ground_px);
     }
     for o in objs.iter().filter(|o| o.def().role != Role::Butterfly) {
@@ -380,7 +385,7 @@ pub fn render_scene_with(
         crate::gecis::ciz(&mut out, width, height, &c.pack, c.yangin(), c.now_ms(), scale as f32, s, ground_px);
     }
     for c in cats.iter().filter(|c| c.is_active()) {
-        if let Some(k) = c.chute() {
+        for k in c.chutes() {
             crate::chute::draw(&mut out, width, height, k, c.now_ms(), scale as f32, ground_px);
         }
     }
@@ -417,6 +422,15 @@ pub fn render_scene_with(
                 &|x, y| clip.pixel(frame, x, y),
             );
         }
+        if let Some(w) = world.filter(|w| w.visible) {
+            w.festive.draw_hat(&mut out, width, height, c, (x0, y0), s);
+        }
+        // The pose before the scene, or the last one of it, melts away on top.
+        if let Some((old, frame, percent)) = c.melting() {
+            if let Some((x, y, s)) = place_of(c, old, scale, ground_px) {
+                blit(&mut out, width, height, (x, y), s, (old.frame_w, old.frame_h), (0, old.frame_h), percent, &|x, y| old.pixel(frame, x, y));
+            }
+        }
         draw_stream(&mut out, width, height, c, scale, ground_px);
     }
     if icerde == sira.len() {
@@ -426,6 +440,7 @@ pub fn render_scene_with(
         crate::fx::draw(&mut out, width, height, c.fx(), c.now_ms(), scale as f32, draw_scale(c, scale), ground_px);
     }
     if let Some(w) = world.filter(|w| w.visible) {
+        w.festive.draw_front(&mut out, width, height, scale as f32, ground_px);
         w.ambient.draw_front(&mut out, width, height, scale as f32, ground_px);
     }
     if let Some(w) = world {

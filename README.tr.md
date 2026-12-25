@@ -29,7 +29,7 @@ Sen çalışırken görev çubuğunda gezerler, oturur, gerinir, uyur ve kendi i
 
 Dahası da var: karton kutu, güneş lekesi, kelebek, uyku saati, fareden kaçtıkları iş odağı modu ve her karaktere ayrı boy. Windows'ta ana ekranın yanındaki ekranlara da geçerler.
 
-Hanım ve Refik somun gibi oturur, yoğurur, kutuya girip kenarından bakar ve birbirlerine sarılıp uyur. Küçük efektler toz, hız çizgileri, kalpler, uyku işaretleri, sert inişten sonra yıldızlar ve ateş yakınında tüten kuyruk gösterir. Uygulama açılırken herkes ekranın kenarından gelir, ejderha da inerken bazen ateş püskürtür. Refik ejderhayı kızdırıp ateşinden ekranın bir kenarından çıkıp öbüründen girerek kaçabilir. Ejderha hapşırınca alev çıkarır ve kedilerle sahneler paylaşır, Bal'ın da kendi numaraları ve onlarla oyunları var. Yüksekten bırakılan kanatsız karakter çoğu zaman küçük bir paraşüt açar, Bal da yere yeni ineni yüzünü yalayarak karşılar. Refik, ejderha takla atıp onu düşürene kadar sırtında uçar (uçuş yüksekliği en az **Alçak**), ejderha esnerken de dumandan halkalar çıkarır. Arada bir küçük bir buluttan yağmur ya da kar yağar, yapraklar düşer, geceleri ateş böcekleri ve kayan yıldız çıkar. Soğuk gecelerde diğerleri ejderhanın yanında uyur (Windows), Refik de ekranın kenarına doğru gerinir. Çizili sahneler, toz ve duman efektleri, hava ve gece ile duygu işaretlerinin her birinin ayrı anahtarı var.
+Hanım ve Refik somun gibi oturur, yoğurur, kutuya girip kenarından bakar ve birbirlerine sarılıp uyur. Küçük efektler toz, hız çizgileri, kalpler, uyku işaretleri, sert inişten sonra yıldızlar ve ateş yakınında tüten kuyruk gösterir. Uygulama açılırken herkes ekranın kenarından gelir, ejderha da inerken bazen ateş püskürtür. Refik ejderhayı kızdırıp ateşinden ekranın bir kenarından çıkıp öbüründen girerek kaçabilir. Ejderha hapşırınca alev çıkarır ve kedilerle sahneler paylaşır, Bal'ın da kendi numaraları ve onlarla oyunları var. Yüksekten bırakılan kanatsız karakter çoğu zaman küçük bir paraşüt açar, Bal da yere yeni ineni yüzünü yalayarak karşılar. Refik, ejderha takla atıp onu düşürene kadar sırtında uçar (uçuş yüksekliği en az **Alçak**), ejderha esnerken de dumandan halkalar çıkarır. Arada bir küçük bir buluttan yağmur ya da kar yağar, yapraklar düşer, geceleri ateş böcekleri ve kayan yıldız çıkar. Soğuk gecelerde diğerleri ejderhanın yanında uyur (Windows), Refik de ekranın kenarına doğru gerinir. Çizili sahneler, toz ve duman efektleri, hava ve gece ile duygu işaretlerinin her birinin ayrı anahtarı var. Yılbaşı için bir de **Yılbaşı modu** var (başta kapalı): yerde kar ve ışıklar, hediyeli bir ağaç, oturana ve uyuyana şapka, gece yarısı ya da **Şimdi kutla** düğmesine basınca havai fişek. Bal frizbiyi de getirir, çoğu zaman havada kapar (Windows). Ejderha bazen yatacağı yeri aleviyle ısıtır. Karda ateşini yere üfler, alevin altı yeniden kar yağana kadar açık kalır.
 
 <details>
 <summary><b>Başka hareketler</b></summary>
@@ -58,7 +58,7 @@ Hanım ve Refik somun gibi oturur, yoğurur, kutuya girip kenarından bakar ve b
 
 Kurulum programı yok. Kaldırmak için "Windows ile başlat" açıksa önce onu kapat, sonra klasörü sil.
 
-**Android:** APK dosyasını [Releases](https://github.com/etiyar/My-fellows/releases?q=android&expanded=true) sayfasından indir, aç ve canlı duvar kağıdı olarak ayarla. Sonraki sürümler ayarlar ekranındaki **Güncellemeyi denetle** ile kurulabilir.
+**Android:** APK dosyasını [Releases](https://github.com/etiyar/My-fellows/releases?q=android&expanded=true) sayfasından indir, aç ve canlı duvar kağıdı olarak ayarla. Sonraki sürümler ayarlar ekranındaki **Güncellemeyi denetle** ile kurulabilir. Hanım ve Refik uygulamayla gelir; Bal ile Ejderya'yı **Karakterler** bölümünden indir.
 
 ## Kendi hayvanını yap
 
@@ -76,7 +76,7 @@ Senin kedin, köpeğin ya da tavşanın da burada yaşayabilir.
 Evet. Uygulama imzalı değil, çünkü sertifika paralı. **Ek bilgi**, sonra **Yine de çalıştır** de. Kodun tamamı burada, her sürümde sağlama kodu da var.
 
 **İnternete bağlanıyor mu?**<br>
-Windows'ta açılışta bir kez GitHub'a yeni sürüm var mı diye sorar, bu denetimi kapatabilirsin. Android'de yalnızca **Güncellemeyi denetle** düğmesine basınca sorar. Senden habersiz bir şey kurmaz.
+Windows'ta açılışta bir kez GitHub'a yeni sürüm var mı diye sorar, bu denetimi kapatabilirsin. Android'de yalnızca **Güncellemeyi denetle** düğmesine basınca ya da karakter indirince bağlanır. Senden habersiz bir şey kurmaz.
 
 **Hanım'ın bir gözü neden kapalı?**<br>
 Gerçek Hanım'ın sol gözü görmüyor. Onu olduğu gibi çizdik.

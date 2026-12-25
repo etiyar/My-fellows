@@ -199,7 +199,7 @@ fn every_look_has_the_same_size_and_a_full_body() {
     let dolu = |v: &[u8]| v.chunks(4).filter(|p| p[3] > 0).count() as f32;
     for step in 0..BALL_STEPS {
         for tail_left in [false, true] {
-            let r = ball_image(3, 100, BallLook { step, tail_left, squash_pct: 100 }).unwrap();
+            let r = ball_image(3, 100, BallLook { step, tail_left, squash_pct: 100, disc: None }).unwrap();
             assert_eq!((r.w, r.h), (ilk.w, ilk.h));
             let oran = dolu(&r.bgra) / dolu(&ilk.bgra);
             assert!((oran - 1.0).abs() < 0.04, "adım {step}: {oran}");

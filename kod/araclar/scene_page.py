@@ -365,6 +365,58 @@ The canopy is above the middle of the bar in every cell. The pixel sizes count i
 """
 
 
+FRISBEE = """THE CYAN DISC: a small flat cyan bar, 26 pixels wide and 5 pixels high, stands for a flying disc seen from the side. It is a stand-in: one flat colour #00FFFF, no shading, no outline. In cells 2 and 3 it is finished: keep it exactly where it is. In cell 4 draw the same bar where the text says.
+
+SCENE: side view, facing {side}. The dog leaps up and catches a flying disc with its mouth.
+ 1. Finished: standing.
+ 2. Take-off: the hind legs are stretched and the toes still touch the floor, the front legs are pulled up against the chest, the body points up at about 40 degrees, the mouth is wide open right in front of the disc, the eyes look at it, the ears fly back.
+ 3. In the air, the highest point: all four feet are off the floor, the hind feet about 24 pixels above the bar, the body is long and nearly level, the front legs bent under the chest. The teeth close on the near end of the disc, more than half of the disc sticks out in front of the mouth.
+ 4. Landing: the front feet touch the floor, the elbows are bent, the hind feet come down behind, the tail is up. The disc is held in the mouth, more than half of it sticks out in front.
+The dog has the same size in all 4 cells and never touches the edge of its cell.
+"""
+WARM_BED = """SCENE: side view, facing {side}. Before it sleeps, the dragon warms the cold floor around itself with its breath, like somebody who warms a bed. Calm and cosy. Do not draw fire, smoke or lines, the app adds them.
+ 1. Finished: standing.
+ 2. The neck bends down in a soft curve, the closed mouth is 10 pixels above the floor in front of the front feet, the nostrils are wide, it sniffs at the floor.
+ 3. The same place, the mouth is half open and points down at the floor in front of it, the chest is big, the eye is half closed: it blows softly at the floor.
+ 4. The same as 3, the head is 8 pixels closer to the front feet, the mouth a little wider.
+ 5. The neck is bent back along the body, the head looks backwards over the near shoulder and down, the closed mouth is 12 pixels above the floor beside the hip.
+ 6. The same as 5, the mouth is half open and blows softly at the floor behind the hip.
+ 7. It lies down: the front legs are folded, the chest is on the floor, the hips are still a little up, the tail begins to curl around the body, the eye is almost closed.
+ 8. Finished: asleep.
+The hind feet are on exactly the same place in cells 1 to 6. The wings stay folded on the back in all cells.
+"""
+MELT_SNOW = """SCENE: side view, facing {side}. The dragon looks at the floor in front of it and melts the snow there with its fire. A strong, clear movement with weight: it breathes in, swings its head down and blows. The fire comes out of the mouth, goes DOWN at an angle of about 45 degrees, hits the top of the cyan bar and spreads along it. The fire is pixel art like the dragon: pale yellow core, golden yellow, orange edge, dark orange tips, hard pixel edges, no glow, no smoke, no snow.
+ 1. Finished: standing.
+ 2. It breathes in: the neck is drawn back and up in an S curve, the chest is big, the mouth is closed, the eye looks down at the floor in front, the wings are lifted a little. No fire.
+ 3. The neck swings forward and down, the head is as low as the chest and points down at the floor, the mouth begins to open. No fire.
+ 4. The neck is stretched forward and down, the head is 25 pixels above the floor, the mouth is wide open and points down at the floor. A short thin jet of fire leaves the mouth and just touches the floor.
+ 5. The same pose, the front legs are braced. The full jet: narrow at the mouth, wider at the floor. It hits the floor 20 pixels in front of the mouth and splashes into low flames, 45 pixels long on the floor and 14 pixels high.
+ 6. The same as 5, the head has moved 6 pixels forward, the flames have other shapes and the splash is 10 pixels further ahead.
+ 7. The same head as 6, the mouth is half closed. The jet is gone, only three small separate flames, 6 pixels high, still burn on the floor.
+ 8. The head is half way up again, the mouth is closed, it looks at the floor in front of it, satisfied. No fire.
+All four feet are on exactly the same place in all 8 cells. The fire never goes up and never leaves its cell.
+"""
+FESTIVE = """Fill in the attached picture and return it as one pixel-art sprite sheet with the same size and layout: 4 columns and 2 rows, 8 cells.
+
+THE CAT: every cell already has one finished grey tabby cat. It shows the real size of everything and the pixel size. Keep it in all 8 cells exactly as it is: same place, same size, same pixels, not one pixel moved, never bigger.
+
+THE CYAN BAR: every cell has a flat cyan bar, which is the floor. It is a stand-in. Keep it in all 8 cells exactly as it is: same place, same size, one flat colour #00FFFF, no shading, no outline. Nothing covers it.
+
+YOUR WORK: decorations for the turn of the year. No other animal, no person, no face, no text.
+ROW 1, one thing stands on the bar in the empty space to the right of the cat. There is a clear gap between the cat and the thing:
+ 1. A decorated fir tree in a small red pot, one and a half times as high as the sitting cat, not higher: four layers of dark green branches with lighter tips, round red and golden balls, one golden star on the top. No light bulbs, no garland, no snow.
+ 2. Three wrapped presents close together. The biggest one, red with a golden bow, is only as high as the front legs of the cat. A smaller blue one with a white bow and a tiny green one with a red bow stand in front of it.
+ 3. One small present, cream with red stripes and a red bow, only as high as the front legs of the cat.
+ 4. One small flat present, dark blue with golden dots and a golden bow, half as high as the front legs of the cat.
+ROW 2, the cat wears a small red Santa hat. The hat is small: it sits between the two ears, both ears stay completely visible left and right of it, and it covers only the forehead, never the eyes. White fur brim, soft red cloth, a small white ball at the end:
+ 5. The sitting cat with the hat. The point folds over to the right, the ball hangs beside the right ear.
+ 6. The same, the ball hangs 3 pixels lower.
+ 7. The sleeping cat with the same hat on its head, tilted with the head. The point lies back over the neck to the left.
+ 8. The same as cell 7, the ball 2 pixels higher.
+{style}
+"""
+
+
 def pet(im, key, clip, index, x, ground, side="right"):
     """`x`: the middle of the frame. A left frame is drawn as it is, not mirrored."""
     f, g = pp.frame(key, clip if clip in ("sit_breath",) else f"{clip}_{side}", index)
@@ -414,6 +466,11 @@ SCENES = {
     "bal_tilt_paw": single("bal", "front", BAL_PAW, AS_FINISHED, {i: [("bal", "sit_breath", 0, 0, "")] for i in (0, 4)}, who=BAL, pets="dog"),
     "bal_fetch": dict(single("bal", "right", BAL_FETCH, AS_FINISHED, {0: [("bal", "stand", 3, -20, "right")]}, 300, BAL, "cell 1", cols=2, pets="dog"),
                       ball=(110, (0,)), ball_text="In cell 1 it is finished. In the other cells draw it where the text says."),
+    "bal_frisbee": dict(single("bal", "right", FRISBEE, AS_FINISHED, {0: [("bal", "stand", 3, -20, "right")]}, 300, BAL, "cell 1", cols=2, pets="dog"),
+                        discs={1: (92, 150), 2: (104, 158)}),
+    "ejderya_warm_bed": single("ejderya", "right", WARM_BED, AS_FINISHED, {0: [("ejderya", "stand", 3, 0, "right")], 7: [("ejderya", "sleep", 0, 0, "right")]}, 160, EJDERYA,
+                               "row 1 cell 1 and row 2 cell 4", pets="dragon"),
+    "ejderya_melt_snow": dict(single("ejderya", "right", MELT_SNOW, AS_FINISHED, {0: [("ejderya", "stand", 3, -28, "right")]}, 170, EJDERYA, "row 1 cell 1", pets="dragon"), fire=True, shrink=0.92),
     "bal_refik_play": dict(cols=2, body=PLAY, eyes=AS_FINISHED, bar=330, done="cell 1", pets="dog and cat", who=f"{BAL}. {REFIK}",
                            draw={0: [("refik", "stand", 3, -122, "right"), ("bal", "stand", 3, 38, "left")]}),
     **{f"{k}_box_walk{'_left' if d < 0 else ''}": dict(
@@ -432,6 +489,9 @@ SCENES = {
                                 draw={0: [("ejderya", "fly", 1, 0, "right")], 4: [("refik", "drop", 0, 0, "right")]}),
     "bal_refik_welcome": dict(cols=2, body=WELCOME, eyes=AS_FINISHED, bar=330, done="cell 1", pets="dog and cat", who=f"{BAL}. {REFIK}", cool=True,
                               draw={0: [("refik", "stand", 0, -112, "right"), ("bal", "stand", 3, 38, "left")]}),
+    "festive": dict(cols=4, text=FESTIVE, bar=170, colours=96,
+                    draw={**{i: [("refik", "sit_breath", 0, -52, "")] for i in range(4)}, **{i: [("refik", "sit_breath", 0, 0, "")] for i in (4, 5)},
+                          **{i: [("refik", "sleep", 0, 0, "right")] for i in (6, 7)}}),
     "parachute": dict(cols=4, text=CHUTE, bar=150, draw={}, colours=40),
     "pair_box_quarrel": dict(cols=2, cool=True, body=QUARREL, eyes="EYES of the white cat: strict side view of the head, only its right eye is visible: olive green with a black pupil.",
                              bar=0, box_dx=50, done="cell 1", pets="two cats", who=f"{HANIM}. {REFIK}",
@@ -481,6 +541,9 @@ def page(name, out=None):
         if "ball" in s and i in s["ball"][1]:
             bx = x + s["ball"][0]
             ImageDraw.Draw(im).ellipse((bx - 7, ground - 13, bx + 6, ground), fill=pp.CYAN)
+        if i in s.get("discs", ()):
+            dx, up = s["discs"][i]
+            im.paste(pp.CYAN, (x + dx - 13, ground + 1 - up - 5, x + dx + 13, ground + 1 - up))
         if "wall" in s:
             im.paste(pp.CYAN, (x + s["wall"], ground - 165, x + s["wall"] + 6, ground + 1))
         if i in s.get("marks", ()):
@@ -542,12 +605,14 @@ def cut(name, picture):
     notes = [f"the cyan shapes differ in size by {max(k) / min(k) - 1:.0%}"] if max(k) / min(k) > 1.02 else []
     pets = {d[0] for draws in s["draw"].values() for d in draws}
     cover, clean = pp.unmix(a)
-    if pets:
+    if "colours" not in s:
         colours = pack_colours(pets)
     else:  # an object: its own colours
         own = clean[cover > 0.98][::7].astype(np.uint8)
         q = Image.fromarray(own[None]).quantize(s["colours"], method=Image.Quantize.MEDIANCUT)
         colours = np.unique(np.array(q.getpalette()[:s["colours"] * 3], np.uint8).reshape(-1, 3), axis=0)
+    if s.get("fire"):  # the colours of the flames in the engine (fx.rs, gecis.rs)
+        colours = np.concatenate([colours, np.uint8([(255, 244, 196), (255, 238, 150), (255, 206, 90), (255, 176, 60), (255, 140, 48), (232, 84, 36), (176, 52, 28)])])
     if s.get("smoke"):
         colours = np.concatenate([colours, np.uint8([[v, v + 2, v + 6] for v in (130, 155, 175, 195)])])
     if s.get("cool"):

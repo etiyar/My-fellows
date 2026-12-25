@@ -12,7 +12,7 @@ use crate::font::draw_text;
 use crate::modlar::{Mode, Rule, When, ALL_DAYS, NORMAL};
 use crate::objeler::{self, ObjectSettings};
 use crate::pack::Pack;
-use crate::settings::{snap_size, FlightArea, Frequency, Profile, Settings, SIZE_STEPS};
+use crate::settings::{snap_size, FlightArea, Frequency, Profile, Settings, Toy, SIZE_STEPS};
 use crate::temperament::Temperament;
 
 /// Yazının ekrandaki genişliği, seçili dilde. Yerleşim Türkçe yazıyla çağrılır, ölçü ve çizim çeviriyle yapılır.
@@ -34,7 +34,7 @@ pub const ACTION_LIST: [(&str, &str); 6] = [
 pub const ACTION_EXTRA: [(&str, &str); 3] = [("Uçuş", "fly"), ("Kanat çırpma", "flap"), ("Ateş", "fire")];
 
 /// Tepsideki "Eylem başlat" öğeleri: (etiket, eylem adı).
-pub const TRIGGER_LIST: [(&str, &str); 26] = [
+pub const TRIGGER_LIST: [(&str, &str); 27] = [
     ("Yürü", "walk"),
     ("Koş", "run"),
     ("Pati vur", "swat"),
@@ -45,6 +45,7 @@ pub const TRIGGER_LIST: [(&str, &str); 26] = [
     ("Kuyruk salla", "tail"),
     ("Kulak oynat", "ear"),
     ("Uyu", "sleep"),
+    ("Yerini ısıtıp uyu", "warmbed"),
     ("Uyandır / okşa", "wake"),
     ("Uç", "fly"),
     ("Ateş püskürt", "fire"),
@@ -79,6 +80,7 @@ pub fn can_do(pack: &Pack, action: &str) -> bool {
         "sleep" | "bed" | "sun" => can_sleep(),
         "fly" => has("takeoff") && has("fly") && has("land"),
         "fire" => has("breath"),
+        "warmbed" => can_sleep() && SIDES.iter().all(|s| ["warmbed", "beddown", "turn", "stand"].iter().all(|c| pack.has(&format!("{c}_{s}")))),
         "strafe" => can_do(pack, "fly") && SIDES.iter().any(|s| crate::gecis::var(pack, s)),
         "box" => pack.has("sit_breath"),
         "butterfly" => has("turn") || (has("stalk") && has("pounce")),
@@ -194,6 +196,7 @@ pub enum PanelEvent {
     Autostart(bool),
     MousePlay(Frequency),
     BallPlay(Frequency),
+    Toy(Toy),
     Strafe(Frequency),
     /// (kedi sırası, sürgü sırası, değer 0 ile 100)
     Trait(usize, usize, u8),
@@ -248,6 +251,8 @@ pub enum PanelEvent {
     Language(Language),
     /// "Şimdi denetle" düğmesi.
     UpdateNow,
+    /// The festive show, now.
+    Celebrate,
     /// "Hareketler" kartındaki aç/kapa.
     Extra(Extra, bool),
     /// Dene sekmesi: bu eylemleri hemen başlat.
@@ -270,12 +275,14 @@ pub enum Extra {
     Scenes,
     Effects,
     Ambient,
+    Festive,
     Moods,
     Screens,
 }
 
 impl Extra {
-    pub const ALL: [(Extra, &'static str); 12] = [
+    pub const ALL: [(Extra, &'static str); 13] = [
+        (Extra::Festive, "Yılbaşı modu"),
         (Extra::Shadow, "Zemin gölgesi"),
         (Extra::Shock, "Şarja takınca elektrik çarpsın"),
         (Extra::Clock, "Saate ve pile uysunlar"),
@@ -302,6 +309,7 @@ impl Extra {
             Extra::Scenes => s.scenes,
             Extra::Effects => s.effects,
             Extra::Ambient => s.ambient,
+            Extra::Festive => s.festive,
             Extra::Moods => s.mood_signs,
             Extra::Screens => s.side_screens,
         }
@@ -319,6 +327,7 @@ impl Extra {
             Extra::Scenes => s.scenes = on,
             Extra::Effects => s.effects = on,
             Extra::Ambient => s.ambient = on,
+            Extra::Festive => s.festive = on,
             Extra::Moods => s.mood_signs = on,
             Extra::Screens => s.side_screens = on,
         }
@@ -436,6 +445,7 @@ enum Kind {
     Action(usize, &'static str),
     Mouse(Frequency),
     Ball(Frequency),
+    Toy(Toy),
     Strafe(Frequency),
     Opacity(u8),
     GroundStep(i32),
@@ -452,6 +462,7 @@ enum Kind {
     UpdateNow,
     Language(Language),
     Extra(Extra),
+    Celebrate,
     /// Dene: kimin deneneceği (`None` hepsi).
     TestWho(Option<usize>),
     TestRun(&'static str),
@@ -973,6 +984,9 @@ impl Panel {
         let mut ry = y + 22;
         ry = self.labeled_chips(ix, ry, "Fare", &Self::freq_items(Kind::Mouse));
         ry = self.labeled_chips(ix, ry, "Top", &Self::freq_items(Kind::Ball));
+        if self.settings.ball_play != Frequency::Off {
+            ry = self.labeled_chips(ix, ry, "Oyuncak", &[(Kind::Toy(Toy::Yarn), "Yumak".to_string()), (Kind::Toy(Toy::Disc), "Frizbi".to_string())]);
+        }
         // Yalnız ateş geçişi çizimi olan bir karakter varsa.
         if self.cats.iter().any(|c| c.strafe) {
             ry = self.labeled_chips(ix, ry, "Ateş geçişi", &Self::freq_items(Kind::Strafe));
@@ -1141,6 +1155,10 @@ impl Panel {
         for (x, l) in Extra::ALL {
             self.add(ix, ry, 13 + text_width(l), 11, Kind::Extra(x), l);
             ry += 15;
+            if x == Extra::Festive && self.settings.festive {
+                self.add(ix + 13, ry, Self::chip_w("Şimdi kutla"), CHIP_H, Kind::Celebrate, "Şimdi kutla");
+                ry += CHIP_H + 5;
+            }
         }
         self.card_end(c, ry)
     }
@@ -1358,6 +1376,7 @@ impl Panel {
             Kind::Action(c, a) => self.cat_settings(*c).actions.is_enabled(a),
             Kind::Mouse(f) => self.settings.mouse_play == *f,
             Kind::Ball(f) => self.settings.ball_play == *f,
+            Kind::Toy(t) => self.settings.toy == *t,
             Kind::Strafe(f) => self.settings.strafe == *f,
             Kind::Opacity(o) => self.settings.opacity == *o,
             Kind::Autostart => self.autostart,
@@ -1448,6 +1467,7 @@ impl Panel {
             PanelEvent::Autostart(on) => self.autostart = *on,
             PanelEvent::MousePlay(f) => self.settings.mouse_play = *f,
             PanelEvent::BallPlay(f) => self.settings.ball_play = *f,
+            PanelEvent::Toy(t) => self.settings.toy = *t,
             PanelEvent::Strafe(f) => self.settings.strafe = *f,
             PanelEvent::Trait(c, i, v) => {
                 if let Some(k) = key(self, *c) {
@@ -1559,7 +1579,7 @@ impl Panel {
             PanelEvent::UpdateCheck(on) => self.settings.update_check = *on,
             PanelEvent::Extra(x, on) => x.set(&mut self.settings, *on),
             PanelEvent::Language(l) => self.settings.language = *l,
-            PanelEvent::Export(_) | PanelEvent::AddCharacter | PanelEvent::EditObjects | PanelEvent::UpdateNow | PanelEvent::Test(_) | PanelEvent::TestCycle(_) | PanelEvent::TestMode(_) => {}
+            PanelEvent::Export(_) | PanelEvent::AddCharacter | PanelEvent::EditObjects | PanelEvent::UpdateNow | PanelEvent::Celebrate | PanelEvent::Test(_) | PanelEvent::TestCycle(_) | PanelEvent::TestMode(_) => {}
         }
     }
 
@@ -1862,6 +1882,7 @@ impl Panel {
             }
             Kind::Mouse(f) => out.push(PanelEvent::MousePlay(f)),
             Kind::Ball(f) => out.push(PanelEvent::BallPlay(f)),
+            Kind::Toy(t) => out.push(PanelEvent::Toy(t)),
             Kind::Strafe(f) => out.push(PanelEvent::Strafe(f)),
             Kind::Opacity(o) => out.push(PanelEvent::Opacity(o)),
             Kind::GroundStep(d) => {
@@ -1912,6 +1933,7 @@ impl Panel {
             Kind::EditObjects => out.push(PanelEvent::EditObjects),
             Kind::UpdateCheck => out.push(PanelEvent::UpdateCheck(!self.settings.update_check)),
             Kind::UpdateNow => out.push(PanelEvent::UpdateNow),
+            Kind::Celebrate => out.push(PanelEvent::Celebrate),
             Kind::Language(l) => out.push(PanelEvent::Language(l)),
             Kind::Extra(x) => out.push(PanelEvent::Extra(x, !x.get(&self.settings))),
             Kind::Details(k) => {

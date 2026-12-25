@@ -1038,6 +1038,508 @@
         "weight": 0.7
       }
     },
+    "melt_right": {
+      "sheet": "sheets/melt_right.png",
+      "frame_w": 204,
+      "frame_h": 78,
+      "frame_count": 13,
+      "ground_y": 76,
+      "frame_ms": 160,
+      "loop": false,
+      "facing": "right",
+      "frame_durations": [
+        160,
+        680,
+        110,
+        90,
+        130,
+        120,
+        120,
+        140,
+        120,
+        160,
+        420,
+        520,
+        160
+      ],
+      "order": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        4,
+        5,
+        4,
+        5,
+        6,
+        7,
+        0
+      ],
+      "scene": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0,
+        "role": "melt",
+        "burns": [
+          null,
+          null,
+          null,
+          [
+            67,
+            15
+          ],
+          [
+            72,
+            28
+          ],
+          [
+            70,
+            34
+          ],
+          [
+            72,
+            28
+          ],
+          [
+            70,
+            34
+          ],
+          [
+            72,
+            28
+          ],
+          [
+            70,
+            34
+          ],
+          [
+            70,
+            24
+          ],
+          null,
+          null
+        ]
+      }
+    },
+    "melt_left": {
+      "sheet": "sheets/melt_left.png",
+      "frame_w": 204,
+      "frame_h": 78,
+      "frame_count": 13,
+      "ground_y": 76,
+      "frame_ms": 160,
+      "loop": false,
+      "facing": "left",
+      "frame_durations": [
+        160,
+        680,
+        110,
+        90,
+        130,
+        120,
+        120,
+        140,
+        120,
+        160,
+        420,
+        520,
+        160
+      ],
+      "order": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        4,
+        5,
+        4,
+        5,
+        6,
+        7,
+        0
+      ],
+      "scene": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0,
+        "role": "melt",
+        "burns": [
+          null,
+          null,
+          null,
+          [
+            67,
+            15
+          ],
+          [
+            72,
+            28
+          ],
+          [
+            70,
+            34
+          ],
+          [
+            72,
+            28
+          ],
+          [
+            70,
+            34
+          ],
+          [
+            72,
+            28
+          ],
+          [
+            70,
+            34
+          ],
+          [
+            70,
+            24
+          ],
+          null,
+          null
+        ]
+      }
+    },
+    "warmbed_right": {
+      "sheet": "sheets/warmbed_right.png",
+      "frame_w": 114,
+      "frame_h": 73,
+      "frame_count": 8,
+      "ground_y": 70,
+      "frame_ms": 120,
+      "loop": false,
+      "facing": "right",
+      "frame_durations": [
+        120,
+        520,
+        450,
+        450,
+        450,
+        550,
+        320,
+        160
+      ],
+      "order": [
+        0,
+        1,
+        2,
+        3,
+        2,
+        3,
+        1,
+        0
+      ],
+      "scene": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0,
+        "role": "warm",
+        "fade": 120,
+        "breath": [
+          null,
+          null,
+          [
+            45,
+            12
+          ],
+          [
+            44,
+            5
+          ],
+          [
+            45,
+            12
+          ],
+          [
+            44,
+            5
+          ],
+          null,
+          null
+        ]
+      }
+    },
+    "warmbed_left": {
+      "sheet": "sheets/warmbed_left.png",
+      "frame_w": 114,
+      "frame_h": 73,
+      "frame_count": 8,
+      "ground_y": 70,
+      "frame_ms": 120,
+      "loop": false,
+      "facing": "left",
+      "frame_durations": [
+        120,
+        520,
+        450,
+        450,
+        450,
+        550,
+        320,
+        160
+      ],
+      "order": [
+        0,
+        1,
+        2,
+        3,
+        2,
+        3,
+        1,
+        0
+      ],
+      "scene": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0,
+        "role": "warm",
+        "fade": 120,
+        "breath": [
+          null,
+          null,
+          [
+            45,
+            12
+          ],
+          [
+            44,
+            5
+          ],
+          [
+            45,
+            12
+          ],
+          [
+            44,
+            5
+          ],
+          null,
+          null
+        ]
+      }
+    },
+    "beddown_right": {
+      "sheet": "sheets/beddown_right.png",
+      "frame_w": 118,
+      "frame_h": 63,
+      "frame_count": 1,
+      "ground_y": 60,
+      "frame_ms": 900,
+      "loop": false,
+      "facing": "right",
+      "frame_durations": [
+        900
+      ],
+      "order": [
+        0
+      ],
+      "scene": {
+        "from": [
+          "stand",
+          4
+        ],
+        "to": [
+          "sleep",
+          1
+        ],
+        "weight": 0
+      }
+    },
+    "beddown_left": {
+      "sheet": "sheets/beddown_left.png",
+      "frame_w": 118,
+      "frame_h": 63,
+      "frame_count": 1,
+      "ground_y": 60,
+      "frame_ms": 900,
+      "loop": false,
+      "facing": "left",
+      "frame_durations": [
+        900
+      ],
+      "order": [
+        0
+      ],
+      "scene": {
+        "from": [
+          "stand",
+          4
+        ],
+        "to": [
+          "sleep",
+          1
+        ],
+        "weight": 0
+      }
+    },
+    "hoard_right": {
+      "sheet": "sheets/hoard_right.png",
+      "frame_w": 130,
+      "frame_h": 78,
+      "frame_count": 9,
+      "ground_y": 69,
+      "frame_ms": 300,
+      "loop": false,
+      "facing": "right",
+      "frame_durations": [
+        300,
+        700,
+        500,
+        2600,
+        1000,
+        2600,
+        500,
+        500,
+        300
+      ],
+      "order": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        3,
+        2,
+        1,
+        0
+      ],
+      "scene": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0.6,
+        "fade": 200,
+        "object": {
+          "role": "ball",
+          "dx": 32
+        },
+        "ball": [
+          null,
+          [
+            32,
+            0
+          ],
+          [
+            20,
+            0
+          ],
+          [
+            20,
+            0
+          ],
+          [
+            20,
+            0
+          ],
+          [
+            20,
+            0
+          ],
+          [
+            20,
+            0
+          ],
+          [
+            32,
+            0
+          ],
+          null
+        ]
+      }
+    },
+    "hoard_left": {
+      "sheet": "sheets/hoard_left.png",
+      "frame_w": 130,
+      "frame_h": 78,
+      "frame_count": 9,
+      "ground_y": 69,
+      "frame_ms": 300,
+      "loop": false,
+      "facing": "left",
+      "frame_durations": [
+        300,
+        700,
+        500,
+        2600,
+        1000,
+        2600,
+        500,
+        500,
+        300
+      ],
+      "order": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        3,
+        2,
+        1,
+        0
+      ],
+      "scene": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0.6,
+        "fade": 200,
+        "object": {
+          "role": "ball",
+          "dx": 32
+        },
+        "ball": [
+          null,
+          [
+            32,
+            0
+          ],
+          [
+            20,
+            0
+          ],
+          [
+            20,
+            0
+          ],
+          [
+            20,
+            0
+          ],
+          [
+            20,
+            0
+          ],
+          [
+            20,
+            0
+          ],
+          [
+            32,
+            0
+          ],
+          null
+        ]
+      }
+    },
     "underwing_right": {
       "sheet": "sheets/underwing_right.png",
       "frame_w": 298,

@@ -49,6 +49,7 @@ class AyarActivity : Activity() {
     private val navEtiketleri = mutableListOf<TextView>()
     private val handler = Handler(Looper.getMainLooper())
     private var karakterKapsayici: LinearLayout? = null
+    private var partyButton: View? = null
     private var altYazi: TextView? = null
     private var testSatiri: View? = null
     private var updateState: ((Boolean, String?) -> Unit)? = null
@@ -251,6 +252,14 @@ class AyarActivity : Activity() {
 
         kok.addView(baslik("Ne yapsınlar"), ust(dp(22)))
         val k = cam(LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }, dp(24))
+        anahtar(k, "Yılbaşı modu", "Kar, ışıklar, ağaç, şapkalar ve gece yarısı havai fişek", { prefs.festive }, { prefs.festive = it; partyButton?.visibility = if (it) View.VISIBLE else View.GONE })
+        val party = hap("Şimdi kutla", false) {
+            prefs.celebrateAt = System.currentTimeMillis()
+            Toast.makeText(this, Dil.t("Ana ekrana dönünce kutlama başlar"), Toast.LENGTH_LONG).show()
+        }
+        party.visibility = if (prefs.festive) View.VISIBLE else View.GONE
+        partyButton = party
+        k.addView(party)
         anahtar(k, "Birlikte oynasınlar", "Selamlaşma, birbirini yalama ve oyun kavgası", { prefs.featPair }, { prefs.featPair = it })
         anahtar(k, "Kendi bakımları", "Tüy yalama, kuyruk sallama, kulak oynatma", { prefs.featCare }, { prefs.featCare = it })
         anahtar(k, "Çizili sahneler", "Yoğurma, kutu oyunu, sarılıp uyuma, kuyruk kovalama", { prefs.featScenes }, { prefs.featScenes = it })
@@ -627,9 +636,98 @@ class AyarActivity : Activity() {
                 val kaldir = hap("Kaldır", false) { karakterKaldirSor(pet, ad) }
                 kaldir.contentDescription = Dil.t("{} karakterini kaldır", ad)
                 kart.addView(kaldir, ust(dp(8)))
+                val offer = catalogue.firstOrNull { it.key == pet }
+                // Fetched for an older version of the app: the new one may bring new movements.
+                if (offer != null && prefs.characterVersion(pet).let { it.isNotEmpty() && it != surum() }) {
+                    kart.addView(downloadButton(offer, "Güncelle"), ust(dp(8)))
+                }
             }
             kap.addView(kart, LinearLayout.LayoutParams(dp(150), ViewGroup.LayoutParams.WRAP_CONTENT).apply { rightMargin = dp(12) })
         }
+        for (o in catalogue.filter { it.key !in liste }) {
+            kap.addView(offerCard(o), LinearLayout.LayoutParams(dp(150), ViewGroup.LayoutParams.WRAP_CONTENT).apply { rightMargin = dp(12) })
+        }
+    }
+
+    /** A character that can be downloaded from the release page. */
+    private class Offer(val key: String, val name: String, val mb: Int, val picture: Bitmap?)
+
+    private val catalogue: List<Offer> by lazy {
+        try {
+            val list = org.json.JSONArray(Native.catalogue())
+            (0 until list.length()).map { list.getJSONObject(it) }.map { o ->
+                val hex = o.getString("sheet")
+                val png = ByteArray(hex.length / 2) { ((Character.digit(hex[it * 2], 16) shl 4) + Character.digit(hex[it * 2 + 1], 16)).toByte() }
+                val sheet = BitmapFactory.decodeByteArray(png, 0, png.size)
+                val picture = sheet?.let { Bitmap.createBitmap(it, 0, 0, min(o.getInt("w"), it.width), min(o.getInt("h"), it.height)) }
+                Offer(o.getString("key"), o.getString("name"), o.getInt("mb"), picture)
+            }
+        } catch (e: Throwable) {
+            emptyList()
+        }
+    }
+
+    private fun offerCard(o: Offer): View {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            background = cam(dp(24))
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+        }
+        val img = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            alpha = 0.55f
+            if (o.picture != null) setImageDrawable(BitmapDrawable(resources, o.picture).apply { setFilterBitmap(false) })
+        }
+        card.addView(img, LinearLayout.LayoutParams(dp(110), dp(110)))
+        card.addView(yazi("", 16f, t.yazi, true).apply { text = o.name; gravity = Gravity.CENTER; setPadding(0, dp(8), 0, 0) })
+        card.addView(yazi("", 12f, t.yaziSoluk, false).apply { text = Dil.t("{} MB, internetten", o.mb); gravity = Gravity.CENTER })
+        card.addView(downloadButton(o, "İndir"), ust(dp(8)))
+        return card
+    }
+
+    private fun downloadButton(o: Offer, label: String): TextView {
+        val button = hap(label, true) {}
+        button.contentDescription = Dil.t("{} karakterini indir", o.name)
+        if (Updater.isLoading(o.key)) {
+            button.text = Dil.t("İndiriliyor...")
+            button.isEnabled = false
+        }
+        button.setOnClickListener {
+            button.isEnabled = false
+            button.text = Dil.t("İndiriliyor...")
+            val version = surum()
+            Updater.character(this, o.key, version, { button.text = Dil.t("İndiriliyor %{}", it) }) { file ->
+                if (file != null) installDownloaded(o, file, version)
+                // The screen may have been closed in the meantime; the character is installed anyway.
+                if (!isDestroyed) karakterleriDoldur()
+            }
+        }
+        return button
+    }
+
+    private fun installDownloaded(o: Offer, file: File, version: String) {
+        val app = applicationContext
+        val text = try {
+            val dir = app.filesDir.absolutePath
+            val installed = File(app.filesDir, "kediler/${o.key}/paketler/temel/runtime.json").exists()
+            // The same file again changes nothing and is no mistake.
+            val r = when {
+                !installed -> Native.importCharacter(dir, file.absolutePath)
+                Native.characterUpdate(dir, file.absolutePath).isEmpty() -> "ok:"
+                else -> Native.updateCharacter(dir, file.absolutePath)
+            }
+            if (r.startsWith("ok:")) {
+                prefs.setCharacterVersion(o.key, version)
+                prefs.charactersChanged()
+                Dil.t("{} geldi", o.name)
+            } else r
+        } catch (e: Throwable) {
+            Dil.t("Eklenemedi: {}", e.message)
+        } finally {
+            file.delete()
+        }
+        Toast.makeText(app, text, Toast.LENGTH_LONG).show()
     }
 
     /** Ana sayfanin alt yazisi, kurulu karakter adlarindan. */

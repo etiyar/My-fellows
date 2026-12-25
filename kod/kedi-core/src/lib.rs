@@ -12,6 +12,7 @@ pub mod etkilesim;
 pub mod font;
 pub mod ambient;
 pub mod chute;
+pub mod festive;
 pub mod fx;
 pub mod gecis;
 pub mod gomulu;

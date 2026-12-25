@@ -2,6 +2,7 @@
 //! Kotlin kabuğu (kod/android) şeridi bitmap olarak yüzeye basar. Çekirdek (kedi-core) platformdan bağımsızdır,
 //! bu dosyadaki `Engine` Linux'ta da test edilir. JNI köprüsü `jni.rs` içinde.
 use kedi_core::ambient::{Ambient, Show};
+use kedi_core::festive::Festive;
 use kedi_core::behavior::{update_all, Cat, CursorInfo};
 use kedi_core::efekt::{self, SOK_MS};
 use kedi_core::etkilesim::{self, Gesture, Taps};
@@ -57,6 +58,9 @@ pub fn remove_character(files_dir: &Path, key: &str) -> Result<(), String> {
     }
     kedi_core::karakter::remove(&files_dir.join("kediler"), key, &files_dir.join("kaldirilan")).map(|_| ())
 }
+
+/// Characters that can be downloaded, as JSON: `[{key, name, mb, w, h, sheet}]`, `sheet` is a PNG in hex digits.
+pub const CATALOGUE: &str = include_str!(concat!(env!("OUT_DIR"), "/catalogue.json"));
 
 static VARSAYILAN: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/varsayilan_karakterler.zip"));
 /// Aynı anda havada olabilecek tüy sayısı.
@@ -224,6 +228,8 @@ impl Engine {
             cs.size = Some((scale * 10 * oran / 30).clamp(10, 60) as u8);
             // Telefonda uçuş yok: şerit alçak kalır.
             cs.area = FlightArea::Ground;
+            // There is no switch per character here: whoever is installed is on the screen.
+            cs.enabled = true;
         }
         let ctx = Context { minute: 12 * 60, weekday: 1, app: None };
         let eff = settings.effective(&ctx);
@@ -243,7 +249,7 @@ impl Engine {
         // The strip is made once, so it always has room for the tallest weather.
         let mut tallest = Ambient::default();
         tallest.request(Show::Rain, 0.0);
-        let h = calm_h.max((tallest.top() * scale as f32).ceil() as i32 + 8).min(screen_h);
+        let h = calm_h.max((tallest.top().max(Festive::tallest()) * scale as f32).ceil() as i32 + 8).min(screen_h);
         Ok(Engine {
             shadow_pct,
             cats,
@@ -344,6 +350,7 @@ impl Engine {
             c.set_prey(yakin.map(|f| (f.x, f.lift)));
         }
         for c in self.cats.iter_mut() {
+            c.set_snow(self.world.festive.is_on());
             c.feed_objects(&infos);
         }
         update_all(&mut self.cats, dt, mn, mx);
@@ -353,6 +360,7 @@ impl Engine {
                 match ev {
                     ObjEvent::Consumed(id) => self.world.consume(&id),
                     ObjEvent::Startle(id, x) => self.world.startle(&id, x as f32),
+                    ObjEvent::Rise(id, x) => self.world.rise(&id, x as f32),
                 }
             }
         }
@@ -723,6 +731,30 @@ impl Engine {
         self.feat_shock = shock;
         self.feat_dim = dim;
         self.last_key = None;
+    }
+
+    /// The festive mode. `hello`: the person has just turned it on, so a short show plays.
+    pub fn set_festive(&mut self, on: bool, hello: bool) {
+        if on && hello {
+            self.world.festive.greet();
+        }
+        self.settings.festive = on;
+        let (mn, mx) = Self::range(self.game_w);
+        self.world.festive.set_on(on && self.world.visible, mn, mx);
+        self.last_key = None;
+    }
+
+    /// The person pressed "Celebrate now".
+    pub fn celebrate(&mut self) {
+        self.world.festive.celebrate();
+        self.last_key = None;
+    }
+
+    /// Local date and minute of the day, for the first minutes of a new year.
+    pub fn set_date(&mut self, year: i32, month: i32, day: i32, minute: i32) {
+        if let (Ok(y), Ok(m), Ok(d), Ok(min)) = (u16::try_from(year), u8::try_from(month), u8::try_from(day), u16::try_from(minute)) {
+            self.world.festive.set_date(y, m, d, min);
+        }
     }
 
     /// The wallpaper has just started: the active pets come in from the edge, one after another.

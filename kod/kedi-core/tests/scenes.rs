@@ -14,13 +14,13 @@ fn cat(name: &str, x: f32, seed: u64) -> Cat {
     Cat::new(name, Arc::new(pack), Params::from_temperament(&Temperament::dengeli()), Rng::new(seed), x)
 }
 
-/// Every clip that carries a scene, without the side.
+/// Every clip that carries a scene, without the side. Scenes with the ball are in `ballgame.rs`.
 fn scene_names(c: &Cat) -> Vec<String> {
     let mut v: Vec<String> = c
         .pack
         .clips
         .iter()
-        .filter(|(_, k)| k.scene.as_ref().is_some_and(|s| s.weight > 0.0 && s.guests.is_empty()))
+        .filter(|(_, k)| k.scene.as_ref().is_some_and(|s| s.weight > 0.0 && s.guests.is_empty() && s.ball.is_empty()))
         .map(|(n, _)| n.trim_end_matches("_right").trim_end_matches("_left").to_string())
         .collect();
     v.sort();
