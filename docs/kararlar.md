@@ -260,3 +260,8 @@ Her hayvanın ayar panelinde "Masaüstünde" şalteri var (`CatSettings.enabled`
 - Art that touches an object is made one way only: a cyan stand-in on the page, then the contact check of `prop_page.py`. The pet file gives the contact distance, and the engine uses the post only where the pet can stand exactly there.
 - The height of the feather picks the clip: `pin` near the floor, `bat` at head height (both only when the paw would land on it), the older reach higher up.
 - `pin` starts and ends half risen (pose `yari_kalkik`). The engine gets there with the first two frames of `stand` and goes back the same way.
+
+## 0.12.0
+- Scenes are data: `uretim/scenes/scenes.json`, packed into the pet packs by `scene_pack.py`. The engine knows no pet and no scene by name.
+- A scene for two is one drawing in one pack. It hides the guest while it plays.
+- Effects are drawn by code with their own random numbers and never change behaviour.

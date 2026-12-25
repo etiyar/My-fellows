@@ -25,6 +25,8 @@ fn cat(name: &str, h: u32) -> Cat {
             frame_durations: Vec::new(),
             mouth: Vec::new(),
             contact: None,
+            order: Vec::new(),
+            scene: None,
             rgba: vec![255; (16 * 2 * h * 4) as usize],
         },
     );

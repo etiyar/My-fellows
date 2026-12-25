@@ -11,6 +11,11 @@ use crate::temperament::Params;
 use std::collections::VecDeque;
 use std::sync::Arc;
 
+#[path = "behavior/scenes.rs"]
+mod scenes;
+#[path = "behavior/moods.rs"]
+mod moods;
+
 #[derive(Clone, Debug)]
 enum State {
     /// Oturuyor. `blink_in_ms` sonra göz kırpar.
@@ -79,6 +84,10 @@ enum State {
         bob_ms: i64,
         land: bool,
     },
+    /// Asked another pet to join a drawn scene and waits for it in the first pose.
+    Waiting { left_ms: i64 },
+    /// Part of the drawing of `host`. `from`: the bridge back out of the pose.
+    Hidden { host: String, from: (String, u32) },
     /// Fareyle tutuluyor: yeri ve yatıklığı `tasima` belirler.
     Held,
     /// Elden bırakıldı, havada. `kanat`: süzülebilir (ejderha).
@@ -124,6 +133,13 @@ enum Step {
         frames: u32,
         reverse: bool,
     },
+    /// Drawn scenes (`behavior/scenes.rs`): ask the guest, vanish into the drawing of the host.
+    Invite(scenes::Invite),
+    Vanish { host: String, from: (String, u32) },
+    /// Sits in the object, plays in front of it, stands at `x` to climb out.
+    InBox(String),
+    OnBox(String),
+    OutOfBox(String, f32),
     /// Yan oturuşta imlece bakarak `ms` bekle.
     Watch {
         ms: i64,
@@ -339,6 +355,19 @@ pub struct Cat {
     feat_pair: bool,
     feat_care: bool,
     feat_clock: bool,
+    /// Drawn scenes: switch, the one asked for, who else is there, the open invitation.
+    feat_scenes: bool,
+    scene_wish: Option<String>,
+    guests: Vec<(String, f32, bool, f32)>,
+    invite: Option<scenes::Invite>,
+    /// Coming in from the edge after the start: ms until its turn, 0 = on the way.
+    arriving: Option<i64>,
+    /// Effects drawn by code: own random numbers, so they never change what the pet does.
+    fx: crate::fx::Fx,
+    fx_rng: Rng,
+    fx_move: bool,
+    fx_mood: bool,
+    seen: moods::Seen,
     /// Şarj şoku sonrası koşuşturma: kalan süre.
     zoomies_ms: i64,
     /// Bir sonraki kendiliğinden hızlı tura kalan uyanık süre. Üreteci ayrı: öteki seçimlerin sırası değişmez.
@@ -518,6 +547,16 @@ impl Cat {
             feat_pair: true,
             feat_care: true,
             feat_clock: true,
+            feat_scenes: true,
+            scene_wish: None,
+            guests: Vec::new(),
+            invite: None,
+            arriving: None,
+            fx: Default::default(),
+            fx_rng: Rng::new(0x5EED ^ x.to_bits() as u64),
+            fx_move: true,
+            fx_mood: true,
+            seen: Default::default(),
             zoomies_ms: 0,
             tur_kalan_ms: 0,
             tur_rng: Rng::new(name.bytes().fold(x.to_bits() as u64 + 7, |a, b| a.wrapping_mul(31) + b as u64)),
@@ -618,6 +657,9 @@ impl Cat {
 
     /// Çizilecek klip, yoksa None (ör. paket tamamen boşsa).
     pub fn current_clip(&self) -> Option<&Clip> {
+        if self.is_hidden() || self.not_here_yet() {
+            return None;
+        }
         self.pack.get(&self.clip)
     }
 
@@ -653,6 +695,14 @@ impl Cat {
         if self.pending_pet {
             return; // zaten okşanmak için oturuyor
         }
+        if self.is_hidden() || matches!(self.state, State::Waiting { .. }) {
+            return;
+        }
+        if self.leave_scene() {
+            self.inside = None;
+            self.pending_pet = true;
+            return;
+        }
         // Ayakta, yatık ya da yan duruyorsa önce köprü klipleriyle oturur, sonra okşanır: bir karede oturuşa zıplamaz.
         let kok = self.clip.split('_').next().unwrap_or("");
         // Zaten bir köprü klibi oynuyorsa yarıda kesilmez: biter, gerekiyorsa geri döner, sonra okşanır.
@@ -672,6 +722,16 @@ impl Cat {
             "lie" | "roll" => "lie",
             _ => "",
         };
+        if kok == "pin" {
+            // Starts half risen, so it goes back through the same half.
+            let clip = self.clip_for("stand", side(self.facing));
+            self.queue.clear();
+            self.queue.push_back(Step::Part { clip, frames: 2, reverse: true });
+            self.pose = Pose::Side;
+            self.pending_pet = true;
+            self.state = State::OneShot { left_ms: 0, hold_left_ms: 0, peak: None };
+            return;
+        }
         let yon = side(self.facing);
         let klip = format!("{kopru}_{yon}");
         let kopru_var = !kopru.is_empty() && self.pack.has(&klip);
@@ -739,6 +799,14 @@ impl Cat {
             self.state = State::Sit { idle_left_ms: idle, blink_in_ms: 3000, blinking: false };
             self.clip.clear();
         }
+        if !on {
+            // Its clock stops: nothing of it may stay behind and keep the others busy.
+            self.yangin.yamalar.clear();
+            self.fx.list.clear();
+            self.queue.clear();
+        }
+        self.arriving = None;
+        self.invite = None;
         self.active = on;
     }
 
@@ -885,6 +953,13 @@ impl Cat {
             return;
         }
         let r = self.size_ratio.max(0.1);
+        if self.scene_of(&self.clip).is_some() {
+            // A scene may draw the pet away from its place: it is taken where it is seen.
+            if let Some((back, front, _)) = self.outline() {
+                self.x += (back + front) / 2.0 * r * if self.facing == Facing::Left { -1.0 } else { 1.0 };
+            }
+        }
+        self.arriving = None;
         self.queue.clear();
         self.forced = None;
         self.mouse_req = None;
@@ -1238,6 +1313,14 @@ impl Cat {
         steps.push(Step::Takeoff { to_alt: 0.0 });
         steps.push(Step::Cruise { target: bas, alt: high, land: false });
         steps.push(Step::Strafe { dir, pass, low, boy });
+        if self.feat_scenes && self.rng.next_f32() < 0.5 {
+            // Breathes fire on the way down and lands right behind its own flames.
+            let past = bas + dir * (gecis::DALIS_DX * r + gecis::HIZ * r * pass as f32 / 1000.0);
+            let far = (gecis::YUKSELIS_DX * r).max(low * r / DESCENT_SLOPE);
+            steps.push(Step::Cruise { target: (past + dir * far).clamp(lo, hi), alt: low, land: true });
+            steps.push(Step::Land);
+            return true;
+        }
         // Yaktıktan sonra hemen konmaz: biraz daha uçar, döner, öyle iner.
         let ileri = (son + dir * 90.0 * r).clamp(lo, hi);
         let geri = (ileri - dir * (260.0 + 220.0 * self.rng.next_f32()) * r).clamp(lo, hi);
@@ -1313,7 +1396,10 @@ impl Cat {
     /// gider. Yoksa eski yere yürüyüp boşluktan yer.
     /// Upright at the post: the front paws come down before anything else happens.
     fn climb_down(&mut self) {
-        if self.clip.starts_with("scratch") {
+        if self.clip.starts_with("scratchin") && matches!(self.state, State::OneShot { .. }) {
+            // Half way up or down: back from the frame that is on the screen.
+            self.queue.push_back(Step::Part { clip: self.clip.clone(), frames: self.frame_index() + 1, reverse: true });
+        } else if self.clip.starts_with("scratch") {
             let clip = self.clip_for("scratchin", side(self.facing));
             if self.pack.has(&clip) {
                 self.queue.push_back(Step::Play { clip, reverse: true, hold: false });
@@ -1364,6 +1450,18 @@ impl Cat {
         }
         let yolda = self.queue.iter().any(|a| matches!(a, Step::WalkTo { .. }));
         let yuruyor = matches!(self.state, State::Walk { .. });
+        if self.scene_of(&self.clip).is_some_and(|s| s.object.is_some()) {
+            self.leave_scene();
+            self.asleep = false;
+            return;
+        }
+        if self.queue.iter().any(|a| matches!(a, Step::OutOfBox(..) | Step::OnBox(_))) && self.clip.starts_with("sit_") {
+            // It sat in the box: now it sits on the floor, seen from the front, with nothing left to climb out of.
+            self.queue.clear();
+            self.pose = Pose::Front;
+            return;
+        }
+        self.queue.retain(|a| !matches!(a, Step::InBox(_) | Step::OnBox(_) | Step::OutOfBox(..)) && !matches!(a, Step::Play { clip, .. } if self.pack.get(clip).is_some_and(|c| c.scene.is_some())));
         let basinda = ["eat_", "drink_", "scratch_", "scratchin_"].iter().any(|k| self.clip.starts_with(k));
         if !(yolda || yuruyor || basinda) {
             return; // işi bitmiş ya da çoktan yatmış
@@ -1596,6 +1694,7 @@ impl Cat {
             "bed" => "bed",
             "box" => "box",
             "sun" => "sun",
+            "scene" => "scene",
             "butterfly" => "butterfly",
             "wake" | "pet" => {
                 self.pet();
@@ -1621,6 +1720,7 @@ impl Cat {
     /// "Dene" düğmesi: elindeki işi (yürüyüş, yatmaya gidiş, uyku) bırakıp eylemi hemen yapar.
     /// Havadaki ya da tutulan karakterde sıraya alınır.
     pub fn dene(&mut self, action: &str) {
+        self.arriving = None;
         if !self.is_airborne() && !self.is_carried() {
             self.queue.clear();
             self.asleep = false;
@@ -1688,6 +1788,10 @@ impl Cat {
     /// Diğer kedilerin yatay konumları. Yürüyüş hedefi ve adımı buna göre seçilir.
     /// Gidilen yer: yürüyorsa ya da yürüyüşü sıradaysa hedef, değilse bulunduğu yer.
     pub fn dest_x(&self) -> f32 {
+        // Climbing into something: it ends up there, not where it walks to first.
+        if let Some(o) = self.queue.iter().find_map(|s| if let Step::InBox(id) = s { self.objects.iter().find(|o| o.id == *id) } else { None }) {
+            return o.x;
+        }
         if let State::Walk { target, .. } = self.state {
             return target;
         }
@@ -1973,6 +2077,12 @@ impl Cat {
     }
 
     pub fn update(&mut self, dt_ms: u32, min_x: f32, max_x: f32) {
+        let (min_x, max_x) = self.arrival(dt_ms as i64, min_x.min(max_x), min_x.max(max_x));
+        self.advance(dt_ms, min_x, max_x);
+        self.update_effects();
+    }
+
+    fn advance(&mut self, dt_ms: u32, min_x: f32, max_x: f32) {
         let dt = dt_ms as i64;
         self.now_ms += dt_ms as u64;
         self.yangin.temizle(self.now_ms);
@@ -2237,6 +2347,14 @@ impl Cat {
                     self.state = State::Hop { v, to, into };
                 }
             }
+            State::Waiting { left_ms } => {
+                self.last_moved_ms = self.now_ms;
+                self.state = State::Waiting { left_ms: left_ms - dt };
+            }
+            State::Hidden { host, from } => {
+                self.last_moved_ms = self.now_ms;
+                self.state = State::Hidden { host, from };
+            }
             State::Sleeping { left_ms } => {
                 let mut left = left_ms - dt;
                 if left <= 0 && self.force_sleep && self.asleep {
@@ -2340,7 +2458,11 @@ impl Cat {
                         self.yangin.ekle(x, self.now_ms, dir > 0.0, &mut self.rng);
                     }
                 }
-                if t >= gecis::DALIS_MS + pass + gecis::YUKSELIS_MS {
+                let sinks = matches!(self.queue.front(), Some(Step::Cruise { land: true, .. }));
+                if sinks && t >= gecis::DALIS_MS + pass {
+                    self.next_step(lo, hi);
+                    self.fly_v = dir * gecis::HIZ * r;
+                } else if t >= gecis::DALIS_MS + pass + gecis::YUKSELIS_MS {
                     self.next_step(lo, hi);
                 } else {
                     self.state = State::Strafe { t, pass, x0, dir, high, low, boy, yama };
@@ -2425,7 +2547,7 @@ impl Cat {
     /// A sleeper wakes first and reacts if the flames are still there. Fire that follows makes it move on.
     fn react_to_fire(&mut self, flames: &[f32], lo: f32, hi: f32) {
         // Whoever breathes fire does not mind it.
-        if self.can_fire() || self.is_carried() || self.is_airborne() || self.inside().is_some() {
+        if self.can_fire() || self.is_carried() || self.is_airborne() || self.inside().is_some() || self.is_hidden() {
             return;
         }
         let gap = |x: f32| flames.iter().map(|f| (f - x).abs()).fold(f32::MAX, f32::min);
@@ -2468,6 +2590,9 @@ impl Cat {
         }
         let run = self.pack.has(&format!("run_{away}"));
         self.burn_cd_ms = BURN_CD_MS;
+        if first {
+            self.singe();
+        }
         self.queue.clear();
         let play = |clip: String, reverse: bool| Step::Play { clip, reverse, hold: false };
         let root = self.clip.split('_').next().unwrap_or("");
@@ -2613,7 +2738,7 @@ impl Cat {
             return;
         }
         let duzende = matches!(self.state, State::Hop { .. })
-            || (self.inside.is_some() && self.queue.iter().any(|a| matches!(a, Step::Leave)));
+            || (self.inside.is_some() && self.queue.iter().any(|a| matches!(a, Step::Leave | Step::OnBox(_) | Step::OutOfBox(..))));
         if duzende {
             return;
         }
@@ -2669,6 +2794,32 @@ impl Cat {
                         self.player.seek(frames - 1);
                     }
                     return;
+                }
+                Some(Step::Invite(inv)) => {
+                    self.start_waiting(inv);
+                    return;
+                }
+                Some(Step::Vanish { host, from }) => {
+                    self.state = State::Hidden { host, from };
+                    return;
+                }
+                Some(Step::InBox(id)) => {
+                    if !self.put_in_box(&id, true) {
+                        self.queue.clear();
+                    }
+                    self.pose = Pose::Front;
+                }
+                Some(Step::OnBox(id)) => {
+                    if !self.put_in_box(&id, false) {
+                        self.queue.clear();
+                    }
+                }
+                Some(Step::OutOfBox(id, at)) => {
+                    if self.put_in_box(&id, false) {
+                        self.x = at;
+                    }
+                    self.pose = Pose::Side;
+                    self.obj_use = None;
                 }
                 Some(Step::Pair { base }) => {
                     // Yanımda uyanık, aynı klibi olan komşu yoksa adımı atla.
@@ -3232,6 +3383,10 @@ impl Cat {
                 }
             }
         }
+        let scenes = self.scene_weight(lo, hi, side_only);
+        if scenes > 0.0 {
+            options.push(("scene", self.params.w_yawn.max(self.params.w_stretch) * scenes.min(2.0) * 0.6));
+        }
         if !self.feat_pair {
             options.retain(|o| !matches!(o.0, "visit" | "snuggle") && !o.0.starts_with("pair_"));
         }
@@ -3298,6 +3453,16 @@ impl Cat {
         }
         self.last_action = chosen;
         self.bfly = None;
+        if chosen == "scene" {
+            self.obj_use = None;
+            if self.scene_steps(lo, hi, side_only, &mut steps).is_none() {
+                self.return_to_front(lo, hi);
+                return;
+            }
+            self.queue = steps.into();
+            self.next_step(lo, hi);
+            return;
+        }
         // Kelebek: izleme ya da pusuya çevrilir (mevcut fare oyunu kodu çalışır), hedef kelebeğin x'i.
         if chosen == "butterfly" {
             let Some((id, bx, watch, hunt)) = self.butterfly_info() else {
@@ -3484,6 +3649,10 @@ impl Cat {
             self.turn_to(f, &mut steps);
         }
         let s = side(self.facing);
+        let drawn = match (chosen, &obj_id) {
+            ("box", Some(id)) => self.objects.iter().find(|o| o.id == *id).cloned().map(|o| self.box_steps(&o, lo, hi)).unwrap_or_default(),
+            _ => Vec::new(),
+        };
         // Önden oturuştan yan oturuşa dön.
         if self.pose == Pose::Front {
             let turn = self.clip_for("turn", s);
@@ -3627,6 +3796,7 @@ impl Cat {
                 let ms = self.rng.range_u32(BUDDY_SIT_MS.0, BUDDY_SIT_MS.1) as i64;
                 steps.push(Step::Sleep { clip: "sit_breath".to_string(), ms });
             }
+            "box" if !drawn.is_empty() => steps.extend(drawn),
             "box" => {
                 let stand = self.clip_for("stand", s);
                 steps.push(play(stand.clone(), false, false));
@@ -3787,6 +3957,8 @@ pub fn update_all(cats: &mut [Cat], dt_ms: u32, min_x: f32, max_x: f32) {
         cats[i].komsu_pay = paylar;
         cats[i].set_buddies(&buddies);
         cats[i].set_buddy_masks(&masks);
+        let guests: Vec<_> = cats.iter().enumerate().filter(|(j, _)| *j != i).map(|(_, c)| (c.name.clone(), c.x, c.free_guest(), c.size_ratio)).collect();
+        cats[i].set_guests(guests);
         if yawning {
             cats[i].notice_yawn();
         }
@@ -3808,4 +3980,5 @@ pub fn update_all(cats: &mut [Cat], dt_ms: u32, min_x: f32, max_x: f32) {
             }
         }
     }
+    scenes::link(cats);
 }

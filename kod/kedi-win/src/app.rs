@@ -503,6 +503,14 @@ pub fn run() {
     let mut away_since: Option<Instant> = None;
     for c in cats.iter_mut() {
         c.set_features(settings.pair_play, settings.self_care, settings.clock_behaviour);
+        c.set_scenes(settings.scenes);
+        c.set_effects(settings.effects, settings.mood_signs);
+    }
+    // Only at program start: the enabled pets come in from the edge, one after another.
+    if settings.scenes {
+        for (slot, c) in cats.iter_mut().filter(|c| settings.cat(&c.name).enabled).enumerate() {
+            c.arrive(slot);
+        }
     }
     let mut edit_was_down = false;
 
@@ -782,6 +790,8 @@ pub fn run() {
                     save_settings(&settings, &settings_path);
                     for c in cats.iter_mut() {
                         c.set_features(settings.pair_play, settings.self_care, settings.clock_behaviour);
+                        c.set_scenes(settings.scenes);
+                        c.set_effects(settings.effects, settings.mood_signs);
                     }
                     if !settings.shock_effect {
                         shock_ms = 0;
@@ -876,6 +886,8 @@ pub fn run() {
                                     let mut b = build_cat(&root, &pet, &settings, i);
                                     b.cat.x = cats[i].x;
                                     b.cat.set_features(settings.pair_play, settings.self_care, settings.clock_behaviour);
+                                    b.cat.set_scenes(settings.scenes);
+                                    b.cat.set_effects(settings.effects, settings.mood_signs);
                                     b.cat.set_test_mode(test_mode);
                                     cat_thumbs[i] = b.thumb;
                                     cat_icons[i] = pet.icon.clone();
@@ -946,6 +958,8 @@ pub fn run() {
                 let mut b = build_cat(&root, pet, &settings, idx);
                 b.cat.x = lay.home(start_fraction(idx));
                 b.cat.set_features(settings.pair_play, settings.self_care, settings.clock_behaviour);
+                b.cat.set_scenes(settings.scenes);
+                b.cat.set_effects(settings.effects, settings.mood_signs);
                 b.cat.set_test_mode(test_mode);
                 cat_thumbs.push(b.thumb);
                 cat_icons.push(pet.icon.clone());

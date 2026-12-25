@@ -8,6 +8,7 @@ from pathlib import Path
 from PIL import Image
 
 import boy
+import scene_pack
 
 KOK = Path(__file__).resolve().parents[2]
 ONAYLI = KOK / "uretim" / "onayli"
@@ -388,6 +389,8 @@ def paketle(kedi, rapor, klip_silinsin=False):
             ilk = Image.open(hedef / reach["sheet"]).crop((0, 0, reach["frame_w"], reach["frame_h"]))
             ilk.save(hedef / "sheets" / f"gaze_{yon}.png")
             clips[f"gaze_{yon}"] = {**reach, "sheet": f"sheets/gaze_{yon}.png", "frame_count": 1, "frame_ms": 550}
+    if clips:
+        scene_pack.add(kedi, hedef, clips)
     (hedef / "runtime.json").write_text(
         json.dumps({"clips": clips}, indent=2, ensure_ascii=False), encoding="utf-8")
     bilgi = {"name": meta.get("name", kedi.capitalize())}

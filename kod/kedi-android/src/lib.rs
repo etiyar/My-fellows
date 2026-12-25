@@ -204,7 +204,7 @@ impl Engine {
                 _ => {}
             }
             // Telefon şeridi dar: iri objeler biraz küçük başlar.
-            if matches!(o.id.as_str(), "kutu" | "direk") {
+            if o.id == "direk" { // the box stays at 100: the drawn way in fits only a box of the size of the cats
                 o.size_pct = 80;
             }
             // Yumak (top) telefonda kapalı: top oyunu yok.
@@ -701,13 +701,25 @@ impl Engine {
     }
 
     /// Özellik anahtarları: eşli eylemler, bakım hareketleri, saat ve pil etkisi, şarj şoku, gece kararması.
-    pub fn set_features(&mut self, pair: bool, care: bool, clock: bool, shock: bool, dim: bool, gestures: bool) {
+    #[allow(clippy::too_many_arguments)]
+    pub fn set_features(&mut self, pair: bool, care: bool, clock: bool, shock: bool, dim: bool, gestures: bool, scenes: bool, effects: bool, moods: bool) {
         self.feat_gestures = gestures;
         for c in self.cats.iter_mut() {
             c.set_features(pair, care, clock);
+            c.set_scenes(scenes);
+            c.set_effects(effects, moods);
         }
         self.feat_shock = shock;
         self.feat_dim = dim;
+        self.last_key = None;
+    }
+
+    /// The wallpaper has just started: the active pets come in from the edge, one after another.
+    /// Does nothing when drawn scenes are off (call after `set_features`).
+    pub fn arrive(&mut self) {
+        for (slot, c) in self.cats.iter_mut().filter(|c| c.is_active()).enumerate() {
+            c.arrive(slot);
+        }
         self.last_key = None;
     }
 

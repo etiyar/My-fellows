@@ -1,14 +1,20 @@
 **New in this version**
-- A new, taller scratching post. Hanım and Refik walk up, put their paws on it, scratch and come down again.
-- On the phone, they play with the feather in new ways: a sitting paw hit at head height and a pin near the floor. A feather high up still makes them reach for it.
-- Bal (Windows) has new drawings for being lifted, falling and landing, with a crouch and a rise after the fall.
-- Android: **Check for updates** in the settings downloads and installs a new version. The phone asks you to confirm. Install this version by hand once, the button works from then on.
+- Hanım and Refik loaf and knead.
+- They climb into the box, peek over the edge and climb out.
+- They also sleep curled into each other.
+- Small effects drawn by code: dust, speed lines, hearts, sleep signs, stars after a hard landing, a smoking tail near fire.
+- Everybody arrives from the edge when the app starts.
+- The dragon sometimes breathes fire while it lands.
+- Three new switches: drawn scenes, dust and smoke effects, mood signs.
 
 **Bu sürümde yeni**
-- Yeni, daha uzun bir tırmalama direği. Hanım ve Refik yanına yürür, patilerini dayar, tırmalar ve geri iner.
-- Telefonda tüyle yeni biçimlerde oynarlar: baş hizasında oturarak pati vururlar, yere yakınken üstüne bastırırlar. Yüksekteki tüye yine uzanırlar.
-- Bal (Windows) kaldırılma, düşme ve konma için yeni çizimlere kavuştu: çömelir ve doğrulur.
-- Android: ayarlardaki **Güncellemeyi denetle** yeni sürümü indirip kurar. Telefon onayını ister. Bu sürümü bir kez elle kur, düğme ondan sonra çalışır.
+- Hanım ve Refik somun gibi oturur ve yoğurur.
+- Kutuya tırmanıp girer, kenarından bakar ve çıkarlar.
+- Birbirlerine sarılıp da uyurlar.
+- Kodla çizilen küçük efektler: toz, hız çizgileri, kalpler, uyku işaretleri, sert inişten sonra yıldızlar, ateş yakınında tüten kuyruk.
+- Uygulama açılırken herkes ekranın kenarından gelir.
+- Ejderha inerken bazen ateş püskürtür.
+- Üç yeni anahtar: çizili sahneler, toz ve duman efektleri, duygu işaretleri.
 
 **Updating from KediMasaustu:** close the old app, copy `MyFellows.exe` into your old folder, start it and delete `KediMasaustu.exe`. Your settings and characters stay.
 **KediMasaustu'dan güncelleme:** eski uygulamayı kapat, `MyFellows.exe` dosyasını eski klasörüne kopyala, onu başlat ve `KediMasaustu.exe` dosyasını sil. Ayarların ve karakterlerin kalır.
