@@ -371,9 +371,9 @@ SCENES = {
         cool=k == "refik", box_dx=[56 * d] * 3 + [-56 * d] * 3)
        for k, d, eyes, who in (("refik", 1, AS_FINISHED, REFIK), ("hanim", 1, HANIM_RIGHT, HANIM), ("hanim", -1, HANIM_LEFT.replace("all 8 cells", "all 6 cells"), HANIM))},
     "refik_panic": dict(single("refik", "right", PANIC, AS_FINISHED, {0: [("refik", "run", 1, 0, "right")]}, who=REFIK, done="row 1 cell 1"), cool=True),
-    "hanim_panic": single("hanim", "right", PANIC, HANIM_RIGHT.replace("or half closed where the cell says so", "very wide"), {0: [("hanim", "run", 1, 0, "right")]}, who=HANIM, done="row 1 cell 1"),
+    "hanim_panic": single("hanim", "right", PANIC, HANIM_RIGHT.replace("or half closed where the cell says so", "very wide"), {0: [("hanim", "run", 1, 0, "right")]}, who=HANIM, done="row 1 cell 1") | dict(close={8: (109, 128, 118, 135)}),
     "hanim_panic_left": single("hanim", "left", PANIC.replace("the eye wide open, ", ""), HANIM_LEFT, {0: [("hanim", "run", 1, 0, "left")]}, who=HANIM, done="row 1 cell 1"),
-    "ejderya_sneeze": single("ejderya", "right", SNEEZE, AS_FINISHED, {0: [("ejderya", "stand", 3, 0, "right")]}, who=EJDERYA, done="row 1 cell 1", pets="dragon"),
+    "ejderya_sneeze": dict(single("ejderya", "right", SNEEZE, AS_FINISHED, {0: [("ejderya", "stand", 3, 0, "right")]}, who=EJDERYA, done="row 1 cell 1", pets="dragon"), shrink=0.75),
     "pair_box_quarrel": dict(cols=2, cool=True, body=QUARREL, eyes="EYES of the white cat: strict side view of the head, only its right eye is visible: olive green with a black pupil.",
                              bar=0, box_dx=50, done="cell 1", pets="two cats", who=f"{HANIM}. {REFIK}",
                              draw={0: [("refik", "sit_breath", 0, 50, ""), ("hanim", "stand", 3, -78, "right")]}),
