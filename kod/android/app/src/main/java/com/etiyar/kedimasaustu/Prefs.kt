@@ -83,6 +83,18 @@ class Prefs(context: Context) {
         get() = sp.getBoolean(K_BAKIM, true)
         set(v) = sp.edit().putBoolean(K_BAKIM, v).apply()
 
+    var featScenes: Boolean
+        get() = sp.getBoolean("featScenes", true)
+        set(v) = sp.edit().putBoolean("featScenes", v).apply()
+
+    var featEffects: Boolean
+        get() = sp.getBoolean("featEffects", true)
+        set(v) = sp.edit().putBoolean("featEffects", v).apply()
+
+    var featMoods: Boolean
+        get() = sp.getBoolean("featMoods", true)
+        set(v) = sp.edit().putBoolean("featMoods", v).apply()
+
     var featClock: Boolean
         get() = sp.getBoolean(K_SAAT, true)
         set(v) = sp.edit().putBoolean(K_SAAT, v).apply()

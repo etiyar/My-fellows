@@ -6,7 +6,7 @@ Short map of the repository. Start with `README.md`, then `SKILL.md` if the task
 - `kod/kedi-win`: Windows shell. Cannot be built on Linux; type-check with `gonder_oncesi.py`. The full Windows build runs in `release.yml`.
 - `kod/kedi-android` and `kod/android`: Android live wallpaper (Rust bridge and Kotlin shell).
 - `kod/kedi-onizleme`: headless frame renderer, handy to try a pack without the desktop.
-- `kod/araclar`: Python tools. `ikon_uret.py` makes the app icon. `new_pet.py` is the new-character wizard (`new`, `process`, `export`; templates in `rehber/turler/`). `kedi-core/src/karakter.rs` installs `.karakter` files at startup. `sheet_cikar.py` (generated sheet to frames), `paketle.py` (frames to runtime pack), `dogrula.py` (clip checks), `add_clip.py` (single clips for a pet without approved sheets), `prop_page.py` (art of a pet that touches an object: cyan stand-in, cut and contact check), `test_paketle.py` (`python3 -m pytest -q kod/araclar`).
+- `kod/araclar`: Python tools. `ikon_uret.py` makes the app icon. `new_pet.py` is the new-character wizard (`new`, `process`, `export`; templates in `rehber/turler/`). `kedi-core/src/karakter.rs` installs `.karakter` files at startup. `sheet_cikar.py` (generated sheet to frames), `paketle.py` (frames to runtime pack), `dogrula.py` (clip checks), `add_clip.py` (single clips for a pet without approved sheets), `prop_page.py` (art of a pet that touches an object: cyan stand-in, cut and contact check), `test_paketle.py` (`python3 -m pytest -q kod/araclar`). `scene_pack.py` puts the drawn scenes listed in `uretim/scenes/scenes.json` into the packs.
 - `uretim/onayli`: approved sheets and `<pet>.pet.json`. `uretim/promptlar`: prompts that made them.
 - `kediler/<pet>`: generated packs. Do not edit by hand, run `paketle.py`.
 - `rehber`: the guide and templates. `docs`: design notes and decisions (`docs/kararlar.md`).
@@ -18,6 +18,7 @@ When you change one thing, update the others in the same pull request. `test_tut
 | New clip | `rehber/mufredat.json`, `paketle.py`, `rehber/turler` and the tables in `rehber/02` and `rehber/06` (`new_pet.py templates`, test), `SURUM` in `kedi-android` if the shared pack changes |
 | New built-in character | `.gitignore`, `README.md`, `README.tr.md`, `LICENSE-ART.md`, `NOTICE.md` (all test), release note |
 | New kind or wizard command | `rehber/08` and `SKILL.md` (test), `rehber/README.md` if the main way changes |
+| New scene | `uretim/scenes/scenes.json`, the sheet `uretim/scenes/<page>_sheet.png`, release note |
 | New object | `kod/uretim/objeler`, `kedi-core/data/objeler`, UI texts in `en.json` |
 | New feature a user can see | `README.md` and `README.tr.md`, `.github/surum-notu.md`, the guide chapter that covers it, `docs/kararlar.md` if it settles a choice |
 | New rule or decision | this file and `docs/kararlar.md` |

@@ -18,7 +18,7 @@ fn her_oge_klibini_oynatir() {
                 "walk" => &["walk"], "run" => &["run"], "stretch" => &["stretch"], "yawn" => &["yawn"],
                 "roll" => &["roll"], "sleep" => &["sleep"], "lick" => &["lick"], "tail" => &["tail"],
                 "ear" => &["ear"], "fly" => &["takeoff", "fly"], "fire" => &["breath"], "flap" => &["flap"],
-                "shock" => &["shock"], _ => continue,
+                "shock" => &["shock"], "scene" => &[], _ => continue,
             };
             let p = Params::from_temperament(&Temperament::sakin_nazli());
             let mut c = Cat::new(ad, paket.clone(), p, Rng::new(3), 500.0);
@@ -29,7 +29,9 @@ fn her_oge_klibini_oynatir() {
             let oynadi = (0..600).any(|_| {
                 if iz.last().map(String::as_str) != Some(c.clip_name()) { iz.push(c.clip_name().to_string()); }
                 c.update(100, 0.0, 1920.0);
-                beklenen.iter().any(|b| c.clip_name().starts_with(b))
+                // A scene has no clip name of its own: the pack says which clips are scenes.
+                (eylem == "scene" && paket.get(c.clip_name()).is_some_and(|k| k.scene.is_some()))
+                    || beklenen.iter().any(|b| c.clip_name().starts_with(b))
             });
             if !oynadi {
                 bozuk.push(format!("{ad}: {etiket} ({eylem}) {:?}", &iz[..iz.len().min(12)]));

@@ -76,7 +76,10 @@ class PreviewView(context: Context, private val prefs: Prefs, private val radius
                 Native.destroy(h)
                 return
             }
-            Native.setFeatures(h, prefs.featPair, prefs.featCare, prefs.featClock, prefs.featShock, prefs.featDim, prefs.featGestures)
+            Native.setFeatures(
+                h, prefs.featPair, prefs.featCare, prefs.featClock, prefs.featShock, prefs.featDim, prefs.featGestures,
+                prefs.featScenes, prefs.featEffects, prefs.featMoods
+            )
             Native.setEnvironment(h, Calendar.getInstance().get(Calendar.HOUR_OF_DAY), -1, false)
             Native.setManualRefill(h, prefs.manualRefill)
             Native.setButterflies(h, prefs.butterflies)

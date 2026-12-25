@@ -66,6 +66,8 @@ fn gorunen_her_hareket_oynar() {
                     c.feed_objects(&w.infos());
                     c.update(100, 0.0, 900.0);
                     oynadi |= beklenen(a).iter().any(|b| c.clip_name().starts_with(b));
+                    // A scene has no clip name of its own: the pack says which clips are scenes.
+                    oynadi |= a == "scene" && paket.get(c.clip_name()).is_some_and(|k| k.scene.is_some());
                 }
                 if !oynadi {
                     hata.push(format!("{ad}/{a}/{profil:?}"));

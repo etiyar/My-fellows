@@ -232,3 +232,17 @@ fn istege_bagli_karakter_kapali_gelir_var_olan_secim_korunur() {
     assert!(s.cat("acik").enabled);
     assert!(!s.cat("yeni").enabled);
 }
+
+#[test]
+fn old_settings_file_gets_scenes_and_effects_on() {
+    let d = tempfile::tempdir().unwrap();
+    let path = d.path().join("a.json");
+    std::fs::write(&path, r#"{"version":2,"scale":3}"#).unwrap();
+    let (mut s, warn) = kedi_core::settings::Settings::load(&path);
+    assert!(warn.is_none(), "{warn:?}");
+    assert!(s.scenes && s.effects && s.mood_signs);
+    (s.scenes, s.effects, s.mood_signs) = (false, false, false);
+    s.save(&path).unwrap();
+    let (s, _) = kedi_core::settings::Settings::load(&path);
+    assert!(!s.scenes && !s.effects && !s.mood_signs);
+}

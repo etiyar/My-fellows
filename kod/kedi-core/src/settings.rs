@@ -285,6 +285,12 @@ pub struct Settings {
     pub side_screens: bool,
     /// Kendi bakımları (yalanma, kuyruk, kulak).
     pub self_care: bool,
+    /// Drawn scenes (loaf, box, sleeping together, arrivals).
+    pub scenes: bool,
+    /// Dust and smoke effects drawn by code.
+    pub effects: bool,
+    /// Hearts, sleep signs and other mood signs.
+    pub mood_signs: bool,
     /// Açılışta GitHub'da yeni sürüm var mı diye bak.
     pub update_check: bool,
     /// En son bildirimi yapılan sürüm (aynı sürüm için tekrar balon çıkmasın).
@@ -321,6 +327,9 @@ impl Default for Settings {
             pair_play: true,
             side_screens: true,
             self_care: true,
+            scenes: true,
+            effects: true,
+            mood_signs: true,
             update_check: true,
             update_notified: None,
             update_announced: None,
