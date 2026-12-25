@@ -109,6 +109,7 @@ pub fn render_key_scene(
         }
         c.fx().key(c.now_ms()).hash(&mut h);
         c.fade().map(|f| (f.0, (f.1 * 12.0) as u32)).hash(&mut h);
+        c.chute().map(|k| k.key(c.now_ms(), scale.max(1) as f32)).hash(&mut h);
         c.tilt().map(|(a, g)| (a.to_bits(), g.map(f32::to_bits))).hash(&mut h);
     }
     h.finish()
@@ -363,6 +364,11 @@ pub fn render_scene_with(
     for c in cats.iter().filter(|c| c.is_active() && c.yangin().yaniyor()) {
         let s = draw_scale(c, scale);
         crate::gecis::ciz(&mut out, width, height, &c.pack, c.yangin(), c.now_ms(), scale as f32, s, ground_px);
+    }
+    for c in cats.iter().filter(|c| c.is_active()) {
+        if let Some(k) = c.chute() {
+            crate::chute::draw(&mut out, width, height, k, c.now_ms(), scale as f32, ground_px);
+        }
     }
     let sira = draw_order(cats);
     let icerde = sira.iter().filter(|&&i| cats[i].inside().is_some()).count();

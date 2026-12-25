@@ -183,6 +183,13 @@ impl Cat {
                     self.emit(Kind::Tuft, v * 0.6, 62.0, (v, rise));
                 }
             }
+            // A yawning fire breather blows smoke rings.
+            (_, "yawn") if due && self.can_fire() && frame * 2 >= self.current_clip().map_or(1, |c| c.frame_count) => {
+                if let Some((_, front, top)) = self.outline() {
+                    self.emit(Kind::Ring, front + 3.0, top * 0.8, (14.0, 13.0));
+                }
+                wait = 330;
+            }
             (_, "stalk") if began => self.sign(Kind::Exclaim),
             (State::Held, _) if due => {
                 if self.fx_rng.next_f32() < 0.5 {

@@ -1061,6 +1061,106 @@
           }
         ]
       }
+    },
+    "welcome_left": {
+      "sheet": "sheets/welcome_left.png",
+      "frame_w": 390,
+      "frame_h": 149,
+      "frame_count": 8,
+      "ground_y": 147,
+      "frame_ms": 250,
+      "loop": false,
+      "facing": "left",
+      "frame_durations": [
+        250,
+        700,
+        350,
+        220,
+        350,
+        220,
+        500,
+        1500
+      ],
+      "order": [
+        0,
+        1,
+        2,
+        1,
+        2,
+        1,
+        2,
+        3
+      ],
+      "scene": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0.4,
+        "role": "welcome",
+        "fade": 120,
+        "guests": [
+          {
+            "pet": "refik",
+            "dx": 150,
+            "faces": true,
+            "from": [
+              "turn",
+              4
+            ]
+          }
+        ]
+      }
+    },
+    "welcome_right": {
+      "sheet": "sheets/welcome_right.png",
+      "frame_w": 390,
+      "frame_h": 149,
+      "frame_count": 8,
+      "ground_y": 147,
+      "frame_ms": 250,
+      "loop": false,
+      "facing": "right",
+      "frame_durations": [
+        250,
+        700,
+        350,
+        220,
+        350,
+        220,
+        500,
+        1500
+      ],
+      "order": [
+        0,
+        1,
+        2,
+        1,
+        2,
+        1,
+        2,
+        3
+      ],
+      "scene": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0.4,
+        "role": "welcome",
+        "fade": 120,
+        "guests": [
+          {
+            "pet": "refik",
+            "dx": 150,
+            "faces": true,
+            "from": [
+              "turn",
+              4
+            ]
+          }
+        ]
+      }
     }
   }
 }

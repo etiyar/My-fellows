@@ -205,7 +205,7 @@ fn walk_range(game_w: f32) -> (f32, f32) {
 /// Üst pencere yüksekliği: kediler ve görünür objeler (16 pikselin katına yuvarlanır, sık boyut değişmesin).
 fn ov_h(cats: &[Cat], settings: &Settings, eff: &Effective, world: &World, scale: u32) -> i32 {
     // Elde ya da düşerken karakter ekranın her yerinde olabilir.
-    if cats.iter().any(|c| c.is_active() && c.is_carried()) {
+    if cats.iter().any(|c| c.is_active() && c.needs_full_height()) {
         let tallest = window::monitors().iter().map(|m| m.work.b - m.work.t).max().unwrap_or(0);
         return work_height().max(tallest).max(64);
     }
@@ -1347,7 +1347,7 @@ pub fn run() {
                 held = None;
             }
         }
-        let carried = cats.iter().any(|c| c.is_active() && c.is_carried());
+        let carried = cats.iter().any(|c| c.is_active() && c.needs_full_height());
         if carried != carry_layout {
             carry_layout = carried;
             window::LAYOUT_DIRTY.store(true, Ordering::Relaxed); // pencere ekran boyuna çıkar ya da geri iner

@@ -178,6 +178,49 @@ impl Tutus {
     }
 }
 
+impl Tutus {
+    /// Puts the body somewhere in the air (thrown off by another pet).
+    pub fn place(&mut self, x: f32, h: f32, vx: f32, vh: f32) {
+        (self.x, self.h, self.vx, self.vh) = (x, h, vx, vh);
+        (self.hedef, self.fark) = ((x, h), (0.0, 0.0));
+    }
+
+    /// On a parachute: free fall until `open_ms` gets positive, then the canopy takes over within a fifth of a second. The body
+    /// swings under it like a pendulum. Returns the speed of the feet when they touch the floor.
+    pub fn parasut(&mut self, dt_ms: u32, open_ms: i64, wind: f32, min_x: f32, max_x: f32) -> Option<f32> {
+        let mut hit = None;
+        let mut t = open_ms as f32 / 1000.0 - dt_ms as f32 / 1000.0;
+        adimla(dt_ms, |dt| {
+            if hit.is_some() {
+                return;
+            }
+            t += dt;
+            let open = (t / 0.2).clamp(0.0, 1.0);
+            // A toy that opens at once: 62 px/s, slower close to the floor.
+            let want = -(0.8 * self.ayak() + 34.0).min(62.0);
+            let brake = (15.0 * (want - self.vh)).clamp(-0.5 * YERCEKIMI, 2.5 * YERCEKIMI);
+            self.vh += (-YERCEKIMI + open * (YERCEKIMI + brake)) * dt;
+            let swing = (t * SWING).cos() * open;
+            self.vx += open * 3.0 * (wind + 24.0 * swing - self.vx) * dt;
+            // Critically damped towards the swing, so the lean from the hand does not jump.
+            let lean = 0.17 * (t * SWING).sin() * open;
+            self.acisal += (DOGRULMA * 6.0 * (lean - self.aci) - 2.0 * (DOGRULMA * 6.0f32).sqrt() * self.acisal) * dt;
+            self.aci += self.acisal * dt;
+            self.ayak_aci += (self.aci * 1.5 - self.ayak_aci) * (6.0 * dt).min(1.0);
+            self.x = (self.x + self.vx * dt).clamp(min_x, max_x);
+            self.h += self.vh * dt;
+            if self.ayak() <= 0.0 && self.vh <= 0.0 {
+                self.h = self.beden.gogus;
+                hit = Some(-self.vh);
+            }
+        });
+        hit
+    }
+}
+
+/// How fast a body swings under a parachute (rad/s).
+const SWING: f32 = 3.1;
+
 fn adimla(dt_ms: u32, mut f: impl FnMut(f32)) {
     let n = ((dt_ms as f32 / 1000.0 / ADIM_S).ceil() as u32).max(1);
     if dt_ms > 0 {

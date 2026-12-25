@@ -17,6 +17,7 @@ mod scenes;
 mod moods;
 #[path = "behavior/chase.rs"]
 mod chase;
+mod ride;
 
 #[derive(Clone, Debug)]
 enum State {
@@ -96,6 +97,10 @@ enum State {
     Slide { left_ms: i64 },
     /// Has annoyed the pet `name` and waits for the answer.
     Daring { name: String, left_ms: i64 },
+    /// Carries a guest through the air: up, along for `ms`, then the trick. `high`: height of the flight.
+    Ride { t: i64, ms: i64, high: f32 },
+    /// Hangs on a parachute.
+    Chute { ms: i64 },
     /// Fareyle tutuluyor: yeri ve yatıklığı `tasima` belirler.
     Held,
     /// Elden bırakıldı, havada. `kanat`: süzülebilir (ejderha).
@@ -152,6 +157,9 @@ enum Step {
     Dash { target: f32, leave: bool },
     Around,
     Slide,
+    Ride,
+    /// Back to the floor from any height.
+    FlyDown,
     Dare(String),
     /// Sits in the object, plays in front of it, stands at `x` to climb out.
     InBox(String),
@@ -381,6 +389,11 @@ pub struct Cat {
     tease_cd_ms: i64,
     /// Annoyed: the next fire pass goes this way.
     chase_dir: Option<f32>,
+    chute: Option<crate::chute::Chute>,
+    /// Has come down on a parachute a moment ago.
+    welcome_ms: i64,
+    /// As a guest in the air: x, height and speed it falls from when the drawing ends, and the way it looks.
+    aloft: Option<(f32, f32, f32, Facing)>,
     invite: Option<scenes::Invite>,
     /// Coming in from the edge after the start: ms until its turn, 0 = on the way.
     arriving: Option<i64>,
@@ -575,6 +588,9 @@ impl Cat {
             leaving: false,
             tease_cd_ms: 60_000,
             chase_dir: None,
+            chute: None,
+            welcome_ms: 0,
+            aloft: None,
             invite: None,
             arriving: None,
             fx: Default::default(),
@@ -825,6 +841,8 @@ impl Cat {
             self.clip.clear();
         }
         if !on {
+            self.chute = None;
+            self.welcome_ms = 0;
             // Its clock stops: nothing of it may stay behind and keep the others busy.
             self.yangin.yamalar.clear();
             self.fx.list.clear();
@@ -918,7 +936,7 @@ impl Cat {
 
     /// Elde, havada ya da yeni konmuş: fizik bitene kadar başka karar verilmez.
     pub fn is_carried(&self) -> bool {
-        matches!(self.state, State::Held | State::Dropped { .. } | State::Landing { .. } | State::Skid { .. })
+        matches!(self.state, State::Held | State::Dropped { .. } | State::Chute { .. } | State::Landing { .. } | State::Skid { .. })
     }
 
     /// Gövdenin yatıklığı (radyan) ve döndüğü noktanın karenin ortasından uzaklığı ile ayaktan yüksekliği (sprite pikseli). Açı 3 derecelik
@@ -988,6 +1006,10 @@ impl Cat {
             }
         }
         (self.arriving, self.leaving, self.chase_dir) = (None, false, None);
+        self.welcome_ms = 0;
+        if let Some(c) = &mut self.chute {
+            c.cut_loose(self.now_ms);
+        }
         self.queue.clear();
         self.forced = None;
         self.mouse_req = None;
@@ -1055,6 +1077,9 @@ impl Cat {
             self.facing = if vx > 0.0 { Facing::Right } else { Facing::Left };
         }
         let kanat = self.has_flight_clips() && ayak > tasima::KANAT_ICIN_YUKSEKLIK;
+        if !kanat && self.open_chute(ayak, false) {
+            return;
+        }
         let s = side(self.facing);
         let dusus = self.clip_for("drop", s);
         let c = if self.pack.has(&dusus) {
@@ -1139,6 +1164,7 @@ impl Cat {
                     self.touch_down(v, vx);
                 }
             }
+            State::Chute { ms } => self.update_chute(ms, dt_ms, lo, hi),
             State::Landing { left_ms, total_ms, derin } => {
                 let left = left_ms - dt;
                 // Önce değer (sondan bir önceki kare), sonra çömelir ve doğrulur (son kare).
@@ -2131,6 +2157,10 @@ impl Cat {
         self.zoomies_ms = (self.zoomies_ms - dt_ms as i64).max(0);
         self.annoyed_ms = (self.annoyed_ms - dt_ms as i64).max(0);
         self.tease_cd_ms = (self.tease_cd_ms - dt_ms as i64).max(0);
+        self.welcome_ms = (self.welcome_ms - dt).max(0);
+        if self.chute.as_ref().is_some_and(|c| c.is_over(self.now_ms)) {
+            self.chute = None;
+        }
         self.yawn_echo_ms = (self.yawn_echo_ms - dt_ms as i64).max(0);
         self.track_cursor(dt_ms as i64);
         self.kendiliginden_tur(dt);
@@ -2397,6 +2427,7 @@ impl Cat {
                 self.state = State::Hidden { host, from, gone };
             }
             State::Dash { .. } | State::Slide { .. } => self.update_dash(dt, lo, hi),
+            State::Ride { .. } => self.update_ride(dt, lo, hi),
             State::Daring { name, left_ms } => {
                 self.last_moved_ms = self.now_ms;
                 self.state = State::Daring { name, left_ms: left_ms - dt };
@@ -2526,7 +2557,7 @@ impl Cat {
                     self.state = State::Fall { left_ms: left, total_ms, from_alt };
                 }
             }
-            State::Held | State::Dropped { .. } | State::Landing { .. } | State::Skid { .. } => {}
+            State::Held | State::Dropped { .. } | State::Chute { .. } | State::Landing { .. } | State::Skid { .. } => {}
             State::Pet { left_ms } => {
                 let left = left_ms - dt;
                 if left <= 0 && self.inside.is_some() {
@@ -2723,6 +2754,12 @@ impl Cat {
         }
         if let Some(t) = &mut self.tasima {
             t.shift_x(d);
+        }
+        if let Some(c) = &mut self.chute {
+            c.shift_x(d);
+        }
+        if let Some(a) = &mut self.aloft {
+            a.0 += d;
         }
         for y in self.yangin.yamalar.iter_mut() {
             y.x += d;
@@ -3103,6 +3140,11 @@ impl Cat {
                     self.set_clip(&clip);
                     return;
                 }
+                Some(Step::Ride) => {
+                    self.start_ride(lo, hi);
+                    return;
+                }
+                Some(Step::FlyDown) => self.fly_down(lo, hi),
                 Some(Step::Cruise { target, alt, land }) => {
                     self.facing = if target >= self.x { Facing::Right } else { Facing::Left };
                     let clip = self.clip_for("fly", side(self.facing));
@@ -4078,4 +4120,5 @@ pub fn update_all(cats: &mut [Cat], dt_ms: u32, min_x: f32, max_x: f32) {
     }
     scenes::link(cats);
     chase::direct(cats, min_x.min(max_x), min_x.max(max_x));
+    ride::direct(cats);
 }

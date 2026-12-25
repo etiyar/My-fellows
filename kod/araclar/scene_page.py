@@ -426,9 +426,9 @@ SCENES = {
     "hanim_panic": single("hanim", "right", PANIC, HANIM_RIGHT.replace("or half closed where the cell says so", "very wide"), {0: [("hanim", "run", 1, 0, "right")]}, who=HANIM, done="row 1 cell 1") | dict(close={8: (109, 128, 118, 135)}),
     "hanim_panic_left": single("hanim", "left", PANIC.replace("the eye wide open, ", ""), HANIM_LEFT, {0: [("hanim", "run", 1, 0, "left")]}, who=HANIM, done="row 1 cell 1"),
     "ejderya_sneeze": dict(single("ejderya", "right", SNEEZE, AS_FINISHED, {0: [("ejderya", "stand", 3, 0, "right")]}, who=EJDERYA, done="row 1 cell 1", pets="dragon"), shrink=0.75),
-    "ejderya_refik_ride": dict(cols=4, shrink=0.85, side="right", body=RIDE, eyes=AS_FINISHED, bar=160, done="row 1 cell 1", pets="dragon and cat", who=f"{EJDERYA}. {REFIK}", cool=True,
+    "ejderya_refik_ride": dict(cols=4, shrink=0.85, teal=0.78, side="right", body=RIDE, eyes=AS_FINISHED, bar=160, done="row 1 cell 1", pets="dragon and cat", who=f"{EJDERYA}. {REFIK}", cool=True,
                                draw={0: [("refik", "stand", 0, -46, "right"), ("ejderya", "stand", 0, 36, "right")]}),
-    "ejderya_refik_throw": dict(cols=4, side="right", body=THROW, eyes=AS_FINISHED, bar=160, done="row 1 cell 1 and row 2 cell 1", pets="dragon and cat", who=f"{EJDERYA}. {REFIK}", cool=True,
+    "ejderya_refik_throw": dict(cols=4, shrink={0: 0.85, 6: 1}, side="right", body=THROW, eyes=AS_FINISHED, bar=160, done="row 1 cell 1 and row 2 cell 1", pets="dragon and cat", who=f"{EJDERYA}. {REFIK}", cool=True,
                                 draw={0: [("ejderya", "fly", 1, 0, "right")], 4: [("refik", "drop", 0, 0, "right")]}),
     "bal_refik_welcome": dict(cols=2, body=WELCOME, eyes=AS_FINISHED, bar=330, done="cell 1", pets="dog and cat", who=f"{BAL}. {REFIK}", cool=True,
                               draw={0: [("refik", "stand", 0, -112, "right"), ("bal", "stand", 3, 38, "left")]}),
@@ -555,12 +555,17 @@ def cut(name, picture):
         light = clean.mean(-1)
         brown = (clean[..., 0] - clean[..., 2] > 8) & (clean[..., 0] - clean[..., 2] < 60) & (light < 165) & (clean[..., 1] < clean[..., 0] + 4)
         clean = np.where(brown[..., None], light[..., None] * np.float32((0.97, 0.98, 1.05)), clean)
+    if "teal" in s:
+        # The skin of the wings was drawn lighter than any colour of the pet.
+        pale = (clean[..., 1] > 145) & (clean[..., 0] < 125) & (clean[..., 1] - clean[..., 0] > 40)
+        clean = np.where(pale[..., None], clean * np.float32(s["teal"]), clean)
     frames = []
     for i, (x, ground, k) in enumerate(places):
         mask = np.zeros((H, W), bool)
         mask[int((i // cols) * H / 2):int((i // cols + 1) * H / 2), int((i % cols) * W / cols):int((i % cols + 1) * W / cols)] = True
         # `shrink`: the generator drew the pets of the empty cells too big, measured by the heads.
-        k *= 1 if i in s["draw"] else s.get("shrink", 1)
+        shrink = s.get("shrink", 1)
+        k *= 1 if i in s["draw"] else shrink.get(i + 1, shrink[0]) if isinstance(shrink, dict) else shrink
         x0, y0 = x - size[0] / 2 / k, ground - (pp.CELL_GROUND + 1) / k
         g = pp.sample(cover * mask, clean, (x0, y0, x0 + size[0] / k, y0 + size[1] / k), size)
         lab, n = ndimage.label(g[..., 3] > 0, np.ones((3, 3)))

@@ -9,7 +9,7 @@ use std::io::Write;
 use std::sync::Arc;
 
 const W: u32 = 1440;
-const H: u32 = 540;
+const H: u32 = 800;
 const SCALE: u32 = 2;
 const BACK: [u32; 3] = [196, 208, 222];
 
@@ -30,7 +30,7 @@ fn main() {
         })
         .collect();
     for (i, c) in cats.iter_mut().enumerate() {
-        c.set_max_alt(75.0);
+        c.set_max_alt(230.0);
         if a[1] == "arrive" {
             c.arrive(i);
         }

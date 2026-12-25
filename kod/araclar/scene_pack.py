@@ -13,8 +13,11 @@ A cell that plays more than once is stored once; "order" in the pack says which 
 Any other key of a clip goes into the pack as it is and is read by the engine (behavior/scenes.rs):
   "to" (like from, if the last cell is another pose), "weight" (0: only the engine asks for it), "repeat" [min, max], "fade" ms,
   "guests" [{"pet", "dx", "from", "faces"}], "object" {"role", "dx"}, "burst" frame with a small flame, "role".
+"drop" [px ahead, px up]: here the guest falls off after the last frame.
+"pet" in a clip: it goes to another pet than the rest of the page. "grip": the chest of a clip that hangs or falls.
 "loop": true makes a clip that runs until the engine stops it.
 
+    python scene_pack.py parachute      # the picture of the parachute in the engine
     python scene_pack.py bal ejderya    # pets whose pack cannot be built again by paketle.py: only the scenes are replaced
 """
 import json
@@ -39,9 +42,10 @@ def clip_sheet(cells, frames, origin, down, across):
     used = sorted({c for c, _ in frames})
     h, w = cells[0].shape[:2]
     moved = {}
+    low = max([down.get(str(c), 0) for c in used] + [0])  # a pet in the air may hang below its own ground line
     for c in used:
         a, d = cells[c - 1], down.get(str(c), 0)
-        moved[c] = np.pad(a, ((max(d, 0), max(-d, 0)), (0, 0), (0, 0)))[max(-d, 0):][:h] if d else a
+        moved[c] = np.pad(a, ((max(d, 0), low + max(-d, 0)), (0, 0), (0, 0)))[max(-d, 0):][:h + low]
         moved[c] = np.roll(moved[c], across.get(str(c), 0), 1)
     mask = np.any([m[..., 3] > 0 for m in moved.values()], axis=0)
     ys, xs = np.where(mask.any(1))[0], np.where(mask.any(0))[0]
@@ -59,14 +63,16 @@ def clip_sheet(cells, frames, origin, down, across):
 def add(pet, folder, clips):
     """Writes the scene clips of `pet` into the pack folder and into the clip table."""
     for page, e in table().items():
-        if e.get("pet") != pet:
+        if pet not in [c.get("pet", e.get("pet")) for c in e.get("clips", {}).values()]:
             continue
         a = np.asarray(Image.open(SCENES / f"{page}_sheet.png").convert("RGBA"))
         w = a.shape[1] // e["cells"]
         cells = [a[:, i * w:(i + 1) * w] for i in range(e["cells"])]
         side = e.get("side", "right")
         for name, c in e["clips"].items():
-            extra = {k: v for k, v in c.items() if k != "frames"}
+            if c.get("pet", e.get("pet")) != pet:
+                continue
+            extra = {k: v for k, v in c.items() if k not in ("frames", "pet", "grip")}
             sheet, fw, fh, ground, order = clip_sheet(cells, c["frames"], c.get("origin", e.get("origin", 0)), e.get("down", {}), e.get("across", {}))
             extra.pop("origin", None)
             loop = extra.pop("loop", False)
@@ -82,7 +88,17 @@ def add(pet, folder, clips):
                     "frame_ms": c["frames"][0][1], "loop": loop, "facing": "none" if s == "front" else s,
                     "frame_durations": [ms for _, ms in c["frames"]], "order": order, "scene": extra,
                 }
+                if "grip" in c:
+                    clips[full]["grip_px"] = [c["grip"][0] * (1 if s == side else -1), c["grip"][1]]
                 print(f"{pet} {full}: {fw}x{fh} x{len(c['frames'])} (scene)")
+
+
+def parachute():
+    """The parachute is no part of a pack: kod/kedi-core/data/efektler/parasut.png, every cell as wide as the canopy."""
+    a = np.asarray(Image.open(SCENES / "parachute_sheet.png").convert("RGBA"))
+    w = a.shape[1] // 8
+    out = [a[20:GROUND + 1, i * w + w // 2 - 80:i * w + w // 2 + 80] for i in range(8)]
+    Image.fromarray(np.concatenate(out, axis=1)).save(ROOT / "kod/kedi-core/data/efektler/parasut.png")
 
 
 def refresh(pet):
@@ -97,4 +113,4 @@ def refresh(pet):
 
 if __name__ == "__main__":
     for pet in sys.argv[1:]:
-        refresh(pet)
+        parachute() if pet == "parachute" else refresh(pet)

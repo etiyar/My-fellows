@@ -1775,6 +1775,60 @@
         ],
         "weight": 0
       }
+    },
+    "tumble_right": {
+      "sheet": "sheets/tumble_right.png",
+      "frame_w": 122,
+      "frame_h": 73,
+      "frame_count": 1,
+      "ground_y": 71,
+      "frame_ms": 400,
+      "loop": false,
+      "facing": "right",
+      "frame_durations": [
+        400
+      ],
+      "order": [
+        0
+      ],
+      "scene": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0
+      },
+      "grip_px": [
+        0,
+        30
+      ]
+    },
+    "tumble_left": {
+      "sheet": "sheets/tumble_left.png",
+      "frame_w": 122,
+      "frame_h": 73,
+      "frame_count": 1,
+      "ground_y": 71,
+      "frame_ms": 400,
+      "loop": false,
+      "facing": "left",
+      "frame_durations": [
+        400
+      ],
+      "order": [
+        0
+      ],
+      "scene": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0
+      },
+      "grip_px": [
+        0,
+        30
+      ]
     }
   }
 }
