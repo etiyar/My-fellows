@@ -848,7 +848,7 @@
     },
     "fetch_right": {
       "sheet": "sheets/fetch_right.png",
-      "frame_w": 312,
+      "frame_w": 270,
       "frame_h": 147,
       "frame_count": 3,
       "ground_y": 145,
@@ -874,16 +874,16 @@
         "role": "fetch",
         "object": {
           "role": "ball",
-          "dx": 54
+          "dx": 75
         },
         "ball": [
           null,
           [
-            54,
+            75,
             2
           ],
           [
-            47,
+            68,
             92
           ]
         ]
@@ -891,7 +891,7 @@
     },
     "fetch_left": {
       "sheet": "sheets/fetch_left.png",
-      "frame_w": 312,
+      "frame_w": 270,
       "frame_h": 147,
       "frame_count": 3,
       "ground_y": 145,
@@ -917,16 +917,16 @@
         "role": "fetch",
         "object": {
           "role": "ball",
-          "dx": 54
+          "dx": 75
         },
         "ball": [
           null,
           [
-            54,
+            75,
             2
           ],
           [
-            47,
+            68,
             92
           ]
         ]
@@ -934,20 +934,22 @@
     },
     "giveball_right": {
       "sheet": "sheets/giveball_right.png",
-      "frame_w": 312,
+      "frame_w": 270,
       "frame_h": 148,
-      "frame_count": 3,
+      "frame_count": 4,
       "ground_y": 146,
       "frame_ms": 500,
       "loop": false,
       "facing": "right",
       "frame_durations": [
         500,
-        1500,
+        350,
+        1150,
         250
       ],
       "order": [
         1,
+        2,
         2,
         0
       ],
@@ -959,30 +961,70 @@
         "weight": 0,
         "ball": [
           [
-            47,
+            68,
             92
+          ],
+          [
+            90,
+            28
           ],
           null,
           null
+        ],
+        "walk": [
+          [
+            96,
+            88
+          ],
+          [
+            95,
+            86
+          ],
+          [
+            95,
+            84
+          ],
+          [
+            96,
+            81
+          ],
+          [
+            97,
+            81
+          ],
+          [
+            96,
+            86
+          ],
+          [
+            95,
+            87
+          ],
+          [
+            96,
+            86
+          ]
         ]
       }
     },
     "giveball_left": {
       "sheet": "sheets/giveball_left.png",
-      "frame_w": 312,
+      "frame_w": 270,
       "frame_h": 148,
-      "frame_count": 3,
+      "frame_count": 4,
       "ground_y": 146,
       "frame_ms": 500,
       "loop": false,
       "facing": "left",
       "frame_durations": [
         500,
-        1500,
+        350,
+        1150,
         250
       ],
       "order": [
         1,
+        2,
         2,
         0
       ],
@@ -994,11 +1036,49 @@
         "weight": 0,
         "ball": [
           [
-            47,
+            68,
             92
+          ],
+          [
+            90,
+            28
           ],
           null,
           null
+        ],
+        "walk": [
+          [
+            96,
+            88
+          ],
+          [
+            95,
+            86
+          ],
+          [
+            95,
+            84
+          ],
+          [
+            96,
+            81
+          ],
+          [
+            97,
+            81
+          ],
+          [
+            96,
+            86
+          ],
+          [
+            95,
+            87
+          ],
+          [
+            96,
+            86
+          ]
         ]
       }
     },

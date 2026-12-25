@@ -36,6 +36,9 @@ pub struct Scene {
     /// Where the ball is while the pet has it, for every frame: (px ahead, px up). None: it lies free.
     #[serde(default)]
     pub ball: Vec<Option<[f32; 2]>>,
+    /// The same for every frame of the walk that carries the ball to this drawing.
+    #[serde(default)]
+    pub walk: Vec<[f32; 2]>,
     /// Here the guest falls off after the last frame: (px ahead, px over the place of the owner).
     #[serde(default)]
     pub drop: Option<[f32; 2]>,

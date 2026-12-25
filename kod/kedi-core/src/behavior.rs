@@ -19,6 +19,7 @@ mod moods;
 mod chase;
 #[path = "behavior/ballgame.rs"]
 mod ballgame;
+use ballgame::STALK_MS;
 mod night;
 mod ride;
 
@@ -402,6 +403,8 @@ pub struct Cat {
     carry: Option<[f32; 2]>,
     /// The butterfly it jumps at.
     catching: Option<(String, f32)>,
+    /// How long it may still creep after a butterfly.
+    stalk_ms: i64,
     /// The pose that melts away over the first frames of a drawn scene, or over what follows it: clip, frame, since.
     melt: Option<(String, u32, u64)>,
     /// Has come down on a parachute a moment ago.
@@ -607,6 +610,7 @@ impl Cat {
             has_ball: false,
             carry: None,
             catching: None,
+            stalk_ms: 0,
             melt: None,
             welcome_ms: 0,
             aloft: None,
@@ -2327,7 +2331,7 @@ impl Cat {
             }
             State::Walk { target, tail_left_ms } => {
                 // Ekran daralmış olabilir: ulaşılamayan hedefe sonsuza dek yürümesin.
-                let target = target.clamp(lo, hi.max(lo));
+                let target = self.stalk_aim(target, dt).clamp(lo, hi.max(lo));
                 // Ayak kaymasın: klibin ölçülen zemin hızı varsa onu kullan.
                 let varsayilan = if self.clip.starts_with("stalk") { STALK_SPEED } else { self.params.walk_px_s };
                 let speed = self.current_clip().and_then(|c| c.ground_speed).unwrap_or(varsayilan);
@@ -3176,6 +3180,7 @@ impl Cat {
                     }
                     self.state = State::Walk { target, tail_left_ms: None };
                     self.set_clip(&clip);
+                    self.stalk_ms = STALK_MS;
                     return;
                 }
                 Some(Step::Pounce { dir }) => {

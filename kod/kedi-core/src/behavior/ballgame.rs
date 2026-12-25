@@ -10,9 +10,12 @@ const STILL_THERE: f32 = 26.0;
 /// Where the paws meet the butterfly at the top of the jump (px ahead and px up at size 1).
 const CATCH_DX: (f32, f32) = (20.0, 130.0);
 const CATCH_UP: (f32, f32) = (55.0, 112.0);
-/// The paws at the top of the jump, and the time the jump has to get there (frames 1 to 3 of the drawing).
-const PAWS_DX: f32 = 35.0;
-const LEAP_MS: f32 = 420.0;
+/// The paws at the top of the jump, and the time the jump has to get there (frames 1 and 2 of the drawing).
+const PAWS_DX: f32 = 40.0;
+const LEAP_MS: f32 = 200.0;
+
+/// A butterfly moves on, so the creeping pet follows it for this long.
+pub(super) const STALK_MS: i64 = 7000;
 
 impl Cat {
     /// Where to stand so that a ball at rest lies `reach` ahead as in the drawing.
@@ -74,7 +77,12 @@ impl Cat {
                 }
                 self.carry = now;
             }
-            _ if self.has_ball && self.clip.starts_with("walk") && !self.is_carried() => {}
+            _ if self.has_ball && self.clip.starts_with("walk") && !self.is_carried() => {
+                let give = self.clip_for("giveball", side(self.facing));
+                if let Some(at) = self.scene_of(&give).and_then(|s| s.walk.get(frame)) {
+                    self.carry = Some(*at);
+                }
+            }
             _ => (self.has_ball, self.carry) = (false, None),
         }
         if self.ball.is_none() {
@@ -86,9 +94,26 @@ impl Cat {
     pub fn ball_hold(&self) -> Option<(f32, f32)> {
         let [dx, up] = self.carry.filter(|_| self.has_ball && self.active && !self.is_carried())?;
         let k = self.size_ratio.max(0.1);
-        // The head goes up and down with the steps.
-        let bob = if self.clip.starts_with("walk") && self.player.frame() % 4 >= 2 { 1.0 } else { 0.0 };
-        Some((self.x + dx * if self.facing == Facing::Left { -k } else { k }, (up - bob).max(0.0) * k))
+        Some((self.x + dx * if self.facing == Facing::Left { -k } else { k }, up.max(0.0) * k))
+    }
+
+    /// Where a creeping pet goes: after a butterfly that flies on, or `target` as planned.
+    pub(super) fn stalk_aim(&mut self, target: f32, dt: i64) -> f32 {
+        if self.stalk_ms <= 0 || !self.clip.starts_with("stalk") || !self.pack.has(&self.clip_for("catch", side(self.facing))) {
+            return target;
+        }
+        self.stalk_ms -= dt;
+        let Some(bx) = self.bfly.as_ref().and_then(|id| self.objects.iter().find(|o| o.id == *id)).map(|o| o.x) else { return target };
+        let d = if self.facing == Facing::Left { -1.0 } else { 1.0 };
+        let left = (bx - self.x) * d - CATCH_DX.1 * 0.7 * self.size_ratio.max(0.1);
+        let aim = self.x + left * d;
+        if left <= 0.0 {
+            self.x // near enough, or it turned back
+        } else if self.clear_of(aim, MIN_GAP) {
+            aim
+        } else {
+            target
+        }
     }
 
     /// Jumps when the butterfly is where the paws will be.
@@ -101,6 +126,7 @@ impl Cat {
         }
         let leap = dx - PAWS_DX * k * dx.signum();
         self.catching = Some((id.to_string(), leap));
+        self.obj_events.push(ObjEvent::Rise(id.to_string(), (self.x + dx) as i32));
         self.queue.push_front(Step::Watch { ms: 3000 });
         self.queue.push_front(Step::Play { clip, reverse: false, hold: false });
         true
@@ -115,7 +141,7 @@ impl Cat {
             }
             return;
         }
-        if (1..=3).contains(&self.player.frame()) {
+        if (1..=2).contains(&self.player.frame()) {
             self.x = (self.x + leap * dt_ms as f32 / LEAP_MS).clamp(lo, hi);
         }
         if self.player.frame() >= 4 {

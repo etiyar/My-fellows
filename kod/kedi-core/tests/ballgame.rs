@@ -39,7 +39,7 @@ fn the_dog_fetches_and_the_dragon_hoards() {
             if c[0].ball_hold().is_some() {
                 held += 1;
                 high = high.max(b.info().h);
-                assert!((b.x() - last).abs() < 16.0, "{who}: the ball jumps from {last} to {} in {}", b.x(), c[0].clip_name());
+                assert!((b.x() - last).abs() < 30.0, "{who}: the ball jumps from {last} to {} in {}", b.x(), c[0].clip_name());
             }
             last = b.x();
         }
@@ -137,9 +137,13 @@ fn a_butterfly_in_reach_is_worth_a_jump_and_gets_away() {
                 }
                 last = c[0].clip_name().to_string();
                 for e in c[0].take_object_events() {
-                    if let ObjEvent::Startle(id, x) = e {
-                        fled += last.starts_with("catch") as u32;
-                        w.startle(&id, x as f32);
+                    match e {
+                        ObjEvent::Startle(id, x) => {
+                            fled += last.starts_with("catch") as u32;
+                            w.startle(&id, x as f32);
+                        }
+                        ObjEvent::Rise(id, x) => w.rise(&id, x as f32),
+                        _ => {}
                     }
                 }
             }

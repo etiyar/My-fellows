@@ -236,6 +236,8 @@ pub enum ObjEvent {
     Consumed(String),
     /// Karakter kelebeğe hamle etti: (kelebek kimliği, karakterin x'i).
     Startle(String, i32),
+    /// A pet jumps at the butterfly: it flutters up over the paws. (id, x)
+    Rise(String, i32),
 }
 
 /// Boşalan kabın yeniden dolma süresi.
@@ -514,6 +516,16 @@ impl World {
     }
 
     /// Kedi üstüne atladı: kelebek yukarı ve öteye kaçar.
+    pub fn rise(&mut self, id: &str, x: f32) {
+        if let Some(o) = self.objs.iter_mut().find(|o| o.id == id && o.def.role == Role::Butterfly) {
+            o.startle_ms = 700;
+            o.pause_ms = 0;
+            o.friend = None;
+            (o.tx, o.ty) = (x, BUTTERFLY_HIGH + 14.0);
+            o.retarget_ms = 2500;
+        }
+    }
+
     pub fn startle(&mut self, id: &str, from_x: f32) {
         if let Some(o) = self.objs.iter_mut().find(|o| o.id == id && o.def.role == Role::Butterfly) {
             let dir = if o.bx >= from_x { 1.0 } else { -1.0 };

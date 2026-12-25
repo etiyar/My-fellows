@@ -260,16 +260,23 @@ impl Cat {
                 steps.push(Step::Invite(Invite { guest: g.pet.clone(), x: place + g.dx * d, facing }));
             }
         } else {
+            let mut on_feet = false;
             if let Some(o) = &scene.object {
                 let place = if scene.ball.is_empty() { self.edge_place(o.dx, side, lo, hi)? } else { self.ball_place(o.dx, side, lo, hi)? };
                 if (place - self.x).abs() > 3.0 {
                     let stand = format!("stand_{side}");
                     steps.push(play(&stand, false));
                     steps.push(Step::WalkTo { target: place, run: false });
-                    steps.push(play(&stand, true));
+                    // It stays on its feet for a drawing that starts standing.
+                    on_feet = scene.from.0 == "stand";
+                    if !on_feet {
+                        steps.push(play(&stand, true));
+                    }
                 }
             }
-            steps.extend(self.bridge(&scene.from, side, false));
+            if !on_feet {
+                steps.extend(self.bridge(&scene.from, side, false));
+            }
         }
         for _ in 0..self.rng.range_u32(scene.repeat[0].max(1), scene.repeat[1].max(1)) {
             steps.push(play(&name, false));
