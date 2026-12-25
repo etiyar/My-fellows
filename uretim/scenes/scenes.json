@@ -197,7 +197,7 @@
   "clips": {
    "edge": {
     "from": ["stand", 4],
-    "weight": 0,
+    "weight": 0.7,
     "object": {
      "role": "edge",
      "dx": 72

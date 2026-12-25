@@ -20,6 +20,12 @@ pub enum Kind {
     Ash,
     /// A smoke ring, grows while it rises.
     Ring,
+    /// Bits that fall: of food, water, or the scratching post.
+    Crumb,
+    Drop,
+    Chip,
+    /// A clean spot sparkles.
+    Shine,
     Exclaim,
     Question,
     Heart,
@@ -46,6 +52,8 @@ impl Kind {
             Kind::Ember => 1300,
             Kind::Ash => 1900,
             Kind::Ring => 1700,
+            Kind::Crumb | Kind::Drop | Kind::Chip => 420,
+            Kind::Shine => 560,
             Kind::Exclaim | Kind::Question => 1000,
             Kind::Heart => 1300,
             Kind::Anger => 1200,
@@ -128,6 +136,10 @@ type Rgb = (u8, u8, u8);
 fn colours(kind: Kind) -> (Rgb, Rgb, Rgb) {
     match kind {
         Kind::Dust => ((226, 216, 202), (176, 160, 142), (246, 240, 230)),
+        Kind::Crumb => ((150, 96, 54), (118, 72, 40), (188, 130, 80)),
+        Kind::Drop => ((120, 176, 226), (96, 150, 206), (206, 232, 250)),
+        Kind::Chip => ((206, 178, 136), (160, 130, 92), (230, 208, 172)),
+        Kind::Shine => ((255, 255, 255), (170, 206, 240), (255, 255, 255)),
         Kind::Ring => ((176, 174, 184), (128, 126, 138), (200, 198, 206)),
         Kind::Smoke => ((120, 118, 126), (84, 82, 92), (158, 156, 164)),
         Kind::Spark | Kind::Ember | Kind::Flame => ((255, 176, 60), (232, 84, 36), (255, 238, 150)),
@@ -196,6 +208,22 @@ pub fn draw(out: &mut [u8], w: u32, h: u32, fx: &Fx, now: u64, world: f32, s: f3
                 art(out, w, h, PUFF[((1.0 - left) * 2.99) as usize], (x + wave, y), s, p.kind, fade(0.7) * 2 / 3);
             }
             Kind::Ring => art(out, w, h, RING[((1.0 - left) * 5.0).min(3.0) as usize], (x, y), s, p.kind, fade(0.4)),
+            Kind::Crumb | Kind::Drop | Kind::Chip => {
+                let drop = 0.5 * 300.0 * sec * sec * s;
+                let (fill, line, light) = colours(p.kind);
+                block(out, w, h, x, (y + drop).min(ground as f32 - s), s, [fill, line, light][p.seed as usize % 3], 255);
+            }
+            Kind::Shine => {
+                let arm = if (0.25..0.75).contains(&left) { 2 } else { 1 };
+                let (fill, line, _) = colours(p.kind);
+                block(out, w, h, x, y, s, fill, 255);
+                for i in 1..=arm {
+                    let d = i as f32 * s;
+                    for (dx, dy) in [(d, 0.0), (-d, 0.0), (0.0, d), (0.0, -d)] {
+                        block(out, w, h, x + dx, y + dy, s, if i == arm { line } else { fill }, 235);
+                    }
+                }
+            }
             Kind::Spark => {
                 // Falls back: gravity in px of the pet.
                 let drop = 0.5 * 420.0 * sec * sec * s;

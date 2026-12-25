@@ -36,6 +36,8 @@ pub(super) struct Other {
     pub burns: bool,
     /// Part of a scene with several pets right now.
     pub stage: bool,
+    /// Asleep and warm on a cold night.
+    pub warm: bool,
 }
 
 impl Cat {
@@ -112,7 +114,8 @@ impl Cat {
             let Some(s) = &clip.scene else { continue };
             let root = name.strip_suffix("_right").or(name.strip_suffix("_left")).unwrap_or(name);
             let wished = self.scene_wish.as_deref() == Some(root);
-            if (s.weight <= 0.0 && !wished) || s.object.is_some() || (self.scene_wish.is_some() && !wished) {
+            let edge = s.object.as_ref().filter(|o| o.role == "edge");
+            if (s.weight <= 0.0 && !wished) || s.object.is_some() && edge.is_none() || (self.scene_wish.is_some() && !wished) {
                 continue;
             }
             let side = if name.ends_with("_left") { "left" } else { "right" };
@@ -121,6 +124,12 @@ impl Cat {
             }
             let half = clip.frame_w as f32 * k / 2.0;
             let alone = s.guests.is_empty();
+            if let Some(o) = edge {
+                if self.edge_place(o.dx, side, lo, hi).is_some() && self.has_bridge(&s.from, side) {
+                    out.push((name.clone(), s.weight.max(0.01)));
+                }
+                continue;
+            }
             if alone && (self.x - half < lo - 60.0 || self.x + half > hi + 60.0) || !self.has_bridge(&s.from, side) {
                 continue;
             }
@@ -141,6 +150,15 @@ impl Cat {
 
     pub(super) fn scene_weight(&self, lo: f32, hi: f32, side_only: bool) -> f32 {
         self.scenes_now(lo, hi, side_only).iter().map(|s| s.1).sum()
+    }
+
+    /// Where it stands to stretch up the edge of the screen. `reach`: from the pet to the wall in the drawing.
+    fn edge_place(&self, reach: f32, side: &str, lo: f32, hi: f32) -> Option<f32> {
+        let back = (reach * self.size_ratio - INSIDE).max(0.0);
+        let at = if side == "left" { lo + back } else { hi - back };
+        let way = if side == "left" { Facing::Left } else { Facing::Right };
+        let there = (at - self.x).abs() <= 3.0;
+        ((self.size_ratio - 1.0).abs() <= FIT && (at - self.x).abs() < 450.0 && self.clear_of(at, 60.0) && (there || self.can_walk_to(at - self.x, way))).then_some(at)
     }
 
     /// Where this pet walks for a scene. The first guest stays where it is, the others come to their places. If this pet
@@ -222,6 +240,15 @@ impl Cat {
                 steps.push(Step::Invite(Invite { guest: g.pet.clone(), x: place + g.dx * d, facing }));
             }
         } else {
+            if let Some(o) = &scene.object {
+                let place = self.edge_place(o.dx, side, lo, hi)?;
+                if (place - self.x).abs() > 3.0 {
+                    let stand = format!("stand_{side}");
+                    steps.push(play(&stand, false));
+                    steps.push(Step::WalkTo { target: place, run: false });
+                    steps.push(play(&stand, true));
+                }
+            }
             steps.extend(self.bridge(&scene.from, side, false));
         }
         for _ in 0..self.rng.range_u32(scene.repeat[0].max(1), scene.repeat[1].max(1)) {

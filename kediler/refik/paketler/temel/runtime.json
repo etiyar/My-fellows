@@ -1306,7 +1306,7 @@
           "stand",
           4
         ],
-        "weight": 0,
+        "weight": 0.7,
         "object": {
           "role": "edge",
           "dx": 72
@@ -1359,7 +1359,7 @@
           "stand",
           4
         ],
-        "weight": 0,
+        "weight": 0.7,
         "object": {
           "role": "edge",
           "dx": 72
