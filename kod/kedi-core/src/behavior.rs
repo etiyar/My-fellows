@@ -397,6 +397,8 @@ pub struct Cat {
     /// Annoyed: the next fire pass goes this way.
     chase_dir: Option<f32>,
     chute: Option<crate::chute::Chute>,
+    /// Canopies cut loose earlier that still float away.
+    old_chutes: Vec<crate::chute::Chute>,
     glow: bool,
     /// Has the ball in its mouth or paws: (px ahead, px up) while it walks.
     has_ball: bool,
@@ -606,6 +608,7 @@ impl Cat {
             tease_cd_ms: 60_000,
             chase_dir: None,
             chute: None,
+            old_chutes: Vec::new(),
             glow: false,
             has_ball: false,
             carry: None,
@@ -882,6 +885,7 @@ impl Cat {
         }
         // Whatever it was part of is over: nothing in the air or in the hand comes back later.
         (self.chute, self.aloft, self.tasima) = (None, None, None);
+        self.old_chutes.clear();
         if on {
             self.queue.clear();
             self.asleep = false;
@@ -2226,6 +2230,7 @@ impl Cat {
         if self.chute.as_ref().is_some_and(|c| c.is_over(self.now_ms)) {
             self.chute = None;
         }
+        self.old_chutes.retain(|c| !c.is_over(self.now_ms));
         self.yawn_echo_ms = (self.yawn_echo_ms - dt_ms as i64).max(0);
         self.track_cursor(dt_ms as i64);
         self.kendiliginden_tur(dt);
@@ -2662,6 +2667,7 @@ impl Cat {
         if (t - self.x).abs() < 20.0 {
             return;
         }
+        let was = self.facing;
         self.facing = if dir > 0.0 { Facing::Right } else { Facing::Left };
         let s = side(self.facing);
         let fly = self.actions.fly && self.can_fly_side(s) && self.rng.next_f32() < 0.6;
@@ -2670,6 +2676,10 @@ impl Cat {
             return;
         }
         self.queue.clear();
+        // Up on the post it comes down first, on the side it went up.
+        let new = std::mem::replace(&mut self.facing, was);
+        self.climb_down();
+        self.facing = new;
         self.pose = Pose::Front;
         self.pending_pet = false;
         self.mouse_req = None;
@@ -2822,7 +2832,7 @@ impl Cat {
         if let Some(t) = &mut self.tasima {
             t.shift_x(d);
         }
-        if let Some(c) = &mut self.chute {
+        for c in self.chute.iter_mut().chain(&mut self.old_chutes) {
             c.shift_x(d);
         }
         if let Some(a) = &mut self.aloft {

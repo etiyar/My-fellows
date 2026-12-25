@@ -23,10 +23,15 @@ impl Cat {
         self.chute.as_ref()
     }
 
+    /// Everything to draw: the canopy in use and the ones that float away.
+    pub fn chutes(&self) -> impl Iterator<Item = &Chute> {
+        self.old_chutes.iter().chain(&self.chute)
+    }
+
     /// The window has to reach the top of the screen: carried by hand, falling, or a canopy still in the air.
     pub fn needs_full_height(&self) -> bool {
         // Above its flight area it is on its way down into it.
-        self.is_carried() || self.alt > self.max_alt.max(40.0) + 12.0 || self.chute.as_ref().is_some_and(|c| c.is_high(self.now_ms))
+        self.is_carried() || self.alt > self.max_alt.max(40.0) + 12.0 || self.chutes().any(|c| c.is_high(self.now_ms))
     }
 
     /// Called when the pet is let go. True: it hangs on a parachute from now on.
@@ -40,6 +45,10 @@ impl Cat {
         }
         // A bigger body needs a bigger canopy.
         let big = (self.sit_h() as f32 / 84.0).clamp(1.0, 1.5);
+        if let Some(mut old) = self.chute.take() {
+            old.cut_loose(self.now_ms);
+            self.old_chutes.push(old);
+        }
         self.chute = Some(Chute::new(self.now_ms, self.size_ratio.max(0.1) * big));
         self.state = State::Chute { ms: 0 };
         true

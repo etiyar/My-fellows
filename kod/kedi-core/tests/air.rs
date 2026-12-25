@@ -182,3 +182,27 @@ fn small_pets_have_parachutes_too() {
     c[0].request_scene("mount");
     assert!(until(&mut c, 40, |c| c[1].chute().is_some()));
 }
+
+#[test]
+fn a_second_drop_leaves_the_first_canopy_in_the_air() {
+    // Not every drop opens a parachute, so several pets try.
+    let mut most = 0;
+    for seed in 0..12 {
+        let mut c = vec![cat("refik", 400.0 + seed as f32, seed)];
+        until(&mut c, 1, |_| false);
+        for _ in 0..2 {
+            c[0].grab(400.0, 90.0);
+            for up in 0..30 {
+                c[0].drag_to(400.0, 90.0 + up as f32 * 13.0);
+                update_all(&mut c, 20, 0.0, 1400.0);
+            }
+            c[0].let_go();
+            until(&mut c, 1, |c| {
+                most = most.max(c[0].chutes().count());
+                false
+            });
+        }
+        assert!(until(&mut c, 30, |c| c[0].chutes().count() == 0));
+    }
+    assert_eq!(most, 2);
+}
