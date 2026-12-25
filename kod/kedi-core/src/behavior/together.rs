@@ -95,6 +95,9 @@ enum Kind {
     Scene,
     Butterfly,
     Disc,
+    /// Fires at somebody far away, or pushes the red button.
+    Rocket,
+    Raid,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -139,6 +142,8 @@ impl Together {
         let kind = match scene.role.as_deref() {
             Some("catch") => Kind::Butterfly,
             Some("snatch") => Kind::Disc,
+            Some("rocket") => Kind::Rocket,
+            Some("raid") => Kind::Raid,
             _ => Kind::Scene,
         };
         let mut cast = vec![host.name.clone()];
@@ -149,10 +154,22 @@ impl Together {
             }
             cast.push(g.pet.clone());
         }
+        if kind == Kind::Rocket {
+            // Whoever can be shot down plays along.
+            let able = |c: &&Cat| c.prank_clip("sooty", "right").is_some();
+            let Some(c) = cats.iter().filter(able).min_by_key(|c| !c.active) else { return Err(Reason::Stuck) };
+            if !c.active {
+                return Err(Reason::Absent(c.name.clone()));
+            }
+            if c.max_alt < 60.0 {
+                return Err(Reason::Flight(c.name.clone()));
+            }
+            cast.push(c.name.clone());
+        }
         if !host.feat_scenes {
             return Err(Reason::ScenesOff);
         }
-        if !scene.guests.is_empty() && !host.feat_pair {
+        if (!scene.guests.is_empty() || matches!(kind, Kind::Rocket | Kind::Raid)) && !host.feat_pair {
             return Err(Reason::PairsOff);
         }
         if cats.iter().any(|c| cast.contains(&c.name) && (c.flee || c.force_sleep)) {
@@ -163,6 +180,9 @@ impl Together {
         }
         let host = host.name.clone();
         let mut show = Together { root: root.to_string(), host, kind, places: Vec::new(), phase: Phase::Gather, ms: 0, all_ms: 0, tries: 0, own_ball: false, dir: 1.0 };
+        if kind == Kind::Rocket {
+            show.places = cast.iter().map(|n| (n.clone(), 0.0)).collect();
+        }
         show.plan(cats, lo, hi)?;
         for c in cats.iter_mut().filter(|c| cast.contains(&c.name)) {
             c.drop_everything();
@@ -184,6 +204,19 @@ impl Together {
         let host = cats.iter().find(|c| c.name == self.host).ok_or(Reason::Stuck)?;
         self.places = match self.kind {
             Kind::Scene => host.scene_plan(&self.root, cats, lo, hi).ok_or(Reason::NoRoom)?,
+            Kind::Raid => vec![(host.name.clone(), host.x.clamp(lo + 60.0, hi - 60.0))],
+            Kind::Rocket => {
+                // As far apart as the screen lets them be, everybody on the side it is on.
+                let name = self.places.last().map(|p| p.0.clone()).ok_or(Reason::Stuck)?;
+                let x = cats.iter().find(|c| c.name == name).map_or(host.x, |c| c.x);
+                let gap = (hi - lo - 120.0).min(520.0);
+                if gap < prank::FAR {
+                    return Err(Reason::NoRoom);
+                }
+                let left = ((host.x + x - gap) / 2.0).clamp(lo + 60.0, hi - 60.0 - gap);
+                let (a, b) = if host.x <= x { (left, left + gap) } else { (left + gap, left) };
+                vec![(host.name.clone(), a), (name, b)]
+            }
             Kind::Butterfly => {
                 // Where nobody sits in front of the jump.
                 let others: Vec<f32> = cats.iter().filter(|c| c.active && c.name != host.name).map(|c| c.x).collect();
@@ -253,14 +286,14 @@ impl Together {
                 }
             }
             Phase::Begin | Phase::Fly => match self.kind {
-                Kind::Scene => {
+                Kind::Scene | Kind::Rocket | Kind::Raid => {
                     for (name, at) in self.places.iter().skip(1) {
                         // Guests stay seated until they are asked.
                         if let Some(c) = cats.iter_mut().find(|c| c.name == *name) {
                             c.stay_seated(*at);
                         }
                     }
-                    let lost = self.ms > 400 && matches!(cats[h].state, State::Sit { .. }) && cats[h].scene_wish.is_none();
+                    let lost = self.ms > 400 && matches!(cats[h].state, State::Sit { .. }) && cats[h].scene_wish.is_none() && cats[h].forced.is_none();
                     if self.ms > BEGIN_MS || lost {
                         self.again(cats, lo, hi);
                     }
@@ -311,6 +344,8 @@ impl Together {
     fn begin(&mut self, host: &mut Cat, world: &mut World, ball: &mut Option<Ball>) {
         match self.kind {
             Kind::Scene => host.request_scene(&self.root),
+            Kind::Rocket => host.request_action("rocket"),
+            Kind::Raid => host.request_action("raid"),
             Kind::Butterfly => {
                 world.invite_butterfly(host.x + self.dir * 130.0, GIVE_UP_MS);
             }

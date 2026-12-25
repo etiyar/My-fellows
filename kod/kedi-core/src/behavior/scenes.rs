@@ -41,6 +41,8 @@ pub(super) struct Other {
     pub burns: bool,
     /// Part of a scene with several pets right now.
     pub stage: bool,
+    /// Could be shot at with a toy rocket.
+    pub target: bool,
     /// Asleep and warm on a cold night.
     pub warm: bool,
 }
@@ -433,9 +435,15 @@ impl Cat {
         self.others = o;
     }
 
+    /// Plays a drawn scene now.
+    pub(crate) fn performs(&self) -> bool {
+        self.prank.is_some() || self.scene_of(&self.clip).is_some()
+    }
+
     /// Takes part in something with others, or is on its way over the edge of the screen: nobody may pull it out.
     pub(super) fn on_stage(&self) -> bool {
         self.leaving
+            || self.prank.is_some()
             || self.arriving.is_some()
             || matches!(self.state, State::Ride { .. } | State::Chute { .. } | State::Waiting { .. } | State::Hidden { .. } | State::Dash { .. } | State::Slide { .. } | State::Daring { .. })
             || self.scene_of(&self.clip).is_some_and(|s| !s.guests.is_empty())

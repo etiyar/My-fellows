@@ -21,6 +21,7 @@ mod chase;
 mod ballgame;
 use ballgame::STALK_MS;
 mod night;
+mod prank;
 mod ride;
 mod warm_bed;
 mod frisbee;
@@ -168,6 +169,9 @@ enum Step {
     Around,
     Slide,
     Ride,
+    /// Slapstick (`behavior/prank.rs`): the rocket goes off, the red button is pushed.
+    Fire,
+    Button,
     /// Over the end of a window edge.
     LeapOff,
     /// Back to the floor from any height.
@@ -506,6 +510,13 @@ pub struct Cat {
     max_alt: f32,
     /// The same without the limits of a window edge.
     free_alt: f32,
+    /// What it has set off, what flies because of it, and how long it stays black.
+    prank: Option<prank::Prank>,
+    prank_cd_ms: i64,
+    /// Whom it has taken aim at.
+    prank_to: Option<String>,
+    sky: crate::sky::Sky,
+    soot_until: u64,
     /// The window edge it stands on, the one it has just left, how long it stays, and the height of what is below it.
     floor: Option<floors::Ledge>,
     skip: Option<u64>,
@@ -693,6 +704,11 @@ impl Cat {
             alt: 0.0,
             max_alt: 0.0,
             free_alt: 0.0,
+            prank: None,
+            prank_cd_ms: 5 * 60_000,
+            prank_to: None,
+            sky: Default::default(),
+            soot_until: 0,
             floor: None,
             skip: None,
             stay_ms: 0,
@@ -918,6 +934,7 @@ impl Cat {
         (self.chute, self.aloft, self.tasima) = (None, None, None);
         self.old_chutes.clear();
         (self.floor, self.skip) = (None, None);
+        (self.prank, self.sky, self.soot_until) = (None, Default::default(), 0);
         self.limit_alt();
         if on {
             self.queue.clear();
@@ -1858,6 +1875,8 @@ impl Cat {
             "sun" => "sun",
             "scene" => "scene",
             "tease" => "tease",
+            "rocket" => "rocket",
+            "raid" => "raid",
             "butterfly" => "butterfly",
             "wake" | "pet" => {
                 self.pet();
@@ -2282,6 +2301,7 @@ impl Cat {
         self.zoomies_ms = (self.zoomies_ms - dt_ms as i64).max(0);
         self.annoyed_ms = (self.annoyed_ms - dt_ms as i64).max(0);
         self.tease_cd_ms = (self.tease_cd_ms - dt_ms as i64).max(0);
+        self.prank_cd_ms = (self.prank_cd_ms - dt_ms as i64).max(0);
         self.welcome_ms = (self.welcome_ms - dt).max(0);
         if self.chute.as_ref().is_some_and(|c| c.is_over(self.now_ms)) {
             self.chute = None;
@@ -2760,6 +2780,9 @@ impl Cat {
     /// Flames on the ground close by: flinch, run off and groom at a safe distance, with the clips the pet has.
     /// A sleeper wakes first and reacts if the flames are still there. Fire that follows makes it move on.
     fn react_to_fire(&mut self, flames: &[f32], lo: f32, hi: f32) {
+        if matches!(self.state, State::Daring { .. }) || self.prank.is_some() {
+            return; // it has asked for it, and runs in its own time
+        }
         // Whoever breathes fire does not mind it.
         if self.can_fire() || self.is_carried() || self.is_airborne() || self.inside().is_some() || self.is_guest() {
             return;
@@ -2901,6 +2924,7 @@ impl Cat {
         if let Some(a) = &mut self.aloft {
             a.0 += d;
         }
+        self.sky.shift_x(d);
         for y in self.yangin.yamalar.iter_mut() {
             y.x += d;
         }
@@ -3065,6 +3089,8 @@ impl Cat {
                     self.player.tick(total);
                     return;
                 }
+                Some(Step::Fire) => self.fire_rocket(),
+                Some(Step::Button) => self.push_button(lo, hi),
                 Some(Step::LeapOff) => {
                     self.leap_off();
                     return;
@@ -3692,6 +3718,12 @@ impl Cat {
         if tease > 0.0 {
             options.push(("tease", tease));
         }
+        let (rocket, raid) = self.prank_weights(lo, hi);
+        for (name, w) in [("rocket", rocket), ("raid", raid)] {
+            if w > 0.0 {
+                options.push((name, w));
+            }
+        }
         let scenes = self.scene_weight(lo, hi, side_only);
         if scenes > 0.0 {
             options.push(("scene", self.params.w_yawn.max(self.params.w_stretch) * scenes.min(2.0) * 0.6));
@@ -3764,9 +3796,9 @@ impl Cat {
         }
         self.last_action = chosen;
         self.bfly = None;
-        if chosen == "scene" || chosen == "tease" {
+        if matches!(chosen, "scene" | "tease" | "rocket" | "raid") {
             self.obj_use = None;
-            let ok = if chosen == "tease" { self.tease_steps(lo, hi, &mut steps) } else { self.scene_steps(lo, hi, side_only, &mut steps) };
+            let ok = if chosen == "rocket" || chosen == "raid" { self.prank_steps(chosen == "rocket", lo, hi, &mut steps) } else if chosen == "tease" { self.tease_steps(lo, hi, &mut steps) } else { self.scene_steps(lo, hi, side_only, &mut steps) };
             if ok.is_none() {
                 self.return_to_front(lo, hi);
                 return;
@@ -4289,7 +4321,7 @@ pub fn update_all(cats: &mut [Cat], dt_ms: u32, min_x: f32, max_x: f32) {
             .iter()
             .enumerate()
             .filter(|(j, c)| *j != i && c.active)
-            .map(|(_, c)| scenes::Other { name: c.name.clone(), x: c.x, free: c.free_guest(), size: c.size_ratio, burns: c.ready_to_burn(lo, hi), stage: c.on_stage(), warm: c.is_warm() })
+            .map(|(_, c)| scenes::Other { name: c.name.clone(), x: c.x, free: c.free_guest(), size: c.size_ratio, burns: c.ready_to_burn(lo, hi), stage: c.on_stage(), target: c.is_target(), warm: c.is_warm() })
             .collect();
         cats[i].set_others(others);
         if yawning {
@@ -4314,6 +4346,7 @@ pub fn update_all(cats: &mut [Cat], dt_ms: u32, min_x: f32, max_x: f32) {
         }
     }
     scenes::link(cats);
+    prank::direct(cats, dt_ms, min_x.min(max_x), min_x.max(max_x));
     chase::direct(cats, min_x.min(max_x), min_x.max(max_x));
     ride::direct(cats);
     night::direct(cats);

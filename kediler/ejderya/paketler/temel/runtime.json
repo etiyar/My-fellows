@@ -2249,6 +2249,282 @@
         ],
         "weight": 0
       }
+    },
+    "sootfall_right": {
+      "sheet": "sheets/sootfall_right.png",
+      "frame_w": 110,
+      "frame_h": 76,
+      "frame_count": 2,
+      "ground_y": 72,
+      "frame_ms": 200,
+      "loop": true,
+      "facing": "right",
+      "frame_durations": [
+        200,
+        200
+      ],
+      "order": [
+        0,
+        0
+      ],
+      "scene": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0
+      }
+    },
+    "sootfall_left": {
+      "sheet": "sheets/sootfall_left.png",
+      "frame_w": 110,
+      "frame_h": 76,
+      "frame_count": 2,
+      "ground_y": 72,
+      "frame_ms": 200,
+      "loop": true,
+      "facing": "left",
+      "frame_durations": [
+        200,
+        200
+      ],
+      "order": [
+        0,
+        0
+      ],
+      "scene": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0
+      }
+    },
+    "sootdown_right": {
+      "sheet": "sheets/sootdown_right.png",
+      "frame_w": 128,
+      "frame_h": 50,
+      "frame_count": 5,
+      "ground_y": 43,
+      "frame_ms": 1700,
+      "loop": false,
+      "facing": "right",
+      "frame_durations": [
+        1700,
+        320,
+        260,
+        420,
+        700
+      ],
+      "order": [
+        0,
+        1,
+        0,
+        1,
+        0
+      ],
+      "scene": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0,
+        "role": "sooty"
+      }
+    },
+    "sootdown_left": {
+      "sheet": "sheets/sootdown_left.png",
+      "frame_w": 128,
+      "frame_h": 50,
+      "frame_count": 5,
+      "ground_y": 43,
+      "frame_ms": 1700,
+      "loop": false,
+      "facing": "left",
+      "frame_durations": [
+        1700,
+        320,
+        260,
+        420,
+        700
+      ],
+      "order": [
+        0,
+        1,
+        0,
+        1,
+        0
+      ],
+      "scene": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0,
+        "role": "sooty"
+      }
+    },
+    "flag_right": {
+      "sheet": "sheets/flag_right.png",
+      "frame_w": 130,
+      "frame_h": 73,
+      "frame_count": 7,
+      "ground_y": 66,
+      "frame_ms": 380,
+      "loop": false,
+      "facing": "right",
+      "frame_durations": [
+        380,
+        380,
+        380,
+        380,
+        380,
+        380,
+        900
+      ],
+      "order": [
+        0,
+        1,
+        0,
+        1,
+        0,
+        1,
+        0
+      ],
+      "scene": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0
+      }
+    },
+    "flag_left": {
+      "sheet": "sheets/flag_left.png",
+      "frame_w": 130,
+      "frame_h": 73,
+      "frame_count": 7,
+      "ground_y": 66,
+      "frame_ms": 380,
+      "loop": false,
+      "facing": "left",
+      "frame_durations": [
+        380,
+        380,
+        380,
+        380,
+        380,
+        380,
+        900
+      ],
+      "order": [
+        0,
+        1,
+        0,
+        1,
+        0,
+        1,
+        0
+      ],
+      "scene": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0
+      }
+    },
+    "sootsit_right": {
+      "sheet": "sheets/sootsit_right.png",
+      "frame_w": 82,
+      "frame_h": 72,
+      "frame_count": 1,
+      "ground_y": 61,
+      "frame_ms": 2200,
+      "loop": false,
+      "facing": "right",
+      "frame_durations": [
+        2200
+      ],
+      "order": [
+        0
+      ],
+      "scene": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0
+      }
+    },
+    "sootsit_left": {
+      "sheet": "sheets/sootsit_left.png",
+      "frame_w": 82,
+      "frame_h": 72,
+      "frame_count": 1,
+      "ground_y": 61,
+      "frame_ms": 2200,
+      "loop": false,
+      "facing": "left",
+      "frame_durations": [
+        2200
+      ],
+      "order": [
+        0
+      ],
+      "scene": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0
+      }
+    },
+    "shake_right": {
+      "sheet": "sheets/shake_right.png",
+      "frame_w": 124,
+      "frame_h": 69,
+      "frame_count": 1,
+      "ground_y": 64,
+      "frame_ms": 700,
+      "loop": false,
+      "facing": "right",
+      "frame_durations": [
+        700
+      ],
+      "order": [
+        0
+      ],
+      "scene": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0
+      }
+    },
+    "shake_left": {
+      "sheet": "sheets/shake_left.png",
+      "frame_w": 124,
+      "frame_h": 69,
+      "frame_count": 1,
+      "ground_y": 64,
+      "frame_ms": 700,
+      "loop": false,
+      "facing": "left",
+      "frame_durations": [
+        700
+      ],
+      "order": [
+        0
+      ],
+      "scene": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0
+      }
     }
   }
 }

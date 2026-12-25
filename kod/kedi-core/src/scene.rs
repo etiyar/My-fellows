@@ -4,7 +4,8 @@ use crate::objeler::{Obj, World};
 /// Önden arkaya çizim sırası: önce bir objenin içindekiler, sonra en eski hareket edenden en yeniye (önde).
 fn draw_order(cats: &[&Cat]) -> Vec<usize> {
     let mut idx: Vec<usize> = (0..cats.len()).filter(|&i| cats[i].is_active()).collect();
-    idx.sort_by_key(|&i| (cats[i].inside().is_none(), cats[i].last_moved_ms));
+    // Whoever plays a scene stands in front of whoever only watches.
+    idx.sort_by_key(|&i| (cats[i].inside().is_none(), cats[i].performs(), cats[i].last_moved_ms));
     idx
 }
 
@@ -26,6 +27,31 @@ fn place_of(c: &Cat, clip: &crate::pack::Clip, world_scale: u32, ground_px: i32)
     Some((x0, y0, s))
 }
 
+
+/// Soot in patches, more of it the higher `level` (0 to 100).
+fn blacken([r, g, b, a]: [u8; 4], x: u32, y: u32, level: u32) -> [u8; 4] {
+    if level == 0 || a == 0 {
+        return [r, g, b, a];
+    }
+    // Smudges without a pattern: two sizes of soft noise.
+    let rnd = |x: u32, y: u32| {
+        let mut v = x.wrapping_mul(0x9E37_79B1) ^ y.wrapping_mul(0x85EB_CA6B);
+        v = (v ^ (v >> 15)).wrapping_mul(0x2C1B_3C6D);
+        ((v ^ (v >> 13)) & 1023) as f32 / 1023.0
+    };
+    let noise = |cell: u32| {
+        let (i, j) = (x / cell, y / cell);
+        let (u, v) = ((x % cell) as f32 / cell as f32, (y % cell) as f32 / cell as f32);
+        let row = |j: u32| rnd(i, j) * (1.0 - u) + rnd(i + 1, j) * u;
+        row(j) * (1.0 - v) + row(j + 1) * v
+    };
+    let dirt = noise(17) * 0.65 + noise(6) * 0.35;
+    if dirt < 1.0 - level as f32 * 0.0058 {
+        return [r, g, b, a];
+    }
+    let grey = ((r as u32 * 30 + g as u32 * 59 + b as u32 * 11) / 100 * 38 / 100 + 14) as u8;
+    [grey, grey, grey + 3, a]
+}
 
 /// Hedef boyuttaki bir piksel için kaynak karedeki konum (merkezden örnekleme; tam sayı ölçekte
 /// klasik "her piksel s x s" sonucunu verir, 1,5 gibi ölçeklerde en yakın komşu).
@@ -115,6 +141,10 @@ pub fn render_key_scene(
         c.melting().map(|(k, f, p)| (k.name.as_str(), f, p / 12)).hash(&mut h);
         c.glows().hash(&mut h);
         c.chutes().for_each(|k| k.key(c.now_ms(), scale.max(1) as f32).hash(&mut h));
+        (c.sky().key(c.now_ms(), scale.max(1) as f32), c.soot() / 10).hash(&mut h);
+        if c.current_clip().and_then(|k| k.scene.as_ref()).is_some_and(|s| !s.blades.is_empty()) {
+            (c.now_ms() / 90).hash(&mut h);
+        }
         c.tilt().map(|(a, g)| (a.to_bits(), g.map(f32::to_bits))).hash(&mut h);
     }
     h.finish()
@@ -419,11 +449,18 @@ pub fn render_scene_with(
                 (clip.frame_w, clip.frame_h),
                 (0, clip.frame_h),
                 percent,
-                &|x, y| clip.pixel(frame, x, y),
+                &|x, y| blacken(clip.pixel(frame, x, y), x, y, c.soot()),
             );
         }
         if let Some(w) = world.filter(|w| w.visible) {
             w.festive.draw_hat(&mut out, width, height, c, (x0, y0), s);
+        }
+        if let Some(list) = clip.scene.as_ref().and_then(|s| s.blades.get(frame as usize)) {
+            let d = if clip.facing == crate::pack::Facing::Left { -s } else { s };
+            let at = |x: f32, up: f32| (c.x * scale as f32 + x * d, ground_px as f32 - (up + c.alt()) * s);
+            for b in list {
+                crate::sky::blade(&mut out, width, height, at(b[0], b[1]), at(b[2], b[3]), s.max(1.0), b[4] > 0.5, c.now_ms());
+            }
         }
         // The pose before the scene, or the last one of it, melts away on top.
         if let Some((old, frame, percent)) = c.melting() {
@@ -438,6 +475,9 @@ pub fn render_scene_with(
     }
     for c in cats.iter().filter(|c| c.is_active()) {
         crate::fx::draw(&mut out, width, height, c.fx(), c.now_ms(), scale as f32, draw_scale(c, scale), ground_px);
+    }
+    for c in cats.iter().filter(|c| c.is_active() && !c.sky().is_empty()) {
+        crate::sky::draw(&mut out, width, height, c.sky(), c.now_ms(), scale as f32, draw_scale(c, scale), ground_px);
     }
     if let Some(w) = world.filter(|w| w.visible) {
         w.festive.draw_front(&mut out, width, height, scale as f32, ground_px);

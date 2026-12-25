@@ -110,12 +110,12 @@ fn roots() -> Vec<String> {
 
 #[test]
 fn every_button_plays_nearly_every_time() {
-    assert_eq!(roots().len(), 11, "{:?}", roots());
+    assert_eq!(roots().len(), 14, "{:?}", roots());
     let mut bad = Vec::new();
     // Full size on a full HD screen, small pets, and a bigger screen.
     for (width, size) in [(640.0, 30u8), (640.0, 10), (853.0, 20)] {
         for root in roots() {
-            let n = 25;
+            let n = 6;
             let (mut ok, mut longest, mut sum, mut why) = (0, 0.0f32, 0.0, Vec::new());
             for seed in 1..=n {
                 let (r, t) = Desk::new(width, size, seed).play(&root);

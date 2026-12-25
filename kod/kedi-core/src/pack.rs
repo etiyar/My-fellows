@@ -50,10 +50,17 @@ pub struct Scene {
     pub drop: Option<[f32; 2]>,
     /// What the clip is for when it is not simply played now and then: `tease` (annoys a pet that breathes fire),
     /// `ride` (takes the guest for a flight after it), `welcome` (greets a guest that came down on a parachute),
-    /// `fetch` (picks the ball up and carries it away), `snatch` (catches a flying disc), `catch` (jumps at a butterfly), `warm` (warms the floor before sleep),
+    /// `fetch` (picks the ball up and carries it away), `snatch` (catches a flying disc), `catch` (jumps at a butterfly),
+    /// `rocket` (fires a toy rocket at a pet with a `sooty` clip), `raid` (pushes the red button), `warm` (warms the floor before sleep),
     /// `melt` (blows fire down at the snow in front of it).
     #[serde(default)]
     pub role: Option<String>,
+    /// Glowing blades, for every frame: [px ahead, px up] of the hand, the same of the tip, and 0 or 1 for the colour.
+    #[serde(default)]
+    pub blades: Vec<Vec<[f32; 5]>>,
+    /// Where they meet in this frame: sparks fly.
+    #[serde(default)]
+    pub clash: Vec<Option<[f32; 2]>>,
     /// The name of its button in the test menu (Turkish, `en.json` has the English). None: no button.
     #[serde(default)]
     pub label: Option<String>,

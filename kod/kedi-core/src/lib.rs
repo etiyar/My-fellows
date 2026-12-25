@@ -30,5 +30,6 @@ pub mod pet;
 pub mod rng;
 pub mod scene;
 pub mod settings;
+pub mod sky;
 pub mod temperament;
 pub mod tuy;

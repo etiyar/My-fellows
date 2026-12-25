@@ -284,3 +284,9 @@ Her hayvanın ayar panelinde "Masaüstünde" şalteri var (`CatSettings.enabled`
 - The list of windows is read only while somebody is up there or could land there.
 - A scene gets a button in the test menu by a `label` in `scenes.json`. The button brings the pets to their places (`behavior/together.rs`); a plain wish only works when everybody happens to sit right.
 - The disc flies the same for every size, so a small pet runs faster for its legs and jumps higher for its body.
+- Slapstick (`behavior/prank.rs`, `sky.rs`): rockets, jets and bombs are toys. Nobody is hurt; whoever is near a bang is black with soot and dizzy for a while. Who takes part is said by scene roles in `scenes.json` (`rocket`, `raid`, `sooty`), not by names.
+- The rocket is decided when it is fired (about 4 in 10 hit), so the flight can be played for the end it will have. A hit ends with the white flag, a melted one with a fire chase.
+- The pet takes aim at one target and keeps it, also when the target starts to walk before the shot.
+- Whoever plays a drawn scene stands in front of whoever watches.
+- Blades of light are drawn by code over plain sword hilts in the art (`blades`), so they can glow and flash (`clash`).
+- No drawings of characters that belong to somebody else.

@@ -18,7 +18,9 @@ CLIPS = [
 
 
 # Links of a chain that the engine plays at full speed: they start and end in motion, like the normal run.
-IN_MOTION = ("panic", "brake", "look", "ridefly", "ridelook", "rideroll", "rollout", "laugh", "tumble", "snatch")
+IN_MOTION = ("panic", "brake", "look", "ridefly", "ridelook", "rideroll", "rollout", "laugh", "tumble", "snatch",
+             # Links of the slapstick chains (behavior/prank.rs). The body stays in place, head and paws move (looked at, 26 Dec 2026).
+             "aim", "recoil", "peek", "cheer", "button", "skyward", "hide", "sootfall", "sootdown", "flag", "sootsit", "shake")
 
 
 def frame(pet, clip, i):
@@ -59,6 +61,8 @@ def test_a_scene_starts_and_ends_in_its_pose(pet, name, c):
         least = {0: 0.68, -1: 0.68}  # the first stride towards the ball, out of standing
     if root == "beddown":
         least = {-1: 0.6}  # out of standing it folds its legs; the head is still up when it curls in (accepted by eye)
+    if root == "duel":
+        least[-1] = 0.75  # sits in the same place and washes its paw (accepted by eye)
     ends = {"beddown": [-1], "boxin": [0], "boxout": [-1], "mount": [0]}.get(root, [0, -1])
     for i in ends:
         clip, frames = c["scene"].get("to") or c["scene"]["from"] if i == -1 else c["scene"]["from"]
