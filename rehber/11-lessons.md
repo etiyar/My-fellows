@@ -81,3 +81,5 @@ Do this at the end of every release or stage. Ask: what took us two rounds? Then
 - **A place outside the screen depends on the size of the pet.** A fixed distance is enough at size 1 only.
 - **Check a plan with the same distance the partner will check.** Host and guest measured from different points, so everybody lay down for a scene that could not start.
 - **What others react to is no decoration.** The flame of a sneeze burns the floor even with the effects switched off.
+- **Switching off is an event like any other.** A pet that is switched off in the air, in the hand or in a drawing must leave nothing behind, and a repeated "on" must change nothing: the shells send it with every settings change.
+- **Every height is a promise that the window can break.** When the flight area shrinks, whatever flies has to sink into it, not jump.

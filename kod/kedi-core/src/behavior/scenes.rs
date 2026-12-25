@@ -19,6 +19,11 @@ pub(super) struct Invite {
     pub facing: Facing,
 }
 
+/// How far away the first guest may sit. For a friend that has just come down the way may be longer.
+fn reach(s: &Scene) -> f32 {
+    if s.role.as_deref() == Some("welcome") { ride::WELCOME_FAR } else { GUEST_FAR }
+}
+
 /// What a pet knows about another one.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Other {
@@ -72,7 +77,7 @@ impl Cat {
     }
 
     /// The bridge into the first frame of a scene and back.
-    fn bridge(&self, from: &(String, u32), side: &str, reverse: bool) -> Vec<Step> {
+    pub(super) fn bridge(&self, from: &(String, u32), side: &str, reverse: bool) -> Vec<Step> {
         let part = |clip: String, frames: u32| Step::Part { clip, frames, reverse };
         let mut out = Vec::new();
         match from.0.as_str() {
@@ -122,7 +127,10 @@ impl Cat {
             if alone && !self.clear_of(self.x, half.max(40.0)) {
                 continue; // a wide drawing over another pet
             }
-            if !alone && (!self.feat_pair || self.stage_taken() || self.scene_place(&s.guests, side, lo, hi).is_none()) {
+            if !alone && (!self.feat_pair || self.stage_taken() || self.scene_place(&s.guests, reach(s), side, lo, hi).is_none()) {
+                continue;
+            }
+            if s.role.as_deref() == Some("ride") && !self.scene_place(&s.guests, reach(s), side, lo, hi).is_some_and(|x| self.can_ride(side, x, lo, hi)) {
                 continue;
             }
             out.push((name.clone(), s.weight.max(0.01)));
@@ -135,24 +143,32 @@ impl Cat {
         self.scenes_now(lo, hi, side_only).iter().map(|s| s.1).sum()
     }
 
-    /// Where this pet walks for a scene. The first guest stays where it is, the others come to their places.
-    fn scene_place(&self, guests: &[crate::pack::Guest], side: &str, lo: f32, hi: f32) -> Option<f32> {
+    /// Where this pet walks for a scene. The first guest stays where it is, the others come to their places. If this pet
+    /// already stands too close, it stays and the first guest makes room.
+    fn scene_place(&self, guests: &[crate::pack::Guest], far: f32, side: &str, lo: f32, hi: f32) -> Option<f32> {
         let k = self.size_ratio.max(0.1);
         let d = if side == "left" { -k } else { k };
-        let mut place = None;
-        for g in guests {
-            let n = self.others.iter().find(|n| n.name == g.pet)?;
-            // One drawing has one scale.
-            if !n.free || (n.size / k - 1.0).abs() > FIT || (n.x - self.x).abs() > GUEST_FAR {
-                return None;
-            }
-            let at = place.get_or_insert(n.x - g.dx * d).to_owned() + g.dx * d;
-            if at < lo || at > hi || (n.x - at).abs() > GUEST_FAR {
-                return None;
-            }
-        }
+        let first = guests.first()?;
+        let n = self.others.iter().find(|n| n.name == first.pet)?;
         // It has to come the way it looks in the drawing.
-        place.filter(|p| *p >= lo && *p <= hi && ((p - self.x).abs() <= 3.0 || (p - self.x) * d > 0.0 && self.can_walk_to(p - self.x, if d > 0.0 { Facing::Right } else { Facing::Left })))
+        let comes = |p: f32| (p - self.x).abs() <= 3.0 || (p - self.x) * d > 0.0 && self.can_walk_to(p - self.x, if d > 0.0 { Facing::Right } else { Facing::Left });
+        let fits = |p: f32| {
+            p >= lo
+                && p <= hi
+                && guests.iter().all(|g| {
+                    let at = p + g.dx * d;
+                    // One drawing has one scale.
+                    self.others.iter().any(|n| {
+                        n.name == g.pet && n.free && (n.size / k - 1.0).abs() <= FIT && (n.x - self.x).abs() <= far && (n.x - at).abs() <= GUEST_FAR && at >= lo && at <= hi
+                    })
+                })
+        };
+        let there = n.x - first.dx * d;
+        if comes(there) {
+            return fits(there).then_some(there);
+        }
+        let on_that_side = (n.x - self.x) * first.dx * d > 0.0;
+        (on_that_side && fits(self.x)).then_some(self.x)
     }
 
     /// The steps of the chosen scene. None: nothing fits any more.
@@ -184,7 +200,7 @@ impl Cat {
             steps.push(play(&turn, false));
         }
         if !scene.guests.is_empty() {
-            let place = self.scene_place(&scene.guests, side, lo, hi)?;
+            let place = self.scene_place(&scene.guests, reach(&scene), side, lo, hi)?;
             let stand = format!("stand_{side}");
             if (place - self.x).abs() > 3.0 {
                 let way = if place > self.x { Facing::Right } else { Facing::Left };
@@ -210,6 +226,11 @@ impl Cat {
         }
         for _ in 0..self.rng.range_u32(scene.repeat[0].max(1), scene.repeat[1].max(1)) {
             steps.push(play(&name, false));
+        }
+        if scene.role.as_deref() == Some("ride") {
+            steps.push(Step::Ride);
+            self.pose = Pose::Side;
+            return Some(());
         }
         steps.extend(self.bridge(scene.to.as_ref().unwrap_or(&scene.from), side, true));
         if front {
@@ -282,6 +303,12 @@ impl Cat {
         let Some(scene) = self.scene_of(&self.clip).cloned() else { return false };
         let s = side(self.facing);
         self.queue.clear();
+        if self.alt > 1.0 {
+            self.queue.push_back(Step::FlyDown);
+            self.pose = Pose::Side;
+            self.state = State::OneShot { left_ms: 0, hold_left_ms: 0, peak: None };
+            return true;
+        }
         let back = self.bridge(&scene.from, s, true);
         self.queue.extend(back);
         self.pose = if scene.from.0 == "sit_breath" { Pose::Front } else { Pose::Side };
@@ -314,7 +341,7 @@ impl Cat {
     pub(super) fn on_stage(&self) -> bool {
         self.leaving
             || self.arriving.is_some()
-            || matches!(self.state, State::Waiting { .. } | State::Hidden { .. } | State::Dash { .. } | State::Slide { .. } | State::Daring { .. })
+            || matches!(self.state, State::Ride { .. } | State::Chute { .. } | State::Waiting { .. } | State::Hidden { .. } | State::Dash { .. } | State::Slide { .. } | State::Daring { .. })
             || self.scene_of(&self.clip).is_some_and(|s| !s.guests.is_empty())
     }
 
@@ -363,6 +390,10 @@ impl Cat {
     pub(super) fn reappear(&mut self) {
         let State::Hidden { from, .. } = &self.state else { return };
         let from = from.clone();
+        if let Some((x, up, vx, face)) = self.aloft.take() {
+            self.fall_from(x, up, vx, face);
+            return;
+        }
         self.queue.clear();
         let back = self.bridge(&from, side(self.facing), true);
         self.queue.extend(back);
@@ -392,7 +423,12 @@ pub(super) fn link(cats: &mut [Cat]) {
         }
     }
     for i in 0..cats.len() {
-        let Some(inv) = cats[i].invite.clone() else { continue };
+        let Some(inv) = cats[i].invite.clone() else {
+            if matches!(cats[i].state, State::Waiting { .. }) {
+                cats[i].give_up_waiting();
+            }
+            continue;
+        };
         let State::Waiting { left_ms } = cats[i].state else {
             cats[i].invite = None;
             continue;
@@ -416,12 +452,20 @@ pub(super) fn link(cats: &mut [Cat]) {
         }
     }
     // A guest waits in its pose, is hidden while the drawing shows it, and goes on when the host is done.
-    for j in 0..cats.len() {
+    for j in (0..cats.len()).filter(|j| cats[*j].active).collect::<Vec<_>>() {
         let State::Hidden { host, .. } = &cats[j].state else { continue };
         let me = cats[j].name.clone();
         let host = cats.iter().find(|c| c.active && c.name == *host && !c.is_carried());
         let drawn = host.is_some_and(|h| h.scene_guests().contains(&me));
         let expected = host.is_some_and(|h| h.expects(&me));
+        // Up in the air the guest is where the drawing shows it, whatever ends the ride.
+        if drawn {
+            let air = host.and_then(|h| h.aloft().map(|(x, up)| (x, up, h.fly_v, h.facing)));
+            if let Some(a) = air {
+                cats[j].x = a.0;
+            }
+            cats[j].aloft = air;
+        }
         if let State::Hidden { gone, .. } = &mut cats[j].state {
             *gone = drawn;
         }
@@ -454,11 +498,17 @@ impl Cat {
     /// Nobody comes: the drawing for two is skipped, the bridge back stays.
     fn give_up_waiting(&mut self) {
         self.invite = None;
+        // The ride has no bridge of its own back to the floor.
+        let ride = self.queue.iter().any(|s| matches!(s, Step::Ride));
         let queue = std::mem::take(&mut self.queue);
         self.queue = queue
             .into_iter()
-            .filter(|s| !matches!(s, Step::Invite(_)) && !matches!(s, Step::Play { clip, .. } if self.scene_of(clip).is_some()))
+            .filter(|s| !matches!(s, Step::Invite(_) | Step::Ride) && !matches!(s, Step::Play { clip, .. } if self.scene_of(clip).is_some()))
             .collect();
+        if ride {
+            let back = self.bridge(&("stand".to_string(), 4), side(self.facing), true);
+            self.queue.extend(back);
+        }
         self.state = State::OneShot { left_ms: 0, hold_left_ms: 0, peak: None };
     }
 

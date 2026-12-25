@@ -353,7 +353,8 @@ fn shared() -> Vec<(String, String, Vec<String>)> {
     let mut out = Vec::new();
     for host in ["hanim", "refik", "bal", "ejderya"] {
         for (n, k) in &cat(host, 0.0, 1).pack.clips {
-            if let Some(s) = k.scene.as_ref().filter(|s| !s.guests.is_empty()) {
+            // The ride goes on in the air: tests/air.rs.
+            if let Some(s) = k.scene.as_ref().filter(|s| !s.guests.is_empty() && !n.starts_with("ride") && s.role.as_deref() != Some("ride")) {
                 out.push((host.to_string(), n.clone(), s.guests.iter().map(|g| g.pet.clone()).collect()));
             }
         }

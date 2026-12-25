@@ -18,6 +18,8 @@ pub enum Kind {
     Flame,
     Ember,
     Ash,
+    /// A smoke ring, grows while it rises.
+    Ring,
     Exclaim,
     Question,
     Heart,
@@ -43,6 +45,7 @@ impl Kind {
             Kind::Flame => 490,
             Kind::Ember => 1300,
             Kind::Ash => 1900,
+            Kind::Ring => 1700,
             Kind::Exclaim | Kind::Question => 1000,
             Kind::Heart => 1300,
             Kind::Anger => 1200,
@@ -107,6 +110,12 @@ const FIRE: [&[&str]; 3] = [
     &[".oo.", "o##o", "o#+#", ".oo."],
     &[".o.", "o#o", ".o."],
 ];
+const RING: [&[&str]; 4] = [
+    &[".#.", "#.#", ".#."],
+    &[".oo.", "o..#", "o..#", ".##."],
+    &["..oo..", ".o..#.", "o....#", "o....#", ".o..#.", "..##.."],
+    &["..ooo..", ".o...o.", "o.....#", "o.....#", "o.....#", ".#...#.", "..###.."],
+];
 const PUFF: [&[&str]; 3] = [
     &[".oo.", "o##o", "o##o", ".oo."],
     &[".ooo..", "o###o.", "o#+##o", "o####o", ".oooo."],
@@ -119,6 +128,7 @@ type Rgb = (u8, u8, u8);
 fn colours(kind: Kind) -> (Rgb, Rgb, Rgb) {
     match kind {
         Kind::Dust => ((226, 216, 202), (176, 160, 142), (246, 240, 230)),
+        Kind::Ring => ((176, 174, 184), (128, 126, 138), (200, 198, 206)),
         Kind::Smoke => ((120, 118, 126), (84, 82, 92), (158, 156, 164)),
         Kind::Spark | Kind::Ember | Kind::Flame => ((255, 176, 60), (232, 84, 36), (255, 238, 150)),
         Kind::Tuft => ((214, 210, 206), (140, 134, 134), (240, 238, 234)),
@@ -185,6 +195,7 @@ pub fn draw(out: &mut [u8], w: u32, h: u32, fx: &Fx, now: u64, world: f32, s: f3
                 let wave = ((t as f32 / 240.0) + p.seed as f32).sin() * 2.0 * s;
                 art(out, w, h, PUFF[((1.0 - left) * 2.99) as usize], (x + wave, y), s, p.kind, fade(0.7) * 2 / 3);
             }
+            Kind::Ring => art(out, w, h, RING[((1.0 - left) * 5.0).min(3.0) as usize], (x, y), s, p.kind, fade(0.4)),
             Kind::Spark => {
                 // Falls back: gravity in px of the pet.
                 let drop = 0.5 * 420.0 * sec * sec * s;

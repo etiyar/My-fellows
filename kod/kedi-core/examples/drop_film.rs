@@ -21,7 +21,7 @@ fn main() {
     let hi = (W / SCALE) as f32;
     let mut c = Cat::new(&pet, Arc::new(pack), Params::from_temperament(&Temperament::dengeli()), Rng::new(2), hi / 2.0);
     let mut out = std::io::stdout().lock();
-    for n in 0..150u32 {
+    for n in 0..240u32 {
         let t = n as f32 / 30.0;
         if n == 15 {
             c.grab(hi / 2.0, 90.0);

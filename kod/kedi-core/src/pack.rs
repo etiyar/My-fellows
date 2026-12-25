@@ -33,7 +33,11 @@ pub struct Scene {
     /// In this frame a small flame comes out of the mouth.
     #[serde(default)]
     pub burst: Option<u32>,
-    /// What the clip is for when it is not simply played now and then: `tease` (annoys a pet that breathes fire).
+    /// Here the guest falls off after the last frame: (px ahead, px over the place of the owner).
+    #[serde(default)]
+    pub drop: Option<[f32; 2]>,
+    /// What the clip is for when it is not simply played now and then: `tease` (annoys a pet that breathes fire),
+    /// `ride` (takes the guest for a flight after it), `welcome` (greets a guest that came down on a parachute).
     #[serde(default)]
     pub role: Option<String>,
 }

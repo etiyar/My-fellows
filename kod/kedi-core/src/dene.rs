@@ -1,5 +1,27 @@
 //! "Dene" sekmesinin sırayla deneme döngüsü: her adımda istenen eylemleri verir.
 
+use crate::behavior::Cat;
+use crate::pack::Pack;
+
+/// The scene in which this pet takes a passenger (role `ride`), as a clip name without its side.
+pub fn ride_scene(pack: &Pack) -> Option<String> {
+    let name = pack.clips.iter().find(|(_, c)| c.scene.as_ref().is_some_and(|s| s.role.as_deref() == Some("ride")))?.0;
+    Some(name.trim_end_matches("_right").trim_end_matches("_left").to_string())
+}
+
+impl Cat {
+    /// An entry of the test menu: most are actions, the ride is a scene asked for by name.
+    pub fn try_action(&mut self, action: &str) {
+        if action != "ride" {
+            return self.dene(action);
+        }
+        if let Some(root) = ride_scene(&self.pack) {
+            self.dene("scene");
+            self.request_scene(&root);
+        }
+    }
+}
+
 /// Bir adımda başlatılacaklar: (karakter sırası, eylem).
 pub type Adim = Vec<(usize, &'static str)>;
 
