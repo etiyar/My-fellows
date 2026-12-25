@@ -16,6 +16,9 @@ pub enum Facing {
 pub struct Scene {
     /// The first `n` frames of this clip lead into the first frame of the scene, and back.
     pub from: (String, u32),
+    /// The pose after the last frame, if it is not the first one.
+    #[serde(default)]
+    pub to: Option<(String, u32)>,
     #[serde(default)]
     pub weight: f32,
     #[serde(default = "once")]
@@ -24,9 +27,15 @@ pub struct Scene {
     #[serde(default)]
     pub fade: u32,
     #[serde(default)]
-    pub guest: Option<Guest>,
+    pub guests: Vec<Guest>,
     #[serde(default)]
     pub object: Option<SceneObject>,
+    /// In this frame a small flame comes out of the mouth.
+    #[serde(default)]
+    pub burst: Option<u32>,
+    /// What the clip is for when it is not simply played now and then: `tease` (annoys a pet that breathes fire).
+    #[serde(default)]
+    pub role: Option<String>,
 }
 
 /// The second pet of a scene for two: it is part of the drawing and hidden while the clip plays.
@@ -36,6 +45,9 @@ pub struct Guest {
     /// Its place, from the place of the pet that owns the clip (px, in the direction it looks).
     pub dx: f32,
     pub from: (String, u32),
+    /// Looks at the owner instead of the same way.
+    #[serde(default)]
+    pub faces: bool,
 }
 
 /// The object of a scene and how far in front of the pet its middle is (px at size 100).

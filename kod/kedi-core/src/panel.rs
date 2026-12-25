@@ -34,7 +34,7 @@ pub const ACTION_LIST: [(&str, &str); 6] = [
 pub const ACTION_EXTRA: [(&str, &str); 3] = [("Uçuş", "fly"), ("Kanat çırpma", "flap"), ("Ateş", "fire")];
 
 /// Tepsideki "Eylem başlat" öğeleri: (etiket, eylem adı).
-pub const TRIGGER_LIST: [(&str, &str); 23] = [
+pub const TRIGGER_LIST: [(&str, &str); 24] = [
     ("Yürü", "walk"),
     ("Koş", "run"),
     ("Pati vur", "swat"),
@@ -58,6 +58,7 @@ pub const TRIGGER_LIST: [(&str, &str); 23] = [
     ("Güneşlen", "sun"),
     ("Kelebeği izle", "butterfly"),
     ("Sahne oynat", "scene"),
+    ("Kızdır", "tease"),
 ];
 
 /// Paketteki klipler bu eylemi oynatmaya yetiyor mu? (Motorun eylem seçme koşullarıyla aynı.)
@@ -81,6 +82,11 @@ pub fn can_do(pack: &Pack, action: &str) -> bool {
         "butterfly" => has("turn") || (has("stalk") && has("pounce")),
         // Only scenes the pet starts by itself: object scenes are tried through their object.
         "scene" => pack.clips.values().any(|c| c.scene.as_ref().is_some_and(|s| s.object.is_none() && s.weight > 0.0)),
+        // The pet that annoys also needs its panic run, on both sides.
+        "tease" => {
+            pack.clips.values().any(|c| c.scene.as_ref().is_some_and(|s| s.role.as_deref() == Some("tease")))
+                && SIDES.iter().all(|s| ["panic", "brake", "look"].iter().all(|c| pack.has(&format!("{c}_{s}"))))
+        }
         "wake" => true,
         a => has(a),
     }
@@ -1044,6 +1050,8 @@ impl Panel {
             "box" => has(Role::Box),
             "sun" => has(Role::Sun),
             "butterfly" => has(Role::Butterfly),
+            // Somebody who breathes fire has to be there to answer.
+            "tease" => self.cats.iter().any(|c| c.strafe && self.settings.cat(&c.key).enabled),
             "fly" => who.iter().all(|i| self.settings.cat(&self.cats[*i].key).area != FlightArea::Ground),
             _ => true,
         };

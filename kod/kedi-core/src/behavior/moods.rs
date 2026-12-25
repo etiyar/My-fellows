@@ -9,8 +9,13 @@ pub(super) struct Seen {
     frame: u32,
     annoyed: bool,
     next_ms: u64,
+    burst: bool,
     /// The tail smokes until then.
     pub smoke_until: u64,
+}
+
+fn root_is(clip: &str, root: &str) -> bool {
+    clip.split('_').next() == Some(root)
 }
 
 impl Cat {
@@ -73,6 +78,35 @@ impl Cat {
         }
     }
 
+    /// A small flame out of the mouth. What it reaches on the ground burns for a moment.
+    fn sneeze_flame(&mut self) {
+        let Some((_, front, top)) = self.outline() else { return };
+        for i in 0..7 {
+            let v = 70.0 + 22.0 * i as f32;
+            let fall = -18.0 - 10.0 * self.fx_rng.next_f32();
+            self.emit(Kind::Flame, front - 3.0, top * 0.42, (v, fall));
+        }
+        for _ in 0..2 {
+            let rise = 14.0 + 8.0 * self.fx_rng.next_f32();
+            self.emit(Kind::Smoke, front + 4.0, top * 0.5, (12.0, rise));
+        }
+        let d = if self.facing == Facing::Left { -1.0 } else { 1.0 };
+        let x = self.x + d * (front + 34.0) * self.size_ratio.max(0.1);
+        self.yangin.kucuk(x, self.now_ms, d > 0.0);
+    }
+
+    /// Embers and ash rise from what burns.
+    fn embers(&mut self) {
+        let hot: Vec<f32> = self.yangin.yamalar.iter().filter(|y| self.now_ms < y.dogum + y.omur + 1500).map(|y| y.x).collect();
+        if hot.is_empty() || !self.fx_move {
+            return;
+        }
+        let x = hot[(self.fx_rng.next_f32() * hot.len() as f32) as usize % hot.len()] + 20.0 * (self.fx_rng.next_f32() - 0.5);
+        let kind = if self.fx_rng.next_f32() < 0.6 { Kind::Ember } else { Kind::Ash };
+        let (v, rise) = (10.0 * (self.fx_rng.next_f32() - 0.5), 22.0 + 16.0 * self.fx_rng.next_f32());
+        self.fx.add(kind, x, 14.0, (v, rise), self.now_ms, &mut self.fx_rng);
+    }
+
     /// The tail got singed.
     pub(super) fn singe(&mut self) {
         self.seen.smoke_until = self.now_ms + 7000;
@@ -82,6 +116,12 @@ impl Cat {
     /// Once per tick, after the movement.
     pub(super) fn update_effects(&mut self) {
         self.fx.tidy(self.now_ms);
+        // The flame on the floor is no decoration: others run from it. It does not depend on the switches.
+        let burst = self.active && self.scene_of(&self.clip).and_then(|s| s.burst) == Some(self.frame_index());
+        if burst && !self.seen.burst {
+            self.sneeze_flame();
+        }
+        self.seen.burst = burst;
         if !self.fx_move && !self.fx_mood || self.is_hidden() || self.not_here_yet() || !self.active {
             return;
         }
@@ -116,6 +156,33 @@ impl Cat {
                 self.sign(Kind::Heart);
                 wait = 900;
             }
+            (State::Dash { .. }, _) if stepped => {
+                if frame % 2 == 0 {
+                    self.dust(2, -34.0);
+                }
+                if let Some((back, _, top)) = self.outline() {
+                    for _ in 0..2 {
+                        let up = top * (0.15 + 0.7 * self.fx_rng.next_f32());
+                        self.emit(Kind::Speed, back - 14.0, up, (-60.0, 0.0));
+                    }
+                }
+            }
+            (State::Slide { .. }, _) if due => {
+                self.dust(1, 26.0);
+                for _ in 0..2 {
+                    let (v, rise) = (20.0 + 60.0 * self.fx_rng.next_f32(), 20.0 + 50.0 * self.fx_rng.next_f32());
+                    self.emit(Kind::Spark, 34.0, 2.0, (v, rise));
+                }
+                wait = 60;
+            }
+            _ if began && self.scene_of(&self.clip).is_some_and(|s| s.role.as_deref() == Some("tease")) => {
+                self.sign(Kind::Exclaim);
+                for i in 0..5 {
+                    let v = -30.0 + 15.0 * i as f32;
+                    let rise = 18.0 + 14.0 * self.fx_rng.next_f32();
+                    self.emit(Kind::Tuft, v * 0.6, 62.0, (v, rise));
+                }
+            }
             (_, "stalk") if began => self.sign(Kind::Exclaim),
             (State::Held, _) if due => {
                 if self.fx_rng.next_f32() < 0.5 {
@@ -137,6 +204,9 @@ impl Cat {
             }
             wait = 260;
         }
+        if self.yangin.yaniyor() && self.fx_rng.next_f32() < 0.12 {
+            self.embers();
+        }
         let annoyed = self.annoyed_ms > 0;
         if annoyed && !self.seen.annoyed {
             self.sign(Kind::Anger);
@@ -152,6 +222,6 @@ impl Cat {
     }
 
     fn sleeps_in_scene(&self) -> bool {
-        self.scene_of(&self.clip).is_some_and(|s| s.from.0 == "sleep")
+        self.scene_of(&self.clip).is_some_and(|s| s.from.0 == "sleep") || self.is_guest() && root_is(&self.clip, "sleep")
     }
 }

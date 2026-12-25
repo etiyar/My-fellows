@@ -1,20 +1,18 @@
 **New in this version**
-- Hanım and Refik loaf and knead.
-- They climb into the box, peek over the edge and climb out.
-- They also sleep curled into each other.
-- Small effects drawn by code: dust, speed lines, hearts, sleep signs, stars after a hard landing, a smoking tail near fire.
-- Everybody arrives from the edge when the app starts.
-- The dragon sometimes breathes fire while it lands.
-- Three new switches: drawn scenes, dust and smoke effects, mood signs.
+- The chase: Refik teases the dragon, the dragon answers with fire and Refik runs off in panic, sometimes out of one side of the screen and in from the other. Hanım runs from fire too.
+- The dragon (Windows) sneezes a little flame, licks its wing, rolls on its back, takes Refik under its wing and blows a smoke ring for Hanım.
+- Bal (Windows) tilts his head, gives a paw, rolls over, greets Hanım, plays with Refik and lets him sleep on his back. All three also sleep in a pile.
+- Refik chases his tail and follows the feather with his head.
+- New small effects: sparks, fur tufts, embers and ash.
+- The new scenes and the chase follow the **Drawn scenes** switch, the small effects follow **Dust and smoke effects**.
 
 **Bu sürümde yeni**
-- Hanım ve Refik somun gibi oturur ve yoğurur.
-- Kutuya tırmanıp girer, kenarından bakar ve çıkarlar.
-- Birbirlerine sarılıp da uyurlar.
-- Kodla çizilen küçük efektler: toz, hız çizgileri, kalpler, uyku işaretleri, sert inişten sonra yıldızlar, ateş yakınında tüten kuyruk.
-- Uygulama açılırken herkes ekranın kenarından gelir.
-- Ejderha inerken bazen ateş püskürtür.
-- Üç yeni anahtar: çizili sahneler, toz ve duman efektleri, duygu işaretleri.
+- Kovalamaca: Refik ejderhayı kızdırır, ejderha ateşle karşılık verir, Refik panikle kaçar; bazen ekranın bir kenarından çıkıp öbüründen girer. Hanım da ateşten kaçar.
+- Ejderha (Windows) hapşırınca küçük bir alev çıkarır, kanadını yalar, sırtüstü yuvarlanır, Refik'i kanadının altına alır ve Hanım'a dumandan halka üfler.
+- Bal (Windows) başını yana eğer, pati verir, yuvarlanır, Hanım'la selamlaşır, Refik'le oynar ve onu sırtında uyutur. Üçü üst üste de uyur.
+- Refik kuyruğunu kovalar ve tüyü başıyla izler.
+- Yeni küçük efektler: kıvılcım, tüy tutamı, kor ve kül.
+- Yeni sahneler ve kovalamaca **Çizili sahneler** anahtarına, küçük efektler **Toz ve duman efektleri** anahtarına bağlıdır.
 
 **Updating from KediMasaustu:** close the old app, copy `MyFellows.exe` into your old folder, start it and delete `KediMasaustu.exe`. Your settings and characters stay.
 **KediMasaustu'dan güncelleme:** eski uygulamayı kapat, `MyFellows.exe` dosyasını eski klasörüne kopyala, onu başlat ve `KediMasaustu.exe` dosyasını sil. Ayarların ve karakterlerin kalır.

@@ -1,0 +1,213 @@
+//! The panic run and the chase: one pet annoys another one that breathes fire, and runs.
+//! Who annoys is in the pack (a scene clip with the role `tease`), who chases is any pet that can fly a fire pass.
+use super::*;
+
+/// Panic is much faster than the normal run (px/s).
+const DASH: f32 = 270.0;
+/// The slide starts a little slower and is over when the pet nearly stands.
+const SLIDE_FROM: f32 = 210.0;
+const SLIDE_MS: i64 = 620;
+/// How far from the other pet the teasing happens, and how long the pet waits for an answer.
+const NOSE_GAP: f32 = 104.0;
+const DARE_MS: i64 = 14_000;
+const TEASE_CD_MS: i64 = 8 * 60_000;
+
+impl Cat {
+    /// Own drawings for running in panic this way: the gallop, the slide and the look back.
+    pub(super) fn can_dash(&self, side: &str) -> bool {
+        self.feat_scenes && ["panic", "brake", "look"].iter().all(|c| self.pack.has(&format!("{c}_{side}")))
+    }
+
+    /// Runs in panic to `target` and slides to a stop. With `around` it leaves the screen on the way and comes in on the other side.
+    pub(super) fn dash_steps(&self, target: f32, around: Option<f32>) -> Vec<Step> {
+        let mut out = Vec::new();
+        if let Some(edge) = around {
+            out.push(Step::Dash { target: edge, leave: true });
+            out.push(Step::Around);
+        }
+        let s = side(self.facing);
+        out.push(Step::Dash { target, leave: false });
+        out.push(Step::Slide);
+        out.push(Step::Play { clip: format!("look_{s}"), reverse: false, hold: false });
+        out
+    }
+
+    pub(super) fn start_dash(&mut self, target: f32, leave: bool) {
+        let s = side(self.facing);
+        self.leaving = leave;
+        self.klip_degistir(&format!("panic_{s}"));
+        self.state = State::Dash { target };
+    }
+
+    /// Off the screen on one side: comes in on the other one, still running.
+    pub(super) fn go_around(&mut self, lo: f32, hi: f32) {
+        // The bounds are still the wide ones.
+        self.x = if self.facing == Facing::Right { lo } else { hi };
+        self.leaving = false;
+        self.arriving = Some(0);
+    }
+
+    pub(super) fn start_slide(&mut self) {
+        let s = side(self.facing);
+        self.set_clip(&format!("brake_{s}"));
+        self.state = State::Slide { left_ms: SLIDE_MS };
+    }
+
+    /// One tick of `Dash` or `Slide`.
+    pub(super) fn update_dash(&mut self, dt: i64, lo: f32, hi: f32) {
+        let k = self.size_ratio.max(0.1);
+        let d = if self.facing == Facing::Left { -1.0 } else { 1.0 };
+        self.last_moved_ms = self.now_ms;
+        match self.state {
+            State::Dash { target } => {
+                let step = DASH * k * dt as f32 / 1000.0;
+                let left = (target.clamp(lo, hi) - self.x) * d;
+                self.x += d * step.min(left.max(0.0));
+                if left <= step {
+                    self.next_step(lo, hi);
+                }
+            }
+            State::Slide { left_ms } => {
+                let p = left_ms as f32 / SLIDE_MS as f32;
+                self.x = (self.x + d * SLIDE_FROM * k * p * dt as f32 / 1000.0).clamp(lo, hi);
+                self.state = State::Slide { left_ms: left_ms - dt };
+                if left_ms <= dt {
+                    self.next_step(lo, hi);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    // ---- Teasing -------------------------------------------------------------------------------------------------
+
+    fn tease_clip(&self, side: &str) -> Option<String> {
+        let name = |n: &String| n.ends_with(side);
+        self.pack.clips.iter().find(|(n, c)| name(n) && c.scene.as_ref().is_some_and(|s| s.role.as_deref() == Some("tease"))).map(|(n, _)| n.clone())
+    }
+
+    /// Whom it could annoy now: (name, where to stand, facing that pet).
+    fn victim(&self, lo: f32, hi: f32) -> Option<(String, f32, Facing)> {
+        let o = self.others.iter().filter(|o| o.burns && o.free).min_by(|a, b| (a.x - self.x).abs().total_cmp(&(b.x - self.x).abs()))?;
+        // On the side it is already on, if there is room to stand.
+        let d = if self.x >= o.x { 1.0 } else { -1.0 };
+        let at = o.x + d * NOSE_GAP * self.size_ratio.max(1.0);
+        let f = if d > 0.0 { Facing::Left } else { Facing::Right };
+        (at >= lo && at <= hi && (o.x - self.x).abs() < 700.0 && self.clear_except(at, &o.name)).then(|| (o.name.clone(), at, f))
+    }
+
+    fn clear_except(&self, x: f32, name: &str) -> bool {
+        self.others.iter().filter(|o| o.name != name).all(|o| (o.x - x).abs() > STACK_GAP)
+    }
+
+    pub(super) fn tease_weight(&self, lo: f32, hi: f32) -> f32 {
+        let ok = self.feat_scenes
+            && self.feat_pair
+            && !self.stage_taken()
+            && (self.tease_cd_ms <= 0 || self.forced == Some("tease"))
+            && hi - lo > 600.0
+            && ["left", "right"].iter().all(|s| self.can_dash(s) && self.tease_clip(s).is_some())
+            && self.victim(lo, hi).is_some();
+        if ok { self.params.w_yawn.max(self.params.w_stretch) * 0.8 } else { 0.0 }
+    }
+
+    /// Walks up, puffs up in front of the other pet and waits for what happens.
+    pub(super) fn tease_steps(&mut self, lo: f32, hi: f32, steps: &mut Vec<Step>) -> Option<()> {
+        let (name, at, face) = self.victim(lo, hi)?;
+        self.tease_cd_ms = TEASE_CD_MS;
+        let play = |clip: String, reverse: bool| Step::Play { clip, reverse, hold: false };
+        let far = (at - self.x).abs() > 6.0;
+        let way = if at > self.x { Facing::Right } else { Facing::Left };
+        if far {
+            self.turn_to(way, steps);
+            let w = side(way);
+            if self.pose == Pose::Front {
+                steps.push(play(format!("turn_{w}"), false));
+            }
+            steps.push(play(format!("stand_{w}"), false));
+            steps.push(Step::WalkTo { target: at, run: false });
+            steps.push(play(format!("stand_{w}"), true));
+            self.pose = Pose::Side;
+        }
+        // `turn_to` changes the facing at once; the step brings it back in time.
+        let s = side(face);
+        if far && way != face {
+            steps.push(play(format!("turn_{}", side(way)), true));
+            steps.push(Step::Face(face));
+            steps.push(play(format!("turn_{s}"), false));
+        } else if !far {
+            self.turn_to(face, steps);
+            if self.pose == Pose::Front {
+                steps.push(play(format!("turn_{s}"), false));
+            }
+        }
+        let clip = self.tease_clip(s)?;
+        steps.push(play(format!("stand_{s}"), false));
+        steps.push(play(clip.clone(), false));
+        steps.push(play(clip, false));
+        steps.push(Step::Dare(name));
+        steps.push(play(format!("stand_{s}"), true));
+        self.pose = Pose::Side;
+        Some(())
+    }
+
+    pub(super) fn start_daring(&mut self, name: String) {
+        self.state = State::Daring { name, left_ms: DARE_MS };
+    }
+
+    /// The fire comes: turns on the spot and runs, over the edge of the screen and in again on the other side.
+    fn run_for_it(&mut self, dir: f32, lo: f32, hi: f32) {
+        self.queue.clear();
+        self.facing = if dir > 0.0 { Facing::Right } else { Facing::Left };
+        self.pose = Pose::Side;
+        self.sign(crate::fx::Kind::Exclaim);
+        let edge = if dir > 0.0 { hi + self.outside() } else { lo - self.outside() };
+        let stop = if dir > 0.0 { lo + (hi - lo) * 0.3 } else { hi - (hi - lo) * 0.3 };
+        let steps = self.dash_steps(stop, Some(edge));
+        self.queue.extend(steps);
+        self.state = State::OneShot { left_ms: 0, hold_left_ms: 0, peak: None };
+    }
+
+    /// Could fly a fire pass at once.
+    pub(super) fn ready_to_burn(&self, lo: f32, hi: f32) -> bool {
+        self.strafe_play != Frequency::Off && self.actions.is_enabled("strafe") && self.free_guest() && self.gecis_mumkun(lo, hi)
+    }
+}
+
+/// Carries a dare over to the other pet and tells the one that dared when to run.
+pub(super) fn direct(cats: &mut [Cat], lo: f32, hi: f32) {
+    for i in 0..cats.len() {
+        if !cats[i].active {
+            continue;
+        }
+        let State::Daring { name, left_ms } = &cats[i].state else { continue };
+        let (name, left, x) = (name.clone(), *left_ms, cats[i].x);
+        let Some(j) = cats.iter().position(|c| c.active && c.name == name) else {
+            cats[i].state = State::OneShot { left_ms: 0, hold_left_ms: 0, peak: None };
+            continue;
+        };
+        let dir = if x >= cats[j].x { 1.0 } else { -1.0 };
+        match cats[j].state {
+            State::Sit { .. } if left == DARE_MS || cats[j].chase_dir.is_none() => {
+                if !cats[j].ready_to_burn(lo, hi) {
+                    cats[i].state = State::OneShot { left_ms: 0, hold_left_ms: 0, peak: None };
+                    continue;
+                }
+                cats[j].chase_dir = Some(dir);
+                cats[j].sign(crate::fx::Kind::Anger);
+                cats[j].request_action("strafe");
+            }
+            State::Strafe { dir, .. } => {
+                // Runs when the fire is about to reach it.
+                let ahead = (x - cats[j].x) * dir;
+                if ahead < 230.0 * cats[j].size_ratio.max(0.5) {
+                    cats[i].run_for_it(dir, lo, hi);
+                }
+            }
+            _ => {}
+        }
+        if left <= 0 {
+            cats[i].state = State::OneShot { left_ms: 0, hold_left_ms: 0, peak: None };
+        }
+    }
+}

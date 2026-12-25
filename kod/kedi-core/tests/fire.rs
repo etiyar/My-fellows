@@ -1,4 +1,4 @@
-//! A character near flames on the ground flinches, runs off and grooms at a distance.
+//! A character near flames on the ground flinches, runs off (in panic, if it has the drawings) and grooms at a distance.
 use kedi_core::behavior::{update_all, Cat};
 use kedi_core::pack::Pack;
 use kedi_core::rng::Rng;
@@ -42,8 +42,8 @@ fn place(seen: &[String], prefix: &str) -> usize {
 fn a_cat_near_a_flame_flinches_runs_and_grooms_far_away() {
     let mut cats = burning(pet("hanim", FLAME - 40.0));
     let seen = watch(&mut cats, 9000);
-    assert!(place(&seen, "shock_") < place(&seen, "run_left"), "{seen:?}");
-    assert!(place(&seen, "run_left") < place(&seen, "lick_left"), "{seen:?}");
+    assert!(place(&seen, "shock_") < place(&seen, "panic_left"), "{seen:?}");
+    assert!(place(&seen, "panic_left") < place(&seen, "lick_left"), "{seen:?}");
     assert!(FLAME - cats[0].x > 180.0, "x = {}", cats[0].x);
 }
 
@@ -69,7 +69,7 @@ fn at_the_edge_of_the_screen_it_escapes_the_other_way() {
 fn a_distant_cat_does_not_care() {
     let mut cats = burning(pet("hanim", FLAME - 400.0));
     let seen = watch(&mut cats, 600);
-    assert!(!seen.iter().any(|c| c.starts_with("shock_") || c.starts_with("run_")), "{seen:?}");
+    assert!(!seen.iter().any(|c| ["shock_", "run_", "panic_"].iter().any(|p| c.starts_with(p))), "{seen:?}");
 }
 
 #[test]
@@ -95,7 +95,7 @@ fn it_runs_past_no_other_flame_to_rest() {
 fn a_sitting_cat_is_off_within_two_seconds() {
     let mut cats = burning(pet("hanim", FLAME - 40.0));
     let seen = watch(&mut cats, 2200);
-    assert!(seen.iter().any(|c| c.starts_with("run_")), "{seen:?}");
+    assert!(seen.iter().any(|c| c.starts_with("panic_")), "{seen:?}");
 }
 
 #[test]

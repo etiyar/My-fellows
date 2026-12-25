@@ -15,6 +15,8 @@ use std::sync::Arc;
 mod scenes;
 #[path = "behavior/moods.rs"]
 mod moods;
+#[path = "behavior/chase.rs"]
+mod chase;
 
 #[derive(Clone, Debug)]
 enum State {
@@ -87,7 +89,13 @@ enum State {
     /// Asked another pet to join a drawn scene and waits for it in the first pose.
     Waiting { left_ms: i64 },
     /// Part of the drawing of `host`. `from`: the bridge back out of the pose.
-    Hidden { host: String, from: (String, u32) },
+    /// `gone`: the drawing is on the screen, so this pet is not. Before that it waits in its pose.
+    Hidden { host: String, from: (String, u32), gone: bool },
+    /// Running in panic, and sliding to a stop.
+    Dash { target: f32 },
+    Slide { left_ms: i64 },
+    /// Has annoyed the pet `name` and waits for the answer.
+    Daring { name: String, left_ms: i64 },
     /// Fareyle tutuluyor: yeri ve yatıklığı `tasima` belirler.
     Held,
     /// Elden bırakıldı, havada. `kanat`: süzülebilir (ejderha).
@@ -136,6 +144,15 @@ enum Step {
     /// Drawn scenes (`behavior/scenes.rs`): ask the guest, vanish into the drawing of the host.
     Invite(scenes::Invite),
     Vanish { host: String, from: (String, u32) },
+    /// Sits and follows the feather with its head (`follow_*`: low, level, high).
+    Follow { ms: i64 },
+    /// Looks the other way from here on (between two turn clips).
+    Face(Facing),
+    /// `leave`: the target lies outside the screen. `Around` then brings it in on the other side.
+    Dash { target: f32, leave: bool },
+    Around,
+    Slide,
+    Dare(String),
     /// Sits in the object, plays in front of it, stands at `x` to climb out.
     InBox(String),
     OnBox(String),
@@ -358,7 +375,12 @@ pub struct Cat {
     /// Drawn scenes: switch, the one asked for, who else is there, the open invitation.
     feat_scenes: bool,
     scene_wish: Option<String>,
-    guests: Vec<(String, f32, bool, f32)>,
+    others: Vec<scenes::Other>,
+    /// On the way over the edge of the screen.
+    leaving: bool,
+    tease_cd_ms: i64,
+    /// Annoyed: the next fire pass goes this way.
+    chase_dir: Option<f32>,
     invite: Option<scenes::Invite>,
     /// Coming in from the edge after the start: ms until its turn, 0 = on the way.
     arriving: Option<i64>,
@@ -549,7 +571,10 @@ impl Cat {
             feat_clock: true,
             feat_scenes: true,
             scene_wish: None,
-            guests: Vec::new(),
+            others: Vec::new(),
+            leaving: false,
+            tease_cd_ms: 60_000,
+            chase_dir: None,
             invite: None,
             arriving: None,
             fx: Default::default(),
@@ -695,7 +720,7 @@ impl Cat {
         if self.pending_pet {
             return; // zaten okşanmak için oturuyor
         }
-        if self.is_hidden() || matches!(self.state, State::Waiting { .. }) {
+        if self.is_guest() || matches!(self.state, State::Waiting { .. } | State::Dash { .. } | State::Slide { .. }) {
             return;
         }
         if self.leave_scene() {
@@ -804,8 +829,11 @@ impl Cat {
             self.yangin.yamalar.clear();
             self.fx.list.clear();
             self.queue.clear();
+            if matches!(self.state, State::Daring { .. }) {
+                self.state = State::OneShot { left_ms: 0, hold_left_ms: 0, peak: None };
+            }
         }
-        self.arriving = None;
+        (self.arriving, self.leaving, self.chase_dir) = (None, false, None);
         self.invite = None;
         self.active = on;
     }
@@ -959,7 +987,7 @@ impl Cat {
                 self.x += (back + front) / 2.0 * r * if self.facing == Facing::Left { -1.0 } else { 1.0 };
             }
         }
-        self.arriving = None;
+        (self.arriving, self.leaving, self.chase_dir) = (None, false, None);
         self.queue.clear();
         self.forced = None;
         self.mouse_req = None;
@@ -1291,7 +1319,7 @@ impl Cat {
     /// Havalan, başlangıca uç, geçişi yap, biraz daha uçup in.
     fn gecis_planla(&mut self, lo: f32, hi: f32, steps: &mut Vec<Step>) -> bool {
         // Geniş tarafa doğru.
-        let mut dir: f32 = if hi - self.x >= self.x - lo { 1.0 } else { -1.0 };
+        let mut dir: f32 = self.chase_dir.take().unwrap_or(if hi - self.x >= self.x - lo { 1.0 } else { -1.0 });
         let yon = |d: f32| if d > 0.0 { "right" } else { "left" };
         if !(self.can_fly_side(yon(dir)) && gecis::var(&self.pack, yon(dir))) {
             dir = -dir;
@@ -1695,6 +1723,7 @@ impl Cat {
             "box" => "box",
             "sun" => "sun",
             "scene" => "scene",
+            "tease" => "tease",
             "butterfly" => "butterfly",
             "wake" | "pet" => {
                 self.pet();
@@ -1720,7 +1749,7 @@ impl Cat {
     /// "Dene" düğmesi: elindeki işi (yürüyüş, yatmaya gidiş, uyku) bırakıp eylemi hemen yapar.
     /// Havadaki ya da tutulan karakterde sıraya alınır.
     pub fn dene(&mut self, action: &str) {
-        self.arriving = None;
+        (self.arriving, self.leaving, self.chase_dir) = (None, false, None);
         if !self.is_airborne() && !self.is_carried() {
             self.queue.clear();
             self.asleep = false;
@@ -1738,6 +1767,12 @@ impl Cat {
     /// Tüye yürüyüp pati at ya da atıl. Uyuyan ya da eylemin ortasındaki kedi şimdilik bakmaz.
     pub fn set_prey(&mut self, p: Option<(f32, f32)>) {
         self.prey = p;
+    }
+
+    /// The frame of `follow_*` for the height of the feather.
+    fn look_at_prey(&mut self) {
+        let up = self.prey.map_or(PREY_MID, |p| p.1) / self.size_ratio.max(0.1);
+        self.player.seek(if up < PREY_LOW { 0 } else if up < PREY_MID + 15.0 { 1 } else { 2 });
     }
 
     /// Will the feather be low enough for a sitting hit (`bat_*`, `pin_*`) when the cat gets there?
@@ -1792,7 +1827,7 @@ impl Cat {
         if let Some(o) = self.queue.iter().find_map(|s| if let Step::InBox(id) = s { self.objects.iter().find(|o| o.id == *id) } else { None }) {
             return o.x;
         }
-        if let State::Walk { target, .. } = self.state {
+        if let State::Walk { target, .. } | State::Dash { target } = self.state {
             return target;
         }
         for st in self.queue.iter() {
@@ -1829,6 +1864,9 @@ impl Cat {
     /// Bu kedinin paketinde klibi eksiksiz olan eşli eylemler (bit i = `PAIR_ACTIONS[i]`).
     pub fn pair_mask(&self) -> u8 {
         let mut m = 0u8;
+        if self.on_stage() {
+            return m;
+        }
         for (i, (base, _)) in PAIR_ACTIONS.iter().enumerate() {
             if self.pack.has(&format!("{base}_left")) && self.pack.has(&format!("{base}_right")) {
                 m |= 1 << i;
@@ -1929,7 +1967,7 @@ impl Cat {
     /// Eşli eylemde partner olarak katıl: kuyruğu bırak, yönü `f` yap, klibi hemen oynat.
     /// Uyuyan ya da havadaki kedi katılmaz; klip yoksa `false`.
     pub fn start_pair(&mut self, base: &str, f: Facing) -> bool {
-        if self.asleep || self.alt > 0.0 || self.lift > 0.0 {
+        if self.asleep || self.alt > 0.0 || self.lift > 0.0 || self.on_stage() {
             return false;
         }
         let clip = format!("{base}_{}", side(f));
@@ -2092,6 +2130,7 @@ impl Cat {
         self.treat_ms = (self.treat_ms - dt_ms as i64).max(0);
         self.zoomies_ms = (self.zoomies_ms - dt_ms as i64).max(0);
         self.annoyed_ms = (self.annoyed_ms - dt_ms as i64).max(0);
+        self.tease_cd_ms = (self.tease_cd_ms - dt_ms as i64).max(0);
         self.yawn_echo_ms = (self.yawn_echo_ms - dt_ms as i64).max(0);
         self.track_cursor(dt_ms as i64);
         self.kendiliginden_tur(dt);
@@ -2115,6 +2154,8 @@ impl Cat {
         };
         if !frozen {
             self.player.tick(dt_ms);
+        } else if self.clip.starts_with("follow_") {
+            self.look_at_prey();
         }
         let (lo, hi) = if min_x <= max_x {
             (min_x, max_x)
@@ -2351,9 +2392,14 @@ impl Cat {
                 self.last_moved_ms = self.now_ms;
                 self.state = State::Waiting { left_ms: left_ms - dt };
             }
-            State::Hidden { host, from } => {
+            State::Hidden { host, from, gone } => {
                 self.last_moved_ms = self.now_ms;
-                self.state = State::Hidden { host, from };
+                self.state = State::Hidden { host, from, gone };
+            }
+            State::Dash { .. } | State::Slide { .. } => self.update_dash(dt, lo, hi),
+            State::Daring { name, left_ms } => {
+                self.last_moved_ms = self.now_ms;
+                self.state = State::Daring { name, left_ms: left_ms - dt };
             }
             State::Sleeping { left_ms } => {
                 let mut left = left_ms - dt;
@@ -2547,14 +2593,23 @@ impl Cat {
     /// A sleeper wakes first and reacts if the flames are still there. Fire that follows makes it move on.
     fn react_to_fire(&mut self, flames: &[f32], lo: f32, hi: f32) {
         // Whoever breathes fire does not mind it.
-        if self.can_fire() || self.is_carried() || self.is_airborne() || self.inside().is_some() || self.is_hidden() {
+        if self.can_fire() || self.is_carried() || self.is_airborne() || self.inside().is_some() || self.is_guest() {
             return;
         }
         let gap = |x: f32| flames.iter().map(|f| (f - x).abs()).fold(f32::MAX, f32::min);
         let fleeing = match &self.state {
             State::Walk { target, .. } => Some(*target),
+            _ if self.queue.iter().any(|s| matches!(s, Step::Dash { .. })) => self.queue.iter().find_map(|s| if let Step::Dash { target, .. } = s { Some(*target) } else { None }),
             _ => self.queue.iter().find_map(|s| if let Step::Walk { target, .. } = s { Some(*target) } else { None }),
         };
+        if matches!(self.state, State::Dash { .. } | State::Slide { .. }) {
+            // Already running as fast as it can: only the tail notices.
+            if gap(self.x) < BURN_HOT && self.burn_cd_ms == 0 {
+                self.burn_cd_ms = BURN_CD_MS;
+                self.singe();
+            }
+            return;
+        }
         let first = self.burn_cd_ms == 0;
         let in_danger = if first {
             gap(self.x) < BURN_NEAR
@@ -2623,10 +2678,15 @@ impl Cat {
             }
             self.queue.push_back(play(self.clip_for("stand", away), false));
         }
-        self.queue.push_back(Step::Walk { target, run });
-        self.queue.push_back(play(self.clip_for("stand", away), true));
-        self.queue.push_back(play(self.clip_for("lick", away), false));
         self.facing = to;
+        if self.can_dash(away) {
+            let steps = self.dash_steps(target, None);
+            self.queue.extend(steps);
+        } else {
+            self.queue.push_back(Step::Walk { target, run });
+            self.queue.push_back(play(self.clip_for("stand", away), true));
+        }
+        self.queue.push_back(play(self.clip_for("lick", away), false));
         self.pose = Pose::Side;
         self.pending_pet = false;
         self.mouse_req = None;
@@ -2642,13 +2702,15 @@ impl Cat {
     pub fn shift_x(&mut self, d: f32) {
         self.x += d;
         match &mut self.state {
-            State::Walk { target, .. } | State::Fly { target, .. } => *target += d,
+            State::Walk { target, .. } | State::Fly { target, .. } | State::Dash { target } => *target += d,
             State::Strafe { x0, .. } => *x0 += d,
             _ => {}
         }
         for step in self.queue.iter_mut() {
             match step {
-                Step::Stalk { target } | Step::Walk { target, .. } | Step::WalkTo { target, .. } | Step::Cruise { target, .. } => *target += d,
+                Step::Stalk { target } | Step::Walk { target, .. } | Step::WalkTo { target, .. } | Step::Cruise { target, .. } | Step::Dash { target, .. } => *target += d,
+                Step::OutOfBox(_, x) => *x += d,
+                Step::Invite(inv) => inv.x += d,
                 _ => {}
             }
         }
@@ -2799,8 +2861,29 @@ impl Cat {
                     self.start_waiting(inv);
                     return;
                 }
+                Some(Step::Follow { ms }) => {
+                    let clip = self.clip_for("follow", side(self.facing));
+                    self.state = State::SideIdle { left_ms: ms };
+                    self.set_clip(&clip);
+                    self.look_at_prey();
+                    return;
+                }
+                Some(Step::Face(f)) => self.facing = f,
+                Some(Step::Dash { target, leave }) => {
+                    self.start_dash(target, leave);
+                    return;
+                }
+                Some(Step::Around) => self.go_around(lo, hi),
+                Some(Step::Slide) => {
+                    self.start_slide();
+                    return;
+                }
+                Some(Step::Dare(name)) => {
+                    self.start_daring(name);
+                    return;
+                }
                 Some(Step::Vanish { host, from }) => {
-                    self.state = State::Hidden { host, from };
+                    self.state = State::Hidden { host, from, gone: false };
                     return;
                 }
                 Some(Step::InBox(id)) => {
@@ -3383,6 +3466,10 @@ impl Cat {
                 }
             }
         }
+        let tease = self.tease_weight(lo, hi);
+        if tease > 0.0 {
+            options.push(("tease", tease));
+        }
         let scenes = self.scene_weight(lo, hi, side_only);
         if scenes > 0.0 {
             options.push(("scene", self.params.w_yawn.max(self.params.w_stretch) * scenes.min(2.0) * 0.6));
@@ -3453,9 +3540,10 @@ impl Cat {
         }
         self.last_action = chosen;
         self.bfly = None;
-        if chosen == "scene" {
+        if chosen == "scene" || chosen == "tease" {
             self.obj_use = None;
-            if self.scene_steps(lo, hi, side_only, &mut steps).is_none() {
+            let ok = if chosen == "tease" { self.tease_steps(lo, hi, &mut steps) } else { self.scene_steps(lo, hi, side_only, &mut steps) };
+            if ok.is_none() {
                 self.return_to_front(lo, hi);
                 return;
             }
@@ -3669,7 +3757,9 @@ impl Cat {
         match chosen {
             "gaze" => {
                 let gaze = self.clip_for("gaze", s);
-                if self.pack.has(&gaze) {
+                if self.prey.is_some() && self.pack.has(&self.clip_for("follow", s)) {
+                    steps.push(Step::Follow { ms: self.rng.range_u32(2200, 4200) as i64 });
+                } else if self.pack.has(&gaze) {
                     steps.push(play(gaze, false, false));
                 }
             }
@@ -3957,8 +4047,14 @@ pub fn update_all(cats: &mut [Cat], dt_ms: u32, min_x: f32, max_x: f32) {
         cats[i].komsu_pay = paylar;
         cats[i].set_buddies(&buddies);
         cats[i].set_buddy_masks(&masks);
-        let guests: Vec<_> = cats.iter().enumerate().filter(|(j, _)| *j != i).map(|(_, c)| (c.name.clone(), c.x, c.free_guest(), c.size_ratio)).collect();
-        cats[i].set_guests(guests);
+        let (lo, hi) = (min_x.min(max_x), min_x.max(max_x));
+        let others: Vec<_> = cats
+            .iter()
+            .enumerate()
+            .filter(|(j, c)| *j != i && c.active)
+            .map(|(_, c)| scenes::Other { name: c.name.clone(), x: c.x, free: c.free_guest(), size: c.size_ratio, burns: c.ready_to_burn(lo, hi), stage: c.on_stage() })
+            .collect();
+        cats[i].set_others(others);
         if yawning {
             cats[i].notice_yawn();
         }
@@ -3981,4 +4077,5 @@ pub fn update_all(cats: &mut [Cat], dt_ms: u32, min_x: f32, max_x: f32) {
         }
     }
     scenes::link(cats);
+    chase::direct(cats, min_x.min(max_x), min_x.max(max_x));
 }

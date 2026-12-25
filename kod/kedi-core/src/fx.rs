@@ -4,13 +4,20 @@
 use crate::rng::Rng;
 
 pub const STEP_MS: u64 = 70;
-const MOST: usize = 28;
+const MOST: usize = 48;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Kind {
     Dust,
     Speed,
     Smoke,
+    /// Sparks of claws on the floor.
+    Spark,
+    /// A tuft of fur.
+    Tuft,
+    Flame,
+    Ember,
+    Ash,
     Exclaim,
     Question,
     Heart,
@@ -23,7 +30,7 @@ pub enum Kind {
 
 impl Kind {
     pub fn is_mood(self) -> bool {
-        !matches!(self, Kind::Dust | Kind::Speed | Kind::Smoke)
+        matches!(self, Kind::Exclaim | Kind::Question | Kind::Heart | Kind::Anger | Kind::Sweat | Kind::Sleep | Kind::Dizzy)
     }
 
     fn life(self) -> u64 {
@@ -31,6 +38,11 @@ impl Kind {
             Kind::Dust => 420,
             Kind::Speed => 210,
             Kind::Smoke => 1100,
+            Kind::Spark => 350,
+            Kind::Tuft => 1500,
+            Kind::Flame => 490,
+            Kind::Ember => 1300,
+            Kind::Ash => 1900,
             Kind::Exclaim | Kind::Question => 1000,
             Kind::Heart => 1300,
             Kind::Anger => 1200,
@@ -89,6 +101,12 @@ const ANGER: &[&str] = &[".#...#.", ".##.##.", "##...##", ".......", "##...##", 
 const SWEAT: &[&str] = &["..o..", ".o#o.", ".o#o.", "o#+#o", "o###o", ".ooo."];
 const ZED: &[&str] = &["ooooo", "o###o", "oo#oo", "o#ooo", "o###o", "ooooo"];
 const STAR: &[&str] = &["..o..", ".o#o.", "o###o", ".o#o.", "..o.."];
+const TUFT: &[&str] = &["o#..", ".##o", "..o."];
+const FIRE: [&[&str]; 3] = [
+    &["..oo..", ".o##o.", "o#++#o", "o#++#o", ".o##o."],
+    &[".oo.", "o##o", "o#+#", ".oo."],
+    &[".o.", "o#o", ".o."],
+];
 const PUFF: [&[&str]; 3] = [
     &[".oo.", "o##o", "o##o", ".oo."],
     &[".ooo..", "o###o.", "o#+##o", "o####o", ".oooo."],
@@ -102,6 +120,9 @@ fn colours(kind: Kind) -> (Rgb, Rgb, Rgb) {
     match kind {
         Kind::Dust => ((226, 216, 202), (176, 160, 142), (246, 240, 230)),
         Kind::Smoke => ((120, 118, 126), (84, 82, 92), (158, 156, 164)),
+        Kind::Spark | Kind::Ember | Kind::Flame => ((255, 176, 60), (232, 84, 36), (255, 238, 150)),
+        Kind::Tuft => ((214, 210, 206), (140, 134, 134), (240, 238, 234)),
+        Kind::Ash => ((92, 88, 94), (92, 88, 94), (92, 88, 94)),
         Kind::Speed => ((255, 255, 255), (170, 186, 206), (255, 255, 255)),
         Kind::Exclaim => ((255, 206, 64), (70, 48, 40), (255, 236, 160)),
         Kind::Question => ((120, 190, 255), (44, 58, 96), (200, 230, 255)),
@@ -163,6 +184,24 @@ pub fn draw(out: &mut [u8], w: u32, h: u32, fx: &Fx, now: u64, world: f32, s: f3
             Kind::Smoke => {
                 let wave = ((t as f32 / 240.0) + p.seed as f32).sin() * 2.0 * s;
                 art(out, w, h, PUFF[((1.0 - left) * 2.99) as usize], (x + wave, y), s, p.kind, fade(0.7) * 2 / 3);
+            }
+            Kind::Spark => {
+                // Falls back: gravity in px of the pet.
+                let drop = 0.5 * 420.0 * sec * sec * s;
+                let (_, line, light) = colours(p.kind);
+                block(out, w, h, x, (y + drop).min(ground as f32 - s), s, if left > 0.5 { light } else { line }, 255);
+            }
+            Kind::Tuft => {
+                // Rises, then sways down like a feather.
+                let (up, wave) = (24.0 * (1.0 - (1.0 - sec.min(1.0)).powi(2)) - 26.0 * sec, ((t as f32 / 200.0) + p.seed as f32).sin() * 4.0);
+                let slow = p.x * world + p.vx * sec.min(0.5) * s;
+                art(out, w, h, TUFT, (slow + wave * s, ground as f32 - (p.up + up).max(2.0) * s), s, p.kind, fade(0.4));
+            }
+            Kind::Flame => art(out, w, h, FIRE[((1.0 - left) * 2.99) as usize], (x, y), s, p.kind, 255),
+            Kind::Ember | Kind::Ash => {
+                let wave = ((t as f32 / 230.0) + p.seed as f32).sin() * 3.0 * s;
+                let c = if p.kind == Kind::Ash { (92, 88, 94) } else if (t / STEP_MS + p.seed as u64) % 4 == 0 { (255, 238, 150) } else { (255, 140, 48) };
+                block(out, w, h, x + wave, y, s, c, fade(0.5));
             }
             Kind::Speed => {
                 let long = 9 + p.seed as u32 % 9;

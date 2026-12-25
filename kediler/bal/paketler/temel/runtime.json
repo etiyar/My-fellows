@@ -462,6 +462,605 @@
         16,
         90
       ]
+    },
+    "backnap_right": {
+      "sheet": "sheets/backnap_right.png",
+      "frame_w": 410,
+      "frame_h": 99,
+      "frame_count": 32,
+      "ground_y": 97,
+      "frame_ms": 500,
+      "loop": false,
+      "facing": "right",
+      "frame_durations": [
+        500,
+        1300,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        900,
+        500
+      ],
+      "order": [
+        0,
+        1,
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        1,
+        0
+      ],
+      "scene": {
+        "from": [
+          "sleep",
+          1
+        ],
+        "weight": 0.7,
+        "fade": 450,
+        "guests": [
+          {
+            "pet": "refik",
+            "dx": 155,
+            "from": [
+              "sleep",
+              1
+            ]
+          }
+        ]
+      }
+    },
+    "backnap_left": {
+      "sheet": "sheets/backnap_left.png",
+      "frame_w": 410,
+      "frame_h": 99,
+      "frame_count": 32,
+      "ground_y": 97,
+      "frame_ms": 500,
+      "loop": false,
+      "facing": "left",
+      "frame_durations": [
+        500,
+        1300,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        900,
+        500
+      ],
+      "order": [
+        0,
+        1,
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        2,
+        3,
+        1,
+        0
+      ],
+      "scene": {
+        "from": [
+          "sleep",
+          1
+        ],
+        "weight": 0.7,
+        "fade": 450,
+        "guests": [
+          {
+            "pet": "refik",
+            "dx": 155,
+            "from": [
+              "sleep",
+              1
+            ]
+          }
+        ]
+      }
+    },
+    "hello_left": {
+      "sheet": "sheets/hello_left.png",
+      "frame_w": 410,
+      "frame_h": 148,
+      "frame_count": 7,
+      "ground_y": 146,
+      "frame_ms": 350,
+      "loop": false,
+      "facing": "left",
+      "frame_durations": [
+        350,
+        1300,
+        900,
+        900,
+        250,
+        900,
+        350
+      ],
+      "order": [
+        0,
+        1,
+        2,
+        3,
+        2,
+        3,
+        0
+      ],
+      "scene": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0.7,
+        "fade": 140,
+        "guests": [
+          {
+            "pet": "hanim",
+            "dx": 160,
+            "faces": true,
+            "from": [
+              "stand",
+              4
+            ]
+          }
+        ]
+      }
+    },
+    "bellyroll_right": {
+      "sheet": "sheets/bellyroll_right.png",
+      "frame_w": 236,
+      "frame_h": 122,
+      "frame_count": 9,
+      "ground_y": 105,
+      "frame_ms": 250,
+      "loop": false,
+      "facing": "right",
+      "frame_durations": [
+        250,
+        260,
+        420,
+        420,
+        420,
+        420,
+        600,
+        420,
+        250
+      ],
+      "order": [
+        0,
+        1,
+        2,
+        3,
+        2,
+        3,
+        2,
+        4,
+        0
+      ],
+      "scene": {
+        "from": [
+          "lie",
+          3
+        ],
+        "weight": 0.8
+      }
+    },
+    "bellyroll_left": {
+      "sheet": "sheets/bellyroll_left.png",
+      "frame_w": 236,
+      "frame_h": 122,
+      "frame_count": 9,
+      "ground_y": 105,
+      "frame_ms": 250,
+      "loop": false,
+      "facing": "left",
+      "frame_durations": [
+        250,
+        260,
+        420,
+        420,
+        420,
+        420,
+        600,
+        420,
+        250
+      ],
+      "order": [
+        0,
+        1,
+        2,
+        3,
+        2,
+        3,
+        2,
+        4,
+        0
+      ],
+      "scene": {
+        "from": [
+          "lie",
+          3
+        ],
+        "weight": 0.8
+      }
+    },
+    "tilt": {
+      "sheet": "sheets/tilt.png",
+      "frame_w": 132,
+      "frame_h": 150,
+      "frame_count": 7,
+      "ground_y": 148,
+      "frame_ms": 250,
+      "loop": false,
+      "facing": "none",
+      "frame_durations": [
+        250,
+        120,
+        1100,
+        120,
+        300,
+        1000,
+        250
+      ],
+      "order": [
+        0,
+        1,
+        2,
+        1,
+        0,
+        3,
+        0
+      ],
+      "scene": {
+        "from": [
+          "sit_breath",
+          1
+        ],
+        "weight": 0.7
+      }
+    },
+    "paw": {
+      "sheet": "sheets/paw.png",
+      "frame_w": 132,
+      "frame_h": 150,
+      "frame_count": 5,
+      "ground_y": 148,
+      "frame_ms": 250,
+      "loop": false,
+      "facing": "none",
+      "frame_durations": [
+        250,
+        170,
+        1300,
+        170,
+        250
+      ],
+      "order": [
+        0,
+        1,
+        2,
+        3,
+        0
+      ],
+      "scene": {
+        "from": [
+          "sit_breath",
+          1
+        ],
+        "weight": 0.6
+      }
+    },
+    "rough_left": {
+      "sheet": "sheets/rough_left.png",
+      "frame_w": 408,
+      "frame_h": 155,
+      "frame_count": 10,
+      "ground_y": 146,
+      "frame_ms": 300,
+      "loop": false,
+      "facing": "left",
+      "frame_durations": [
+        300,
+        700,
+        300,
+        350,
+        300,
+        250,
+        300,
+        1700,
+        500,
+        300
+      ],
+      "order": [
+        0,
+        1,
+        2,
+        1,
+        2,
+        1,
+        2,
+        3,
+        1,
+        0
+      ],
+      "scene": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0.7,
+        "fade": 120,
+        "guests": [
+          {
+            "pet": "refik",
+            "dx": 160,
+            "faces": true,
+            "from": [
+              "stand",
+              4
+            ]
+          }
+        ]
+      }
+    },
+    "rough_right": {
+      "sheet": "sheets/rough_right.png",
+      "frame_w": 408,
+      "frame_h": 155,
+      "frame_count": 10,
+      "ground_y": 146,
+      "frame_ms": 300,
+      "loop": false,
+      "facing": "right",
+      "frame_durations": [
+        300,
+        700,
+        300,
+        350,
+        300,
+        250,
+        300,
+        1700,
+        500,
+        300
+      ],
+      "order": [
+        0,
+        1,
+        2,
+        1,
+        2,
+        1,
+        2,
+        3,
+        1,
+        0
+      ],
+      "scene": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0.7,
+        "fade": 120,
+        "guests": [
+          {
+            "pet": "refik",
+            "dx": 160,
+            "faces": true,
+            "from": [
+              "stand",
+              4
+            ]
+          }
+        ]
+      }
+    },
+    "pile_right": {
+      "sheet": "sheets/pile_right.png",
+      "frame_w": 472,
+      "frame_h": 108,
+      "frame_count": 35,
+      "ground_y": 106,
+      "frame_ms": 600,
+      "loop": false,
+      "facing": "right",
+      "frame_durations": [
+        600,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        2600,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        1100,
+        600
+      ],
+      "order": [
+        0,
+        1,
+        2,
+        1,
+        2,
+        1,
+        2,
+        1,
+        2,
+        1,
+        2,
+        1,
+        2,
+        1,
+        2,
+        1,
+        2,
+        3,
+        1,
+        2,
+        1,
+        2,
+        1,
+        2,
+        1,
+        2,
+        1,
+        2,
+        1,
+        2,
+        1,
+        2,
+        1,
+        2,
+        0
+      ],
+      "scene": {
+        "from": [
+          "sleep",
+          1
+        ],
+        "weight": 0.6,
+        "fade": 500,
+        "guests": [
+          {
+            "pet": "hanim",
+            "dx": 92,
+            "from": [
+              "sleep",
+              1
+            ]
+          },
+          {
+            "pet": "refik",
+            "dx": 186,
+            "from": [
+              "sleep",
+              1
+            ]
+          }
+        ]
+      }
     }
   }
 }

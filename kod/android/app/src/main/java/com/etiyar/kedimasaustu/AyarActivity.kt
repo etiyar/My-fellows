@@ -253,7 +253,7 @@ class AyarActivity : Activity() {
         val k = cam(LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }, dp(24))
         anahtar(k, "Birlikte oynasınlar", "Selamlaşma, birbirini yalama ve oyun kavgası", { prefs.featPair }, { prefs.featPair = it })
         anahtar(k, "Kendi bakımları", "Tüy yalama, kuyruk sallama, kulak oynatma", { prefs.featCare }, { prefs.featCare = it })
-        anahtar(k, "Çizili sahneler", "Somun duruşu, yoğurma, kutu oyunu, sarılıp uyuma", { prefs.featScenes }, { prefs.featScenes = it })
+        anahtar(k, "Çizili sahneler", "Yoğurma, kutu oyunu, sarılıp uyuma, birlikte oyun, kovalamaca", { prefs.featScenes }, { prefs.featScenes = it })
         anahtar(k, "Toz ve duman efektleri", "Toz, hız çizgileri, sert inişte yıldız, tüten kuyruk", { prefs.featEffects }, { prefs.featEffects = it })
         anahtar(k, "Duygu işaretleri", "Kalpler ve uyku işaretleri", { prefs.featMoods }, { prefs.featMoods = it })
         anahtar(k, "Saate ve piline uysunlar", "Geceleri uykulu, şarj düşünce yorgun", { prefs.featClock }, { prefs.featClock = it })
