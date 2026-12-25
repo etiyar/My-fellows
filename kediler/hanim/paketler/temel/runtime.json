@@ -1320,6 +1320,7 @@
         0
       ],
       "scene": {
+        "label": "Yin yang uykusu",
         "from": [
           "sleep",
           1
@@ -1370,6 +1371,8 @@
         6
       ],
       "scene": {
+        "label": "Kelebeği yakala",
+        "role": "catch",
         "from": [
           "turn",
           4
@@ -1405,6 +1408,8 @@
         6
       ],
       "scene": {
+        "label": "Kelebeği yakala",
+        "role": "catch",
         "from": [
           "turn",
           4
@@ -1440,6 +1445,7 @@
         0
       ],
       "scene": {
+        "label": "Kuyruk kalbi",
         "from": [
           "sit_breath",
           1

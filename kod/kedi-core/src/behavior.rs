@@ -24,6 +24,7 @@ mod night;
 mod ride;
 mod warm_bed;
 mod frisbee;
+pub mod together;
 
 #[derive(Clone, Debug)]
 enum State {
@@ -1861,6 +1862,12 @@ impl Cat {
         if self.aloft.is_some() {
             return; // rides on somebody else
         }
+        self.drop_everything();
+        self.request_action(action);
+    }
+
+    /// Leaves whatever it does and sits. In the air or in the hand it only forgets its plans.
+    fn drop_everything(&mut self) {
         (self.arriving, self.leaving, self.chase_dir) = (None, false, None);
         if !self.is_airborne() && !self.is_carried() {
             self.queue.clear();
@@ -1873,7 +1880,6 @@ impl Cat {
             self.clip.clear();
             self.state = State::Sit { idle_left_ms: 0, blink_in_ms: 3000, blinking: false };
         }
-        self.request_action(action);
     }
 
     /// Tüye yürüyüp pati at ya da atıl. Uyuyan ya da eylemin ortasındaki kedi şimdilik bakmaz.
@@ -2480,7 +2486,11 @@ impl Cat {
                 }
             }
             State::SideIdle { left_ms } => {
-                let mut left = if self.follow_butterfly() { 0 } else { left_ms - dt };
+                if self.follow_butterfly() {
+                    // The jump or the swat is the next step: a new choice would throw it away.
+                    return self.next_step(lo, hi);
+                }
+                let mut left = left_ms - dt;
                 if self.force_sleep {
                     if self.can_sleep() {
                         left = 0;
@@ -3438,7 +3448,7 @@ impl Cat {
         self.mouse_target = bx;
         let dx = bx - self.x;
         let toward = if dx >= 0.0 { Facing::Right } else { Facing::Left };
-        if toward != self.facing && dx.abs() > 30.0 {
+        if toward != self.facing && dx.abs() > 30.0 * self.size_ratio.clamp(0.1, 1.0) {
             let clip = self.clip_for("turn", side(toward));
             if let Some(total) = self.pack.get(&clip).map(|c| c.total_ms() as u32) {
                 self.facing = toward;

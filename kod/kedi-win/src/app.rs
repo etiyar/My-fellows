@@ -11,6 +11,7 @@ use kedi_core::etkilesim::{self, Taps};
 use kedi_core::ortam::Environment;
 use kedi_core::layout::HoverTimer;
 use kedi_core::modlar::{Context, Effective};
+use kedi_core::behavior::together::{Status, Together};
 use kedi_core::dene::Dongu;
 use kedi_core::panel::CatInfo;
 use kedi_core::pack::Pack;
@@ -335,6 +336,10 @@ fn cat_infos(cats: &[Cat], names: &[String]) -> Vec<CatInfo> {
         .collect()
 }
 
+fn shown_name(cats: &[Cat], names: &[String], key: &str) -> String {
+    cats.iter().position(|c| c.name == key).and_then(|i| names.get(i)).cloned().unwrap_or_else(|| key.to_string())
+}
+
 /// "Dene" sekmesinden gelen eylemleri başlatır; test günlüğü açıksa yazar.
 fn dene(cats: &mut [Cat], adim: &[(usize, &'static str)], gunluk: Option<Instant>) {
     for &(i, a) in adim {
@@ -548,6 +553,8 @@ pub fn run() {
     let mut test_mode = false;
     // "Dene" sekmesindeki sırayla deneme.
     let mut dongu: Option<Dongu> = None;
+    // A scene from the "Together" part, on its way.
+    let mut show: Option<Together> = None;
     let mut test_start = Instant::now();
     let mut test_last: Vec<String> = vec![String::new(); cats.len()];
     let mut hidden = false;
@@ -766,6 +773,22 @@ pub fn run() {
                 SettingsEvent::Test(adim) => {
                     dene(&mut cats, &adim, test_mode.then_some(test_start));
                     test_weather(&mut world, &cats, &adim, settings.ambient);
+                }
+                SettingsEvent::Together(root) => {
+                    if show.take().is_some_and(|s| s.owns_ball()) {
+                        ball = None;
+                    }
+                    let mut first = None;
+                    settings_win::with_panel(settings_hwnd, |p| first = p.tested_key());
+                    let (lo, hi) = walk_range(lay.game_w);
+                    let said = match Together::new(&mut cats, &root, first.as_deref(), lo, hi) {
+                        Ok(s) => {
+                            show = Some(s);
+                            t("Yerlerine geliyorlar...").to_string()
+                        }
+                        Err(why) => why.text(|k| shown_name(&cats, &cat_names, k)),
+                    };
+                    settings_win::with_panel(settings_hwnd, |p| p.set_together_status(&said));
                 }
                 SettingsEvent::TestCycle(adimlar) => {
                     dongu = (!adimlar.is_empty()).then(|| Dongu::new(adimlar));
@@ -1262,7 +1285,23 @@ pub fn run() {
         // Oyun topu: imleçle tutulur, bırakılınca düşer ve yuvarlanır; en yakın kedi ona koşar.
         // The floor on the screen under screen column `x`.
         let floor_y = |x: i32| lay.top(x) + lay.h - pad;
-        let ball_on = eff.ball_play != Frequency::Off;
+        if let Some(s) = show.as_mut() {
+            let (lo, hi) = walk_range(lay.game_w);
+            let st = s.tick(&mut cats, &mut world, &mut ball, dt, lo, hi);
+            let said = match &st {
+                Status::Coming => t("Yerlerine geliyorlar...").to_string(),
+                Status::Playing => t("Oynuyor.").to_string(),
+                Status::Over => String::new(),
+                Status::Failed(why) => why.text(|k| shown_name(&cats, &cat_names, k)),
+            };
+            settings_win::with_panel(settings_hwnd, |p| p.set_together_status(&said));
+            if matches!(st, Status::Over | Status::Failed(_)) {
+                show = None;
+                eff_dirty = true; // the pets get their own settings for the toy back
+            }
+        }
+        let show_has_ball = show.as_ref().is_some_and(|s| s.holds_ball());
+        let ball_on = eff.ball_play != Frequency::Off || show.as_ref().is_some_and(|s| s.owns_ball());
         if ball_on && ball.is_none() {
             ball = Some(if settings.toy == Toy::Disc { Ball::disc(lay.home(0.5)) } else { Ball::new(lay.home(0.5)) });
         } else if !ball_on {
@@ -1308,7 +1347,7 @@ pub fn run() {
             if down && !ball_was_down && ball_over && !b.is_held() && !world.edit {
                 b.hold(b.x(), b.h(), dt);
             }
-            if b.is_held() {
+            if b.is_held() && !show_has_ball {
                 if down {
                     let gx = ((mx - lay.x) as f32 / sc).clamp(20.0, lay.game_w - 20.0);
                     let gh = ((floor_y(mx) - my) as f32 / sc - bh as f32 / sc / 2.0).max(0.0);

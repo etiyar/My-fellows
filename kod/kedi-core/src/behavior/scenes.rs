@@ -10,6 +10,11 @@ const FIT: f32 = 0.12;
 /// A scene for two starts when the guest is closer than this.
 const GUEST_FAR: f32 = 420.0;
 
+/// One drawing has one scale.
+pub(super) fn same_size(a: f32, b: f32) -> bool {
+    (a / b.max(0.1) - 1.0).abs() <= FIT
+}
+
 /// Something a pet asks of another one. `update_all` delivers it.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Invite {
@@ -187,7 +192,7 @@ impl Cat {
                     let at = p + g.dx * d;
                     // One drawing has one scale.
                     self.others.iter().any(|n| {
-                        n.name == g.pet && n.free && (n.size / k - 1.0).abs() <= FIT && (n.x - self.x).abs() <= far && (n.x - at).abs() <= GUEST_FAR && at >= lo && at <= hi
+                        n.name == g.pet && n.free && same_size(n.size, k) && (n.x - self.x).abs() <= far && (n.x - at).abs() <= GUEST_FAR && at >= lo && at <= hi
                     })
                 })
         };
@@ -197,6 +202,39 @@ impl Cat {
         }
         let on_that_side = (n.x - self.x) * first.dx * d > 0.0;
         (on_that_side && fits(self.x)).then_some(self.x)
+    }
+
+    /// Where everybody has to be for this scene, with the shortest ways: the host first, then the guests.
+    pub(super) fn scene_plan(&self, root: &str, cats: &[Cat], lo: f32, hi: f32) -> Option<Vec<(String, f32)>> {
+        let k = self.size_ratio.max(0.1);
+        let at = |name: &str| cats.iter().find(|c| c.name == name).map(|c| c.x);
+        let mut best: Option<(f32, Vec<(String, f32)>)> = None;
+        for end in ["_right", "_left", ""] {
+            let Some(s) = self.scene_of(&format!("{root}{end}")) else { continue };
+            let d = if end == "_left" { -k } else { k };
+            let cast: Vec<(&str, f32)> = std::iter::once((self.name.as_str(), 0.0)).chain(s.guests.iter().map(|g| (g.pet.as_str(), g.dx * d))).collect();
+            let (mut from, mut to) = cast.iter().fold((lo, hi), |r, c| (r.0.max(lo - c.1), r.1.min(hi - c.1)));
+            if s.role.as_deref() == Some("ride") {
+                if d < 0.0 { from = from.max(lo + self.ride_room()) } else { to = to.min(hi - self.ride_room()) }
+            }
+            let steps = ((to - from) / 20.0).floor();
+            if steps < 0.0 {
+                continue;
+            }
+            // Places somebody already has are tried first, so that nobody walks without need.
+            let tries = cast.iter().filter_map(|c| Some(at(c.0)? - c.1)).chain((0..=steps as i32).map(|i| from + 20.0 * i as f32));
+            for p in tries.filter(|p| (from..=to).contains(p)) {
+                let way: f32 = cast.iter().filter_map(|c| Some((at(c.0)? - p - c.1).abs())).sum();
+                // Better not in front of somebody who is not in it.
+                let (a, b) = cast.iter().fold((p, p), |r, c| (r.0.min(p + c.1), r.1.max(p + c.1)));
+                let in_the_way = cats.iter().filter(|c| c.active && !cast.iter().any(|m| m.0 == c.name) && (a - 60.0 * k..=b + 60.0 * k).contains(&c.x)).count();
+                let cost = way + 500.0 * in_the_way as f32;
+                if best.as_ref().is_none_or(|b| cost < b.0) {
+                    best = Some((cost, cast.iter().map(|c| (c.0.to_string(), p + c.1)).collect()));
+                }
+            }
+        }
+        best.map(|b| b.1)
     }
 
     /// The steps of the chosen scene. None: nothing fits any more.

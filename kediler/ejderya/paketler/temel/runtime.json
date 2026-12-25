@@ -1616,6 +1616,7 @@
         0
       ],
       "scene": {
+        "label": "Kanat altında uyku",
         "from": [
           "sleep",
           1
@@ -1710,6 +1711,7 @@
         0
       ],
       "scene": {
+        "label": "Kanat altında uyku",
         "from": [
           "sleep",
           1
@@ -1752,6 +1754,7 @@
         0
       ],
       "scene": {
+        "label": "Duman halkası",
         "from": [
           "stand",
           1
@@ -1871,6 +1874,7 @@
         2
       ],
       "scene": {
+        "label": "Sırtta uçuş",
         "from": [
           "stand",
           4
@@ -1909,6 +1913,7 @@
         2
       ],
       "scene": {
+        "label": "Sırtta uçuş",
         "from": [
           "stand",
           4

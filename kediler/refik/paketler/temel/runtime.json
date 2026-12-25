@@ -1394,6 +1394,8 @@
         6
       ],
       "scene": {
+        "label": "Kelebeği yakala",
+        "role": "catch",
         "from": [
           "turn",
           4
@@ -1429,6 +1431,8 @@
         6
       ],
       "scene": {
+        "label": "Kelebeği yakala",
+        "role": "catch",
         "from": [
           "turn",
           4

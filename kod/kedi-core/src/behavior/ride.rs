@@ -113,12 +113,21 @@ impl Cat {
         self.pack.clips.iter().find(|(n, c)| n.ends_with(side) && c.scene.as_ref().is_some_and(|s| s.role.as_deref() == Some(role))).map(|(n, _)| n)
     }
 
+    pub(super) fn flies_high_enough(&self) -> bool {
+        self.max_alt >= RIDE_ALT
+    }
+
+    /// Room ahead that a ride needs.
+    pub(super) fn ride_room(&self) -> f32 {
+        RIDE_ROOM * self.size_ratio.max(0.1)
+    }
+
     /// Room and height to take somebody for a ride on this side.
     pub(super) fn can_ride(&self, side: &str, from: f32, lo: f32, hi: f32) -> bool {
         let ahead = if side == "left" { from - lo } else { hi - from };
-        self.max_alt >= RIDE_ALT
+        self.flies_high_enough()
             && self.can_fly_side(side)
-            && ahead >= RIDE_ROOM * self.size_ratio.max(0.1)
+            && ahead >= self.ride_room()
             && ["ridefly", "ridelook", "rideroll"].iter().all(|c| self.pack.has(&format!("{c}_{side}")))
     }
 

@@ -142,6 +142,8 @@ pub struct CatInfo {
     pub strafe: bool,
     /// Pets this one can take on its back (guests of its `ride` scene).
     pub riders: Vec<String>,
+    /// Scenes with a button of their own in the test menu.
+    pub together: Vec<crate::behavior::together::Offer>,
     /// Denenebilen eylemler: (etiket, eylem adı).
     pub tests: Vec<(&'static str, &'static str)>,
 }
@@ -163,6 +165,7 @@ impl CatInfo {
             can_fire: can_do(pack, "fire"),
             strafe: can_do(pack, "strafe"),
             riders: pack.clips.values().filter_map(|c| c.scene.as_ref()).filter(|s| s.role.as_deref() == Some("ride")).flat_map(|s| s.guests.iter().map(|g| g.pet.clone())).collect(),
+            together: crate::behavior::together::offers(pack),
             tests: {
                 let buyuk = crate::behavior::Cat::new(key, std::sync::Arc::new(pack.clone()), crate::temperament::Params::from_temperament(&crate::temperament::Temperament::dengeli()), crate::rng::Rng::new(1), 0.0).buyuk();
                 triggers_for(pack).into_iter().filter(|t| !(buyuk && matches!(t.1, "bed" | "box"))).collect()
@@ -257,6 +260,8 @@ pub enum PanelEvent {
     Extra(Extra, bool),
     /// Dene sekmesi: bu eylemleri hemen başlat.
     Test(crate::dene::Adim),
+    /// Bring the pets of this scene together and play it (clip without its side).
+    Together(String),
     /// Sırayla dene; boş liste durdurur.
     TestCycle(Vec<crate::dene::Adim>),
     /// Test günlüğü ve hızlı süreler.
@@ -466,6 +471,7 @@ enum Kind {
     /// Dene: kimin deneneceği (`None` hepsi).
     TestWho(Option<usize>),
     TestRun(&'static str),
+    Together(String),
     TestCycle,
     TestMode,
     /// "Ayrıntı" aç/kapa; anahtar "kedi:<anahtar>", "obje:<kimlik>" ya da "mod".
@@ -550,6 +556,8 @@ pub struct Panel {
     /// Dene sekmesi: seçili karakter (`None` hepsi), döngü ve test günlüğü.
     test_who: Option<usize>,
     cycling: bool,
+    /// How the scene that was asked for is getting on.
+    together_status: String,
     test_mode: bool,
     /// Açık "Ayrıntı" bölümleri.
     open_details: Vec<String>,
@@ -589,6 +597,7 @@ impl Panel {
             char_updates: Vec::new(),
             test_who: None,
             cycling: false,
+            together_status: String::new(),
             test_mode: false,
             open_details: Vec::new(),
             dirty: true,
@@ -649,6 +658,19 @@ impl Panel {
             self.cycling = on;
             self.relayout();
         }
+    }
+
+    /// One line under the "Together" buttons, already translated.
+    pub fn set_together_status(&mut self, s: &str) {
+        if self.together_status != s {
+            self.together_status = s.to_string();
+            self.relayout();
+        }
+    }
+
+    /// The pet that is picked in the test menu.
+    pub fn tested_key(&self) -> Option<String> {
+        self.test_who.and_then(|i| self.cats.get(i)).map(|c| c.key.clone())
     }
 
     /// Kaldırılmış (geri alınabilir) karakterlerin görünen adları; `Restore` bu adı geri verir.
@@ -1109,6 +1131,24 @@ impl Panel {
         }
         let alt = self.chips(ix, 22, RIGHT - 8, &who);
         let y = self.card_end(c, alt);
+
+        // Also for pets that are switched off: the click says so.
+        let mut offers: Vec<_> = self.cats.iter().flat_map(|c| c.together.iter().cloned()).collect();
+        offers.sort_by(|a, b| a.root.cmp(&b.root));
+        offers.dedup_by(|a, b| a.root == b.root);
+        let mut y = y;
+        if !offers.is_empty() {
+            let c = self.card_start(y, CardKind::Plain);
+            self.text(ix, y + 8, "Birlikte", ACCENT_DARK);
+            let items: Vec<_> = offers.into_iter().map(|o| (Kind::Together(o.root), o.label)).collect();
+            let mut alt = self.chips(ix, y + 22, RIGHT - 8, &items);
+            let status = self.together_status.clone();
+            if !status.is_empty() {
+                self.text(ix, alt + 2, &status, INK_SOFT);
+                alt += 14;
+            }
+            y = self.card_end(c, alt);
+        }
 
         let c = self.card_start(y, CardKind::Plain);
         self.text(ix, y + 8, "Bir hareket seç", ACCENT_DARK);
@@ -1579,7 +1619,7 @@ impl Panel {
             PanelEvent::UpdateCheck(on) => self.settings.update_check = *on,
             PanelEvent::Extra(x, on) => x.set(&mut self.settings, *on),
             PanelEvent::Language(l) => self.settings.language = *l,
-            PanelEvent::Export(_) | PanelEvent::AddCharacter | PanelEvent::EditObjects | PanelEvent::UpdateNow | PanelEvent::Celebrate | PanelEvent::Test(_) | PanelEvent::TestCycle(_) | PanelEvent::TestMode(_) => {}
+            PanelEvent::Export(_) | PanelEvent::AddCharacter | PanelEvent::EditObjects | PanelEvent::UpdateNow | PanelEvent::Celebrate | PanelEvent::Test(_) | PanelEvent::Together(_) | PanelEvent::TestCycle(_) | PanelEvent::TestMode(_) => {}
         }
     }
 
@@ -1714,6 +1754,13 @@ impl Panel {
                     out.push(PanelEvent::TestCycle(Vec::new()));
                 }
                 out.push(PanelEvent::Test(self.tested().into_iter().map(|i| (i, a)).collect()));
+            }
+            Kind::Together(root) => {
+                if self.cycling {
+                    self.cycling = false;
+                    out.push(PanelEvent::TestCycle(Vec::new()));
+                }
+                out.push(PanelEvent::Together(root));
             }
             Kind::TestCycle => {
                 self.cycling = !self.cycling;

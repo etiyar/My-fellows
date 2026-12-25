@@ -173,6 +173,7 @@
   "pet": "hanim",
   "clips": {
    "yinyang": {
+    "label": "Yin yang uykusu",
     "from": ["sleep", 1],
     "weight": 1.0,
     "fade": 450,
@@ -216,6 +217,8 @@
   },
   "clips": {
    "catch": {
+    "label": "Kelebeği yakala",
+    "role": "catch",
     "from": ["turn", 4],
     "weight": 0,
     "frames": [[2, 220], [3, 90], [4, 110], [5, 220], [6, 110], [7, 160], [8, 900]]
@@ -231,6 +234,8 @@
   },
   "clips": {
    "catch": {
+    "label": "Kelebeği yakala",
+    "role": "catch",
     "from": ["turn", 4],
     "weight": 0,
     "frames": [[2, 220], [3, 90], [4, 110], [5, 220], [6, 110], [7, 160], [8, 900]]
@@ -247,6 +252,8 @@
   },
   "clips": {
    "catch": {
+    "label": "Kelebeği yakala",
+    "role": "catch",
     "from": ["turn", 4],
     "weight": 0,
     "frames": [[2, 220], [3, 90], [4, 110], [5, 220], [6, 110], [7, 160], [8, 900]]
@@ -260,6 +267,7 @@
   "origin": -40,
   "clips": {
    "tails": {
+    "label": "Kuyruk kalbi",
     "from": ["sit_breath", 1],
     "weight": 0.6,
     "fade": 320,
@@ -281,6 +289,7 @@
   "origin": -50,
   "clips": {
    "backnap": {
+    "label": "Sırt sırta uyku",
     "from": ["sleep", 1],
     "weight": 0.7,
     "fade": 450,
@@ -302,6 +311,7 @@
   "origin": 38,
   "clips": {
    "hello": {
+    "label": "Burun selamı",
     "from": ["stand", 4],
     "weight": 0.7,
     "fade": 140,
@@ -381,6 +391,7 @@
   "origin": 38,
   "clips": {
    "rough": {
+    "label": "Güreş",
     "from": ["stand", 4],
     "weight": 0.7,
     "fade": 120,
@@ -409,6 +420,7 @@
   "origin": -56,
   "clips": {
    "pile": {
+    "label": "Üçlü uyku",
     "from": ["sleep", 1],
     "weight": 0.6,
     "fade": 500,
@@ -534,6 +546,7 @@
   "origin": -21,
   "clips": {
    "snatch": {
+    "label": "Frizbi",
     "from": ["stand", 4],
     "weight": 0,
     "role": "snatch",
@@ -569,6 +582,7 @@
   "origin": -58,
   "clips": {
    "underwing": {
+    "label": "Kanat altında uyku",
     "from": ["sleep", 1],
     "weight": 0.8,
     "fade": 450,
@@ -590,6 +604,7 @@
   "origin": 48,
   "clips": {
    "smokering": {
+    "label": "Duman halkası",
     "from": ["stand", 1],
     "weight": 0.8,
     "fade": 120,
@@ -715,6 +730,7 @@
   },
   "clips": {
    "mount": {
+    "label": "Sırtta uçuş",
     "from": ["stand", 4],
     "weight": 0.6,
     "role": "ride",

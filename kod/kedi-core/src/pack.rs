@@ -50,10 +50,13 @@ pub struct Scene {
     pub drop: Option<[f32; 2]>,
     /// What the clip is for when it is not simply played now and then: `tease` (annoys a pet that breathes fire),
     /// `ride` (takes the guest for a flight after it), `welcome` (greets a guest that came down on a parachute),
-    /// `fetch` (picks the ball up and carries it away), `snatch` (catches a flying disc), `warm` (warms the floor before sleep),
+    /// `fetch` (picks the ball up and carries it away), `snatch` (catches a flying disc), `catch` (jumps at a butterfly), `warm` (warms the floor before sleep),
     /// `melt` (blows fire down at the snow in front of it).
     #[serde(default)]
     pub role: Option<String>,
+    /// The name of its button in the test menu (Turkish, `en.json` has the English). None: no button.
+    #[serde(default)]
+    pub label: Option<String>,
 }
 
 /// The second pet of a scene for two: it is part of the drawing and hidden while the clip plays.

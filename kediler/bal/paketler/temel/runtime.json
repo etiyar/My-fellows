@@ -541,6 +541,7 @@
         0
       ],
       "scene": {
+        "label": "Sırt sırta uyku",
         "from": [
           "sleep",
           1
@@ -637,6 +638,7 @@
         0
       ],
       "scene": {
+        "label": "Sırt sırta uyku",
         "from": [
           "sleep",
           1
@@ -683,6 +685,7 @@
         0
       ],
       "scene": {
+        "label": "Burun selamı",
         "from": [
           "stand",
           4
@@ -1116,6 +1119,7 @@
         0
       ],
       "scene": {
+        "label": "Güreş",
         "from": [
           "stand",
           4
@@ -1169,6 +1173,7 @@
         0
       ],
       "scene": {
+        "label": "Güreş",
         "from": [
           "stand",
           4
@@ -1272,6 +1277,7 @@
         0
       ],
       "scene": {
+        "label": "Üçlü uyku",
         "from": [
           "sleep",
           1
@@ -1318,6 +1324,7 @@
         2
       ],
       "scene": {
+        "label": "Frizbi",
         "from": [
           "stand",
           4
@@ -1361,6 +1368,7 @@
         2
       ],
       "scene": {
+        "label": "Frizbi",
         "from": [
           "stand",
           4
