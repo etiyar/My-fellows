@@ -358,7 +358,7 @@ pub struct Cat {
     /// Drawn scenes: switch, the one asked for, who else is there, the open invitation.
     feat_scenes: bool,
     scene_wish: Option<String>,
-    guests: Vec<(String, f32, bool)>,
+    guests: Vec<(String, f32, bool, f32)>,
     invite: Option<scenes::Invite>,
     /// Coming in from the edge after the start: ms until its turn, 0 = on the way.
     arriving: Option<i64>,
@@ -799,6 +799,14 @@ impl Cat {
             self.state = State::Sit { idle_left_ms: idle, blink_in_ms: 3000, blinking: false };
             self.clip.clear();
         }
+        if !on {
+            // Its clock stops: nothing of it may stay behind and keep the others busy.
+            self.yangin.yamalar.clear();
+            self.fx.list.clear();
+            self.queue.clear();
+        }
+        self.arriving = None;
+        self.invite = None;
         self.active = on;
     }
 
@@ -945,6 +953,13 @@ impl Cat {
             return;
         }
         let r = self.size_ratio.max(0.1);
+        if self.scene_of(&self.clip).is_some() {
+            // A scene may draw the pet away from its place: it is taken where it is seen.
+            if let Some((back, front, _)) = self.outline() {
+                self.x += (back + front) / 2.0 * r * if self.facing == Facing::Left { -1.0 } else { 1.0 };
+            }
+        }
+        self.arriving = None;
         self.queue.clear();
         self.forced = None;
         self.mouse_req = None;
@@ -1440,6 +1455,12 @@ impl Cat {
             self.asleep = false;
             return;
         }
+        if self.queue.iter().any(|a| matches!(a, Step::OutOfBox(..) | Step::OnBox(_))) && self.clip.starts_with("sit_") {
+            // It sat in the box: now it sits on the floor, seen from the front, with nothing left to climb out of.
+            self.queue.clear();
+            self.pose = Pose::Front;
+            return;
+        }
         self.queue.retain(|a| !matches!(a, Step::InBox(_) | Step::OnBox(_) | Step::OutOfBox(..)) && !matches!(a, Step::Play { clip, .. } if self.pack.get(clip).is_some_and(|c| c.scene.is_some())));
         let basinda = ["eat_", "drink_", "scratch_", "scratchin_"].iter().any(|k| self.clip.starts_with(k));
         if !(yolda || yuruyor || basinda) {
@@ -1699,6 +1720,7 @@ impl Cat {
     /// "Dene" düğmesi: elindeki işi (yürüyüş, yatmaya gidiş, uyku) bırakıp eylemi hemen yapar.
     /// Havadaki ya da tutulan karakterde sıraya alınır.
     pub fn dene(&mut self, action: &str) {
+        self.arriving = None;
         if !self.is_airborne() && !self.is_carried() {
             self.queue.clear();
             self.asleep = false;
@@ -1766,6 +1788,10 @@ impl Cat {
     /// Diğer kedilerin yatay konumları. Yürüyüş hedefi ve adımı buna göre seçilir.
     /// Gidilen yer: yürüyorsa ya da yürüyüşü sıradaysa hedef, değilse bulunduğu yer.
     pub fn dest_x(&self) -> f32 {
+        // Climbing into something: it ends up there, not where it walks to first.
+        if let Some(o) = self.queue.iter().find_map(|s| if let Step::InBox(id) = s { self.objects.iter().find(|o| o.id == *id) } else { None }) {
+            return o.x;
+        }
         if let State::Walk { target, .. } = self.state {
             return target;
         }
@@ -3931,7 +3957,7 @@ pub fn update_all(cats: &mut [Cat], dt_ms: u32, min_x: f32, max_x: f32) {
         cats[i].komsu_pay = paylar;
         cats[i].set_buddies(&buddies);
         cats[i].set_buddy_masks(&masks);
-        let guests: Vec<_> = cats.iter().enumerate().filter(|(j, _)| *j != i).map(|(_, c)| (c.name.clone(), c.x, c.free_guest())).collect();
+        let guests: Vec<_> = cats.iter().enumerate().filter(|(j, _)| *j != i).map(|(_, c)| (c.name.clone(), c.x, c.free_guest(), c.size_ratio)).collect();
         cats[i].set_guests(guests);
         if yawning {
             cats[i].notice_yawn();
