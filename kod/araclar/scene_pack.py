@@ -14,6 +14,7 @@ Any other key of a clip goes into the pack as it is and is read by the engine (b
   "to" (like from, if the last cell is another pose), "weight" (0: only the engine asks for it), "repeat" [min, max], "fade" ms,
   "guests" [{"pet", "dx", "from", "faces"}], "object" {"role", "dx"}, "burst" frame with a small flame, "role".
 "drop" [px ahead, px up]: here the guest falls off after the last frame.
+"plain": true: an ordinary clip (eat, drink) and no scene.
 "pet" in a clip: it goes to another pet than the rest of the page. "grip": the chest of a clip that hangs or falls.
 "loop": true makes a clip that runs until the engine stops it.
 
@@ -72,7 +73,7 @@ def add(pet, folder, clips):
         for name, c in e["clips"].items():
             if c.get("pet", e.get("pet")) != pet:
                 continue
-            extra = {k: v for k, v in c.items() if k not in ("frames", "pet", "grip")}
+            extra = {k: v for k, v in c.items() if k not in ("frames", "pet", "grip", "plain")}
             sheet, fw, fh, ground, order = clip_sheet(cells, c["frames"], c.get("origin", e.get("origin", 0)), e.get("down", {}), e.get("across", {}))
             extra.pop("origin", None)
             loop = extra.pop("loop", False)
@@ -88,6 +89,8 @@ def add(pet, folder, clips):
                     "frame_ms": c["frames"][0][1], "loop": loop, "facing": "none" if s == "front" else s,
                     "frame_durations": [ms for _, ms in c["frames"]], "order": order, "scene": extra,
                 }
+                if c.get("plain"):
+                    del clips[full]["scene"]
                 if "grip" in c:
                     clips[full]["grip_px"] = [c["grip"][0] * (1 if s == side else -1), c["grip"][1]]
                 print(f"{pet} {full}: {fw}x{fh} x{len(c['frames'])} (scene)")
@@ -105,7 +108,8 @@ def refresh(pet):
     """Replaces only the scene clips of an existing pack."""
     folder = ROOT / "kediler" / pet / "paketler" / "temel"
     runtime = json.loads((folder / "runtime.json").read_text(encoding="utf-8"))
-    for name in [n for n, c in runtime["clips"].items() if "scene" in c]:
+    plain = {n for e in table().values() for n, c in e["clips"].items() if c.get("plain") and c.get("pet", e.get("pet")) == pet}
+    for name in [n for n, c in runtime["clips"].items() if "scene" in c or n.rsplit("_", 1)[0] in plain]:
         (folder / runtime["clips"].pop(name)["sheet"]).unlink(missing_ok=True)
     add(pet, folder, runtime["clips"])
     (folder / "runtime.json").write_text(json.dumps(runtime, indent=2, ensure_ascii=False), encoding="utf-8")

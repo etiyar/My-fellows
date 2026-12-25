@@ -158,7 +158,7 @@ impl Cat {
         let at = if side == "left" { lo + back } else { hi - back };
         let way = if side == "left" { Facing::Left } else { Facing::Right };
         let there = (at - self.x).abs() <= 3.0;
-        ((self.size_ratio - 1.0).abs() <= FIT && (at - self.x).abs() < 450.0 && self.clear_of(at, 60.0) && (there || self.can_walk_to(at - self.x, way))).then_some(at)
+        ((self.size_ratio - 1.0).abs() <= FIT && (at - self.x).abs() < 600.0 && self.clear_of(at, 60.0) && (there || self.can_walk_to(at - self.x, way))).then_some(at)
     }
 
     /// Where this pet walks for a scene. The first guest stays where it is, the others come to their places. If this pet
@@ -205,13 +205,16 @@ impl Cat {
             .clone();
         let clip = self.pack.get(&name)?;
         let (scene, front) = (clip.scene.clone()?, clip.facing == Facing::None);
-        let side = if front { super::side(self.facing) } else if name.ends_with("_left") { "left" } else { "right" };
+        // Seen from the front with a guest: the guest sits on the right of the drawing.
+        let shared_front = front && !scene.guests.is_empty();
+        let side = if front && !shared_front { super::side(self.facing) } else if name.ends_with("_left") { "left" } else { "right" };
         let facing = if side == "left" { Facing::Left } else { Facing::Right };
         let turn = format!("turn_{side}");
         let play = |clip: &str, reverse: bool| Step::Play { clip: clip.to_string(), reverse, hold: false };
+        let was_front = self.pose == Pose::Front;
         self.turn_to(facing, steps);
         if front {
-            if self.pose == Pose::Side {
+            if !was_front && !shared_front {
                 steps.push(play(&turn, true));
             }
         } else if self.pose == Pose::Front {
@@ -220,7 +223,11 @@ impl Cat {
         if !scene.guests.is_empty() {
             let place = self.scene_place(&scene.guests, reach(&scene), side, lo, hi)?;
             let stand = format!("stand_{side}");
-            if (place - self.x).abs() > 3.0 {
+            let far = (place - self.x).abs() > 3.0;
+            if shared_front && far && was_front {
+                steps.push(play(&turn, false));
+            }
+            if far {
                 let way = if place > self.x { Facing::Right } else { Facing::Left };
                 if way != facing || !self.can_walk_to(place - self.x, way) {
                     return None;
@@ -228,6 +235,9 @@ impl Cat {
                 steps.push(play(&stand, false));
                 steps.push(Step::WalkTo { target: place, run: false });
                 steps.push(play(&stand, true));
+            }
+            if shared_front && (far || !was_front) {
+                steps.push(play(&turn, true));
             }
             steps.extend(self.bridge(&scene.from, side, false));
             let d = self.size_ratio.max(0.1) * if side == "left" { -1.0 } else { 1.0 };
@@ -402,10 +412,15 @@ impl Cat {
         } else {
             self.facing = inv.facing;
         }
-        if !far || way != inv.facing {
-            self.queue.push_back(play(format!("turn_{s}"), false));
+        // Some drawings show the guest from the front.
+        let front = from.0 == "sit_breath";
+        match (front, far) {
+            (true, true) if way == inv.facing => self.queue.push_back(play(format!("turn_{s}"), true)),
+            (true, _) => {}
+            (false, true) if way == inv.facing => {}
+            (false, _) => self.queue.push_back(play(format!("turn_{s}"), false)),
         }
-        self.pose = Pose::Side;
+        self.pose = if front { Pose::Front } else { Pose::Side };
         let there = self.bridge(from, s, false);
         self.queue.extend(there);
         self.queue.push_back(Step::Vanish { host: host.to_string(), from: from.clone() });
@@ -424,7 +439,7 @@ impl Cat {
         self.queue.clear();
         let back = self.bridge(&from, side(self.facing), true);
         self.queue.extend(back);
-        self.pose = Pose::Side;
+        self.pose = if from.0 == "sit_breath" { Pose::Front } else { Pose::Side };
         self.state = State::OneShot { left_ms: 0, hold_left_ms: 0, peak: None };
     }
 }

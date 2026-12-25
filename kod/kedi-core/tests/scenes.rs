@@ -366,7 +366,8 @@ fn shared() -> Vec<(String, String, Vec<String>)> {
 #[test]
 fn every_shared_scene_plays_with_its_guests() {
     for (host, clip, guests) in shared() {
-        let (root, left) = clip.rsplit_once('_').map(|(r, s)| (r.to_string(), s == "left")).unwrap();
+        let left = clip.ends_with("_left");
+        let root = clip.trim_end_matches("_left").trim_end_matches("_right").to_string();
         // The host walks the way it looks in the scene.
         let mut c = vec![cat(&host, if left { 800.0 } else { 200.0 }, 1)];
         for (i, g) in guests.iter().enumerate() {
