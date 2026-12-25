@@ -158,6 +158,10 @@ impl Cat {
         let at = if side == "left" { lo + back } else { hi - back };
         let way = if side == "left" { Facing::Left } else { Facing::Right };
         let there = (at - self.x).abs() <= 3.0;
+        // Nearer to the edge than the drawing it would have to walk backwards.
+        if !there && (at > self.x) != (side == "right") {
+            return None;
+        }
         ((self.size_ratio - 1.0).abs() <= FIT && (at - self.x).abs() < 600.0 && self.clear_of(at, 60.0) && (there || self.can_walk_to(at - self.x, way))).then_some(at)
     }
 
