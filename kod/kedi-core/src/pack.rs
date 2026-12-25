@@ -11,6 +11,44 @@ pub enum Facing {
     None,
 }
 
+/// A drawn scene: how a pet gets into the first frame and what else the drawing needs.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct Scene {
+    /// The first `n` frames of this clip lead into the first frame of the scene, and back.
+    pub from: (String, u32),
+    #[serde(default)]
+    pub weight: f32,
+    #[serde(default = "once")]
+    pub repeat: [u32; 2],
+    /// Frames melt into each other over this many ms.
+    #[serde(default)]
+    pub fade: u32,
+    #[serde(default)]
+    pub guest: Option<Guest>,
+    #[serde(default)]
+    pub object: Option<SceneObject>,
+}
+
+/// The second pet of a scene for two: it is part of the drawing and hidden while the clip plays.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct Guest {
+    pub pet: String,
+    /// Its place, from the place of the pet that owns the clip (px, in the direction it looks).
+    pub dx: f32,
+    pub from: (String, u32),
+}
+
+/// The object of a scene and how far in front of the pet its middle is (px at size 100).
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct SceneObject {
+    pub role: String,
+    pub dx: f32,
+}
+
+fn once() -> [u32; 2] {
+    [1, 1]
+}
+
 #[derive(Clone, Debug)]
 pub struct Clip {
     pub name: String,
@@ -32,6 +70,9 @@ pub struct Clip {
     pub contact: Option<f32>,
     /// Kare başına süre (ms). Boşsa her kare `frame_ms` sürer. Doluysa uzunluğu `frame_count` kadardır.
     pub frame_durations: Vec<u32>,
+    /// Which picture of the sheet each frame shows. Empty: frame n shows picture n.
+    pub order: Vec<u32>,
+    pub scene: Option<Scene>,
     /// Tüm kareler yan yana, RGBA8, genişlik = frame_w * frame_count.
     pub rgba: Vec<u8>,
 }
@@ -62,10 +103,22 @@ impl Clip {
             .unwrap_or(self.ground_y)
     }
 
+    /// First and last column with something close to the ground in this frame.
+    pub fn on_ground(&self, frame: u32) -> Option<(u32, u32)> {
+        let rows = self.ground_y.saturating_sub(5)..=self.ground_y.min(self.frame_h - 1);
+        let mut on = (0..self.frame_w).filter(|x| rows.clone().any(|y| self.pixel(frame, *x, y)[3] > 30));
+        let first = on.next()?;
+        Some((first, on.next_back().unwrap_or(first)))
+    }
+
     /// Kare `i` içindeki (x, y) pikselinin RGBA değeri.
     pub fn pixel(&self, frame: u32, x: u32, y: u32) -> [u8; 4] {
-        let stride = self.frame_w * self.frame_count;
-        let idx = ((y * stride + frame * self.frame_w + x) * 4) as usize;
+        let (stride, picture) = if self.order.is_empty() {
+            (self.frame_w * self.frame_count, frame)
+        } else {
+            (self.rgba.len() as u32 / 4 / self.frame_h, self.order[frame as usize])
+        };
+        let idx = ((y * stride + picture * self.frame_w + x) * 4) as usize;
         [
             self.rgba[idx],
             self.rgba[idx + 1],
@@ -102,6 +155,10 @@ struct RawClip {
     contact: Option<f32>,
     #[serde(default)]
     frame_durations: Vec<u32>,
+    #[serde(default)]
+    order: Vec<u32>,
+    #[serde(default)]
+    scene: Option<Scene>,
 }
 
 #[derive(Deserialize)]
@@ -151,15 +208,19 @@ impl Pack {
         {
             return Err("frame_durations kare sayısına uymuyor".into());
         }
+        if !rc.order.is_empty() && rc.order.len() != rc.frame_count as usize {
+            return Err("order kare sayısına uymuyor".into());
+        }
+        let pictures = rc.order.iter().max().map_or(rc.frame_count, |m| m.saturating_add(1).min(10_000));
         let img = image::open(dir.join(&rc.sheet))
             .map_err(|e| format!("{}: {e}", rc.sheet))?
             .to_rgba8();
-        if img.width() != rc.frame_w * rc.frame_count || img.height() != rc.frame_h {
+        if img.width() != rc.frame_w * pictures || img.height() != rc.frame_h {
             return Err(format!(
                 "boyut uyuşmuyor: png {}x{}, beklenen {}x{}",
                 img.width(),
                 img.height(),
-                rc.frame_w * rc.frame_count,
+                rc.frame_w * pictures,
                 rc.frame_h
             ));
         }
@@ -175,6 +236,8 @@ impl Pack {
             ground_speed: rc.ground_speed,
             grip: rc.grip.filter(|[x, h]| x.abs() < rc.frame_w as f32 / 2.0 && *h >= 1.0 && *h < rc.frame_h as f32),
             frame_durations: rc.frame_durations.clone(),
+            order: rc.order.clone(),
+            scene: rc.scene.clone(),
             mouth: rc.mouth.clone(),
             contact: rc.contact.filter(|c| *c > 0.0 && *c < rc.frame_w as f32 / 2.0),
             rgba: img.into_raw(),

@@ -93,6 +93,14 @@ impl Player {
         }
     }
 
+    /// The frame and how long it has been on the screen (ms).
+    pub fn frame_since(&self) -> (u32, u64) {
+        let f = self.frame();
+        let mut start = self.clone();
+        start.seek(f);
+        (f, self.elapsed_ms.saturating_sub(start.elapsed_ms))
+    }
+
     pub fn finished(&self) -> bool {
         !self.looped && self.elapsed_ms >= self.cycle_ms()
     }

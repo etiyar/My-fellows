@@ -337,7 +337,14 @@ pub fn render_scene_with(
             let en = clip.frame_w.min(c.sit_w() * 5 / 4).max(1);
             let rx = (en as f32 * s * 0.30) * (0.6 + 0.4 * fade);
             let ry = (rx * 0.18).max(2.0 * ws * 0.5);
-            soft_shadow(&mut out, width, height, (c.x * ws, ground_px as f32 - ry * 0.55), (rx, ry), base * fade);
+            let mut place = (c.x * ws, rx);
+            if clip.scene.is_some() {
+                // A drawn scene moves inside its frame and may show two pets: the shadow lies under what touches the ground.
+                let Some((a, b)) = clip.on_ground(c.frame_index().min(clip.frame_count - 1)) else { continue };
+                let half = (b - a) as f32 * s / 2.0;
+                place = ((c.x * ws - clip.frame_w as f32 * s / 2.0) + a as f32 * s + half, (half * 1.1).max(rx * 0.5));
+            }
+            soft_shadow(&mut out, width, height, (place.0, ground_px as f32 - ry * 0.55), (place.1, ry), base * fade);
         }
     }
     for o in objs.iter().filter(|o| o.def().role != Role::Butterfly) {
@@ -370,17 +377,24 @@ pub fn render_scene_with(
             blit_tilted(&mut out, width, height, c, clip, frame, scale, ground_px, aci, gogus);
             continue;
         }
-        blit(
-            &mut out,
-            width,
-            height,
-            (x0, y0),
-            s,
-            (clip.frame_w, clip.frame_h),
-            (0, clip.frame_h),
-            100,
-            &|x, y| clip.pixel(frame, x, y),
-        );
+        // A drawn scene may melt from one frame into the next instead of jumping.
+        let layers = match c.fade() {
+            Some((before, p)) => [(before, ((1.0 - p * p) * 100.0) as u32), (frame, ((1.0 - (1.0 - p) * (1.0 - p)) * 100.0) as u32)],
+            None => [(frame, 100), (frame, 0)],
+        };
+        for (frame, percent) in layers.into_iter().filter(|l| l.1 > 0) {
+            blit(
+                &mut out,
+                width,
+                height,
+                (x0, y0),
+                s,
+                (clip.frame_w, clip.frame_h),
+                (0, clip.frame_h),
+                percent,
+                &|x, y| clip.pixel(frame, x, y),
+            );
+        }
         draw_stream(&mut out, width, height, c, scale, ground_px);
     }
     if icerde == sira.len() {

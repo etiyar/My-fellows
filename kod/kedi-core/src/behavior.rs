@@ -11,6 +11,9 @@ use crate::temperament::Params;
 use std::collections::VecDeque;
 use std::sync::Arc;
 
+#[path = "behavior/scenes.rs"]
+mod scenes;
+
 #[derive(Clone, Debug)]
 enum State {
     /// Oturuyor. `blink_in_ms` sonra göz kırpar.
@@ -79,6 +82,10 @@ enum State {
         bob_ms: i64,
         land: bool,
     },
+    /// Asked another pet to join a drawn scene and waits for it in the first pose.
+    Waiting { left_ms: i64 },
+    /// Part of the drawing of `host`. `from`: the bridge back out of the pose.
+    Hidden { host: String, from: (String, u32) },
     /// Fareyle tutuluyor: yeri ve yatıklığı `tasima` belirler.
     Held,
     /// Elden bırakıldı, havada. `kanat`: süzülebilir (ejderha).
@@ -124,6 +131,13 @@ enum Step {
         frames: u32,
         reverse: bool,
     },
+    /// Drawn scenes (`behavior/scenes.rs`): ask the guest, vanish into the drawing of the host.
+    Invite(scenes::Invite),
+    Vanish { host: String, from: (String, u32) },
+    /// Sits in the object, plays in front of it, stands at `x` to climb out.
+    InBox(String),
+    OnBox(String),
+    OutOfBox(String, f32),
     /// Yan oturuşta imlece bakarak `ms` bekle.
     Watch {
         ms: i64,
@@ -339,6 +353,11 @@ pub struct Cat {
     feat_pair: bool,
     feat_care: bool,
     feat_clock: bool,
+    /// Drawn scenes: switch, the one asked for, who else is there, the open invitation.
+    feat_scenes: bool,
+    scene_wish: Option<String>,
+    guests: Vec<(String, f32, bool)>,
+    invite: Option<scenes::Invite>,
     /// Şarj şoku sonrası koşuşturma: kalan süre.
     zoomies_ms: i64,
     /// Bir sonraki kendiliğinden hızlı tura kalan uyanık süre. Üreteci ayrı: öteki seçimlerin sırası değişmez.
@@ -518,6 +537,10 @@ impl Cat {
             feat_pair: true,
             feat_care: true,
             feat_clock: true,
+            feat_scenes: true,
+            scene_wish: None,
+            guests: Vec::new(),
+            invite: None,
             zoomies_ms: 0,
             tur_kalan_ms: 0,
             tur_rng: Rng::new(name.bytes().fold(x.to_bits() as u64 + 7, |a, b| a.wrapping_mul(31) + b as u64)),
@@ -618,6 +641,9 @@ impl Cat {
 
     /// Çizilecek klip, yoksa None (ör. paket tamamen boşsa).
     pub fn current_clip(&self) -> Option<&Clip> {
+        if self.is_hidden() {
+            return None;
+        }
         self.pack.get(&self.clip)
     }
 
@@ -652,6 +678,14 @@ impl Cat {
         }
         if self.pending_pet {
             return; // zaten okşanmak için oturuyor
+        }
+        if self.is_hidden() || matches!(self.state, State::Waiting { .. }) {
+            return;
+        }
+        if self.leave_scene() {
+            self.inside = None;
+            self.pending_pet = true;
+            return;
         }
         // Ayakta, yatık ya da yan duruyorsa önce köprü klipleriyle oturur, sonra okşanır: bir karede oturuşa zıplamaz.
         let kok = self.clip.split('_').next().unwrap_or("");
@@ -1364,6 +1398,12 @@ impl Cat {
         }
         let yolda = self.queue.iter().any(|a| matches!(a, Step::WalkTo { .. }));
         let yuruyor = matches!(self.state, State::Walk { .. });
+        if self.scene_of(&self.clip).is_some_and(|s| s.object.is_some()) {
+            self.leave_scene();
+            self.asleep = false;
+            return;
+        }
+        self.queue.retain(|a| !matches!(a, Step::InBox(_) | Step::OnBox(_) | Step::OutOfBox(..)) && !matches!(a, Step::Play { clip, .. } if self.pack.get(clip).is_some_and(|c| c.scene.is_some())));
         let basinda = ["eat_", "drink_", "scratch_", "scratchin_"].iter().any(|k| self.clip.starts_with(k));
         if !(yolda || yuruyor || basinda) {
             return; // işi bitmiş ya da çoktan yatmış
@@ -1596,6 +1636,7 @@ impl Cat {
             "bed" => "bed",
             "box" => "box",
             "sun" => "sun",
+            "scene" => "scene",
             "butterfly" => "butterfly",
             "wake" | "pet" => {
                 self.pet();
@@ -2237,6 +2278,14 @@ impl Cat {
                     self.state = State::Hop { v, to, into };
                 }
             }
+            State::Waiting { left_ms } => {
+                self.last_moved_ms = self.now_ms;
+                self.state = State::Waiting { left_ms: left_ms - dt };
+            }
+            State::Hidden { host, from } => {
+                self.last_moved_ms = self.now_ms;
+                self.state = State::Hidden { host, from };
+            }
             State::Sleeping { left_ms } => {
                 let mut left = left_ms - dt;
                 if left <= 0 && self.force_sleep && self.asleep {
@@ -2613,7 +2662,7 @@ impl Cat {
             return;
         }
         let duzende = matches!(self.state, State::Hop { .. })
-            || (self.inside.is_some() && self.queue.iter().any(|a| matches!(a, Step::Leave)));
+            || (self.inside.is_some() && self.queue.iter().any(|a| matches!(a, Step::Leave | Step::OnBox(_) | Step::OutOfBox(..))));
         if duzende {
             return;
         }
@@ -2669,6 +2718,32 @@ impl Cat {
                         self.player.seek(frames - 1);
                     }
                     return;
+                }
+                Some(Step::Invite(inv)) => {
+                    self.start_waiting(inv);
+                    return;
+                }
+                Some(Step::Vanish { host, from }) => {
+                    self.state = State::Hidden { host, from };
+                    return;
+                }
+                Some(Step::InBox(id)) => {
+                    if !self.put_in_box(&id, true) {
+                        self.queue.clear();
+                    }
+                    self.pose = Pose::Front;
+                }
+                Some(Step::OnBox(id)) => {
+                    if !self.put_in_box(&id, false) {
+                        self.queue.clear();
+                    }
+                }
+                Some(Step::OutOfBox(id, at)) => {
+                    if self.put_in_box(&id, false) {
+                        self.x = at;
+                    }
+                    self.pose = Pose::Side;
+                    self.obj_use = None;
                 }
                 Some(Step::Pair { base }) => {
                     // Yanımda uyanık, aynı klibi olan komşu yoksa adımı atla.
@@ -3232,6 +3307,10 @@ impl Cat {
                 }
             }
         }
+        let scenes = self.scene_weight(lo, hi, side_only);
+        if scenes > 0.0 {
+            options.push(("scene", self.params.w_yawn.max(self.params.w_stretch) * scenes.min(2.0) * 0.6));
+        }
         if !self.feat_pair {
             options.retain(|o| !matches!(o.0, "visit" | "snuggle") && !o.0.starts_with("pair_"));
         }
@@ -3298,6 +3377,16 @@ impl Cat {
         }
         self.last_action = chosen;
         self.bfly = None;
+        if chosen == "scene" {
+            self.obj_use = None;
+            if self.scene_steps(lo, hi, side_only, &mut steps).is_none() {
+                self.return_to_front(lo, hi);
+                return;
+            }
+            self.queue = steps.into();
+            self.next_step(lo, hi);
+            return;
+        }
         // Kelebek: izleme ya da pusuya çevrilir (mevcut fare oyunu kodu çalışır), hedef kelebeğin x'i.
         if chosen == "butterfly" {
             let Some((id, bx, watch, hunt)) = self.butterfly_info() else {
@@ -3484,6 +3573,10 @@ impl Cat {
             self.turn_to(f, &mut steps);
         }
         let s = side(self.facing);
+        let drawn = match (chosen, &obj_id) {
+            ("box", Some(id)) => self.objects.iter().find(|o| o.id == *id).cloned().map(|o| self.box_steps(&o, lo, hi)).unwrap_or_default(),
+            _ => Vec::new(),
+        };
         // Önden oturuştan yan oturuşa dön.
         if self.pose == Pose::Front {
             let turn = self.clip_for("turn", s);
@@ -3627,6 +3720,7 @@ impl Cat {
                 let ms = self.rng.range_u32(BUDDY_SIT_MS.0, BUDDY_SIT_MS.1) as i64;
                 steps.push(Step::Sleep { clip: "sit_breath".to_string(), ms });
             }
+            "box" if !drawn.is_empty() => steps.extend(drawn),
             "box" => {
                 let stand = self.clip_for("stand", s);
                 steps.push(play(stand.clone(), false, false));
@@ -3787,6 +3881,8 @@ pub fn update_all(cats: &mut [Cat], dt_ms: u32, min_x: f32, max_x: f32) {
         cats[i].komsu_pay = paylar;
         cats[i].set_buddies(&buddies);
         cats[i].set_buddy_masks(&masks);
+        let guests: Vec<_> = cats.iter().enumerate().filter(|(j, _)| *j != i).map(|(_, c)| (c.name.clone(), c.x, c.free_guest())).collect();
+        cats[i].set_guests(guests);
         if yawning {
             cats[i].notice_yawn();
         }
@@ -3808,4 +3904,5 @@ pub fn update_all(cats: &mut [Cat], dt_ms: u32, min_x: f32, max_x: f32) {
             }
         }
     }
+    scenes::link(cats);
 }
