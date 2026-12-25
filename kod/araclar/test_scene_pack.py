@@ -18,7 +18,7 @@ CLIPS = [
 
 
 # Links of a chain that the engine plays at full speed: they start and end in motion, like the normal run.
-IN_MOTION = ("panic", "brake", "look")
+IN_MOTION = ("panic", "brake", "look", "ridefly", "ridelook", "rideroll", "rollout", "laugh", "tumble")
 
 
 def frame(pet, clip, i):
@@ -48,9 +48,11 @@ def test_a_scene_starts_and_ends_in_its_pose(pet, name, c):
     # A long fade hides that a wing opens over the sleeping body.
     least = {0: 0.8 if c["scene"].get("fade", 0) >= 400 else 0.9}
     least[-1] = least[0]
+    if root == "mount":
+        least[0] = 0.85  # the guest is in its jump already, and flies off with the carrier afterwards
     if root == "tailchase":
         least[-1] = 0.7  # sits dizzy with its head tilted: the body is in place, only the head straightens (accepted by eye)
-    ends = {"boxin": [0], "boxout": [-1]}.get(root, [0, -1])
+    ends = {"boxin": [0], "boxout": [-1], "mount": [0]}.get(root, [0, -1])
     for i in ends:
         clip, frames = c["scene"].get("to") or c["scene"]["from"] if i == -1 else c["scene"]["from"]
         pose = frame(pet, clip if clip == "sit_breath" else f"{clip}_{side}", frames - 1)
