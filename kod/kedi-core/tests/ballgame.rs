@@ -1,0 +1,164 @@
+//! The ball in the mouth and between the paws, the jump at the butterfly, and poses that melt.
+use kedi_core::ball::Ball;
+use kedi_core::behavior::{update_all, Cat};
+use kedi_core::pack::Pack;
+use kedi_core::rng::Rng;
+use kedi_core::settings::{Frequency, Settings};
+use kedi_core::objeler::{ObjEvent, World};
+use kedi_core::temperament::{Params, Temperament};
+use std::path::Path;
+use std::sync::Arc;
+
+fn cat(name: &str, x: f32, seed: u64) -> Cat {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../kediler").join(name).join("paketler/temel");
+    let mut c = Cat::new(name, Arc::new(Pack::load(&dir).0), Params::from_temperament(&Temperament::dengeli()), Rng::new(seed), x);
+    c.set_ball_play(Frequency::Normal);
+    c
+}
+
+/// One tick as the shell does it.
+fn tick(c: &mut [Cat], b: &mut Ball) {
+    b.update(20, 20.0, 1380.0);
+    for k in c.iter_mut() {
+        k.feed_ball(Some(b.info()), true);
+    }
+    update_all(c, 20, 0.0, 1400.0);
+    b.follow(c.iter().find_map(|k| k.ball_hold()), 20);
+}
+
+#[test]
+fn the_dog_fetches_and_the_dragon_hoards() {
+    for (who, scene, start, ball) in [("bal", "fetch", 300.0, 500.0), ("bal", "fetch", 900.0, 600.0), ("ejderya", "hoard", 300.0, 500.0)] {
+        let mut c = vec![cat(who, start, 1)];
+        let mut b = Ball::new(ball);
+        tick(&mut c, &mut b);
+        c[0].request_scene(scene);
+        let (mut held, mut high, mut last) = (0, 0.0f32, b.x());
+        for _ in 0..2000 {
+            tick(&mut c, &mut b);
+            if c[0].ball_hold().is_some() {
+                held += 1;
+                high = high.max(b.info().h);
+                assert!((b.x() - last).abs() < 16.0, "{who}: the ball jumps from {last} to {} in {}", b.x(), c[0].clip_name());
+            }
+            last = b.x();
+        }
+        assert!(held > 50, "{who}: held for {held} ticks");
+        assert!(!b.info().held && b.info().h < 1.0, "{who} never lets go");
+        if who == "bal" {
+            assert!(high > 80.0 && (b.x() - ball).abs() > 60.0, "carried to {} at {high}", b.x());
+        }
+    }
+}
+
+#[test]
+fn a_ball_that_is_gone_or_taken_ends_the_play() {
+    for how in ["gone", "rolled", "grab", "off"] {
+        let mut c = vec![cat("bal", 300.0, 1)];
+        let mut b = Ball::new(500.0);
+        tick(&mut c, &mut b);
+        c[0].request_scene("fetch");
+        let mut done = false;
+        for _ in 0..1500 {
+            tick(&mut c, &mut b);
+            if !done && (how == "rolled" && c[0].clip_name().starts_with("walk") || c[0].ball_hold().is_some()) {
+                done = true;
+                match how {
+                    "gone" => {
+                        for _ in 0..1500 {
+                            c[0].feed_ball(None, false);
+                            update_all(&mut c, 20, 0.0, 1400.0);
+                            assert!(c[0].ball_hold().is_none());
+                        }
+                        break;
+                    }
+                    "rolled" => b.kick(1.0, 400.0),
+                    "grab" => c[0].grab(300.0, 90.0),
+                    _ => c[0].set_active(false),
+                }
+            }
+            assert!(!done || how != "grab" && how != "off" || c[0].ball_hold().is_none(), "{how}");
+        }
+        assert!(done, "{how}");
+        assert!(!b.info().held || how == "gone", "{how}");
+    }
+}
+
+#[test]
+fn the_hand_takes_the_ball_out_of_the_mouth() {
+    for wait in [1, 60, 120, 150] {
+        let mut c = vec![cat("bal", 300.0, 1)];
+        let mut b = Ball::new(500.0);
+        tick(&mut c, &mut b);
+        c[0].request_scene("fetch");
+        let mut held = 0;
+        for _ in 0..2000 {
+            if held < wait {
+                assert!(!b.is_held(), "the mouth is not the hand");
+            } else {
+                b.hold(b.x(), 150.0, 20);
+            }
+            tick(&mut c, &mut b);
+            held += (c[0].ball_hold().is_some() || held >= wait) as i32;
+            if held > wait + 1 {
+                assert!(c[0].ball_hold().is_none() && b.is_held(), "after {wait}");
+            }
+        }
+        assert!(held > wait);
+        b.release();
+        assert!(!b.info().held);
+    }
+}
+
+#[test]
+fn a_butterfly_in_reach_is_worth_a_jump_and_gets_away() {
+    for pet in ["refik", "hanim"] {
+        let (mut jumped, mut fled) = (0, 0);
+        for seed in 0..12 {
+            let mut s = Settings::default();
+            s.ensure_objects();
+            for o in s.objects.iter_mut() {
+                o.enabled = o.id.starts_with("kelebek");
+                o.x = 0.5;
+            }
+            let mut w = World::new();
+            w.sync(&s, true, 0.0, 700.0);
+            let mut c = vec![cat(pet, 330.0, seed)];
+            let mut last = String::new();
+            for n in 0..9000 {
+                if n % 900 == 0 {
+                    c[0].request_action("butterfly");
+                }
+                w.update(20, 0.0, 700.0);
+                c[0].feed_objects(&w.infos());
+                update_all(&mut c, 20, 0.0, 700.0);
+                if c[0].clip_name().starts_with("catch") && !last.starts_with("catch") {
+                    jumped += 1;
+                }
+                last = c[0].clip_name().to_string();
+                for e in c[0].take_object_events() {
+                    if let ObjEvent::Startle(id, x) = e {
+                        fled += last.starts_with("catch") as u32;
+                        w.startle(&id, x as f32);
+                    }
+                }
+            }
+        }
+        assert!(jumped > 0 && fled == jumped, "{pet}: {jumped} jumps, {fled} got away");
+    }
+}
+
+#[test]
+fn an_old_pose_melts_and_then_costs_nothing() {
+    let mut c = vec![cat("refik", 300.0, 1)];
+    c[0].request_scene("tailchase");
+    let mut seen = 0;
+    for _ in 0..800 {
+        update_all(&mut c, 20, 0.0, 1000.0);
+        if let Some((clip, frame, percent)) = c[0].melting() {
+            assert!(frame < clip.frame_count && percent <= 100);
+            seen += 1;
+        }
+    }
+    assert!((4..=20).contains(&seen), "{seen}");
+}

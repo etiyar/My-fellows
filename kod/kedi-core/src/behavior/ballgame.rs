@@ -1,0 +1,127 @@
+//! Drawn play with things that move by themselves: the ball in the mouth or between the paws, and the jump at a butterfly.
+//! The shell owns the ball and asks `ball_hold` where it has to be; the butterfly always gets away.
+use super::*;
+
+/// How far it walks to a ball it wants, and how far it carries it.
+const FETCH_FAR: f32 = 500.0;
+const CARRY_PX: (u32, u32) = (120, 260);
+/// The ball may have rolled on while the pet came.
+const STILL_THERE: f32 = 26.0;
+/// Where the paws meet the butterfly at the top of the jump (px ahead and px up at size 1).
+const CATCH_DX: (f32, f32) = (20.0, 130.0);
+const CATCH_UP: (f32, f32) = (55.0, 112.0);
+/// The paws at the top of the jump, and the time the jump has to get there (frames 1 to 3 of the drawing).
+const PAWS_DX: f32 = 35.0;
+const LEAP_MS: f32 = 420.0;
+
+impl Cat {
+    /// Where to stand so that a ball at rest lies `reach` ahead as in the drawing.
+    pub(super) fn ball_place(&self, reach: f32, side: &str, lo: f32, hi: f32) -> Option<f32> {
+        let b = self.ball.filter(|b| b.resting && !b.held && self.ball_play != Frequency::Off)?;
+        let (d, way) = if side == "left" { (-1.0, Facing::Left) } else { (1.0, Facing::Right) };
+        let at = b.x - reach * d * self.size_ratio.max(0.1);
+        let there = (at - self.x).abs() <= 3.0;
+        if at < lo || at > hi || (at - self.x).abs() > FETCH_FAR || !there && (at - self.x) * d < 0.0 {
+            return None;
+        }
+        (self.clear_of(at, 60.0) && (there || self.can_walk_to(at - self.x, way))).then_some(at)
+    }
+
+    /// The way with the ball in the mouth, and the drawing that puts it down.
+    pub(super) fn carry_steps(&mut self, place: f32, side: &str, lo: f32, hi: f32) -> Vec<Step> {
+        let give = format!("giveball_{side}");
+        if !self.pack.has(&give) {
+            return Vec::new();
+        }
+        let d = if side == "left" { -1.0 } else { 1.0 };
+        let to = (place + d * self.rng.range_u32(CARRY_PX.0, CARRY_PX.1) as f32).clamp(lo, hi);
+        let mut steps = Vec::new();
+        if (to - place).abs() > 50.0 {
+            steps.push(Step::WalkTo { target: to, run: false });
+        }
+        steps.push(Step::Play { clip: give, reverse: false, hold: false });
+        steps
+    }
+
+    /// Keeps the ball with the drawing. Called once per tick.
+    pub(super) fn update_ball(&mut self) {
+        let frame = self.player.frame() as usize;
+        if self.has_ball && self.ball.is_some_and(|b| b.hand) {
+            // Taken out of its mouth. A walk goes on empty; a drawing without the ball would look wrong.
+            (self.has_ball, self.carry) = (false, None);
+            if self.scene_of(&self.clip).is_some_and(|s| !s.ball.is_empty()) {
+                self.leave_scene();
+                return;
+            }
+        }
+        let list = self.scene_of(&self.clip).map(|s| (s.ball.clone(), s.object.as_ref().map(|o| o.dx)));
+        match list {
+            Some((ball, from)) if !ball.is_empty() && !self.is_carried() => {
+                let k = self.size_ratio.max(0.1);
+                let d = if self.facing == Facing::Left { -k } else { k };
+                let now = ball.get(frame).copied().flatten();
+                if now.is_some() && !self.has_ball {
+                    // The first touch: is it still where the drawing has it?
+                    let near = from.is_some_and(|dx| self.ball.is_some_and(|b| !b.held && b.h < 6.0 && (b.x - self.x - dx * d).abs() < STILL_THERE));
+                    if near {
+                        self.has_ball = true;
+                    } else {
+                        self.leave_scene();
+                        return;
+                    }
+                } else if now.is_none() {
+                    self.has_ball = false;
+                }
+                self.carry = now;
+            }
+            _ if self.has_ball && self.clip.starts_with("walk") && !self.is_carried() => {}
+            _ => (self.has_ball, self.carry) = (false, None),
+        }
+        if self.ball.is_none() {
+            (self.has_ball, self.carry) = (false, None);
+        }
+    }
+
+    /// The place of the ball while this pet has it: (x, height of its lower edge), game px.
+    pub fn ball_hold(&self) -> Option<(f32, f32)> {
+        let [dx, up] = self.carry.filter(|_| self.has_ball && self.active && !self.is_carried())?;
+        let k = self.size_ratio.max(0.1);
+        // The head goes up and down with the steps.
+        let bob = if self.clip.starts_with("walk") && self.player.frame() % 4 >= 2 { 1.0 } else { 0.0 };
+        Some((self.x + dx * if self.facing == Facing::Left { -k } else { k }, (up - bob).max(0.0) * k))
+    }
+
+    /// Jumps when the butterfly is where the paws will be.
+    pub(super) fn jump_at(&mut self, id: &str, dx: f32, lift: f32) -> bool {
+        let k = self.size_ratio.max(0.1);
+        let clip = self.clip_for("catch", side(self.facing));
+        let within = |v: f32, (a, b): (f32, f32)| (a..=b).contains(&(v / k));
+        if !self.feat_scenes || !self.pack.has(&clip) || !within(dx.abs(), CATCH_DX) || !within(lift, CATCH_UP) {
+            return false;
+        }
+        let leap = dx - PAWS_DX * k * dx.signum();
+        self.catching = Some((id.to_string(), leap));
+        self.queue.push_front(Step::Watch { ms: 3000 });
+        self.queue.push_front(Step::Play { clip, reverse: false, hold: false });
+        true
+    }
+
+    /// At the top of the jump the butterfly slips away.
+    pub(super) fn update_catch(&mut self, dt_ms: u32, lo: f32, hi: f32) {
+        let Some((_, leap)) = self.catching else { return };
+        if !self.clip.starts_with("catch") {
+            if self.is_carried() || !self.active {
+                self.catching = None;
+            }
+            return;
+        }
+        if (1..=3).contains(&self.player.frame()) {
+            self.x = (self.x + leap * dt_ms as f32 / LEAP_MS).clamp(lo, hi);
+        }
+        if self.player.frame() >= 4 {
+            if let Some((id, _)) = self.catching.take() {
+                self.obj_events.push(ObjEvent::Startle(id, self.x as i32));
+            }
+        }
+    }
+}

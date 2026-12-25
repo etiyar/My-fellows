@@ -208,24 +208,50 @@
  },
  "refik_butterfly": {
   "cells": 8,
-  "todo": {
-   "catch": [[1, 300], [2, 350], [3, 90], [4, 110], [5, 220], [6, 110], [7, 160], [8, 900]]
+  "pet": "refik",
+  "mirror": true,
+  "origin": -8,
+  "down": {
+   "5": 20
   },
-  "clips": {}
+  "clips": {
+   "catch": {
+    "from": ["turn", 4],
+    "weight": 0,
+    "frames": [[2, 220], [3, 90], [4, 110], [5, 220], [6, 110], [7, 160], [8, 900]]
+   }
+  }
  },
  "hanim_butterfly": {
   "cells": 8,
-  "todo": {
-   "catch": [[1, 300], [2, 350], [3, 90], [4, 110], [5, 220], [6, 110], [7, 160], [8, 900]]
+  "pet": "hanim",
+  "origin": -8,
+  "down": {
+   "5": 20
   },
-  "clips": {}
+  "clips": {
+   "catch": {
+    "from": ["turn", 4],
+    "weight": 0,
+    "frames": [[2, 220], [3, 90], [4, 110], [5, 220], [6, 110], [7, 160], [8, 900]]
+   }
+  }
  },
  "hanim_butterfly_left": {
   "cells": 8,
-  "todo": {
-   "catch": [[1, 300], [2, 350], [3, 90], [4, 110], [5, 220], [6, 110], [7, 160], [8, 900]]
+  "pet": "hanim",
+  "side": "left",
+  "origin": 8,
+  "down": {
+   "5": 20
   },
-  "clips": {}
+  "clips": {
+   "catch": {
+    "from": ["turn", 4],
+    "weight": 0,
+    "frames": [[2, 220], [3, 90], [4, 110], [5, 220], [6, 110], [7, 160], [8, 900]]
+   }
+  }
  },
  "pair_tails": {
   "cells": 4,
@@ -323,10 +349,27 @@
  },
  "bal_fetch": {
   "cells": 4,
-  "todo": {
-   "fetch": [[1, 500], [2, 350], [3, 900], [4, 1300]]
-  },
-  "clips": {}
+  "pet": "bal",
+  "mirror": true,
+  "clips": {
+   "fetch": {
+    "from": ["stand", 4],
+    "weight": 0.7,
+    "role": "fetch",
+    "object": {
+     "role": "ball",
+     "dx": 54
+    },
+    "frames": [[1, 250], [2, 450], [3, 700]],
+    "ball": [null, [54, 2], [47, 92]]
+   },
+   "giveball": {
+    "from": ["stand", 4],
+    "weight": 0,
+    "frames": [[3, 500], [4, 1500], [1, 250]],
+    "ball": [[47, 92], null, null]
+   }
+  }
  },
  "bal_refik_play": {
   "cells": 4,
@@ -445,10 +488,21 @@
  },
  "ejderya_hoard": {
   "cells": 8,
-  "todo": {
-   "hoard": [[1, 500], [2, 500], [3, 800], [4, 600], [5, 1500], [7, 900], [5, 700], [8, 1300]]
-  },
-  "clips": {}
+  "pet": "ejderya",
+  "mirror": true,
+  "clips": {
+   "hoard": {
+    "from": ["stand", 4],
+    "weight": 0.6,
+    "fade": 200,
+    "object": {
+     "role": "ball",
+     "dx": 40
+    },
+    "frames": [[2, 300], [3, 700], [4, 500], [5, 2600], [7, 1000], [5, 2600], [4, 500], [3, 500], [2, 300]],
+    "ball": [null, [40, 0], [28, 0], [28, 0], [28, 0], [28, 0], [28, 0], [40, 0], null]
+   }
+  }
  },
  "ejderya_refik_wing": {
   "cells": 4,

@@ -33,11 +33,15 @@ pub struct Scene {
     /// In this frame a small flame comes out of the mouth.
     #[serde(default)]
     pub burst: Option<u32>,
+    /// Where the ball is while the pet has it, for every frame: (px ahead, px up). None: it lies free.
+    #[serde(default)]
+    pub ball: Vec<Option<[f32; 2]>>,
     /// Here the guest falls off after the last frame: (px ahead, px over the place of the owner).
     #[serde(default)]
     pub drop: Option<[f32; 2]>,
     /// What the clip is for when it is not simply played now and then: `tease` (annoys a pet that breathes fire),
-    /// `ride` (takes the guest for a flight after it), `welcome` (greets a guest that came down on a parachute).
+    /// `ride` (takes the guest for a flight after it), `welcome` (greets a guest that came down on a parachute),
+    /// `fetch` (picks the ball up and carries it away).
     #[serde(default)]
     pub role: Option<String>,
 }

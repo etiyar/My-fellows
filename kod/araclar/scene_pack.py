@@ -13,6 +13,7 @@ A cell that plays more than once is stored once; "order" in the pack says which 
 Any other key of a clip goes into the pack as it is and is read by the engine (behavior/scenes.rs):
   "to" (like from, if the last cell is another pose), "weight" (0: only the engine asks for it), "repeat" [min, max], "fade" ms,
   "guests" [{"pet", "dx", "from", "faces"}], "object" {"role", "dx"}, "burst" frame with a small flame, "role".
+"ball": for every frame where the ball is ([px ahead, px up]) while the pet has it, or null. "object" says where it lay before.
 "drop" [px ahead, px up]: here the guest falls off after the last frame.
 "plain": true: an ordinary clip (eat, drink) and no scene.
 "pet" in a clip: it goes to another pet than the rest of the page. "grip": the chest of a clip that hangs or falls.

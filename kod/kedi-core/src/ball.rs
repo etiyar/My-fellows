@@ -31,6 +31,8 @@ pub struct BallInfo {
     pub h: f32,
     /// İmleçle tutuluyor.
     pub held: bool,
+    /// Held by the hand of the user, not by a pet.
+    pub hand: bool,
     /// Yerde durgun.
     pub resting: bool,
     /// Yatay hız (işaretli, px/sn).
@@ -46,6 +48,7 @@ pub struct Ball {
     vx: f32,
     vh: f32,
     held: bool,
+    by_pet: bool,
     since_release_ms: i64,
     bounces: u32,
     /// Dönme açısı (radyan, saat yönü artı): yuvarlandığı yolla orantılı.
@@ -65,6 +68,7 @@ impl Ball {
             vx: 0.0,
             vh: 0.0,
             held: false,
+            by_pet: false,
             since_release_ms: i64::MAX / 4,
             bounces: 0,
             angle: 0.0,
@@ -105,7 +109,7 @@ impl Ball {
     }
 
     pub fn is_held(&self) -> bool {
-        self.held
+        self.held && !self.by_pet
     }
 
     pub fn is_resting(&self) -> bool {
@@ -119,6 +123,7 @@ impl Ball {
 
     /// İmleç topu tutarken her karede çağrılır: top imleci izler, hız kestirilir.
     pub fn hold(&mut self, x: f32, h: f32, dt_ms: u32) {
+        self.by_pet = false; // the hand takes it out of the mouth
         let dt = (dt_ms as f32 / 1000.0).max(0.001);
         if self.held {
             let vx = (x - self.x) / dt;
@@ -159,11 +164,28 @@ impl Ball {
         self.bounces = 0;
     }
 
+    /// A pet has it in its mouth or paws (`at`), or has just let go. The hand of the user comes first.
+    pub fn follow(&mut self, at: Option<(f32, f32)>, dt_ms: u32) {
+        match at {
+            Some((x, h)) if !self.held || self.by_pet => {
+                self.hold(x, h, dt_ms);
+                self.by_pet = true;
+            }
+            None if self.by_pet => {
+                self.by_pet = false;
+                (self.vx, self.vh) = (0.0, 0.0);
+                self.release();
+            }
+            _ => {}
+        }
+    }
+
     pub fn info(&self) -> BallInfo {
         BallInfo {
             x: self.x,
             h: self.h,
             held: self.held,
+            hand: self.is_held(),
             resting: self.is_resting(),
             vx: self.vx,
             since_release_ms: self.since_release_ms,

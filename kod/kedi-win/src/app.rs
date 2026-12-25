@@ -1391,6 +1391,7 @@ pub fn run() {
                     b.kick(v, v.abs());
                 }
             }
+            b.follow(cats.iter().find_map(|c| c.ball_hold()), dt);
         }
 
         if test_mode {

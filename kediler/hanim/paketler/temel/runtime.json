@@ -1342,6 +1342,76 @@
         ]
       }
     },
+    "catch_right": {
+      "sheet": "sheets/catch_right.png",
+      "frame_w": 132,
+      "frame_h": 143,
+      "frame_count": 7,
+      "ground_y": 137,
+      "frame_ms": 220,
+      "loop": false,
+      "facing": "right",
+      "frame_durations": [
+        220,
+        90,
+        110,
+        220,
+        110,
+        160,
+        900
+      ],
+      "order": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "scene": {
+        "from": [
+          "turn",
+          4
+        ],
+        "weight": 0
+      }
+    },
+    "catch_left": {
+      "sheet": "sheets/catch_left.png",
+      "frame_w": 136,
+      "frame_h": 137,
+      "frame_count": 7,
+      "ground_y": 129,
+      "frame_ms": 220,
+      "loop": false,
+      "facing": "left",
+      "frame_durations": [
+        220,
+        90,
+        110,
+        220,
+        110,
+        160,
+        900
+      ],
+      "order": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "scene": {
+        "from": [
+          "turn",
+          4
+        ],
+        "weight": 0
+      }
+    },
     "tails": {
       "sheet": "sheets/tails.png",
       "frame_w": 216,

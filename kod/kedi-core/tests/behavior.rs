@@ -1176,7 +1176,7 @@ fn ball_cat(seed: u64) -> Cat {
 }
 
 fn ball_info(x: f32, resting: bool, since: i64) -> kedi_core::ball::BallInfo {
-    kedi_core::ball::BallInfo { x, h: 0.0, held: false, resting, vx: 0.0, since_release_ms: since }
+    kedi_core::ball::BallInfo { x, h: 0.0, held: false, hand: false, resting, vx: 0.0, since_release_ms: since }
 }
 
 #[test]

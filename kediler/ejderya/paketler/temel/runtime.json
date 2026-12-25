@@ -1038,6 +1038,158 @@
         "weight": 0.7
       }
     },
+    "hoard_right": {
+      "sheet": "sheets/hoard_right.png",
+      "frame_w": 114,
+      "frame_h": 78,
+      "frame_count": 9,
+      "ground_y": 69,
+      "frame_ms": 300,
+      "loop": false,
+      "facing": "right",
+      "frame_durations": [
+        300,
+        700,
+        500,
+        2600,
+        1000,
+        2600,
+        500,
+        500,
+        300
+      ],
+      "order": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        3,
+        2,
+        1,
+        0
+      ],
+      "scene": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0.6,
+        "fade": 200,
+        "object": {
+          "role": "ball",
+          "dx": 40
+        },
+        "ball": [
+          null,
+          [
+            40,
+            0
+          ],
+          [
+            28,
+            0
+          ],
+          [
+            28,
+            0
+          ],
+          [
+            28,
+            0
+          ],
+          [
+            28,
+            0
+          ],
+          [
+            28,
+            0
+          ],
+          [
+            40,
+            0
+          ],
+          null
+        ]
+      }
+    },
+    "hoard_left": {
+      "sheet": "sheets/hoard_left.png",
+      "frame_w": 114,
+      "frame_h": 78,
+      "frame_count": 9,
+      "ground_y": 69,
+      "frame_ms": 300,
+      "loop": false,
+      "facing": "left",
+      "frame_durations": [
+        300,
+        700,
+        500,
+        2600,
+        1000,
+        2600,
+        500,
+        500,
+        300
+      ],
+      "order": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        3,
+        2,
+        1,
+        0
+      ],
+      "scene": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0.6,
+        "fade": 200,
+        "object": {
+          "role": "ball",
+          "dx": 40
+        },
+        "ball": [
+          null,
+          [
+            40,
+            0
+          ],
+          [
+            28,
+            0
+          ],
+          [
+            28,
+            0
+          ],
+          [
+            28,
+            0
+          ],
+          [
+            28,
+            0
+          ],
+          [
+            28,
+            0
+          ],
+          [
+            40,
+            0
+          ],
+          null
+        ]
+      }
+    },
     "underwing_right": {
       "sheet": "sheets/underwing_right.png",
       "frame_w": 298,

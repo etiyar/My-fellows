@@ -115,7 +115,7 @@ impl Cat {
             let root = name.strip_suffix("_right").or(name.strip_suffix("_left")).unwrap_or(name);
             let wished = self.scene_wish.as_deref() == Some(root);
             let edge = s.object.as_ref().filter(|o| o.role == "edge");
-            if (s.weight <= 0.0 && !wished) || s.object.is_some() && edge.is_none() || (self.scene_wish.is_some() && !wished) {
+            if (s.weight <= 0.0 && !wished) || s.object.is_some() && edge.is_none() && s.ball.is_empty() || (self.scene_wish.is_some() && !wished) {
                 continue;
             }
             let side = if name.ends_with("_left") { "left" } else { "right" };
@@ -126,6 +126,12 @@ impl Cat {
             let alone = s.guests.is_empty();
             if let Some(o) = edge {
                 if self.edge_place(o.dx, side, lo, hi).is_some() && self.has_bridge(&s.from, side) {
+                    out.push((name.clone(), s.weight.max(0.01)));
+                }
+                continue;
+            }
+            if let Some(o) = s.object.as_ref().filter(|_| !s.ball.is_empty()) {
+                if !self.stage_taken() && self.ball_place(o.dx, side, lo, hi).is_some() && self.has_bridge(&s.from, side) {
                     out.push((name.clone(), s.weight.max(0.01)));
                 }
                 continue;
@@ -255,7 +261,7 @@ impl Cat {
             }
         } else {
             if let Some(o) = &scene.object {
-                let place = self.edge_place(o.dx, side, lo, hi)?;
+                let place = if scene.ball.is_empty() { self.edge_place(o.dx, side, lo, hi)? } else { self.ball_place(o.dx, side, lo, hi)? };
                 if (place - self.x).abs() > 3.0 {
                     let stand = format!("stand_{side}");
                     steps.push(play(&stand, false));
@@ -272,6 +278,10 @@ impl Cat {
             steps.push(Step::Ride);
             self.pose = Pose::Side;
             return Some(());
+        }
+        if let Some(o) = scene.object.as_ref().filter(|_| scene.role.as_deref() == Some("fetch")) {
+            let place = self.ball_place(o.dx, side, lo, hi)?;
+            steps.extend(self.carry_steps(place, side, lo, hi));
         }
         steps.extend(self.bridge(scene.to.as_ref().unwrap_or(&scene.from), side, true));
         if front {
