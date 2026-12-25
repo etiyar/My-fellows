@@ -146,7 +146,7 @@ fn colours(kind: Kind) -> (Rgb, Rgb, Rgb) {
 
 /// Premultiplied BGRA, like the rest of the scene.
 #[allow(clippy::too_many_arguments)]
-fn block(out: &mut [u8], w: u32, h: u32, x: f32, y: f32, size: f32, (r, g, b): Rgb, a: u32) {
+pub(crate) fn block(out: &mut [u8], w: u32, h: u32, x: f32, y: f32, size: f32, (r, g, b): Rgb, a: u32) {
     let (x0, y0) = (x.round() as i32, y.round() as i32);
     let (x1, y1) = ((x + size).round() as i32, (y + size).round() as i32);
     for py in y0.max(0)..y1.min(h as i32) {

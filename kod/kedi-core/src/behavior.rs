@@ -1902,6 +1902,10 @@ impl Cat {
     }
 
     /// Kabuk saat ve pil durumunu bildirir. Şarj takılınca kısa süre mama iştahı artar.
+    pub fn environment(&self) -> Environment {
+        self.env
+    }
+
     pub fn set_environment(&mut self, env: Environment) {
         if env.charging && !self.env.charging && self.env.battery_pct.is_some() {
             self.treat_ms = 20_000;

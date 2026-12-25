@@ -350,6 +350,9 @@ pub fn render_scene_with(
             soft_shadow(&mut out, width, height, (place.0, ground_px as f32 - ry * 0.55), (place.1, ry), base * fade);
         }
     }
+    if let Some(w) = world.filter(|w| w.visible) {
+        w.ambient.draw_back(&mut out, width, height, scale as f32, ground_px);
+    }
     for o in objs.iter().filter(|o| o.def().role != Role::Butterfly) {
         draw_obj(&mut out, width, height, o, scale, ground_px, false);
         // Boş obje bütün hâliyle karakterlerin arkasında kalır; ön kenar yalnız içindekini örter.
@@ -410,6 +413,9 @@ pub fn render_scene_with(
     }
     for c in cats.iter().filter(|c| c.is_active()) {
         crate::fx::draw(&mut out, width, height, c.fx(), c.now_ms(), scale as f32, draw_scale(c, scale), ground_px);
+    }
+    if let Some(w) = world.filter(|w| w.visible) {
+        w.ambient.draw_front(&mut out, width, height, scale as f32, ground_px);
     }
     if let Some(w) = world {
         if w.visible && w.edit {
