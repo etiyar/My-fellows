@@ -145,3 +145,35 @@ fn every_pet_wears_the_hat_sitting_and_asleep_and_no_moving_pet_does() {
         assert!(c[0].clip_name().starts_with("walk") && red(&c, &w) == 0, "{name}");
     }
 }
+
+/// Snow pixels on the lowest rows between two places (game px).
+fn snow_between(w: &World, a: u32, b: u32) -> usize {
+    let p = picture(&[], w);
+    (a * 2..b * 2).filter(|x| (430..436).any(|y| p[((y * 1512 + x) * 4) as usize..][..3].iter().all(|v| *v > 195))).count()
+}
+
+#[test]
+fn fire_melts_the_snow_and_new_snow_covers_it() {
+    for action in ["fire", "strafe"] {
+        let mut w = room(true);
+        let mut c = vec![cat("ejderya", 300.0, 4)];
+        c[0].set_max_alt(130.0);
+        let full = snow_between(&w, 0, 600);
+        c[0].request_action(action);
+        let (mut least, mut seen) = (full, std::collections::HashMap::new());
+        for n in 0..3000 {
+            update_all(&mut c, 20, 56.0, 700.0);
+            w.air(20, 56.0, 700.0, &c);
+            if n % 10 == 0 {
+                least = least.min(snow_between(&w, 0, 600));
+                let p = picture(&[], &w);
+                assert_eq!(*seen.entry(key(&[], &w)).or_insert_with(|| p.clone()), p);
+            }
+            if n > 700 {
+                c[0].set_active(false);
+            }
+        }
+        assert!(least + 50 < full, "{action}: {least} of {full} px of snow");
+        assert_eq!(snow_between(&w, 0, 600), full, "{action}: covered again");
+    }
+}

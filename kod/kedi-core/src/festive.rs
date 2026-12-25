@@ -29,6 +29,16 @@ const SKY: f32 = 214.0;
 const HAT_WAIT_MS: u64 = 450;
 const HAT_DROP: [f32; 4] = [9.0, 5.0, 2.0, 0.0];
 
+/// Fire melts the snow this fast; the floor stays bare for a while, then new snow falls on it.
+const MELT_MS: f32 = 900.0;
+const BARE_MS: u64 = 4_500;
+const REFILL_MS: f32 = 13_000.0;
+/// Half the width of a melted place: under a flame on the floor, and in front of a pet that breathes fire (px of the pet).
+const FLAME_R: f32 = 17.0;
+const BREATH_R: f32 = 30.0;
+const BREATH_DX: f32 = 62.0;
+const MOST_BARE: usize = 40;
+
 const CELL_W: u32 = 96;
 const CELL_H: u32 = 140;
 const TREE: u32 = 0;
@@ -53,6 +63,23 @@ struct Show {
     year: Option<u16>,
 }
 
+/// A place where fire has melted the snow.
+#[derive(Clone, Debug)]
+struct Bare {
+    x: f32,
+    r: f32,
+    /// 0: all snow, 1: none.
+    gone: f32,
+    hot_at: u64,
+}
+
+impl Bare {
+    /// In steps, so that the picture changes only now and then.
+    fn step(&self) -> f32 {
+        (self.gone * 8.0).ceil() / 8.0
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Festive {
     on: bool,
@@ -67,13 +94,14 @@ pub struct Festive {
     celebrated: Option<u16>,
     /// Who sits or sleeps since when.
     heads: Vec<(String, u64)>,
+    bare: Vec<Bare>,
     rng: Rng,
 }
 
 impl Default for Festive {
     fn default() -> Self {
         let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(7, |d| d.as_millis() as u64);
-        Festive { on: false, now: 0, range: (0.0, 0.0), next_ms: 20_000, snow: None, show: None, hello: false, celebrated: None, heads: Vec::new(), rng: Rng::new(seed | 1) }
+        Festive { on: false, now: 0, range: (0.0, 0.0), next_ms: 20_000, snow: None, show: None, hello: false, celebrated: None, heads: Vec::new(), bare: Vec::new(), rng: Rng::new(seed | 1) }
     }
 }
 
@@ -152,6 +180,7 @@ impl Festive {
         if !on {
             (self.snow, self.show) = (None, None);
             self.heads.clear();
+            self.bare.clear();
         }
         self.on = on;
         if on && std::mem::take(&mut self.hello) {
@@ -212,6 +241,7 @@ impl Festive {
         if self.show.is_some_and(|s| now - s.born >= s.len) {
             self.show = None;
         }
+        self.thaw(dt_ms, cats);
         self.heads.retain(|(name, _)| cats.iter().any(|c| c.name == *name && wears(c).is_some()));
         for c in cats.iter().filter(|c| wears(c).is_some()) {
             if !self.heads.iter().any(|h| h.0 == c.name) {
@@ -220,14 +250,57 @@ impl Festive {
         }
     }
 
+    /// Fire on the floor or right in front of a pet melts the snow; later new snow covers the place again.
+    fn thaw(&mut self, dt_ms: u32, cats: &[Cat]) {
+        let now = self.now;
+        for c in cats.iter().filter(|c| c.is_active()) {
+            let k = c.size_ratio().max(0.1);
+            for y in c.yangin().yamalar.iter().filter(|y| c.now_ms() < y.dogum + y.omur) {
+                self.heat(y.x, FLAME_R * k);
+            }
+            if c.clip_name().starts_with("breath") && (2..=3).contains(&c.frame_index()) && c.alt() < 1.0 {
+                self.heat(c.x + BREATH_DX * k * if c.facing() == Facing::Left { -1.0 } else { 1.0 }, BREATH_R * k);
+            }
+        }
+        for b in &mut self.bare {
+            if now - b.hot_at < 1000 {
+                b.gone = (b.gone + dt_ms as f32 / MELT_MS).min(1.0);
+            } else if now - b.hot_at > BARE_MS {
+                b.gone -= dt_ms as f32 / REFILL_MS;
+            }
+        }
+        self.bare.retain(|b| b.gone > 0.0);
+    }
+
+    fn heat(&mut self, x: f32, r: f32) {
+        let now = self.now;
+        if let Some(b) = self.bare.iter_mut().find(|b| (b.x - x).abs() < 8.0) {
+            b.hot_at = now;
+            b.r = b.r.max(r);
+        } else {
+            if self.bare.len() >= MOST_BARE {
+                self.bare.remove(0);
+            }
+            self.bare.push(Bare { x, r, gone: 0.01, hot_at: now });
+        }
+    }
+
+    /// How much of the snow at `x` is gone, 0 to 1.
+    fn gone_at(&self, x: f32) -> f32 {
+        self.bare.iter().map(|b| ((b.r - (x - b.x).abs()) / 6.0).clamp(0.0, 1.0) * b.step()).fold(0.0, f32::max)
+    }
+
     pub fn shift_x(&mut self, d: f32) {
+        self.bare.iter_mut().for_each(|b| b.x += d);
         self.range = (self.range.0 + d, self.range.1 + d);
     }
 
     /// Changes exactly when the picture may change.
     pub fn key(&self) -> Option<(u64, u64)> {
         self.on.then(|| {
-            let moving = self.snow.is_some() || self.show.is_some();
+            // New snow falls on a melted place, and steam rises from a hot one.
+            let busy = |b: &Bare| self.now - b.hot_at < 1500 || self.now - b.hot_at > BARE_MS;
+            let moving = self.snow.is_some() || self.show.is_some() || self.bare.iter().any(busy);
             let hats = self.heads.iter().fold(0u64, |k, h| k * 7 + self.drop_step(h.1).map_or(0, |d| d as u64 + 1));
             (if moving { self.now / STEP_MS } else { u64::MAX - self.now / TWINKLE_MS }, hats)
         })
@@ -254,12 +327,17 @@ impl Festive {
         // Snow on the floor: an uneven edge, deeper towards the tree.
         let wide = (w as f32 / s).ceil() as u32;
         let tree = self.tree_x();
-        let deep = |i: f32| {
+        let snow = |i: f32| {
             let wave = (i * 0.045).sin() + (i * 0.017 + 1.0).sin();
-            (2.6 + wave * 0.7 + 3.0 * (1.0 - (i - tree).abs() / 70.0).max(0.0)).round().max(1.0)
+            (4.6 + wave * 1.1 + 3.0 * (1.0 - (i - tree).abs() / 70.0).max(0.0)).round().max(1.0)
         };
+        let deep = |i: f32| (snow(i) * (1.0 - self.gone_at(i))).round();
         for i in 0..wide {
             let up = deep(i as f32);
+            if up < 1.0 {
+                // The wet floor under it.
+                block(out, w, h, i as f32 * s, g - s, s, if i % 9 < 2 { (206, 230, 248) } else { (112, 158, 200) }, 170);
+            }
             for k in 0..up as u32 {
                 let top = k + 1 == up as u32;
                 let col = if top { (252, 254, 255) } else { (224, 234, 246) };
@@ -296,8 +374,43 @@ impl Festive {
         }
     }
 
+    /// Steam over a hot place, and the snow that covers a melted one again.
+    fn over_bare(&self, out: &mut [u8], w: u32, h: u32, s: f32, g: f32) {
+        let t = self.now / STEP_MS * STEP_MS;
+        for (n, b) in self.bare.iter().enumerate() {
+            let since = t.saturating_sub(b.hot_at);
+            let seed = b.x.round() as i32 as u32 ^ 77;
+            for i in 0..9u32 {
+                if since < 1500 {
+                    let p = ((t + i as u64 * 260) % 1500) as f32 / 1500.0;
+                    let x = b.x + (noise(seed, i) - 0.5) * b.r * 1.4 + (p * 6.0 + i as f32).sin() * 2.0;
+                    let a = ((1.0 - p) * 110.0 * b.gone * (1.0 - since as f32 / 1500.0)) as u32;
+                    for (dx, dy) in [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)] {
+                        block(out, w, h, (x.round() + dx) * s, g - ((4.0 + p * 26.0).round() + dy) * s, s, (236, 242, 250), a);
+                    }
+                } else if since > BARE_MS {
+                    let trip = 2400 + (noise(seed, i) * 900.0) as u64;
+                    let at = since - BARE_MS + i as u64 * 410;
+                    let p = (at % trip) as f32 / trip as f32;
+                    let place = noise(seed ^ (at / trip) as u32, i + n as u32 * 9) - 0.5;
+                    let x = b.x + place * b.r * 1.9 + (at as f32 / 600.0 + i as f32).sin() * 3.0;
+                    let a = ((p * 6.0).min(1.0) * 240.0) as u32;
+                    block(out, w, h, x.round() * s, g - (70.0 * (1.0 - p) + 2.0).round() * s, s, (252, 254, 255), a);
+                    if i % 3 == 0 {
+                        for (dx, dy) in [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)] {
+                            block(out, w, h, (x.round() + dx) * s, g - ((70.0 * (1.0 - p) + 2.0).round() - dy) * s, s, (208, 224, 242), a * 9 / 10);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     /// In front of the pets: the falling snow.
     pub fn draw_front(&self, out: &mut [u8], w: u32, h: u32, s: f32, ground: i32) {
+        if self.on {
+            self.over_bare(out, w, h, s, ground as f32);
+        }
         let Some((born, len)) = self.snow.filter(|_| self.on) else { return };
         let t = (self.now - born) / STEP_MS * STEP_MS;
         let wide = w as f32 / s;

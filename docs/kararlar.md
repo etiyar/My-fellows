@@ -268,6 +268,6 @@ Her hayvanın ayar panelinde "Masaüstünde" şalteri var (`CatSettings.enabled`
 
 ## 0.16.0
 - The festive mode is one switch, on or off, and off by default. It never turns itself on by the date. Only the fireworks at midnight look at the calendar, and the shells tell the core the local date.
-- It is decoration: no pet reacts to it, and the tree cannot be moved.
+- It is decoration: no pet reacts to it, and the tree cannot be moved. Fire melts the snow on the floor, and new snow covers the place again.
 - Hats are worn only sitting and asleep. `hat` in `kedi.json` says where the head is, so a character without that entry wears none.
 - The snowfall comes now and then, because falling snow has to be drawn all the time. A still room changes its picture once per twinkle (1.4 s).

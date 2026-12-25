@@ -1,12 +1,12 @@
 **New in this version**
-- Festive mode for the turn of the year: snow and a string of lights on the floor, a decorated tree with presents, snowfall now and then, and Santa hats for pets that sit or sleep. At midnight on New Year's Eve there are fireworks and the number of the new year. It is off at first. Windows: Settings, General, **Festive mode**. Android: Behaviour, **Festive mode**.
+- Festive mode for the turn of the year: snow and a string of lights on the floor, a decorated tree with presents, snowfall now and then, and Santa hats for pets that sit or sleep. When the dragon breathes fire, the snow on the floor melts, and new snow slowly covers the place again (Windows). At midnight on New Year's Eve there are fireworks and the number of the new year. It is off at first. Windows: Settings, General, **Festive mode**. Android: Behaviour, **Festive mode**.
 - Bal fetches the yarn ball and carries it in his mouth. Ejderya curls up around it and sleeps (Windows).
 - Hanım and Refik jump at butterflies. The butterfly always gets away.
 - Android: when an update check finds no internet, a box says so, with **Try again** and **Open app settings**.
 - Fixed: an old parachute stays in the air when a pet is dropped again, poses at the edges of a scene melt into each other, and a pet on the scratching post climbs down before it flees.
 
 **Bu sürümde yeni**
-- Yılbaşı modu: yerde kar ve ışık dizisi, süslü bir ağaç ve hediyeler, ara ara kar yağışı, oturan ve uyuyan karakterlere Noel şapkası. Yılbaşı gecesi saat 12'de havai fişek patlar ve yeni yılın rakamları çıkar. Başta kapalıdır. Windows: Ayarlar, Genel, **Yılbaşı modu**. Android: Davranışlar, **Yılbaşı modu**.
+- Yılbaşı modu: yerde kar ve ışık dizisi, süslü bir ağaç ve hediyeler, ara ara kar yağışı, oturan ve uyuyan karakterlere Noel şapkası. Ejderya ateş püskürtünce yerdeki kar erir, sonra oraya yeniden kar yağar (Windows). Yılbaşı gecesi saat 12'de havai fişek patlar ve yeni yılın rakamları çıkar. Başta kapalıdır. Windows: Ayarlar, Genel, **Yılbaşı modu**. Android: Davranışlar, **Yılbaşı modu**.
 - Bal yumağı getirir ve ağzında taşır. Ejderya yumağa sarılıp uyur (Windows).
 - Hanım ve Refik kelebeğe zıplar. Kelebek hep kaçar.
 - Android: güncelleme denetimi internete ulaşamazsa bunu söyleyen bir kutu çıkar, içinde **Tekrar dene** ve **Uygulama ayarlarını aç** var.

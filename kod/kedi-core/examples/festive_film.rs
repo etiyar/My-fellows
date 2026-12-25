@@ -22,6 +22,7 @@ fn main() {
         .map(|(i, c)| Cat::new(&c[0], Arc::new(Pack::load(&root.join(&c[0]).join("paketler/temel")).0), Params::from_temperament(&Temperament::dengeli()), Rng::new(3 + i as u64), c[1].parse().unwrap()))
         .collect();
     for (c, who) in cats.iter_mut().zip(a[5..].chunks(3)) {
+        c.set_max_alt(130.0);
         if who[2] != "-" {
             c.request_action(&who[2]);
         }
