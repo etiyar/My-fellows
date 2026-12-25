@@ -29,6 +29,8 @@ pub(super) struct Other {
     pub size: f32,
     /// Could start a fire pass right now.
     pub burns: bool,
+    /// Part of a scene with several pets right now.
+    pub stage: bool,
 }
 
 impl Cat {
@@ -120,7 +122,7 @@ impl Cat {
             if alone && !self.clear_of(self.x, half.max(40.0)) {
                 continue; // a wide drawing over another pet
             }
-            if !alone && (!self.feat_pair || self.scene_place(&s.guests, side, lo, hi).is_none()) {
+            if !alone && (!self.feat_pair || self.stage_taken() || self.scene_place(&s.guests, side, lo, hi).is_none()) {
                 continue;
             }
             out.push((name.clone(), s.weight.max(0.01)));
@@ -145,7 +147,7 @@ impl Cat {
                 return None;
             }
             let at = place.get_or_insert(n.x - g.dx * d).to_owned() + g.dx * d;
-            if at < lo || at > hi {
+            if at < lo || at > hi || (n.x - at).abs() > GUEST_FAR {
                 return None;
             }
         }
@@ -308,6 +310,19 @@ impl Cat {
         self.others = o;
     }
 
+    /// Takes part in something with others, or is on its way over the edge of the screen: nobody may pull it out.
+    pub(super) fn on_stage(&self) -> bool {
+        self.leaving
+            || self.arriving.is_some()
+            || matches!(self.state, State::Waiting { .. } | State::Hidden { .. } | State::Dash { .. } | State::Slide { .. } | State::Daring { .. })
+            || self.scene_of(&self.clip).is_some_and(|s| !s.guests.is_empty())
+    }
+
+    /// One big scene at a time.
+    pub(super) fn stage_taken(&self) -> bool {
+        self.others.iter().any(|o| o.stage)
+    }
+
     /// The guest gets into the first pose of the scene and then vanishes into the drawing of `host`.
     pub(super) fn accept(&mut self, host: &str, inv: &Invite, from: &(String, u32)) -> bool {
         let s = side(inv.facing);
@@ -453,8 +468,10 @@ impl Cat {
     }
 }
 
-/// How far outside the screen a pet starts, and the pause between two arrivals.
-pub(super) const OUTSIDE: f32 = 140.0;
+/// How far outside the screen a pet starts at least, and the pause between two arrivals.
+const OUTSIDE: f32 = 140.0;
+/// The bounds end this far inside the screen.
+const INSIDE: f32 = 56.0;
 const ARRIVAL_GAP_MS: i64 = 1100;
 
 impl Cat {
@@ -466,8 +483,13 @@ impl Cat {
 
     /// Wider bounds as long as the pet is still outside. Starts the way in when its turn has come.
     pub(super) fn arrival(&mut self, dt: i64, lo: f32, hi: f32) -> (f32, f32) {
+        let out = self.outside();
         if self.leaving {
-            return (lo - OUTSIDE, hi + OUTSIDE);
+            if matches!(self.state, State::Dash { .. }) {
+                return (lo - out, hi + out);
+            }
+            // Something ended the run: it comes back in.
+            (self.leaving, self.arriving) = (false, Some(0));
         }
         let Some(wait) = self.arriving else { return (lo, hi) };
         if !self.feat_scenes || hi - lo < 200.0 || self.force_sleep {
@@ -487,7 +509,7 @@ impl Cat {
                 return (lo, hi);
             }
             let from_left = home - lo <= hi - home;
-            self.x = if from_left { lo - OUTSIDE } else { hi + OUTSIDE };
+            self.x = if from_left { lo - out } else { hi + out };
             self.facing = if from_left { Facing::Right } else { Facing::Left };
             self.pose = Pose::Side;
             self.queue.clear();
@@ -506,8 +528,16 @@ impl Cat {
         } else if (lo..=hi).contains(&self.x) || self.is_carried() {
             self.arriving = None;
             return (lo, hi);
+        } else if matches!(self.state, State::Sit { .. } | State::SideIdle { .. }) {
+            self.arriving = Some(1); // came to rest outside: the way in starts again
         }
-        (lo - OUTSIDE, hi + OUTSIDE)
+        (lo - out, hi + out)
+    }
+
+    /// Where nothing of the pet is on the screen any more, whatever its size.
+    pub(super) fn outside(&self) -> f32 {
+        let w = self.pack.clips.iter().filter(|(n, _)| ["panic", "run", "walk", "fly"].iter().any(|r| n.starts_with(r))).map(|(_, c)| c.frame_w).max().unwrap_or(0);
+        OUTSIDE.max(INSIDE + w as f32 / 2.0 * self.size_ratio)
     }
 
     /// Its turn has not come yet: nothing to see.

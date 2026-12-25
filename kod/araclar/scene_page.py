@@ -426,7 +426,7 @@ SCENES = {
     "hanim_panic": single("hanim", "right", PANIC, HANIM_RIGHT.replace("or half closed where the cell says so", "very wide"), {0: [("hanim", "run", 1, 0, "right")]}, who=HANIM, done="row 1 cell 1") | dict(close={8: (109, 128, 118, 135)}),
     "hanim_panic_left": single("hanim", "left", PANIC.replace("the eye wide open, ", ""), HANIM_LEFT, {0: [("hanim", "run", 1, 0, "left")]}, who=HANIM, done="row 1 cell 1"),
     "ejderya_sneeze": dict(single("ejderya", "right", SNEEZE, AS_FINISHED, {0: [("ejderya", "stand", 3, 0, "right")]}, who=EJDERYA, done="row 1 cell 1", pets="dragon"), shrink=0.75),
-    "ejderya_refik_ride": dict(cols=4, side="right", body=RIDE, eyes=AS_FINISHED, bar=160, done="row 1 cell 1", pets="dragon and cat", who=f"{EJDERYA}. {REFIK}", cool=True,
+    "ejderya_refik_ride": dict(cols=4, shrink=0.85, side="right", body=RIDE, eyes=AS_FINISHED, bar=160, done="row 1 cell 1", pets="dragon and cat", who=f"{EJDERYA}. {REFIK}", cool=True,
                                draw={0: [("refik", "stand", 0, -46, "right"), ("ejderya", "stand", 0, 36, "right")]}),
     "ejderya_refik_throw": dict(cols=4, side="right", body=THROW, eyes=AS_FINISHED, bar=160, done="row 1 cell 1 and row 2 cell 1", pets="dragon and cat", who=f"{EJDERYA}. {REFIK}", cool=True,
                                 draw={0: [("ejderya", "fly", 1, 0, "right")], 4: [("refik", "drop", 0, 0, "right")]}),
@@ -553,7 +553,7 @@ def cut(name, picture):
     if s.get("cool"):
         # The generator drew the grey tabby brown: the fur gets back the grey of the approved cat.
         light = clean.mean(-1)
-        brown = (clean[..., 0] - clean[..., 2] > 8) & (clean[..., 0] - clean[..., 2] < 60) & (light < 165)
+        brown = (clean[..., 0] - clean[..., 2] > 8) & (clean[..., 0] - clean[..., 2] < 60) & (light < 165) & (clean[..., 1] < clean[..., 0] + 4)
         clean = np.where(brown[..., None], light[..., None] * np.float32((0.97, 0.98, 1.05)), clean)
     frames = []
     for i, (x, ground, k) in enumerate(places):

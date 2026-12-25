@@ -103,6 +103,7 @@ impl Cat {
     pub(super) fn tease_weight(&self, lo: f32, hi: f32) -> f32 {
         let ok = self.feat_scenes
             && self.feat_pair
+            && !self.stage_taken()
             && (self.tease_cd_ms <= 0 || self.forced == Some("tease"))
             && hi - lo > 600.0
             && ["left", "right"].iter().all(|s| self.can_dash(s) && self.tease_clip(s).is_some())
@@ -160,7 +161,7 @@ impl Cat {
         self.facing = if dir > 0.0 { Facing::Right } else { Facing::Left };
         self.pose = Pose::Side;
         self.sign(crate::fx::Kind::Exclaim);
-        let edge = if dir > 0.0 { hi + scenes::OUTSIDE } else { lo - scenes::OUTSIDE };
+        let edge = if dir > 0.0 { hi + self.outside() } else { lo - self.outside() };
         let stop = if dir > 0.0 { lo + (hi - lo) * 0.3 } else { hi - (hi - lo) * 0.3 };
         let steps = self.dash_steps(stop, Some(edge));
         self.queue.extend(steps);
@@ -176,6 +177,9 @@ impl Cat {
 /// Carries a dare over to the other pet and tells the one that dared when to run.
 pub(super) fn direct(cats: &mut [Cat], lo: f32, hi: f32) {
     for i in 0..cats.len() {
+        if !cats[i].active {
+            continue;
+        }
         let State::Daring { name, left_ms } = &cats[i].state else { continue };
         let (name, left, x) = (name.clone(), *left_ms, cats[i].x);
         let Some(j) = cats.iter().position(|c| c.active && c.name == name) else {

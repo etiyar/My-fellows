@@ -9,6 +9,7 @@ pub(super) struct Seen {
     frame: u32,
     annoyed: bool,
     next_ms: u64,
+    burst: bool,
     /// The tail smokes until then.
     pub smoke_until: u64,
 }
@@ -115,6 +116,12 @@ impl Cat {
     /// Once per tick, after the movement.
     pub(super) fn update_effects(&mut self) {
         self.fx.tidy(self.now_ms);
+        // The flame on the floor is no decoration: others run from it. It does not depend on the switches.
+        let burst = self.active && self.scene_of(&self.clip).and_then(|s| s.burst) == Some(self.frame_index());
+        if burst && !self.seen.burst {
+            self.sneeze_flame();
+        }
+        self.seen.burst = burst;
         if !self.fx_move && !self.fx_mood || self.is_hidden() || self.not_here_yet() || !self.active {
             return;
         }
@@ -168,7 +175,7 @@ impl Cat {
                 }
                 wait = 60;
             }
-            (_, "fright") if began => {
+            _ if began && self.scene_of(&self.clip).is_some_and(|s| s.role.as_deref() == Some("tease")) => {
                 self.sign(Kind::Exclaim);
                 for i in 0..5 {
                     let v = -30.0 + 15.0 * i as f32;
@@ -196,9 +203,6 @@ impl Cat {
                 self.emit(Kind::Smoke, back + 5.0, top * 0.6, (-4.0, 18.0));
             }
             wait = 260;
-        }
-        if stepped && self.scene_of(&self.clip).and_then(|s| s.burst) == Some(frame) {
-            self.sneeze_flame();
         }
         if self.yangin.yaniyor() && self.fx_rng.next_f32() < 0.12 {
             self.embers();

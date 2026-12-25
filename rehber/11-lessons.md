@@ -77,3 +77,7 @@ Do this at the end of every release or stage. Ask: what took us two rounds? Then
 
 - Keep every raw page the generator gives you. If one is lost, that clip can never be cut again.
 - Try restoring your backup once. Our first one did not restore.
+- **A pet in a scene with others is on a stage.** Every way to start something from outside (pair clips, greetings, a second scene) must ask `on_stage` first. A test that pulls pets out of every state at random found what reading did not.
+- **A place outside the screen depends on the size of the pet.** A fixed distance is enough at size 1 only.
+- **Check a plan with the same distance the partner will check.** Host and guest measured from different points, so everybody lay down for a scene that could not start.
+- **What others react to is no decoration.** The flame of a sneeze burns the floor even with the effects switched off.

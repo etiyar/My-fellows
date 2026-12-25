@@ -473,3 +473,89 @@ fn the_head_follows_the_feather() {
         assert!(seen);
     }
 }
+
+#[test]
+fn nobody_is_pulled_out_of_a_run_over_the_edge() {
+    let mut c = vec![cat("refik", 420.0, 1), cat("ejderya", 600.0, 2)];
+    c[1].set_max_alt(250.0);
+    c[0].request_action("tease");
+    let mut tried = 0;
+    for _ in 0..3000 {
+        update_all(&mut c, 20, 0.0, 1400.0);
+        if c[0].clip_name().starts_with("panic") {
+            tried += 1;
+            assert!(!c[0].start_pair("groom", kedi_core::pack::Facing::Left));
+            assert_eq!(c[0].pair_mask(), 0);
+        }
+    }
+    assert!(tried > 0 && (0.0..=1400.0).contains(&c[0].x));
+}
+
+#[test]
+fn a_big_pet_is_gone_before_it_changes_the_side() {
+    let mut c = vec![cat("refik", 700.0, 1), cat("ejderya", 1100.0, 2)];
+    for k in &mut c {
+        k.set_size_ratio(2.0);
+    }
+    c[1].set_max_alt(400.0);
+    c[0].request_action("tease");
+    let (mut last, mut jumped) = (c[0].x, false);
+    for _ in 0..4000 {
+        update_all(&mut c, 20, 56.0, 1864.0);
+        if (c[0].x - last).abs() > 500.0 {
+            jumped = true;
+            let half = c[0].pack.get("panic_left").unwrap().frame_w as f32; // half a frame at size 2
+            assert!(last + half <= 60.0 || last - half >= 1860.0, "still seen at {last}");
+        }
+        last = c[0].x;
+    }
+    assert!(jumped);
+}
+
+#[test]
+fn a_far_second_guest_stops_the_scene_before_it_starts() {
+    let mut c = vec![cat("bal", 330.0, 1), cat("hanim", 500.0, 2), cat("refik", 100.0, 3)];
+    c[0].request_scene("pile");
+    for _ in 0..200 {
+        update_all(&mut c, 20, 0.0, 1400.0);
+        assert!(!c[0].clip_name().starts_with("sleepin"), "it lay down for nothing");
+    }
+}
+
+#[test]
+fn a_switched_off_pet_is_not_chased() {
+    let mut c = vec![cat("refik", 420.0, 1), cat("ejderya", 600.0, 2)];
+    c[1].set_max_alt(250.0);
+    c[0].request_action("tease");
+    for _ in 0..600 {
+        update_all(&mut c, 20, 0.0, 1400.0);
+        if c[0].clip_name().starts_with("fright") {
+            break;
+        }
+    }
+    c[1].grab(600.0, 90.0);
+    for _ in 0..200 {
+        update_all(&mut c, 20, 0.0, 1400.0);
+    }
+    c[0].set_active(false);
+    c[1].let_go();
+    let mut angry = false;
+    for _ in 0..1500 {
+        update_all(&mut c, 20, 0.0, 1400.0);
+        angry |= c[1].fx().has(Kind::Anger); // an ordinary fire pass is fine
+    }
+    assert!(!angry);
+}
+
+#[test]
+fn the_sneeze_burns_with_the_effects_off_too() {
+    let mut c = vec![cat("ejderya", 400.0, 1)];
+    c[0].set_effects(false, false);
+    c[0].request_scene("sneeze");
+    let mut burned = false;
+    for _ in 0..400 {
+        update_all(&mut c, 20, 0.0, 1000.0);
+        burned |= !c[0].yangin().yamalar.is_empty();
+    }
+    assert!(burned);
+}

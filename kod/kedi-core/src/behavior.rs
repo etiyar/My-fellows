@@ -829,6 +829,9 @@ impl Cat {
             self.yangin.yamalar.clear();
             self.fx.list.clear();
             self.queue.clear();
+            if matches!(self.state, State::Daring { .. }) {
+                self.state = State::OneShot { left_ms: 0, hold_left_ms: 0, peak: None };
+            }
         }
         (self.arriving, self.leaving, self.chase_dir) = (None, false, None);
         self.invite = None;
@@ -984,7 +987,7 @@ impl Cat {
                 self.x += (back + front) / 2.0 * r * if self.facing == Facing::Left { -1.0 } else { 1.0 };
             }
         }
-        (self.arriving, self.leaving) = (None, false);
+        (self.arriving, self.leaving, self.chase_dir) = (None, false, None);
         self.queue.clear();
         self.forced = None;
         self.mouse_req = None;
@@ -1746,7 +1749,7 @@ impl Cat {
     /// "Dene" düğmesi: elindeki işi (yürüyüş, yatmaya gidiş, uyku) bırakıp eylemi hemen yapar.
     /// Havadaki ya da tutulan karakterde sıraya alınır.
     pub fn dene(&mut self, action: &str) {
-        (self.arriving, self.leaving) = (None, false);
+        (self.arriving, self.leaving, self.chase_dir) = (None, false, None);
         if !self.is_airborne() && !self.is_carried() {
             self.queue.clear();
             self.asleep = false;
@@ -1861,6 +1864,9 @@ impl Cat {
     /// Bu kedinin paketinde klibi eksiksiz olan eşli eylemler (bit i = `PAIR_ACTIONS[i]`).
     pub fn pair_mask(&self) -> u8 {
         let mut m = 0u8;
+        if self.on_stage() {
+            return m;
+        }
         for (i, (base, _)) in PAIR_ACTIONS.iter().enumerate() {
             if self.pack.has(&format!("{base}_left")) && self.pack.has(&format!("{base}_right")) {
                 m |= 1 << i;
@@ -1961,7 +1967,7 @@ impl Cat {
     /// Eşli eylemde partner olarak katıl: kuyruğu bırak, yönü `f` yap, klibi hemen oynat.
     /// Uyuyan ya da havadaki kedi katılmaz; klip yoksa `false`.
     pub fn start_pair(&mut self, base: &str, f: Facing) -> bool {
-        if self.asleep || self.alt > 0.0 || self.lift > 0.0 {
+        if self.asleep || self.alt > 0.0 || self.lift > 0.0 || self.on_stage() {
             return false;
         }
         let clip = format!("{base}_{}", side(f));
@@ -4046,7 +4052,7 @@ pub fn update_all(cats: &mut [Cat], dt_ms: u32, min_x: f32, max_x: f32) {
             .iter()
             .enumerate()
             .filter(|(j, c)| *j != i && c.active)
-            .map(|(_, c)| scenes::Other { name: c.name.clone(), x: c.x, free: c.free_guest(), size: c.size_ratio, burns: c.ready_to_burn(lo, hi) })
+            .map(|(_, c)| scenes::Other { name: c.name.clone(), x: c.x, free: c.free_guest(), size: c.size_ratio, burns: c.ready_to_burn(lo, hi), stage: c.on_stage() })
             .collect();
         cats[i].set_others(others);
         if yawning {
