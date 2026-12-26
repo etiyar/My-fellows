@@ -125,7 +125,7 @@ fn v1_ayarlari_goc_eder_ve_gorunum_ayni_kalir() {
 #[test]
 fn boyut_en_yakin_gecerli_adima_yuvarlanir_ve_bozuk_degerler_duzelir() {
     assert_eq!(snap_size(22), 20);
-    assert_eq!(snap_size(26), 30);
+    assert_eq!(snap_size(26), 25);
     assert_eq!(snap_size(12), 10);
     assert_eq!(snap_size(200), 60);
     let mut s = Settings::default();

@@ -163,7 +163,7 @@ impl FlightArea {
 }
 
 /// Seçilebilir karakter boyutları (onda bir birim: 15 = 1,5x). Tam sayı katlar piksel sanatını net tutar.
-pub const SIZE_STEPS: [u8; 7] = [10, 15, 20, 30, 40, 50, 60];
+pub const SIZE_STEPS: [u8; 10] = [5, 8, 10, 15, 20, 25, 30, 40, 50, 60];
 
 /// `tenths` değerine en yakın geçerli boyut.
 pub fn snap_size(tenths: u32) -> u8 {

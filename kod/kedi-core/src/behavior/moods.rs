@@ -62,10 +62,42 @@ impl Cat {
             Kind::Heart => (3.0, 16.0),
             Kind::Sweat => (-10.0, 4.0),
             Kind::Sleep => (7.0, 11.0),
+            Kind::Note => (6.0, 13.0),
             _ => (0.0, 0.0),
         };
         let up = top + if kind == Kind::Dizzy { 3.0 } else { 9.0 };
         self.emit(kind, ahead, up, drift);
+    }
+
+    /// What it dreams of: what its pack can do says what it likes.
+    fn dream(&self) -> Kind {
+        let likes = |role: &str| self.pack.clips.values().any(|c| c.scene.as_ref().is_some_and(|s| s.role.as_deref() == Some(role)));
+        let list: &[u8] = if self.can_fire() {
+            &[3, 3, 0]
+        } else if likes("fetch") {
+            &[2, 2, 1]
+        } else {
+            &[0, 1, 4]
+        };
+        Kind::Dream(list[(self.dice() * 4096.0) as usize % list.len()])
+    }
+
+    /// 0..1, for signs only. Its own dice: the ones of the effects also decide about parachutes.
+    fn dice(&self) -> f32 {
+        let n = (self.now_ms ^ (self.x.to_bits() as u64) << 20).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        ((n ^ n >> 31).wrapping_mul(0xBF58_476D_1CE4_E5B9) >> 40) as f32 / (1u64 << 24) as f32
+    }
+
+    fn lucky(&self, chance: f32) -> bool {
+        self.dice() < chance
+    }
+
+    /// Angry: who can breathe fire lets off steam.
+    fn steam(&mut self) {
+        let Some((_, front, top)) = self.outline() else { return };
+        for v in [10.0, 22.0, 34.0] {
+            self.emit(Kind::Smoke, front - 2.0, top * 0.72, (v, 8.0));
+        }
     }
 
     /// Dust at the feet: `n` puffs that fly apart.
@@ -131,6 +163,7 @@ impl Cat {
         let stepped = began || self.seen.frame != frame;
         let due = self.now_ms >= self.seen.next_ms;
         let mut wait = 0;
+        let dice = self.dice();
         match (&self.state, root.as_str()) {
             (State::Landing { left_ms, total_ms, derin }, _) if left_ms == total_ms || began => {
                 let deep = *derin;
@@ -158,6 +191,12 @@ impl Cat {
                 wait = 900;
             }
             (State::Dash { .. }, _) if stepped => {
+                if began {
+                    self.sign(Kind::Alarm);
+                } else if due {
+                    self.sign(Kind::Sweat);
+                    wait = 450;
+                }
                 if frame % 2 == 0 {
                     self.dust(2, -34.0);
                 }
@@ -228,7 +267,20 @@ impl Cat {
                 }
                 wait = 330;
             }
-            (_, "stalk") if began => self.sign(Kind::Exclaim),
+            (_, "stalk") if began => {
+                let kind = if self.lucky(0.5) { Kind::Idea } else { Kind::Exclaim };
+                self.sign(kind);
+            }
+            (_, "shock") if began => self.sign(Kind::Alarm),
+            (_, "cheer" | "flag") if began => self.sign(Kind::Proud),
+            // Busy and content: it hums.
+            (_, "knead" | "loaf" | "warmbed" | "beddown" | "stretch" | "tail" | "box") if due => {
+                if dice < 0.35 {
+                    self.sign(Kind::Note);
+                }
+                wait = 2600;
+            }
+            (_, "yawn") if began && !self.can_fire() && dice < 0.5 => self.sign(Kind::Dots),
             (State::Held, _) if due => {
                 if self.fx_rng.next_f32() < 0.5 {
                     self.sign(Kind::Sweat);
@@ -237,7 +289,8 @@ impl Cat {
             }
             (_, "gaze") if began && self.fx_rng.next_f32() < 0.6 => self.sign(Kind::Question),
             _ if (matches!(self.state, State::Sleeping { .. }) && self.asleep && root == "sleep" || self.sleeps_in_scene()) && due => {
-                self.sign(Kind::Sleep);
+                let kind = if dice < 0.4 { self.dream() } else { Kind::Sleep };
+                self.sign(kind);
                 wait = 16_000; // every sign wakes the renderer: a sleeping pet must stay cheap
             }
             (_, "pair") if began => self.sign(Kind::Heart),
@@ -254,13 +307,22 @@ impl Cat {
         }
         let annoyed = self.annoyed_ms > 0;
         if annoyed && !self.seen.annoyed {
-            self.sign(Kind::Anger);
+            let kind = if self.lucky(0.4) { Kind::Grumble } else { Kind::Anger };
+            self.sign(kind);
+            if self.can_fire() {
+                self.steam();
+            }
         }
         if wait > 0 {
             self.seen.next_ms = self.now_ms + wait;
         }
         self.seen.annoyed = annoyed;
         self.seen.frame = frame;
+        // It has just done something well: it ate up, or it caught the butterfly or the disc.
+        let was = self.seen.clip.split('_').next().unwrap_or("");
+        if began && (matches!(was, "catch" | "snatch") || was == "eat" && root != "eat") && self.lucky(0.6) {
+            self.sign(Kind::Proud);
+        }
         if began {
             self.seen.clip = self.clip.clone();
         }

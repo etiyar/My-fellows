@@ -34,11 +34,22 @@ pub enum Kind {
     Sleep,
     /// Little stars that circle over the head.
     Dizzy,
+    /// Two exclamation marks that shake: real danger.
+    Alarm,
+    Note,
+    /// Three dots, one after the other: it thinks, or it is bored.
+    Dots,
+    Idea,
+    /// A scribble: it was disturbed.
+    Grumble,
+    Proud,
+    /// What it dreams of, in a bubble. The number is a picture of `DREAMS`.
+    Dream(u8),
 }
 
 impl Kind {
     pub fn is_mood(self) -> bool {
-        matches!(self, Kind::Exclaim | Kind::Question | Kind::Heart | Kind::Anger | Kind::Sweat | Kind::Sleep | Kind::Dizzy)
+        matches!(self, Kind::Exclaim | Kind::Question | Kind::Heart | Kind::Anger | Kind::Sweat | Kind::Sleep | Kind::Dizzy | Kind::Alarm | Kind::Note | Kind::Dots | Kind::Idea | Kind::Grumble | Kind::Proud | Kind::Dream(_))
     }
 
     fn life(self) -> u64 {
@@ -60,6 +71,13 @@ impl Kind {
             Kind::Sweat => 800,
             Kind::Sleep => 2100,
             Kind::Dizzy => 1300,
+            Kind::Alarm => 900,
+            Kind::Note => 1500,
+            Kind::Dots => 1700,
+            Kind::Idea => 1100,
+            Kind::Grumble => 1200,
+            Kind::Proud => 1000,
+            Kind::Dream(_) => 3600,
         }
     }
 }
@@ -111,6 +129,39 @@ const HEART: &[&str] = &[".oo.oo.", "o##o##o", "o#+###o", "o#####o", ".o###o.", 
 const ANGER: &[&str] = &[".#...#.", ".##.##.", "##...##", ".......", "##...##", ".##.##.", ".#...#."];
 const SWEAT: &[&str] = &["..o..", ".o#o.", ".o#o.", "o#+#o", "o###o", ".ooo."];
 const ZED: &[&str] = &["ooooo", "o###o", "oo#oo", "o#ooo", "o###o", "ooooo"];
+const NOTE: [&[&str]; 2] = [
+    &["..ooo.", "..o#oo", "..o#o#", "..o#.o", ".oo#..", "o###..", "o##o..", ".oo..."],
+    &["..oooooo", "..o####o", "..o#oo#o", "..o#..#o", ".oo#oo#.", "o##o##o.", ".oo..oo."],
+];
+const BULB: &[&str] = &["..ooo..", ".o###o.", "o#++##o", "o#+###o", ".o###o.", "..o#o..", "..ooo..", "..o.o.."];
+const SCRIBBLE: &[&str] = &[".oo...oo.", "o..o.o..o", "o.oooo.o.", ".oo.o.oo.", "o..oo.o.o", ".oo..o.o."];
+/// The bubble grows out of two small ones.
+const CLOUD: [&[&str]; 3] = [
+    &[".oo.", "o##o", ".oo."],
+    &[".ooo.", "o###o", "o###o", ".ooo."],
+    &["...ooooooo...", ".oo#######oo.", "o###########o", "o###########o", "o###########o", "o###########o", "o###########o", ".oo#######oo.", "...ooooooo..."],
+];
+/// What there is to dream of: a fish, a ball of yarn, a bone, a flame, a butterfly. Letters are colours of `ink`.
+pub const DREAMS: [&[&str]; 5] = [
+    &["......b", ".bbb.bb", "bkbbbb.", ".bbb.bb", "......b"],
+    &[".rrr.", "rprpr", "rrprr", "rprpr", ".rrr."],
+    &["w.....w", "wwwwwww", "wwwwwww", "w.....w"],
+    &["..y..", ".yo..", ".ooy.", "oyyoo", ".oyo."],
+    &["v.k.v", "vvkvv", ".vkv.", "vvkvv"],
+];
+fn ink(c: u8) -> Option<Rgb> {
+    Some(match c {
+        b'b' => (94, 156, 214),
+        b'k' => (54, 48, 60),
+        b'r' => (226, 92, 110),
+        b'p' => (250, 170, 180),
+        b'w' => (196, 176, 146),
+        b'y' => (255, 206, 80),
+        b'o' => (240, 110, 44),
+        b'v' => (160, 116, 214),
+        _ => return None,
+    })
+}
 const STAR: &[&str] = &["..o..", ".o#o.", "o###o", ".o#o.", "..o.."];
 const TUFT: &[&str] = &["o#..", ".##o", "..o."];
 const FIRE: [&[&str]; 3] = [
@@ -152,7 +203,13 @@ fn colours(kind: Kind) -> (Rgb, Rgb, Rgb) {
         Kind::Anger => ((224, 62, 58), (224, 62, 58), (255, 150, 140)),
         Kind::Sweat => ((132, 204, 250), (48, 96, 150), (226, 244, 255)),
         Kind::Sleep => ((250, 250, 255), (86, 92, 140), (250, 250, 255)),
-        Kind::Dizzy => ((255, 220, 90), (150, 96, 30), (255, 244, 190)),
+        Kind::Dizzy | Kind::Proud => ((255, 220, 90), (150, 96, 30), (255, 244, 190)),
+        Kind::Alarm => ((240, 74, 62), (84, 26, 30), (255, 176, 160)),
+        Kind::Note => ((126, 104, 214), (52, 40, 104), (200, 190, 250)),
+        Kind::Dots => ((255, 255, 255), (86, 92, 120), (255, 255, 255)),
+        Kind::Idea => ((255, 222, 92), (110, 78, 30), (255, 250, 214)),
+        Kind::Grumble => ((74, 68, 84), (74, 68, 84), (120, 112, 130)),
+        Kind::Dream(_) => ((250, 250, 255), (120, 126, 168), (255, 255, 255)),
     }
 }
 
@@ -261,6 +318,55 @@ pub fn draw(out: &mut [u8], w: u32, h: u32, fx: &Fx, now: u64, world: f32, s: f3
             Kind::Sleep => {
                 let wave = ((t as f32 / 420.0) + p.seed as f32).sin() * 2.0 * s;
                 art(out, w, h, ZED, (x + wave, y), s, p.kind, fade(0.4));
+            }
+            Kind::Alarm => {
+                let shake = if (t / STEP_MS) % 2 == 0 { s } else { 0.0 };
+                for d in [-4.0, 4.0] {
+                    art(out, w, h, EXCLAIM, (x + d * s + shake, y - hop * s), s, p.kind, fade(0.25));
+                }
+            }
+            Kind::Note => {
+                let wave = ((t as f32 / 220.0) + p.seed as f32).sin() * 3.0 * s;
+                art(out, w, h, NOTE[p.seed as usize % 2], (x + wave, y), s, p.kind, fade(0.4));
+            }
+            Kind::Dots => {
+                for i in 0..(1 + t / 320).min(3) {
+                    art(out, w, h, &["oooo", "o##o", "o##o", "oooo"], (x + (i as f32 * 5.0 - 5.0) * s, y), s, p.kind, fade(0.25));
+                }
+            }
+            Kind::Idea => {
+                art(out, w, h, BULB, (x, y - hop * s), s, p.kind, fade(0.25));
+                let (_, _, light) = colours(p.kind);
+                for (dx, dy) in [(-6.5, -3.0), (6.0, -3.0), (0.0, -7.0)] {
+                    if (t / 210) % 2 == 0 {
+                        block(out, w, h, x + dx * s, y + dy * s, s, light, fade(0.25));
+                    }
+                }
+            }
+            Kind::Grumble => art(out, w, h, SCRIBBLE, (x + if (t / 140) % 2 == 0 { s } else { 0.0 }, y), s, p.kind, fade(0.25)),
+            Kind::Proud => {
+                for i in 0..3 {
+                    let a = (i as f32 - 1.0) * 0.9 - std::f32::consts::FRAC_PI_2;
+                    let far = 5.0 + 9.0 * sec.min(0.6);
+                    art(out, w, h, STAR, (x + a.cos() * far * s, y + (4.0 + a.sin() * far) * s), s, p.kind, fade(0.4));
+                }
+            }
+            Kind::Dream(n) => {
+                art(out, w, h, CLOUD[0], (x, y), s, p.kind, fade(0.15));
+                if t >= 280 {
+                    art(out, w, h, CLOUD[1], (x + 4.0 * s, y - 5.0 * s), s, p.kind, fade(0.15));
+                }
+                if t >= 560 {
+                    let (cx, cy) = (x + 9.0 * s, y - 13.0 * s - ((t / 700) % 2) as f32 * s);
+                    art(out, w, h, CLOUD[2], (cx, cy), s, p.kind, fade(0.15));
+                    let rows = DREAMS[n as usize % DREAMS.len()];
+                    let (x0, y0) = (cx - rows[0].len() as f32 * s / 2.0, cy - rows.len() as f32 * s / 2.0);
+                    for (j, row) in rows.iter().enumerate() {
+                        for (i, c) in row.bytes().enumerate().filter_map(|(i, c)| Some((i, ink(c)?))) {
+                            block(out, w, h, x0 + i as f32 * s, y0 + j as f32 * s, s, c, fade(0.15));
+                        }
+                    }
+                }
             }
             Kind::Dizzy => {
                 for i in 0..3 {
