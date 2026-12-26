@@ -17,8 +17,8 @@ lipo -create -output "$app/Contents/MacOS/my-fellows" target/{aarch64,x86_64}-ap
 icons="$(mktemp -d)/icon.iconset"
 mkdir -p "$icons"
 for s in 16 32 128 256 512; do
-  sips -z $s $s kedi-mac/icon.png --out "$icons/icon_${s}x${s}.png" >/dev/null
-  sips -z $((s * 2)) $((s * 2)) kedi-mac/icon.png --out "$icons/icon_${s}x${s}@2x.png" >/dev/null
+  sips -z $s $s kedi-mac/ikon/icon.png --out "$icons/icon_${s}x${s}.png" >/dev/null
+  sips -z $((s * 2)) $((s * 2)) kedi-mac/ikon/icon.png --out "$icons/icon_${s}x${s}@2x.png" >/dev/null
 done
 iconutil -c icns "$icons" -o "$app/Contents/Resources/icon.icns"
 

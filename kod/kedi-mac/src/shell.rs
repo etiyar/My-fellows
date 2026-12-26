@@ -265,7 +265,7 @@ impl App {
 
         let status = NSStatusBar::systemStatusBar().statusItemWithLength(NSSquareStatusItemLength);
         if let Some(b) = status.button(mtm) {
-            let png = NSData::with_bytes(include_bytes!("../icon.png"));
+            let png = NSData::with_bytes(include_bytes!("../ikon/icon.png"));
             if let Some(i) = NSImage::initWithData(NSImage::alloc(), &png) {
                 i.setSize(CGSize::new(18.0, 18.0));
                 b.setImage(Some(&i));
