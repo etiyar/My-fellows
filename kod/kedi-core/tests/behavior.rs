@@ -432,7 +432,7 @@ fn sleep_goes_down_stays_long_and_gets_up_through_bridges() {
 }
 
 #[test]
-fn petting_wakes_sleeper_through_bridges_then_pets() {
+fn a_stroke_lets_it_sleep_and_waking_goes_through_bridges() {
     let mut c = sleepy_cat(3);
     let mut sleeping = false;
     for _ in 0..40_000 {
@@ -443,7 +443,13 @@ fn petting_wakes_sleeper_through_bridges_then_pets() {
         }
     }
     assert!(sleeping, "kedi uyumadı");
+    // One stroke lets it sleep on, asked to wake it comes down over the bridges.
     c.pet();
+    for _ in 0..40 {
+        c.update(50, 100.0, 800.0);
+        assert!(c.clip_name().starts_with("sleep_"), "{}", c.clip_name());
+    }
+    c.request_action("wake");
     let mut seq = vec![c.clip_name().to_string()];
     for _ in 0..400 {
         c.update(50, 100.0, 800.0);
@@ -1563,33 +1569,47 @@ fn pair_off_never_starts_pair_or_visit() {
 }
 
 #[test]
-fn yururken_oksanan_kedi_kopruyle_oturur() {
-    let mut adlar = ALL.to_vec();
-    adlar.extend(["stand_right", "stand_left", "turn_right", "turn_left"]);
-    let mut denendi = 0;
+fn a_walking_pet_is_stroked_on_its_feet_and_goes_on() {
+    let mut names = ALL.to_vec();
+    names.extend(["stand_right", "stand_left", "turn_right", "turn_left"]);
+    let mut tried = 0;
     for seed in 0..20 {
-        let mut c = Cat::new("t", pack_with(&adlar), Params::from_temperament(&Temperament::enerjik_deli()), Rng::new(seed), 300.0);
+        let mut c = Cat::new("t", pack_with(&names), Params::from_temperament(&Temperament::enerjik_deli()), Rng::new(seed), 300.0);
         c.request_action("walk");
         for _ in 0..200 {
             c.update(50, 100.0, 800.0);
             if c.clip_name().starts_with("walk") { break; }
         }
         if !c.clip_name().starts_with("walk") { continue; }
-        denendi += 1;
+        tried += 1;
+        let walk = c.clip_name().to_string();
         c.pet();
-        c.pet(); // art arda dokunma köprüyü bozmaz
-        let x = c.x;
-        let mut sira = vec![c.clip_name().split('_').next().unwrap().to_string()];
-        for _ in 0..60 {
+        c.pet();
+        assert!(c.clip_name().starts_with("stand_"), "at once");
+        let (x, frame) = (c.x, c.frame_index());
+        for _ in 0..48 {
             c.update(50, 100.0, 800.0);
-            let k = if c.clip_name() == "sit_blink" { "blink".into() } else { c.clip_name().split('_').next().unwrap().to_string() };
-            if sira.last() != Some(&k) { sira.push(k); }
-            if sira.last().unwrap() == "blink" { break; }
+            assert_eq!((c.x, c.frame_index()), (x, frame), "stands still, seed {seed}");
+            assert!(c.clip_name().starts_with("stand_"));
         }
-        assert_eq!(sira, ["walk", "stand", "turn", "blink"], "tohum {seed}");
-        assert_eq!(c.x, x, "otururken kaydı");
+        for _ in 0..4 { c.update(50, 100.0, 800.0); }
+        assert_ne!(c.clip_name(), "sit_blink");
+        assert!(c.clip_name() == walk || c.x == x, "goes on, or was there already: {}", c.clip_name());
+        // Asked for something meanwhile it sits down first.
+        let mut c = Cat::new("t", pack_with(&names), Params::from_temperament(&Temperament::enerjik_deli()), Rng::new(seed), 300.0);
+        c.request_action("walk");
+        while !c.clip_name().starts_with("walk") { c.update(50, 100.0, 800.0); }
+        c.pet();
+        c.request_action("yawn");
+        let mut seen = Vec::new();
+        for _ in 0..80 {
+            c.update(50, 100.0, 800.0);
+            let k = c.clip_name().split('_').next().unwrap().to_string();
+            if seen.last() != Some(&k) { seen.push(k); }
+        }
+        assert_eq!(seen[..2], ["stand", "yawn"], "seed {seed}");
     }
-    assert!(denendi > 5);
+    assert!(tried > 5);
 }
 
 #[test]
