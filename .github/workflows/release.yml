@@ -51,6 +51,15 @@ jobs:
           fi
           printf 'surum=%s\nyayin=%s\nderle=%s\n' "$SURUM" "$YAYIN" "$DERLE" | tee -a "$GITHUB_OUTPUT"
 
+  # A release goes out only if the tests passed on this commit.
+  tests:
+    needs: karar
+    if: needs.karar.outputs.yayin == 'evet'
+    permissions:
+      actions: read
+      contents: read
+    uses: ./.github/workflows/tested.yml
+
   derle:
     needs: karar
     if: needs.karar.outputs.derle == 'evet'
@@ -62,9 +71,13 @@ jobs:
         with:
           workspaces: kod
 
-      - name: Testler (kirmiziysa yayin yok)
+      # CI runs all tests on Linux. Here only what behaves differently on Windows: the Windows app, and the
+      # engine tests that work with files and paths.
+      - name: Windows tests
         working-directory: kod
-        run: cargo test --locked -p kedi-core -p kedi-win
+        run: |
+          cargo test --locked -p kedi-win
+          cargo test --locked -p kedi-core --lib --test gomulu --test karakter --test kurulum --test modlar --test pack --test pet --test settings
 
       - name: Derle (statik CRT, karakterler exe icinde)
         working-directory: kod
@@ -188,8 +201,9 @@ jobs:
           if-no-files-found: ignore
 
   yayinla:
-    needs: [karar, derle]
-    if: needs.karar.outputs.yayin == 'evet'
+    needs: [karar, tests, derle]
+    # Each result by name: the default check also looks at skipped jobs inside tested.yml.
+    if: ${{ !cancelled() && needs.karar.outputs.yayin == 'evet' && needs.tests.result == 'success' && needs.derle.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
