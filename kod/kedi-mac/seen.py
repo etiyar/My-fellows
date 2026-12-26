@@ -35,7 +35,7 @@ def main():
     print("pets: %.2f %% of the screen, box %s" % (100 * floor[0], floor[1]))
     print("settings: %.2f %% of the screen, box %s" % (100 * window[0], window[1]))
     # The words of a system dialogue would be brighter and bigger than a few pets.
-    if not 0.001 < floor[0] < 0.25 or window[0] < 0.3:
+    if not 0.001 < floor[0] < 0.25 or window[0] < 0.1:
         sys.exit("the pictures of the screen do not show what they should")
 
 

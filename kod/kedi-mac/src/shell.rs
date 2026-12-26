@@ -166,6 +166,8 @@ struct App {
     /// For the trial run on a machine without anybody: how long it lasts.
     trial: Option<(Instant, u64)>,
     ticks: u64,
+    /// Time spent inside the ticks (trial run).
+    busy: Duration,
     pictures: u64,
 }
 
@@ -296,6 +298,7 @@ impl App {
             seen: None,
             trial,
             ticks: 0,
+            busy: Duration::ZERO,
             pictures: 0,
         };
         a.build_menu();
@@ -404,12 +407,13 @@ impl App {
             self.slow_ms = 0;
             self.look_for_characters();
         }
+        self.busy += now.elapsed();
         if let Some((start, secs)) = self.trial {
             if start.elapsed() > Duration::from_secs(secs / 2) && !self.window.isVisible() {
                 self.open_settings();
             }
             if start.elapsed() > Duration::from_secs(secs) {
-                system::log(&format!("trial over: {} ticks of {} ms, {} pictures, floor {:?}, screen {area:?} at {px}", self.ticks, start.elapsed().as_millis() as u64 / self.ticks, self.pictures, self.floor.frame()));
+                system::log(&format!("trial over: {} ticks of {} ms ({} ms of work), {} pictures, floor {:?}, screen {area:?} at {px}", self.ticks, start.elapsed().as_millis() as u64 / self.ticks, self.busy.as_millis() as u64 / self.ticks, self.pictures, self.floor.frame()));
                 std::process::exit(if self.pictures > 0 && self.floor.isVisible() { 0 } else { 1 });
             }
         }
