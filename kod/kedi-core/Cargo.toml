@@ -14,7 +14,7 @@ fontdue = { version = "0.9.5", default-features = false, features = ["std"] }
 tempfile = "3"
 sha2 = "0.10"
 
-# Sürüm denetimi yalnız masaüstünde (Android kabuğu kendi güncelleme yolunu kullanır; ring derlemesi riskini de azaltır).
-[target.'cfg(not(target_os = "android"))'.dependencies]
+# Checking for updates: not on Android, which has its own way, and not yet on macOS.
+[target.'cfg(not(any(target_os = "android", target_os = "macos")))'.dependencies]
 ureq = { version = "2", default-features = false, features = ["tls"] }
 sha2 = "0.10"

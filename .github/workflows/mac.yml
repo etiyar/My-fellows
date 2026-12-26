@@ -1,0 +1,53 @@
+name: Mac
+
+# Builds the macOS version and lets it run for a while. Nothing is published: the program is a file of the run.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'kod/kedi-mac/**'
+      - 'kod/kedi-core/src/desk.rs'
+      - 'kod/embed_pets.rs'
+      - '.github/workflows/mac.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: Mac-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    runs-on: macos-14
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin, x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: kod
+      - run: kod/kedi-mac/bundle.sh out
+      - name: It starts, draws and keeps running
+        env:
+          MY_FELLOWS_TRIAL: 25
+          MY_FELLOWS_HOME: ${{ github.workspace }}/out/home
+        run: |
+          "out/My Fellows.app/Contents/MacOS/my-fellows" &
+          pid=$!
+          sleep 12
+          screencapture -x out/screen-1.png || true
+          ps -o %cpu=,rss= -p $pid
+          sleep 6
+          screencapture -x out/screen-2.png || true
+          wait $pid
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: My-Fellows-mac
+          path: |
+            out/My-Fellows-mac.zip
+            out/screen-*.png
+            out/home/my-fellows.log

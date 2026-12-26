@@ -4,15 +4,19 @@
 
 use serde::Deserialize;
 use crate::dil::{t, tf};
+#[cfg(not(any(target_os = "android", target_os = "macos")))]
 use std::io::Read;
 use std::sync::{Arc, Mutex};
+#[cfg(not(any(target_os = "android", target_os = "macos")))]
 use std::time::Duration;
 
 /// Son sürüm bilgisinin alındığı adres.
+#[cfg(not(target_os = "macos"))]
 const SON_SURUM_ADRESI: &str = "https://api.github.com/repos/etiyar/My-fellows/releases/latest";
 /// Kabul edilen yayın adresi öneki (kabuk bunu tarayıcıda açacak).
 const GUVENLI_ONEK: &str = "https://github.com/etiyar/My-fellows/";
 /// Yanıt gövdesinden en çok bu kadar bayt okunur.
+#[cfg(not(target_os = "macos"))]
 const EN_COK_GOVDE: u64 = 256 * 1024;
 
 /// Bulunan yayın sürümü.
@@ -164,13 +168,13 @@ pub fn character_source(json: &str, version: &str, key: &str) -> Result<(String,
 }
 
 /// Android'de sürüm denetimi yoktur.
-#[cfg(target_os = "android")]
+#[cfg(any(target_os = "android", target_os = "macos"))]
 pub fn indir_json(_kullanici_ajani: &str, _zaman_asimi_sn: u64) -> Result<String, String> {
     Err("Bu platformda sürüm denetimi yok".to_string())
 }
 
 /// Son sürüm JSON'unu indirir (en çok 256 KiB okur).
-#[cfg(not(target_os = "android"))]
+#[cfg(not(any(target_os = "android", target_os = "macos")))]
 pub fn indir_json(kullanici_ajani: &str, zaman_asimi_sn: u64) -> Result<String, String> {
     let ajan = ureq::AgentBuilder::new()
         .timeout(Duration::from_secs(zaman_asimi_sn.max(1)))
@@ -290,7 +294,7 @@ pub fn notice_lines(stage: &Stage) -> [String; 2] {
 }
 
 /// Uygulama içinden güncelleme: indir, SHA256 doğrula, exe'yi değiştir. Yalnız bu deponun yayınları.
-#[cfg(not(target_os = "android"))]
+#[cfg(not(any(target_os = "android", target_os = "macos")))]
 pub mod kurulum {
     use super::GUVENLI_ONEK;
     use sha2::{Digest, Sha256};

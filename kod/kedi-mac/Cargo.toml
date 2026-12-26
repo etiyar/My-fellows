@@ -1,0 +1,20 @@
+[package]
+name = "kedi-mac"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+kedi-core = { path = "../kedi-core" }
+libc = "0.2"
+
+[build-dependencies]
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = "0.3"
+objc2-app-kit = "0.3"
+objc2-core-graphics = "0.3"
+objc2-core-foundation = "0.3"
+objc2-quartz-core = "0.3"
