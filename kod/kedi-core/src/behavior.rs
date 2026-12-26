@@ -378,6 +378,8 @@ pub struct Cat {
     forced: Option<&'static str>,
     /// The next choice was asked for and its place was made free: nobody nearby can stop it.
     insist: bool,
+    /// Of the fire pass that it flies now (`pass_squeeze`).
+    squeeze: f32,
     /// On its way to the place it was called to (test menu).
     summoned: bool,
     yangin: Yangin,
@@ -644,6 +646,7 @@ impl Cat {
             leaving: false,
             tease_cd_ms: 60_000,
             insist: false,
+            squeeze: 1.0,
             summoned: false,
             chase_dir: None,
             chute: None,
@@ -1452,9 +1455,14 @@ impl Cat {
         self.now_ms
     }
 
+    /// How much steeper and slower the fire pass is on a narrow screen: 1 is the full width.
+    fn pass_squeeze(&self, lo: f32, hi: f32) -> f32 {
+        let full = (gecis::DALIS_DX + gecis::YUKSELIS_DX + gecis::HIZ * gecis::GECIS_MS.0 as f32 / 1000.0) * self.size_ratio;
+        ((hi - lo) / full.max(1.0)).min(1.0)
+    }
+
     fn gecis_mumkun(&self, lo: f32, hi: f32) -> bool {
-        let en = (gecis::DALIS_DX + gecis::YUKSELIS_DX + gecis::HIZ * gecis::GECIS_MS.0 as f32 / 1000.0) * self.size_ratio;
-        hi - lo >= en
+        self.pass_squeeze(lo, hi) >= gecis::EN_DAR
             && ["left", "right"].iter().any(|s| self.can_fly_side(s) && gecis::var(&self.pack, s))
     }
 
@@ -1471,12 +1479,13 @@ impl Cat {
             return false;
         }
         let Some((low, boy)) = gecis::alcak_yukseklik(&self.pack, s, self.max_alt, &mut self.rng) else { return false };
-        let r = self.size_ratio;
+        self.squeeze = self.pass_squeeze(lo, hi);
+        let r = self.size_ratio * self.squeeze;
         let sabit = (gecis::DALIS_DX + gecis::YUKSELIS_DX) * r;
         let sigan = (((hi - lo) - sabit) / (gecis::HIZ * r) * 1000.0) as i64;
         let pass = (self.rng.range_u32(1500, gecis::GECIS_MS.1 as u32) as i64).min(sigan).max(gecis::GECIS_MS.0);
         let yol = sabit + gecis::HIZ * r * pass as f32 / 1000.0;
-        let bas = if dir > 0.0 { self.x.clamp(lo, hi - yol) } else { self.x.clamp(lo + yol, hi) };
+        let bas = if dir > 0.0 { self.x.clamp(lo, (hi - yol).max(lo)) } else { self.x.clamp((lo + yol).min(hi), hi) };
         let high = (self.max_alt * (0.75 + 0.25 * self.rng.next_f32())).max(low);
         let son = bas + dir * yol;
         self.facing = if bas >= self.x { Facing::Right } else { Facing::Left };
@@ -1492,6 +1501,7 @@ impl Cat {
             return true;
         }
         // Yaktıktan sonra hemen konmaz: biraz daha uçar, döner, öyle iner.
+        let r = self.size_ratio;
         let ileri = (son + dir * 90.0 * r).clamp(lo, hi);
         let geri = (ileri - dir * (260.0 + 220.0 * self.rng.next_f32()) * r).clamp(lo, hi);
         steps.push(Step::Cruise { target: ileri, alt: high, land: false });
@@ -2667,8 +2677,9 @@ impl Cat {
                 let t = t + dt;
                 let r = self.size_ratio;
                 let yon = side(self.facing);
-                let dalis = gecis::DALIS_DX * r;
-                let duz = gecis::HIZ * r * pass as f32 / 1000.0;
+                let along = r * self.squeeze;
+                let dalis = gecis::DALIS_DX * along;
+                let duz = gecis::HIZ * along * pass as f32 / 1000.0;
                 let yol = if t < gecis::DALIS_MS {
                     let u = t as f32 / gecis::DALIS_MS as f32;
                     self.alt = high + (low - high) * smooth(u);
@@ -2681,7 +2692,7 @@ impl Cat {
                     let u = ((t - gecis::DALIS_MS - pass) as f32 / gecis::YUKSELIS_MS as f32).min(1.0);
                     self.alt = low + (high - low) * smooth(u);
                     self.klip_degistir(&format!("strafe_{yon}"));
-                    dalis + duz + gecis::YUKSELIS_DX * r * u
+                    dalis + duz + gecis::YUKSELIS_DX * along * u
                 };
                 self.x = (x0 + dir * yol).clamp(lo, hi.max(lo));
                 self.last_moved_ms = self.now_ms;
@@ -2699,7 +2710,7 @@ impl Cat {
                 let sinks = matches!(self.queue.front(), Some(Step::Cruise { land: true, .. }));
                 if sinks && t >= gecis::DALIS_MS + pass {
                     self.next_step(lo, hi);
-                    self.fly_v = dir * gecis::HIZ * r;
+                    self.fly_v = dir * gecis::HIZ * along;
                 } else if t >= gecis::DALIS_MS + pass + gecis::YUKSELIS_MS {
                     self.next_step(lo, hi);
                 } else {

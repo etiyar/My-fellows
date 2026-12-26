@@ -77,7 +77,10 @@
       "ground_y": 190,
       "frame_ms": 140,
       "loop": false,
-      "facing": "right"
+      "facing": "right",
+      "shifted": {
+        "6": -36
+      }
     },
     "ballhit_left": {
       "sheet": "sheets/ballhit_left.png",
@@ -87,7 +90,10 @@
       "ground_y": 190,
       "frame_ms": 140,
       "loop": false,
-      "facing": "left"
+      "facing": "left",
+      "shifted": {
+        "6": 36
+      }
     },
     "stretch_right": {
       "sheet": "sheets/stretch_right.png",
@@ -97,7 +103,10 @@
       "ground_y": 190,
       "frame_ms": 300,
       "loop": true,
-      "facing": "right"
+      "facing": "right",
+      "shifted": {
+        "5": -54
+      }
     },
     "stretch_left": {
       "sheet": "sheets/stretch_left.png",
@@ -107,7 +116,10 @@
       "ground_y": 190,
       "frame_ms": 300,
       "loop": true,
-      "facing": "left"
+      "facing": "left",
+      "shifted": {
+        "5": 54
+      }
     },
     "yawn_right": {
       "sheet": "sheets/yawn_right.png",
@@ -137,7 +149,14 @@
       "ground_y": 190,
       "frame_ms": 170,
       "loop": false,
-      "facing": "right"
+      "facing": "right",
+      "shifted": {
+        "1": -65,
+        "2": -67,
+        "3": -65,
+        "4": -67,
+        "5": -67
+      }
     },
     "lick_left": {
       "sheet": "sheets/lick_left.png",
@@ -147,7 +166,14 @@
       "ground_y": 190,
       "frame_ms": 170,
       "loop": false,
-      "facing": "left"
+      "facing": "left",
+      "shifted": {
+        "1": 65,
+        "2": 67,
+        "3": 65,
+        "4": 67,
+        "5": 67
+      }
     },
     "tail_right": {
       "sheet": "sheets/tail_right.png",
@@ -203,7 +229,11 @@
         180,
         180,
         90
-      ]
+      ],
+      "shifted": {
+        "1": -40,
+        "2": -32
+      }
     },
     "turn_left": {
       "sheet": "sheets/turn_left.png",
@@ -219,7 +249,11 @@
         180,
         180,
         90
-      ]
+      ],
+      "shifted": {
+        "1": 40,
+        "2": 32
+      }
     },
     "stand_right": {
       "sheet": "sheets/stand_right.png",

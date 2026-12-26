@@ -11,6 +11,8 @@ pub const KLIPLER: [&str; 5] = ["dive", "strafe", "stream", "blaze", "smoke"];
 pub const DALIS_DX: f32 = 170.0;
 pub const YUKSELIS_DX: f32 = 200.0;
 pub const HIZ: f32 = 115.0;
+/// On a narrow screen the pass may shrink to this share of its way (steeper, slower).
+pub const EN_DAR: f32 = 0.62;
 pub const DALIS_MS: i64 = 1100;
 pub const YUKSELIS_MS: i64 = 1600;
 /// Alçak uçuşun en kısa ve en uzun süresi.

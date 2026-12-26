@@ -225,7 +225,7 @@ impl Cat {
                 (from, to) = (from.max(lo + half), to.min(hi - half));
             }
             if s.role.as_deref() == Some("ride") {
-                if d < 0.0 { from = from.max(lo + self.ride_room()) } else { to = to.min(hi - self.ride_room()) }
+                if d < 0.0 { from = from.max(lo + self.ride_room(lo, hi)) } else { to = to.min(hi - self.ride_room(lo, hi)) }
             }
             let steps = ((to - from) / 20.0).floor();
             if steps < 0.0 {
