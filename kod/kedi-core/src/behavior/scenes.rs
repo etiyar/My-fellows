@@ -219,6 +219,11 @@ impl Cat {
             let d = if end == "_left" { -k } else { k };
             let cast: Vec<(&str, f32)> = std::iter::once((self.name.as_str(), 0.0)).chain(s.guests.iter().map(|g| (g.pet.as_str(), g.dx * d))).collect();
             let (mut from, mut to) = cast.iter().fold((lo, hi), |r, c| (r.0.max(lo - c.1), r.1.min(hi - c.1)));
+            if s.guests.is_empty() {
+                // A wide drawing stays on the screen.
+                let half = self.pack.get(&format!("{root}{end}")).map_or(0.0, |c| c.frame_w as f32 * k / 2.0) - 60.0;
+                (from, to) = (from.max(lo + half), to.min(hi - half));
+            }
             if s.role.as_deref() == Some("ride") {
                 if d < 0.0 { from = from.max(lo + self.ride_room()) } else { to = to.min(hi - self.ride_room()) }
             }

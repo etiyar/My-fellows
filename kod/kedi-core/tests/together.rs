@@ -1,84 +1,10 @@
 //! The "Together" buttons: whatever everybody does at the moment, the scene plays.
-use kedi_core::ball::Ball;
+mod common;
+use common::{packs, Desk};
 use kedi_core::behavior::together::{offers, Reason, Status, Together};
-use kedi_core::behavior::{update_all, Cat};
-use kedi_core::objeler::{ObjEvent, World};
-use kedi_core::pack::Pack;
-use kedi_core::rng::Rng;
-use kedi_core::settings::{CatSettings, FlightArea, Settings};
-use kedi_core::temperament::{Params, Temperament};
-use std::path::Path;
-use std::sync::{Arc, OnceLock};
-
-const PETS: [&str; 4] = ["hanim", "refik", "bal", "ejderya"];
-
-fn packs() -> &'static Vec<Arc<Pack>> {
-    static P: OnceLock<Vec<Arc<Pack>>> = OnceLock::new();
-    P.get_or_init(|| PETS.iter().map(|p| Arc::new(Pack::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../kediler/{p}/paketler/temel"))).0)).collect())
-}
-
-struct Desk {
-    cats: Vec<Cat>,
-    world: World,
-    ball: Option<Ball>,
-    hi: f32,
-}
+use kedi_core::settings::FlightArea;
 
 impl Desk {
-    /// All four with the settings of a new user, but this size (30 = as big as the world), after some life of their own.
-    fn new(width: f32, size: u8, seed: u64) -> Desk {
-        let mut s = Settings::default();
-        s.ensure_objects();
-        let mut r = Rng::new(seed * 7919 + 1);
-        for p in PETS {
-            s.cats.insert(p.into(), CatSettings { size: Some(size), ..CatSettings::default() });
-        }
-        let mut cats: Vec<Cat> = PETS
-            .iter()
-            .zip(packs())
-            .enumerate()
-            .map(|(i, (n, p))| Cat::new(n, p.clone(), Params::from_temperament(&Temperament::dengeli()), Rng::new(seed * 31 + i as u64), 60.0 + r.next_f32() * (width - 120.0)))
-            .collect();
-        kedi_core::uygula::apply(&mut cats, &s, &s.effective(&kedi_core::modlar::Context { minute: 720, weekday: 1, app: None }), 1040);
-        let mut world = World::new();
-        world.sync(&s, true, 56.0, width - 56.0);
-        let mut d = Desk { cats, world, ball: None, hi: width - 56.0 };
-        for _ in 0..500 + seed * 77 {
-            d.tick(None);
-        }
-        d
-    }
-
-    fn tick(&mut self, show: Option<&mut Together>) -> Option<Status> {
-        let dt = 40;
-        let hand = show.as_ref().is_some_and(|s| s.holds_ball());
-        let st = show.map(|s| s.tick(&mut self.cats, &mut self.world, &mut self.ball, dt, 56.0, self.hi));
-        if let Some(b) = self.ball.as_mut().filter(|_| !hand) {
-            b.update(dt, 20.0, self.hi + 36.0);
-        }
-        let near = self.ball.as_ref().and_then(|b| (0..self.cats.len()).min_by(|i, j| (self.cats[*i].x - b.x()).abs().total_cmp(&(self.cats[*j].x - b.x()).abs())));
-        self.world.update(dt, 56.0, self.hi);
-        let infos = self.world.infos();
-        for (i, c) in self.cats.iter_mut().enumerate() {
-            c.feed_ball(self.ball.as_ref().map(|b| b.info()), Some(i) == near);
-            c.feed_objects(&infos);
-        }
-        update_all(&mut self.cats, dt, 56.0, self.hi);
-        for c in self.cats.iter_mut() {
-            for e in c.take_object_events() {
-                match e {
-                    ObjEvent::Consumed(id) => self.world.consume(&id),
-                    ObjEvent::Startle(id, x) => self.world.startle(&id, x as f32),
-                    ObjEvent::Rise(id, x) => self.world.rise(&id, x as f32),
-                }
-            }
-        }
-        if let Some(b) = self.ball.as_mut() {
-            b.follow(self.cats.iter().find_map(|c| c.ball_hold()), dt);
-        }
-        st
-    }
-
     /// (did the drawing come, after how many seconds)
     fn play(&mut self, root: &str) -> (Result<(), Reason>, f32) {
         let mut show = match Together::new(&mut self.cats, root, None, 56.0, self.hi) {

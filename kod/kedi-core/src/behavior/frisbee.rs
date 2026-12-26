@@ -185,7 +185,14 @@ impl Cat {
 
     /// How much faster than the clip it runs right now.
     pub(super) fn rush(&self) -> f32 {
-        if self.disc.stage == Stage::After && self.clip.starts_with("run") { self.top_speed() } else { 1.0 }
+        if self.disc.stage == Stage::After && self.clip.starts_with("run") {
+            return self.top_speed();
+        }
+        match self.state {
+            // Called to a place (test menu): the longer the way, the more it hurries. The legs keep up.
+            State::Walk { target, .. } if self.summoned => (0.7 + (target - self.x).abs() / self.size_ratio.max(0.3) / 220.0).clamp(1.0, 2.4),
+            _ => 1.0,
+        }
     }
 
     fn ahead(&self) -> f32 {

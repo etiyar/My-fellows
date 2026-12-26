@@ -11,6 +11,11 @@ const SLIDE_MS: i64 = 620;
 const NOSE_GAP: f32 = 104.0;
 const DARE_MS: i64 = 14_000;
 const TEASE_CD_MS: i64 = 8 * 60_000;
+/// Less width than this and there is nowhere to run.
+const TEASE_ROOM: f32 = 280.0;
+/// How it comes: walking, running, else in its fastest gallop. A short way is always walked.
+const GAIT: (f32, f32) = (0.45, 0.8);
+const GALLOP_FROM: f32 = 150.0;
 
 impl Cat {
     /// Own drawings for running in panic this way: the gallop, the slide and the look back.
@@ -93,11 +98,22 @@ impl Cat {
         let d = if self.x >= o.x { 1.0 } else { -1.0 };
         let at = o.x + d * NOSE_GAP * self.size_ratio.max(1.0);
         let f = if d > 0.0 { Facing::Left } else { Facing::Right };
-        (at >= lo && at <= hi && (o.x - self.x).abs() < 700.0 && self.clear_except(at, &o.name)).then(|| (o.name.clone(), at, f))
+        (at >= lo && at <= hi && (self.insist || (o.x - self.x).abs() < 700.0) && self.clear_except(at, &o.name)).then(|| (o.name.clone(), at, f))
+    }
+
+    /// Where it stands in front of a nose at `x`.
+    pub(super) fn tease_place(&self, x: f32, right: bool) -> f32 {
+        x + if right { 1.0 } else { -1.0 } * NOSE_GAP * self.size_ratio.max(1.0)
+    }
+
+    /// The other one may sit from here (when this pet is on its left) up to there (on its right). None: too narrow.
+    pub(super) fn tease_room(&self, lo: f32, hi: f32) -> Option<(f32, f32)> {
+        let gap = NOSE_GAP * self.size_ratio.max(1.0);
+        (hi - lo >= TEASE_ROOM.max(gap)).then_some((lo + gap, hi - gap))
     }
 
     fn clear_except(&self, x: f32, name: &str) -> bool {
-        self.others.iter().filter(|o| o.name != name).all(|o| (o.x - x).abs() > STACK_GAP)
+        self.insist || self.others.iter().filter(|o| o.name != name).all(|o| (o.x - x).abs() > STACK_GAP)
     }
 
     pub(super) fn tease_weight(&self, lo: f32, hi: f32) -> f32 {
@@ -105,7 +121,7 @@ impl Cat {
             && self.feat_pair
             && !self.stage_taken()
             && (self.tease_cd_ms <= 0 || self.forced == Some("tease"))
-            && hi - lo > 600.0
+            && hi - lo >= TEASE_ROOM
             && ["left", "right"].iter().all(|s| self.can_dash(s) && self.tease_clip(s).is_some())
             && self.victim(lo, hi).is_some();
         if ok { self.params.w_yawn.max(self.params.w_stretch) * 0.8 } else { 0.0 }
@@ -125,8 +141,19 @@ impl Cat {
                 steps.push(play(format!("turn_{w}"), false));
             }
             steps.push(play(format!("stand_{w}"), false));
-            steps.push(Step::WalkTo { target: at, run: false });
-            steps.push(play(format!("stand_{w}"), true));
+            let dice = self.rng.next_f32();
+            let long = (at - self.x).abs() >= GALLOP_FROM;
+            if long && dice >= GAIT.1 && self.can_dash(w) {
+                // The slide takes the rest of the way.
+                let slide = SLIDE_FROM * self.size_ratio.max(0.1) * SLIDE_MS as f32 / 2000.0;
+                let before = at - slide * (at - self.x).signum();
+                steps.push(Step::Dash { target: before, leave: false });
+                steps.push(Step::Slide);
+                steps.push(play(format!("look_{w}"), false));
+            } else {
+                steps.push(Step::WalkTo { target: at, run: long && dice >= GAIT.0 && self.pack.has(&format!("run_{w}")) });
+                steps.push(play(format!("stand_{w}"), true));
+            }
             self.pose = Pose::Side;
         }
         // `turn_to` changes the facing at once; the step brings it back in time.
@@ -169,8 +196,18 @@ impl Cat {
     }
 
     /// Could fly a fire pass at once.
-    pub(super) fn ready_to_burn(&self, lo: f32, hi: f32) -> bool {
-        self.strafe_play != Frequency::Off && self.actions.is_enabled("strafe") && self.free_guest() && self.gecis_mumkun(lo, hi)
+    fn passes(&self, lo: f32, hi: f32) -> bool {
+        self.ready_to_burn() && self.gecis_mumkun(lo, hi)
+    }
+
+    /// Answers a dare: with a fire pass, or from the floor where the screen is too narrow for one.
+    pub(super) fn ready_to_burn(&self) -> bool {
+        self.strafe_play != Frequency::Off && self.actions.is_enabled("strafe") && self.free_guest() && self.can_fire() && self.can_fly()
+    }
+
+    /// The flame has just left its mouth.
+    fn blows(&self) -> bool {
+        self.clip.starts_with("breath") && self.player.frame() >= 2
     }
 }
 
@@ -189,14 +226,20 @@ pub(super) fn direct(cats: &mut [Cat], lo: f32, hi: f32) {
         let dir = if x >= cats[j].x { 1.0 } else { -1.0 };
         match cats[j].state {
             State::Sit { .. } if left == DARE_MS || cats[j].chase_dir.is_none() => {
-                if !cats[j].ready_to_burn(lo, hi) {
+                if !cats[j].ready_to_burn() {
                     cats[i].state = State::OneShot { left_ms: 0, hold_left_ms: 0, peak: None };
                     continue;
                 }
                 cats[j].chase_dir = Some(dir);
                 cats[j].sign(crate::fx::Kind::Anger);
-                cats[j].request_action("strafe");
+                if cats[j].passes(lo, hi) {
+                    cats[j].request_action("strafe");
+                } else {
+                    cats[j].mouse_req = Some(("fire", if dir > 0.0 { Facing::Right } else { Facing::Left }));
+                    cats[j].request_action("fire");
+                }
             }
+            _ if cats[j].blows() => cats[i].run_for_it(dir, lo, hi),
             State::Strafe { dir, .. } => {
                 // Runs when the fire is about to reach it.
                 let ahead = (x - cats[j].x) * dir;
