@@ -5,6 +5,7 @@
 - More mood signs: fright, a tune, dots while they wait, an idea, a grumble, pride, and little dreams of fish, balls and bones in their sleep.
 - Bal starts smaller, and every pet can be made much smaller than before (from 0.5x). With a size of your own nothing changes for you.
 - The fire pass and the ride on the dragon fit on narrow screens and phones.
+- There is a first trial version for the Mac. It has a page of its own among the releases: `mac-v0.18.0`.
 - Fixed: the portraits in the settings were cut off and stretched. Now every pet is shown whole.
 - Fixed: Bal jumped sideways for a moment while washing, stretching, turning and playing ball.
 
@@ -15,6 +16,7 @@
 - Daha çok duygu işareti: korku, mırıldanma, beklerken noktalar, fikir, homurtu, gurur ve uykuda balık, top, kemik rüyaları.
 - Bal daha küçük başlar, her karakter eskisinden çok daha küçük yapılabilir (0,5x'ten başlar). Boyu kendin ayarladıysan bir şey değişmez.
 - Ateş geçişi ve ejderhanın sırtında uçuş dar ekranlara ve telefonlara sığar.
+- Mac için ilk deneme sürümü var. Sürümler arasında kendi sayfasında: `mac-v0.18.0`.
 - Düzeltildi: ayarlardaki karakter resimleri kesik ve uzamıştı. Artık her karakter tam görünür.
 - Düzeltildi: Bal yalanırken, gerinirken, dönerken ve topla oynarken bir an yana sıçrıyordu.
 

@@ -60,6 +60,8 @@ There is no installer. To remove the app, switch off "Start with Windows" if you
 
 **Android:** download the APK from [Releases](https://github.com/etiyar/My-fellows/releases?q=android&expanded=true), open it and set it as your live wallpaper. Later versions can be installed from the settings screen with **Check for updates**. Hanım and Refik come with the app; download Bal and Ejderya under **Characters**.
 
+**Mac (trial, macOS 11 or later):** download `MyFellows-mac.zip` from [Releases](https://github.com/etiyar/My-fellows/releases?q=mac-v&expanded=true), open it and move **My Fellows** into Applications. The first time macOS stops it: go to System Settings, Privacy & Security, and press **Open Anyway**. After that it updates itself from its menu at the top of the screen. The other screens, standing on windows and moving objects by hand are not there yet.
+
 ## Make your own pet
 
 Your cat, dog or rabbit can live here too.
@@ -76,7 +78,7 @@ Your cat, dog or rabbit can live here too.
 Yes. The app is not code-signed, because a certificate costs money. Click **More info**, then **Run anyway**. The code is all here, and each release has a checksum.
 
 **Does it go online?**<br>
-On Windows, once at startup it asks GitHub whether there is a newer version, and you can switch the check off. On Android it asks only when you press **Check for updates** or download a character. Nothing is installed without you.
+On Windows and Mac, once at startup it asks GitHub whether there is a newer version, and you can switch the check off. On Android it asks only when you press **Check for updates** or download a character. Nothing is installed without you.
 
 **Why is one of Hanım's eyes closed?**<br>
 The real Hanım is blind in her left eye. We drew her as she is.
@@ -85,7 +87,7 @@ The real Hanım is blind in her left eye. We drew her as she is.
 The menus follow the language of your computer or phone. You can also choose English or Turkish in the settings.
 
 **Is there a Mac version?**<br>
-Not to download yet. A first version is in the code (`kod/kedi-mac`) and being tried out.
+Yes, a first trial version. See **Install** above.
 
 **Is it finished?**<br>
 It is an early version and it changes often. Expect a rough edge here and there.

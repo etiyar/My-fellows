@@ -1,7 +1,7 @@
 [package]
 name = "kedi-mac"
 # 0.0.0: not published yet. A new number on main publishes `mac-vX.Y.Z` (mac.yml).
-version = "0.0.0"
+version = "0.18.0"
 edition = "2021"
 publish = false
 

@@ -60,6 +60,8 @@ Kurulum programı yok. Kaldırmak için "Windows ile başlat" açıksa önce onu
 
 **Android:** APK dosyasını [Releases](https://github.com/etiyar/My-fellows/releases?q=android&expanded=true) sayfasından indir, aç ve canlı duvar kağıdı olarak ayarla. Sonraki sürümler ayarlar ekranındaki **Güncellemeyi denetle** ile kurulabilir. Hanım ve Refik uygulamayla gelir; Bal ile Ejderya'yı **Karakterler** bölümünden indir.
 
+**Mac (deneme sürümü, macOS 11 ve üstü):** `MyFellows-mac.zip` dosyasını [Releases](https://github.com/etiyar/My-fellows/releases?q=mac-v&expanded=true) sayfasından indir, aç ve **My Fellows** uygulamasını Uygulamalar klasörüne taşı. İlk açılışta macOS durdurur: Sistem Ayarları, Gizlilik ve Güvenlik bölümünde **Yine de Aç** düğmesine bas. Sonra ekranın üstündeki menüsünden kendini günceller. Yan ekranlar, pencerelerin üstünde durma ve objeleri elle taşıma henüz yok.
+
 ## Kendi hayvanını yap
 
 Senin kedin, köpeğin ya da tavşanın da burada yaşayabilir.
@@ -76,7 +78,7 @@ Senin kedin, köpeğin ya da tavşanın da burada yaşayabilir.
 Evet. Uygulama imzalı değil, çünkü sertifika paralı. **Ek bilgi**, sonra **Yine de çalıştır** de. Kodun tamamı burada, her sürümde sağlama kodu da var.
 
 **İnternete bağlanıyor mu?**<br>
-Windows'ta açılışta bir kez GitHub'a yeni sürüm var mı diye sorar, bu denetimi kapatabilirsin. Android'de yalnızca **Güncellemeyi denetle** düğmesine basınca ya da karakter indirince bağlanır. Senden habersiz bir şey kurmaz.
+Windows'ta ve Mac'te açılışta bir kez GitHub'a yeni sürüm var mı diye sorar, bu denetimi kapatabilirsin. Android'de yalnızca **Güncellemeyi denetle** düğmesine basınca ya da karakter indirince bağlanır. Senden habersiz bir şey kurmaz.
 
 **Hanım'ın bir gözü neden kapalı?**<br>
 Gerçek Hanım'ın sol gözü görmüyor. Onu olduğu gibi çizdik.
@@ -85,7 +87,7 @@ Gerçek Hanım'ın sol gözü görmüyor. Onu olduğu gibi çizdik.
 Menüler bilgisayarının ya da telefonunun diline uyar. Ayarlardan Türkçe ya da İngilizce de seçebilirsin.
 
 **Mac sürümü var mı?**<br>
-İndirilecek bir sürüm henüz yok. İlk hali kodda (`kod/kedi-mac`) ve deneniyor.
+Evet, ilk deneme sürümü var. Yukarıdaki **Kurulum** bölümüne bak.
 
 **Bitti mi?**<br>
 Erken bir sürüm ve sık değişiyor. Orada burada pürüz çıkabilir.

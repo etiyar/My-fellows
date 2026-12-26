@@ -913,7 +913,7 @@ dependencies = [
 
 [[package]]
 name = "kedi-mac"
-version = "0.0.0"
+version = "0.18.0"
 dependencies = [
  "kedi-core",
  "libc",
@@ -937,7 +937,7 @@ dependencies = [
 
 [[package]]
 name = "kedi-win"
-version = "0.17.0"
+version = "0.18.0"
 dependencies = [
  "embed-resource",
  "kedi-core",

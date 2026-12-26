@@ -296,7 +296,7 @@ Her hayvanın ayar panelinde "Masaüstünde" şalteri var (`CatSettings.enabled`
 - CI is the one place that runs all tests. The release workflows call `.github/workflows/tested.yml`, which waits for the CI run of the same commit and runs the CI tests itself only if there is none. Nothing is published without it.
 - The Windows release job tests only what behaves differently on Windows: the Windows app and the engine tests that work with files and paths.
 
-## 0.18 (prepared, not released)
+## 0.18.0
 - A test button never depends on luck. `Tryout` (`dene.rs`) is a queue: it brings everybody to the place, plays, and watches that it really played. What cannot play says why. `tests/try_every_time.rs` holds this for every button on three widths.
 - The settings window is drawn in its own units and scaled with the screen, with a real font (Inter, `typo.rs`). Five subjects on the left: characters, scenes, world, modes, general. Rarely used things are at the end of their page, not on a page of their own.
 - `size` in `kedi.json` is the size a pet starts with, in tenths. It never changes a size that the user has set. It counts for scale 3 and grows with the scale. Pets in one drawing may differ by a fifth, so a dog of 2.5x still plays with cats of 3x; he is a little bigger while such a scene lasts.
