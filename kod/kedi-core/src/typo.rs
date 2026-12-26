@@ -200,6 +200,21 @@ impl Canvas {
         }
     }
 
+    /// A pet in a box: whole, as big as the box allows, standing on its lower edge. `pale`: it is switched off, and this is
+    /// the colour behind it.
+    pub fn portrait(&mut self, t: &Thumb, (x, y, w, h): (f32, f32, f32, f32), pale: Option<Rgb>) {
+        let k = (w / t.w as f32).min(h / t.h as f32);
+        let (tw, th) = (t.w as f32 * k, t.h as f32 * k);
+        let mix = |a: u8, b: u8| ((a as u32 * 40 + b as u32 * 60) / 100) as u8;
+        self.image(t, (x + (w - tw) / 2.0, y + h - th, tw, th), |p| pale.map_or(p, |b| (mix(p.0, b.0), mix(p.1, b.1), mix(p.2, b.2))));
+    }
+
+    /// The switch of the settings: 38 by 20 units.
+    pub fn switch(&mut self, x: f32, y: f32, on: bool, fill: Rgb, knob: Rgb) {
+        self.round(x, y, 38.0, 20.0, 10.0, fill);
+        self.round(if on { x + 21.0 } else { x + 3.0 }, y + 3.0, 14.0, 14.0, 7.0, knob);
+    }
+
     /// `y`: the middle of the small letters' line box, so that text sits in the middle of a row.
     pub fn text(&mut self, s: &str, x: f32, mid: f32, size: f32, face: Face, c: Rgb) {
         let px = size * self.s;

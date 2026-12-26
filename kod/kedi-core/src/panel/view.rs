@@ -1,6 +1,5 @@
 //! What the settings window looks like: a list of pages on the left, cards with one setting per row on the right.
 //! Sizes are in units (one pixel on a screen at 100 %); `render` draws them at the scale of the screen.
-use crate::pet::Thumb;
 use super::*;
 use crate::typo::{fit, width, wrap, Canvas, Face, Rgb};
 
@@ -21,20 +20,20 @@ pub(super) const CTRL_H: i32 = 28;
 const SMALL: f32 = 12.0;
 const BODY: f32 = 14.0;
 
-pub(super) const BG: Rgb = (24, 24, 27);
-const SIDE_BG: Rgb = (18, 18, 20);
-const CARD: Rgb = (34, 34, 38);
-const LINE: Rgb = (50, 50, 56);
-const INK: Rgb = (236, 236, 240);
-const SOFT: Rgb = (166, 166, 176);
-const FAINT: Rgb = (112, 112, 122);
-const FIELD: Rgb = (50, 50, 56);
-const FIELD_HOVER: Rgb = (66, 66, 74);
-const PICK: Rgb = (44, 40, 38);
-pub(super) const ACCENT: Rgb = (242, 140, 40);
-const ACCENT_HOVER: Rgb = (255, 160, 72);
+pub(crate) const BG: Rgb = (24, 24, 27);
+pub(crate) const SIDE_BG: Rgb = (18, 18, 20);
+pub(crate) const CARD: Rgb = (34, 34, 38);
+pub(crate) const LINE: Rgb = (50, 50, 56);
+pub(crate) const INK: Rgb = (236, 236, 240);
+pub(crate) const SOFT: Rgb = (166, 166, 176);
+pub(crate) const FAINT: Rgb = (112, 112, 122);
+pub(crate) const FIELD: Rgb = (50, 50, 56);
+pub(crate) const FIELD_HOVER: Rgb = (66, 66, 74);
+pub(crate) const PICK: Rgb = (44, 40, 38);
+pub(crate) const ACCENT: Rgb = (242, 140, 40);
+pub(crate) const ACCENT_HOVER: Rgb = (255, 160, 72);
 /// Dark on orange: white would not be readable (measured in tests/panel.rs).
-pub(super) const ON_ACCENT: Rgb = (28, 20, 12);
+pub(crate) const ON_ACCENT: Rgb = (28, 20, 12);
 const DANGER: Rgb = (236, 104, 96);
 
 /// How a widget is drawn.
@@ -588,19 +587,11 @@ impl Panel {
 
     // ---- Drawing ----
 
-    /// Where a portrait stands in its tile: whole, as big as the box allows, on the line that all portraits share.
-    fn portrait_box(t: &Thumb, x: f32, y: f32, w: f32) -> (f32, f32, f32, f32) {
-        let k = (Self::THUMB_W as f32 / t.w as f32).min(Self::THUMB_H as f32 / t.h as f32);
-        let (tw, th) = (t.w as f32 * k, t.h as f32 * k);
-        (x + (w - tw) / 2.0, y + Self::THUMB_H as f32 - th, tw, th)
-    }
-
     /// The sitting pet in the middle of the tile, pale when it is switched off.
     fn thumb(&self, c: &mut Canvas, ci: usize, x: f32, y: f32, w: f32, back: Rgb) {
         let Some(t) = self.thumbs.get(ci).and_then(|t| t.as_ref()) else { return };
-        let off = !self.cat_settings(ci).enabled;
-        let mix = |a: u8, b: u8| if off { ((a as u32 * 40 + b as u32 * 60) / 100) as u8 } else { a };
-        c.image(t, Self::portrait_box(t, x, y, w), |p| (mix(p.0, back.0), mix(p.1, back.1), mix(p.2, back.2)));
+        let (bw, bh) = (Self::THUMB_W as f32, Self::THUMB_H as f32);
+        c.portrait(t, (x + (w - bw) / 2.0, y, bw, bh), (!self.cat_settings(ci).enabled).then_some(back));
     }
 
     fn draw_widget(&self, c: &mut Canvas, w: &Widget, y: i32) {
@@ -638,8 +629,7 @@ impl Panel {
                     (false, true) => FIELD_HOVER,
                     _ => FIELD,
                 };
-                c.round(tx, ty, 38.0, 20.0, 10.0, fill);
-                c.round(if on { tx + 21.0 } else { tx + 3.0 }, ty + 3.0, 14.0, 14.0, 7.0, if on { ON_ACCENT } else { SOFT });
+                c.switch(tx, ty, on, fill, if on { ON_ACCENT } else { SOFT });
             }
             Look::Choice => {
                 // Neighbours touch: only the picked one is a box of its own.

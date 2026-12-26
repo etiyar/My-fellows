@@ -3,21 +3,24 @@ use kedi_core::menu::{draw, Row};
 
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
-    let item = |s: &str, on: bool| Row::Item(s.into(), on);
-    let on = |v: &[(&str, bool)]| v.iter().map(|x| (x.0.to_string(), x.1)).collect::<Vec<_>>();
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../kediler");
+    let pets = kedi_core::pet::PetInfo::discover(&root);
+    let face = |key: &str| kedi_core::pet::portrait(&kedi_core::pack::Pack::load(&root.join(key).join("paketler/temel")).0);
+    let item = |s: &str| Row::Item(s.into());
+    let modes = ["Otomatik", "Normal", "İş odağı", "Uyku", "Sessiz"];
     let rows = [
-        Row::Tags("Karakterler", on(&[("Hanım", true), ("Refik", true), ("Bal", false), ("Ejderya", true)])),
-        Row::Tags("Mod", on(&[("Otomatik", true), ("Normal", false), ("İş odağı", false), ("Uyku", false), ("Sessiz", false)])),
+        Row::Pets(pets.iter().map(|p| (face(&p.key), p.name.clone(), p.key != "bal")).collect()),
+        Row::Pick("Mod", modes.iter().enumerate().map(|(i, m)| (m.to_string(), i == 0)).collect()),
         Row::Line,
-        item("Ayarlar...", false),
-        item("Sahne oynat...", false),
-        item("Objeleri düzenle", true),
+        item("Ayarlar..."),
+        item("Sahne oynat..."),
+        Row::Switch("Objeleri düzenle".into(), true),
         Row::Line,
-        item("Duraklat", false),
-        item("Gizle", false),
+        item("Duraklat"),
+        item("Gizle"),
         Row::Line,
-        item("Güncellemeleri denetle", false),
-        item("Çıkış", false),
+        item("Güncellemeleri denetle"),
+        item("Çıkış"),
     ];
     let (px, w, h) = draw(&rows, Some((3, 0)), a.get(1).and_then(|s| s.parse().ok()).unwrap_or(1.5));
     let rgb: Vec<u8> = px.chunks(4).flat_map(|p| [p[2], p[1], p[0]]).collect();

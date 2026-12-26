@@ -584,13 +584,14 @@ pub fn run() {
         if let Some(t) = &tray {
             // Menüdeki karakter ve mod düğmeleri güncel kalsın.
             let durum = (
-                cats.iter().zip(&cat_names).map(|(c, ad)| (ad.clone(), settings.cat(&c.name).enabled)).collect::<Vec<_>>(),
+                cats.iter().zip(&cat_names).map(|(c, ad)| (c.name.clone(), ad.clone(), settings.cat(&c.name).enabled)).collect::<Vec<_>>(),
                 settings.modes.iter().map(|m| m.name.clone()).collect::<Vec<_>>(),
                 settings.mode.as_ref().and_then(|n| settings.modes.iter().position(|m| &m.name == n)),
                 dil::is_english(),
             );
             if tray_durum.as_ref() != Some(&durum) {
-                t.set_state(durum.0.clone(), durum.1.clone(), durum.2);
+                let pets = durum.0.iter().zip(&cat_thumbs).map(|((_, ad, on), face)| (face.clone(), ad.clone(), *on)).collect();
+                t.set_state(pets, durum.1.clone(), durum.2);
                 tray_durum = Some(durum);
             }
             while let Some(cmd) = t.poll() {

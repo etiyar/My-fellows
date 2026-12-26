@@ -134,7 +134,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
                 let mut kapat = true;
                 if let Ok(mut d) = DURUM.lock() {
                     d.secilen = Some(yer);
-                    kapat = !matches!(d.satirlar.get(yer.0), Some(Row::Tags(..)));
+                    kapat = !d.satirlar.get(yer.0).is_some_and(Row::stays_open);
                 }
                 if kapat {
                     ShowWindow(hwnd, SW_HIDE);

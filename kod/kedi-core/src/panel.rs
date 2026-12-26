@@ -10,7 +10,7 @@ use crate::pack::Pack;
 use crate::settings::{snap_size, FlightArea, Frequency, Profile, Settings, Toy, SIZE_STEPS};
 use crate::temperament::Temperament;
 
-mod view;
+pub(crate) mod view;
 use view::{Look, Style, H, W};
 
 /// Eylem şalterleri: (etiket, eylem adı). Yalnız ilgili klibi olan karakterlerde görünür.
