@@ -28,7 +28,7 @@ Write a fact in one place and link to it from elsewhere.
 
 Rules that matter:
 - Write everything new in English: code, comments, tool messages, generated instructions, docs and commit messages. When you touch Turkish text nearby, translate it. The app stays bilingual, and the guide has no second language. A command or file name that people already use changes only as a planned step, and the old one keeps working (`new_pet.py` lists the old names in one place).
-- Before every push run `python3 kod/araclar/gonder_oncesi.py` (clean copy, Rust, Python, curriculum, Windows type check). Red means do not push.
+- Before every push run `python3 kod/araclar/gonder_oncesi.py` (clean copy, Rust, Python, curriculum, Windows type check). Red means do not push. While you work, `--quick` runs only what your changes can break; it does not replace the full run.
 - New behaviour goes into `kedi-core`. Shells hold only what a platform forces on them (window, mouse, tray), because a macOS shell is planned.
 - `README.md` and `README.tr.md` have the same layout. Change both; `test_sayfa.py` compares them. Images on that page come from `kod/araclar/vitrin.py`. Record them again when a character or a movement changes.
 - Raising the version in `kod/kedi-win/Cargo.toml` or `versionName` in `kod/android/app/build.gradle.kts` publishes a release as soon as it reaches `main`.

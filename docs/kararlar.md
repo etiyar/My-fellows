@@ -290,3 +290,8 @@ Her hayvanın ayar panelinde "Masaüstünde" şalteri var (`CatSettings.enabled`
 - Whoever plays a drawn scene stands in front of whoever watches.
 - Blades of light are drawn by code over plain sword hilts in the art (`blades`), so they can glow and flash (`clash`).
 - No drawings of characters that belong to somebody else.
+
+## Tests run once per commit
+
+- CI is the one place that runs all tests. The release workflows call `.github/workflows/tested.yml`, which waits for the CI run of the same commit and runs the CI tests itself only if there is none. Nothing is published without it.
+- The Windows release job tests only what behaves differently on Windows: the Windows app and the engine tests that work with files and paths.

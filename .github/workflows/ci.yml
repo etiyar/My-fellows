@@ -4,10 +4,14 @@ on:
   push:
     branches: [main]
   pull_request:
+  # The release workflows come here through tested.yml when this commit has no run of its own.
+  workflow_call:
 
 # Ayni PR'a yeni commit gelince eski calistirma durur; ana dal ve etiket hic kesilmez.
+# The name is written out: when another workflow calls this one, github.workflow is the caller's name,
+# and a group shared with the caller cancels the run.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  group: CI-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
