@@ -436,3 +436,25 @@ fn a_real_pet_with_many_more_sheets_goes_out_and_in() {
     let r = import_file(&out, &b);
     assert_eq!((&r.status, r.lost_clips.len()), (&ImportStatus::Imported, 0), "{r:?}");
 }
+
+#[test]
+fn pictures_outside_the_package_and_cut_pictures_are_lost_clips() {
+    let d = tempfile::tempdir().unwrap();
+    std::fs::write(d.path().join("outside.png"), PNG).unwrap();
+    let clip = |sheet: &str| format!(r#"{{"sheet":"{sheet}","frame_w":1,"frame_h":1,"frame_count":1,"ground_y":0,"frame_ms":100}}"#);
+    let abs = d.path().join("outside.png").to_string_lossy().replace('\\', "/");
+    let rt = RT.replacen("}}", &format!("}},\"a\":{},\"b\":{},\"c\":{},\"d\":{}}}", clip("../../../../outside.png"), clip(&abs), clip("sheets/cut.png"), clip("sheets/aux.png")), 1);
+    let cut = &PNG[..PNG.len() - 12];
+    let (r, kediler) = install(
+        d.path(),
+        &[
+            ("paketler/temel/runtime.json", rt.as_bytes()),
+            ("paketler/temel/sheets/sit_breath.png", &PNG),
+            ("paketler/temel/sheets/cut.png", cut),
+            ("paketler/temel/sheets/aux.png", &PNG),
+        ],
+    );
+    assert_eq!((&r.status, r.lost_clips.len(), r.skipped.len()), (&ImportStatus::Imported, 4, 1), "{r:?}");
+    let (pack, _) = kedi_core::pack::Pack::load(&kediler.join("pamuk/paketler/temel"));
+    assert!(!pack.has("a") && !pack.has("b"), "nothing from outside is opened");
+}

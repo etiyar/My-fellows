@@ -9,7 +9,7 @@ use windows_sys::Win32::Foundation::*;
 use windows_sys::Win32::Graphics::Gdi::*;
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::UI::HiDpi::*;
-use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON};
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 /// Ekran, ayar ya da DPI değişti: ana döngü pencereyi yeniden yerleştirir.
@@ -171,7 +171,11 @@ pub fn cursor_pos() -> (i32, i32) {
 
 /// Sol fare düğmesi şu anda basılı mı (herhangi bir pencerede).
 pub fn left_button_down() -> bool {
-    unsafe { (GetAsyncKeyState(VK_LBUTTON as i32) as u16 & 0x8000) != 0 }
+    // The system tells about the button of the hand, the messages about its meaning: they differ for left-handed users.
+    unsafe {
+        let key = if GetSystemMetrics(SM_SWAPBUTTON) != 0 { VK_RBUTTON } else { VK_LBUTTON };
+        (GetAsyncKeyState(key as i32) as u16 & 0x8000) != 0
+    }
 }
 
 /// Pencereyi ekranda `(x, y)` konumuna koyup BGRA (önceden çarpılmış alfa) tamponu basar.

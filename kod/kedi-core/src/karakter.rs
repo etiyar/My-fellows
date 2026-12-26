@@ -46,6 +46,12 @@ impl ImportReport {
     }
 }
 
+/// Names that Windows keeps for devices, whatever comes after the dot.
+fn is_device(stem: &str) -> bool {
+    let k = stem.to_ascii_lowercase();
+    matches!(k.as_str(), "con" | "prn" | "aux" | "nul") || k.len() == 4 && (k.starts_with("com") || k.starts_with("lpt")) && k.as_bytes()[3].is_ascii_digit()
+}
+
 /// Dosya adından (uzantısız) güvenli karakter anahtarı: küçük harf, rakam, `_`, `-`.
 pub fn key_from_name(stem: &str) -> Option<String> {
     let k: String = stem.to_lowercase();
@@ -53,9 +59,7 @@ pub fn key_from_name(stem: &str) -> Option<String> {
         && k.len() <= 40
         && k.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '-')
         && !k.starts_with('-')
-        // Windows'un ayrılmış aygıt adları klasör olamaz.
-        && !matches!(k.as_str(), "con" | "prn" | "aux" | "nul")
-        && !(k.len() == 4 && (k.starts_with("com") || k.starts_with("lpt")) && k.as_bytes()[3].is_ascii_digit());
+        && !is_device(&k);
     ok.then_some(k)
 }
 
@@ -65,12 +69,12 @@ pub(crate) fn allowed_in_pack(name: &str) -> bool {
 }
 
 /// Stays inside the folder of the character, whatever it is.
-fn safe_path(name: &str) -> bool {
+pub(crate) fn safe_path(name: &str) -> bool {
     !name.contains(['\\', ':', '\0']) && !name.split('/').any(|p| p.is_empty() || p == "." || p == "..")
 }
 
 fn plain_name(name: &str) -> bool {
-    name.len() <= 60 && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-' || c == '.')
+    !is_device(name.split('.').next().unwrap_or("")) && name.len() <= 60 && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-' || c == '.')
 }
 
 fn allowed(name: &str) -> bool {

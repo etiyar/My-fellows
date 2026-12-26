@@ -338,14 +338,14 @@ pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_dropObject(env: JNIEn
     metin(env, &s)
 }
 
-/// "ok:<anahtar>" ya da hata metni.
+/// "ok:<key>", then perhaps a remark on a line of its own, or what went wrong.
 #[no_mangle]
 pub extern "system" fn Java_com_etiyar_kedimasaustu_Native_importCharacter(mut env: JNIEnv, _this: JObject, files_dir: JString, file: JString) -> jstring {
     let dir: String = env.get_string(&files_dir).map(|s| s.into()).unwrap_or_default();
     let file: String = env.get_string(&file).map(|s| s.into()).unwrap_or_default();
-    let r = catch_unwind(AssertUnwindSafe(|| crate::import_character(&PathBuf::from(dir), &PathBuf::from(file))));
+    let r = catch_unwind(AssertUnwindSafe(|| crate::install_character(&PathBuf::from(dir), &PathBuf::from(file))));
     let s = match r {
-        Ok(Ok(k)) => format!("ok:{k}"),
+        Ok(Ok((k, remark))) => format!("ok:{k}{}", remark.map(|r| format!("\n{r}")).unwrap_or_default()),
         Ok(Err(m)) => m,
         Err(p) => panik_metni(p),
     };

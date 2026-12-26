@@ -831,7 +831,8 @@ impl Cat {
         self.fx.list.retain(|p| !matches!(p.kind, crate::fx::Kind::Dream(_)));
         self.sign(if self.annoyed_ms > 0 { crate::fx::Kind::Grumble } else { crate::fx::Kind::Heart });
         // In the air, in the hand and in a drawing with others the picture has its own place.
-        if !self.is_airborne() && !self.is_carried() && !self.is_guest() && self.scene_of(&self.clip).is_none() {
+        let with_others = self.is_guest() || self.scene_of(&self.clip).is_some_and(|s| !s.guests.is_empty());
+        if !self.is_airborne() && !self.is_carried() && !with_others {
             self.nudged_at = Some(self.now_ms);
         }
     }
@@ -839,7 +840,7 @@ impl Cat {
     /// Height of the hop after `nudge` (px of the world). Highest after 50 ms, gone after 200; one asleep only stirs.
     fn hop(&self) -> f32 {
         let Some(t) = self.nudged_at.map(|at| self.now_ms - at).filter(|t| *t < 200) else { return 0.0 };
-        if self.asleep {
+        if self.asleep || self.sleeps_in_scene() {
             return if t < 120 { 1.0 } else { 0.0 };
         }
         if t < 40 { 2.0 } else if t < 110 { 3.0 } else if t < 160 { 2.0 } else { 1.0 }
@@ -898,7 +899,7 @@ impl Cat {
         if self.halt.take().is_none() {
             return;
         }
-        self.stroked_ms = 0;
+        (self.stroked_ms, self.asleep) = (0, false);
         self.queue.clear();
         let stand = self.clip_for("stand", side(self.facing));
         self.queue.push_back(Step::Play { clip: stand, reverse: true, hold: false });
@@ -911,14 +912,23 @@ impl Cat {
         if self.is_airborne() || self.is_carried() || self.annoyed_ms > 0 {
             return;
         }
-        if self.asleep {
-            self.stroked_ms = 2500;
-            return;
-        }
+        // On the way to its bed it already counts as asleep, but it is on its feet.
         if !self.force_sleep && self.halt_to_be_stroked() {
             return;
         }
+        if self.asleep || self.sleeps_in_scene() {
+            self.stroked_ms = 2500;
+            return;
+        }
         self.pet_seated();
+    }
+
+    /// Two quick taps: no more sleep, whether it sleeps already, is about to, or does it in a drawing.
+    pub fn rouse(&mut self) {
+        if (self.asleep || self.sleeps_in_scene()) && self.halt.is_none() {
+            self.pet_seated();
+            self.pending_pet = false;
+        }
     }
 
     /// Wakes up if it has to and comes to sit in front to be stroked.
@@ -1080,6 +1090,7 @@ impl Cat {
             self.state = State::Sit { idle_left_ms: 1000, blink_in_ms: 3000, blinking: false };
         }
         (self.arriving, self.leaving, self.chase_dir) = (None, false, None);
+        (self.halt, self.stroked_ms, self.nudged_at) = (None, 0, None);
         self.invite = None;
         self.active = on;
     }
@@ -1249,7 +1260,7 @@ impl Cat {
         self.asleep = false;
         (self.obj_use, self.obj_retry) = (None, None);
         let kalkik = std::mem::take(&mut self.lift) + self.hop();
-        (self.nudged_at, self.stroked_ms) = (None, 0);
+        (self.nudged_at, self.stroked_ms, self.halt) = (None, 0, None);
         (self.inside, self.lift_v) = (None, 0.0);
         self.fly_v = 0.0;
         self.bob = (0.0, 0.0);
@@ -2053,7 +2064,7 @@ impl Cat {
             self.zoomies_ms = 0;
             (self.obj_use, self.obj_retry) = (None, None);
             self.lift = 0.0;
-            self.stroked_ms = 0;
+            (self.stroked_ms, self.halt) = (0, None);
             self.clip.clear();
             self.state = State::Sit { idle_left_ms: 0, blink_in_ms: 3000, blinking: false };
         }
@@ -2210,6 +2221,10 @@ impl Cat {
     /// Çok sık dokunuldu: kedi huzursuzlanır, uzaklaşır ve bir süre okşatmaz.
     pub fn annoy(&mut self, ms: i64) {
         self.annoyed_ms = ms;
+        self.stroked_ms = 0;
+        if let Some((left, _)) = &mut self.halt {
+            *left = 0; // goes on at once
+        }
         if matches!(self.state, State::Pet { .. }) {
             self.request_action("walk");
         } else {

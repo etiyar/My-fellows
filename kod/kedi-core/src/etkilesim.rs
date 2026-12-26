@@ -78,6 +78,7 @@ pub fn apply(cat: &mut Cat, g: Gesture) {
         Gesture::Pet => cat.pet(),
         Gesture::Play => {
             cat.pet();
+            cat.rouse();
             cat.request_action("run");
         }
         Gesture::Zoomies => cat.start_zoomies(5000),

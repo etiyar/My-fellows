@@ -333,7 +333,7 @@ impl Cat {
         }
     }
 
-    fn sleeps_in_scene(&self) -> bool {
+    pub(super) fn sleeps_in_scene(&self) -> bool {
         self.scene_of(&self.clip).is_some_and(|s| s.from.0 == "sleep") || self.is_guest() && root_is(&self.clip, "sleep")
     }
 }

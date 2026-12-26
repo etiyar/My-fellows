@@ -485,7 +485,7 @@ class AyarActivity : Activity() {
                 if (r.startsWith("ok:")) {
                     prefs.charactersChanged()
                     karakterleriDoldur()
-                    Dil.t("Karakter eklendi")
+                    (Dil.t("Karakter eklendi") + "\n" + r.substringAfter('\n', "")).trim()
                 } else r
             }
         } catch (e: Throwable) {

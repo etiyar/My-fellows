@@ -155,3 +155,78 @@ fn who_is_stroked_on_its_feet_stands_firmly() {
         assert!(clip == "stand_" || c.current_clip().unwrap().footing(c.frame_index()) >= 20, "{}", PETS[i]);
     }
 }
+
+fn until(d: &mut Desk, i: usize, clip: &str) -> bool {
+    (0..700).any(|_| {
+        d.tick(None);
+        d.cats[i].clip_name().starts_with(clip)
+    })
+}
+
+/// It lies down and counts as asleep already: two taps must still keep it awake.
+#[test]
+fn two_taps_also_wake_who_is_only_lying_down() {
+    for seed in 0..8 {
+        let mut d = Desk::new(900.0, 30, seed);
+        d.cats[1].dene("sleep");
+        assert!(until(&mut d, 1, "lie_"));
+        let mut taps = Taps::default();
+        for t in [0, 200] {
+            let g = taps.tap(t);
+            apply(&mut d.cats[1], g);
+        }
+        (0..125).for_each(|_| {
+            d.tick(None);
+        });
+        assert!(!d.cats[1].is_asleep(), "seed {seed}: {}", d.cats[1].clip_name());
+    }
+}
+
+/// On the way to its bed it stops for a hand like on every other way, and then goes to sleep.
+#[test]
+fn who_walks_to_its_bed_stops_too() {
+    let mut tried = 0;
+    for seed in 0..12 {
+        let mut d = Desk::with_objects(900.0, 30, seed);
+        d.cats[0].dene("bed");
+        if !until(&mut d, 0, "walk_") || !d.cats[0].is_asleep() {
+            continue;
+        }
+        tried += 1;
+        d.cats[0].pet();
+        let x = d.cats[0].x;
+        (0..20).for_each(|_| {
+            d.tick(None);
+        });
+        assert_eq!(d.cats[0].x, x, "seed {seed}");
+        assert!(d.cats[0].is_stroked());
+    }
+    assert!(tried > 3, "{tried}");
+}
+
+/// Called away or annoyed while it stands to be stroked: nothing of the stroking stays behind.
+#[test]
+fn a_stop_leaves_nothing_behind() {
+    for annoyed in [false, true] {
+        let mut d = Desk::new(900.0, 30, 4);
+        d.cats[1].dene("walk");
+        assert!(until(&mut d, 1, "walk_"));
+        d.cats[1].pet();
+        assert!(d.cats[1].is_stroked());
+        if annoyed {
+            d.cats[1].annoy(8000);
+            d.tick(None);
+            d.tick(None);
+            assert!(!d.cats[1].is_stroked() && d.cats[1].clip_name().starts_with("walk_"));
+        } else {
+            d.cats[1].dene("yawn");
+            d.cats[1].pet();
+            d.tick(None);
+            assert!(!d.cats[1].clip_name().is_empty());
+            assert!((0..50).any(|_| {
+                d.tick(None);
+                d.cats[1].is_stroked()
+            }));
+        }
+    }
+}

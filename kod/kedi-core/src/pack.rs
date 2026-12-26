@@ -247,6 +247,9 @@ impl RawClip {
     /// One clip that cannot be read must not take the others with it.
     fn read(v: serde_json::Value) -> Result<RawClip, String> {
         let rc: RawClip = serde_json::from_value(v).map_err(|e| e.to_string())?;
+        if !crate::karakter::safe_path(&rc.sheet) {
+            return Err(crate::dil::tf("izin verilmeyen dosya: {}", &[&rc.sheet]));
+        }
         if rc.frame_count == 0 || rc.frame_w == 0 || rc.frame_h == 0 {
             return Err("sıfır boyut".into());
         }
@@ -268,7 +271,7 @@ impl RawClip {
         let pictures = self.order.iter().max().map_or(self.frame_count, |m| m.saturating_add(1).min(10_000));
         let wide = self.frame_w as u64 * pictures as u64;
         if w as u64 != wide || h != self.frame_h {
-            return Err(format!("boyut uyuşmuyor: png {w}x{h}, beklenen {wide}x{}", self.frame_h));
+            return Err(format!("{}: boyut uyuşmuyor: png {w}x{h}, beklenen {wide}x{}", self.sheet, self.frame_h));
         }
         Ok(())
     }
@@ -283,6 +286,10 @@ pub(crate) fn check<'a>(runtime: &[u8], sheet: impl Fn(&str) -> Option<&'a [u8]>
         let look = || -> Result<(), String> {
             let rc = RawClip::read(v)?;
             let data = sheet(&rc.sheet).ok_or_else(|| crate::dil::tf("{} yok", &[&rc.sheet]))?;
+            // Every whole PNG closes with this piece: a file that was cut short has lost it.
+            if !data.windows(4).rev().take(64).any(|w| w == b"IEND") {
+                return Err(crate::dil::tf("{} yarım kalmış", &[&rc.sheet]));
+            }
             let size = image::ImageReader::with_format(std::io::Cursor::new(data), image::ImageFormat::Png).into_dimensions();
             rc.fits(size.map_err(|e| format!("{}: {e}", rc.sheet))?)?;
             if name == "sit_breath" {

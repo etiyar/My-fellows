@@ -39,12 +39,18 @@ pub fn update_character(files_dir: &Path, file: &Path) -> Result<String, String>
 
 /// `.karakter` dosyasını kurar; başarıda anahtar döner.
 pub fn import_character(files_dir: &Path, file: &Path) -> Result<String, String> {
+    install_character(files_dir, file).map(|(key, _)| key)
+}
+
+/// Installs a file: the key, and what the user should know about it although it worked.
+pub fn install_character(files_dir: &Path, file: &Path) -> Result<(String, Option<String>), String> {
     use kedi_core::karakter::{import_file, ImportStatus};
     let root = files_dir.join("kediler");
     std::fs::create_dir_all(&root).map_err(|e| e.to_string())?;
     let r = import_file(file, &root);
+    let remark = r.remark();
     match r.status {
-        ImportStatus::Imported => Ok(r.key),
+        ImportStatus::Imported => Ok((r.key, remark)),
         ImportStatus::AlreadyInstalled => Err(kedi_core::dil::tf("{} zaten kurulu", &[&r.key])),
         ImportStatus::Rejected(why) => Err(why),
     }
