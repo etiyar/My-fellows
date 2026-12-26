@@ -89,3 +89,8 @@ Do this at the end of every release or stage. Ask: what took us two rounds? Then
 - **A pose that melts away belongs to a place.** When the pet is put somewhere else in the same moment, the old pose must not follow it there.
 - **Something that moves needs its picture at the moment it meets the pet.** A toy that jumps from the air into the mouth looks like a mistake even when the place is right. Let it slide there over a few steps, and do not fade the pose at the same time.
 - **Cause and effect have to touch.** The first dragon breathed into the air and the snow on the floor melted. Every test was green, and the owner saw it at once. When one thing changes another, look at the frame in which they meet.
+- **A button to try something must do it every time.** Ours only made a wish that the pet could refuse. We measured: some played on one press in ten. Bring everybody to the place first, then play, and let a test press every button.
+- **Do not repeat a test that rolls dice until it is green.** The phone test hoped that a nap would come by itself and failed now and then for weeks. Play the whole list instead of hoping.
+- **New decoration needs dice of its own.** A new mood sign took one number from the shared dice, and from then on a parachute opened at another time.
+- **Look at all clips on one page.** `gallery.py` puts them side by side. Within an hour it showed a blind eye drawn open and frames that jumped sideways, both released long ago.
+- **A shell for a new system gets thin when the core can run a whole screen without a window.** With `desk.rs` the Mac version began with one file of windows, and most of it is tested on Linux.
