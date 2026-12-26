@@ -320,20 +320,8 @@ fn build_cat(root: &Path, pet: &PetInfo, settings: &Settings, i: usize) -> Built
     for w in warns {
         log(&format!("[{name}] {w}"));
     }
-    let thumb = pack.get("sit_breath").and_then(|c| {
-        let n = (c.frame_w * c.frame_h * 4) as usize;
-        kedi_core::pet::thumbnail(
-            &c.rgba[..n],
-            c.frame_w,
-            c.frame_h,
-            kedi_core::panel::Panel::THUMB_W,
-            kedi_core::panel::Panel::THUMB_H,
-        )
-    });
-    let tray = pack.get("sit_breath").map(|c| {
-        let n = (c.frame_w * c.frame_h * 4) as usize;
-        (c.rgba[..n].to_vec(), c.frame_w, c.frame_h)
-    });
+    let thumb = kedi_core::pet::portrait(&pack);
+    let tray = thumb.as_ref().map(|t| t.square()).map(|t| (t.rgba, t.w, t.h));
     let seed = seed
         ^ (std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)

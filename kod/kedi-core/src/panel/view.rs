@@ -1,5 +1,6 @@
 //! What the settings window looks like: a list of pages on the left, cards with one setting per row on the right.
 //! Sizes are in units (one pixel on a screen at 100 %); `render` draws them at the scale of the screen.
+use crate::pet::Thumb;
 use super::*;
 use crate::typo::{fit, width, wrap, Canvas, Face, Rgb};
 
@@ -587,15 +588,19 @@ impl Panel {
 
     // ---- Drawing ----
 
+    /// Where a portrait stands in its tile: whole, as big as the box allows, on the line that all portraits share.
+    fn portrait_box(t: &Thumb, x: f32, y: f32, w: f32) -> (f32, f32, f32, f32) {
+        let k = (Self::THUMB_W as f32 / t.w as f32).min(Self::THUMB_H as f32 / t.h as f32);
+        let (tw, th) = (t.w as f32 * k, t.h as f32 * k);
+        (x + (w - tw) / 2.0, y + Self::THUMB_H as f32 - th, tw, th)
+    }
+
     /// The sitting pet in the middle of the tile, pale when it is switched off.
     fn thumb(&self, c: &mut Canvas, ci: usize, x: f32, y: f32, w: f32, back: Rgb) {
-        let Some(t) = self.thumbs.get(ci).and_then(|t| t.clone()) else { return };
+        let Some(t) = self.thumbs.get(ci).and_then(|t| t.as_ref()) else { return };
         let off = !self.cat_settings(ci).enabled;
-        let (ox, oy) = (x + (w - t.w as f32) / 2.0, y + Self::THUMB_H as f32 - t.h as f32);
-        for (i, p) in t.rgba.chunks(4).enumerate().filter(|(_, p)| p[3] > 0) {
-            let mix = |a: u8, b: u8| if off { ((a as u32 * 40 + b as u32 * 60) / 100) as u8 } else { a };
-            c.pixel(ox + (i as u32 % t.w) as f32, oy + (i as u32 / t.w) as f32, 1.0, (mix(p[0], back.0), mix(p[1], back.1), mix(p[2], back.2)));
-        }
+        let mix = |a: u8, b: u8| if off { ((a as u32 * 40 + b as u32 * 60) / 100) as u8 } else { a };
+        c.image(t, Self::portrait_box(t, x, y, w), |p| (mix(p.0, back.0), mix(p.1, back.1), mix(p.2, back.2)));
     }
 
     fn draw_widget(&self, c: &mut Canvas, w: &Widget, y: i32) {

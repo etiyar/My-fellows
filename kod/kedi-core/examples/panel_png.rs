@@ -28,8 +28,7 @@ fn main() {
         let pack = Pack::load(&root.join(key).join("paketler/temel")).0;
         s.cat_mut(key).enabled = key != "bal";
         s.cat_mut(key).size = Some(info.default_size.unwrap_or(30));
-        let c = pack.get("sit_breath").unwrap();
-        thumbs.push(pet::thumbnail(&c.rgba[..(c.frame_w * c.frame_h * 4) as usize], c.frame_w, c.frame_h, Panel::THUMB_W, Panel::THUMB_H));
+        thumbs.push(pet::portrait(&pack));
         cats.push(CatInfo::from_pack(key, &info.name, &pack));
     }
     let mut p = Panel::new(&s, &cats, true);

@@ -10,8 +10,8 @@ use crate::modlar::{Context, Effective};
 use crate::objeler::{self, BallLook, ObjEvent, World};
 use crate::ortam::Environment;
 use crate::pack::Pack;
-use crate::panel::{CatInfo, Panel, PanelEvent};
-use crate::pet::{seed_for, start_fraction, thumbnail, PetInfo, Thumb};
+use crate::panel::{CatInfo, PanelEvent};
+use crate::pet::{portrait, seed_for, start_fraction, PetInfo, Thumb};
 use crate::rng::Rng;
 use crate::scene::{hit_test, render_key_scene, render_scene_with};
 use crate::settings::{Frequency, Settings, Toy};
@@ -225,11 +225,7 @@ impl Desk {
     }
 
     pub fn thumbs(&self) -> Vec<Option<Thumb>> {
-        let one = |c: &Cat| {
-            let k = c.pack.get("sit_breath")?;
-            thumbnail(&k.rgba[..(k.frame_w * k.frame_h * 4) as usize], k.frame_w, k.frame_h, Panel::THUMB_W, Panel::THUMB_H)
-        };
-        self.cats.iter().map(one).collect()
+        self.cats.iter().map(|c| portrait(&c.pack)).collect()
     }
 
     /// A key as people read it.

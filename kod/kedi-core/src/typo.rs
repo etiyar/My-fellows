@@ -1,4 +1,5 @@
 //! Text and shapes for the windows of the app (settings, tray menu): smooth at any scale. The pets keep their pixels.
+use crate::pet::Thumb;
 use fontdue::{Font, FontSettings, Metrics};
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -166,6 +167,35 @@ impl Canvas {
         for py in y0..y1 {
             for px in x0..x1 {
                 self.put(px, py, c, 255);
+            }
+        }
+    }
+
+    /// A picture (RGBA) in the given box. Every pixel of the window takes the mean of what lies under it, so that pixel art
+    /// stays even at any scale. `mix` may change the colours.
+    pub fn image(&mut self, t: &Thumb, (x, y, w, h): (f32, f32, f32, f32), mix: impl Fn(Rgb) -> Rgb) {
+        let (left, top) = ((x * self.s).round() as i32, (y * self.s).round() as i32);
+        let (dw, dh) = (((w * self.s).round() as i32).max(1), ((h * self.s).round() as i32).max(1));
+        let (kx, ky) = (t.w as f32 / dw as f32, t.h as f32 / dh as f32);
+        // How much of source cell `i` lies between `a` and `b`.
+        let part = |i: u32, a: f32, b: f32| (b.min(i as f32 + 1.0) - a.max(i as f32)).max(0.0);
+        for py in 0..dh {
+            let (y0, y1) = (py as f32 * ky, (py + 1) as f32 * ky);
+            for px in 0..dw {
+                let (x0, x1) = (px as f32 * kx, (px + 1) as f32 * kx);
+                let (mut sum, mut a) = ([0f32; 3], 0f32);
+                for sy in y0 as u32..(y1.ceil() as u32).min(t.h) {
+                    for sx in x0 as u32..(x1.ceil() as u32).min(t.w) {
+                        let o = ((sy * t.w + sx) * 4) as usize;
+                        let k = part(sx, x0, x1) * part(sy, y0, y1) * t.rgba[o + 3] as f32;
+                        a += k;
+                        (0..3).for_each(|c| sum[c] += t.rgba[o + c] as f32 * k);
+                    }
+                }
+                if a > 0.0 {
+                    let col = sum.map(|v| (v / a).round() as u8);
+                    self.put(left + px, top + py, mix((col[0], col[1], col[2])), (a / (kx * ky)).round() as u32);
+                }
             }
         }
     }

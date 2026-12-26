@@ -422,7 +422,10 @@ fn thumbnails_follow_the_card_and_fade_when_off() {
     let reds = |b: &[u8]| b.chunks(4).filter(|p| p[2] == 255 && p[1] == 0 && p[0] == 0).count();
     let mut on = panel();
     on.set_thumbs(&[Some(t.clone()), None]);
-    assert_eq!(reds(on.render(1.0).0), 100);
+    // Small or big, wide or tall: a portrait fills the box in one direction.
+    assert_eq!(reds(on.render(1.0).0), (Panel::THUMB_H * Panel::THUMB_H) as usize);
+    on.set_thumbs(&[Some(Thumb { w: 208, h: 50, rgba: [255u8, 0, 0, 255].repeat(208 * 50) }), None]);
+    assert_eq!(reds(on.render(1.0).0), 104 * 25);
     let mut s = Settings::default();
     s.cat_mut("hanim").enabled = false;
     let mut off = Panel::new(&s, &cats(), false);
