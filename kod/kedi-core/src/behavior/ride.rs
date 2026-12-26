@@ -18,6 +18,11 @@ const RIDE_MS: (u32, u32) = (2500, 6000);
 const WELCOME_MS: i64 = 20_000;
 pub(super) const WELCOME_FAR: f32 = 600.0;
 
+/// 1 on a full HD screen, less where there is less room.
+fn ride_pace(lo: f32, hi: f32) -> f32 {
+    ((hi - lo) / 528.0).clamp(0.5, 1.0)
+}
+
 impl Cat {
     pub fn chute(&self) -> Option<&Chute> {
         self.chute.as_ref()
@@ -117,9 +122,9 @@ impl Cat {
         self.max_alt >= RIDE_ALT
     }
 
-    /// Room ahead that a ride needs.
-    pub(super) fn ride_room(&self) -> f32 {
-        RIDE_ROOM * self.size_ratio.max(0.1)
+    /// Room ahead that a ride needs. On a narrow screen it goes slower, more up than along.
+    pub(super) fn ride_room(&self, lo: f32, hi: f32) -> f32 {
+        RIDE_ROOM * ride_pace(lo, hi) * self.size_ratio.max(0.1)
     }
 
     /// Room and height to take somebody for a ride on this side.
@@ -127,7 +132,7 @@ impl Cat {
         let ahead = if side == "left" { from - lo } else { hi - from };
         self.flies_high_enough()
             && self.can_fly_side(side)
-            && ahead >= self.ride_room()
+            && ahead >= self.ride_room(lo, hi)
             && ["ridefly", "ridelook", "rideroll"].iter().all(|c| self.pack.has(&format!("{c}_{side}")))
     }
 
@@ -139,7 +144,7 @@ impl Cat {
             self.queue = self.bridge(&("stand".to_string(), 4), s, true).into();
             return self.next_step(lo, hi);
         }
-        let k = self.size_ratio.max(0.1);
+        let k = self.size_ratio.max(0.1) * ride_pace(lo, hi);
         let ahead = if s == "left" { self.x - lo } else { hi - self.x };
         // The last 200 px are for the trick and the way down.
         let most = ((ahead - 200.0 * k) / (RIDE_PX_S * k) * 1000.0) as i64 - RIDE_RISE_MS / 2;
@@ -156,7 +161,7 @@ impl Cat {
             return self.next_step(lo, hi);
         }
         let t = t + dt;
-        let k = self.size_ratio.max(0.1);
+        let k = self.size_ratio.max(0.1) * ride_pace(lo, hi);
         let d = if self.facing == Facing::Left { -1.0 } else { 1.0 };
         self.last_moved_ms = self.now_ms;
         let up = (t as f32 / RIDE_RISE_MS as f32).min(1.0);

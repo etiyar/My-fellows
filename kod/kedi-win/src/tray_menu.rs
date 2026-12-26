@@ -1,6 +1,6 @@
 //! Tepsi simgesine tıklayınca açılan koyu menü penceresi. Çizimi `kedi_core::menu` yapar;
 //! bu dosya yalnız pencereyi imlecin yanında açar, tıklanan satırı bildirir ve kapatır.
-use kedi_core::menu::{self, Satir};
+use kedi_core::menu::{self, Row};
 use std::mem::size_of;
 use std::ptr::null;
 use std::sync::Mutex;
@@ -13,13 +13,13 @@ use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 struct Durum {
     hwnd: HWND,
-    satirlar: Vec<Satir>,
+    satirlar: Vec<Row>,
     uzerinde: Option<(usize, usize)>,
-    olcek: i32,
+    olcek: f32,
     secilen: Option<(usize, usize)>,
 }
 
-static DURUM: Mutex<Durum> = Mutex::new(Durum { hwnd: 0, satirlar: Vec::new(), uzerinde: None, olcek: 2, secilen: None });
+static DURUM: Mutex<Durum> = Mutex::new(Durum { hwnd: 0, satirlar: Vec::new(), uzerinde: None, olcek: 1.0, secilen: None });
 
 fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(std::iter::once(0)).collect()
@@ -31,14 +31,14 @@ pub fn poll() -> Option<(usize, usize)> {
 }
 
 /// Menüyü imlecin yanında açar. Kilit, pencere çağrılarından önce bırakılır (iletiler eşzamanlı gelir).
-pub fn ac(satirlar: Vec<Satir>) {
+pub fn ac(satirlar: Vec<Row>) {
     unsafe {
         let mut p = POINT { x: 0, y: 0 };
         GetCursorPos(&mut p);
         let dpi = (GetDpiForSystem() as i32).max(96);
-        let olcek = ((dpi * 2 + 48) / 96).max(1);
-        let (lw, lh) = menu::boyut(&satirlar);
-        let (w, h) = (lw * olcek, lh * olcek);
+        let olcek = dpi as f32 / 96.0;
+        let (lw, lh) = menu::size(&satirlar);
+        let (w, h) = ((lw as f32 * olcek).round() as i32, (lh as f32 * olcek).round() as i32);
         let mut alan: RECT = std::mem::zeroed();
         SystemParametersInfoW(SPI_GETWORKAREA, 0, &mut alan as *mut _ as *mut _, 0);
         let x = (p.x - w / 2).min(alan.right - w - 4).max(alan.left + 4);
@@ -77,7 +77,7 @@ unsafe fn ciz(hwnd: HWND) {
     let mut ps: PAINTSTRUCT = std::mem::zeroed();
     let hdc = BeginPaint(hwnd, &mut ps);
     if let Ok(d) = DURUM.lock() {
-        let (bgra, w, h) = menu::ciz(&d.satirlar, d.uzerinde, d.olcek);
+        let (bgra, w, h) = menu::draw(&d.satirlar, d.uzerinde, d.olcek);
         let mut bmi: BITMAPINFO = std::mem::zeroed();
         bmi.bmiHeader.biSize = size_of::<BITMAPINFOHEADER>() as u32;
         bmi.bmiHeader.biWidth = w;
@@ -91,7 +91,7 @@ unsafe fn ciz(hwnd: HWND) {
 }
 
 /// Açık menünün içeriğini yeniler: düğmeye tıklayınca menü kapanmadan durum görünür.
-pub fn guncelle(satirlar: Vec<Satir>) {
+pub fn guncelle(satirlar: Vec<Row>) {
     let hwnd = DURUM
         .lock()
         .map(|mut d| {
@@ -108,7 +108,10 @@ pub fn guncelle(satirlar: Vec<Satir>) {
 unsafe fn satir(lp: LPARAM) -> Option<(usize, usize)> {
     let x = (lp & 0xFFFF) as u16 as i16 as i32;
     let y = ((lp >> 16) & 0xFFFF) as u16 as i16 as i32;
-    DURUM.lock().ok().and_then(|d| menu::vurus(&d.satirlar, x / d.olcek.max(1), y / d.olcek.max(1)))
+    DURUM.lock().ok().and_then(|d| {
+        let s = d.olcek.max(0.5);
+        menu::hit(&d.satirlar, (x as f32 / s) as i32, (y as f32 / s) as i32)
+    })
 }
 
 unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
@@ -131,7 +134,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
                 let mut kapat = true;
                 if let Ok(mut d) = DURUM.lock() {
                     d.secilen = Some(yer);
-                    kapat = !matches!(d.satirlar.get(yer.0), Some(Satir::Secim(_)));
+                    kapat = !d.satirlar.get(yer.0).is_some_and(Row::stays_open);
                 }
                 if kapat {
                     ShowWindow(hwnd, SW_HIDE);

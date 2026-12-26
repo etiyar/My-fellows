@@ -394,7 +394,7 @@ def paketle(kedi, rapor, klip_silinsin=False):
     (hedef / "runtime.json").write_text(
         json.dumps({"clips": clips}, indent=2, ensure_ascii=False), encoding="utf-8")
     bilgi = {"name": meta.get("name", kedi.capitalize())}
-    for alan in ("profile", "icon", "baslangicta_kapali", "koklama"):
+    for alan in ("profile", "icon", "baslangicta_kapali", "size", "koklama"):
         if alan in meta:
             bilgi[alan] = meta[alan]
     if meta.get("asymmetric"):

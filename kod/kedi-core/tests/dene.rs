@@ -1,6 +1,7 @@
-//! "Dene" sekmesinde görünen her hareket, her karakterde gerçekten oynuyor mu?
+//! Every action that the test menu shows really plays, for every pet.
+mod common;
 use kedi_core::behavior::Cat;
-use kedi_core::dene::Dongu;
+use kedi_core::dene::Tryout;
 use kedi_core::objeler::World;
 use kedi_core::pack::Pack;
 use kedi_core::panel::{CatInfo, Panel, PanelEvent, Tab};
@@ -90,19 +91,25 @@ fn sirayla_deneme_secilenleri_dolasir() {
         .map(|ad| CatInfo::from_pack(ad, ad, &Pack::load(&kok.join(ad).join("paketler/temel")).0))
         .collect();
     let mut p = Panel::new(&s, &cats, false);
-    p.set_tab(Tab::Dene);
+    p.set_tab(Tab::Karakterler);
     let c = p.controls().into_iter().find(|c| c.id == "TestCycle").unwrap();
     p.mouse_down(c.x + 2, c.y + 2);
     let ev = p.mouse_up(c.x + 2, c.y + 2);
     let Some(PanelEvent::TestCycle(adimlar)) = ev.into_iter().next() else { panic!("döngü olayı yok") };
     assert_eq!(adimlar.len(), p.test_actions().len());
-    assert!(adimlar.iter().all(|a| a.len() == 2), "iki karakter birlikte");
+    assert!(adimlar.iter().all(|a| a.len() == 1 && a[0].0 == 0), "the pet whose page is open");
 
-    let n = adimlar.len();
-    let mut d = Dongu::new(adimlar);
-    let mut gelen = 0;
-    while !d.bitti() {
-        gelen += d.ilerle(100).is_some() as usize;
+    // The round starts every action once for everybody and then says that it is over.
+    let n: usize = adimlar.iter().map(|a| a.len()).sum();
+    let mut d = common::Desk::new(853.0, 30, 1);
+    let mut t = Tryout::default();
+    t.cycle(&adimlar, &mut d.ball);
+    let (mut started, mut ticks) = (0, 0);
+    while !t.cycle_ended() {
+        d.try_tick(&mut t);
+        started += t.started().len();
+        ticks += 1;
+        assert!(ticks < 60_000, "the round never ends");
     }
-    assert_eq!(gelen, n);
+    assert_eq!(started, n);
 }

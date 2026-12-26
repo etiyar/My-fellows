@@ -309,23 +309,22 @@ fn iki_tuy_birden_ve_kediler_gecikmeyle_fark_eder() {
 
 #[test]
 fn test_modu_eylemleri_sirayla_oynatir() {
-    // Motorun tohumu saate bağlı: tek kısa oyunda bir eylem %4-6 olasılıkla denk gelmiyordu. Dört oyunun toplamına bakılır.
+    // One whole round through the list. Nothing is left to chance, so every action has to come in every game.
     let mut klipler = std::collections::HashSet::new();
-    for _ in 0..4 {
-        let (_d, mut e) = yeni(true);
-        e.set_demo(true);
-        for _ in 0..(150_000 / 80) {
-            e.step(80);
-            for p in e.durum().split(' ') {
-                let klip = p.split_once(':').unwrap().1.split_once('@').unwrap().0;
-                klipler.insert(klip.split('_').next().unwrap().to_string());
-            }
+    let all = ["walk", "eat", "drink", "run", "stretch", "yawn", "roll", "lick", "tail", "ear", "sleep"];
+    let (_d, mut e) = yeni(true);
+    e.set_demo(true);
+    let mut ms = 0;
+    while !all.iter().all(|k| klipler.contains(*k)) {
+        e.step(80);
+        ms += 80;
+        assert!(ms < 25 * 60_000, "{:?} oynamadı: {klipler:?}", all.iter().filter(|k| !klipler.contains(**k)).collect::<Vec<_>>());
+        for p in e.durum().split(' ') {
+            let klip = p.split_once(':').unwrap().1.split_once('@').unwrap().0;
+            klipler.insert(klip.split('_').next().unwrap().to_string());
         }
     }
-    for k in ["walk", "eat", "drink", "sleep"] {
-        assert!(klipler.contains(k), "{k} oynamadı: {klipler:?}");
-    }
-    assert!(klipler.len() >= 10, "{klipler:?}");
+    eprintln!("round: {} s", ms / 1000);
 }
 
 #[test]

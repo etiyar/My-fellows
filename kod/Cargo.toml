@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["kedi-core", "kedi-onizleme", "kedi-win", "kedi-android"]
+members = ["kedi-core", "kedi-onizleme", "kedi-win", "kedi-android", "kedi-mac"]
 default-members = ["kedi-core", "kedi-onizleme"]
 
 [profile.release]

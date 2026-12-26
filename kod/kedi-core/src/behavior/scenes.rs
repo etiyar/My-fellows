@@ -10,9 +10,12 @@ const FIT: f32 = 0.12;
 /// A scene for two starts when the guest is closer than this.
 const GUEST_FAR: f32 = 420.0;
 
+/// Pets in one drawing may differ a little more: a dog of 2.5x plays with cats of 3x.
+const FIT_PETS: f32 = 0.21;
+
 /// One drawing has one scale.
 pub(super) fn same_size(a: f32, b: f32) -> bool {
-    (a / b.max(0.1) - 1.0).abs() <= FIT
+    (a / b.max(0.1) - 1.0).abs() <= FIT_PETS
 }
 
 /// Something a pet asks of another one. `update_all` delivers it.
@@ -219,8 +222,13 @@ impl Cat {
             let d = if end == "_left" { -k } else { k };
             let cast: Vec<(&str, f32)> = std::iter::once((self.name.as_str(), 0.0)).chain(s.guests.iter().map(|g| (g.pet.as_str(), g.dx * d))).collect();
             let (mut from, mut to) = cast.iter().fold((lo, hi), |r, c| (r.0.max(lo - c.1), r.1.min(hi - c.1)));
+            if s.guests.is_empty() {
+                // A wide drawing stays on the screen.
+                let half = self.pack.get(&format!("{root}{end}")).map_or(0.0, |c| c.frame_w as f32 * k / 2.0) - 60.0;
+                (from, to) = (from.max(lo + half), to.min(hi - half));
+            }
             if s.role.as_deref() == Some("ride") {
-                if d < 0.0 { from = from.max(lo + self.ride_room()) } else { to = to.min(hi - self.ride_room()) }
+                if d < 0.0 { from = from.max(lo + self.ride_room(lo, hi)) } else { to = to.min(hi - self.ride_room(lo, hi)) }
             }
             let steps = ((to - from) / 20.0).floor();
             if steps < 0.0 {

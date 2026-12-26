@@ -1,172 +1,154 @@
-//! Tepsi menüsü: koyu, düz bir liste (Steam'in tepsi menüsü gibi). Çizim burada (testlenebilir),
-//! pencereyi ve tıklamayı kabuk yönetir.
-use crate::font;
+//! The menu of the tray icon: what it looks like and what is under the mouse. The shell owns the window and the click.
+//! It is a small copy of the settings window: the same colours, portraits, mode list and switches.
+use crate::dil::t;
+use crate::panel::view::{ACCENT, CARD, FAINT, FIELD, FIELD_HOVER, INK, LINE, ON_ACCENT, PICK, SIDE_BG, SOFT};
+use crate::pet::Thumb;
+use crate::typo::{fit, width, Canvas, Face};
 
-/// Menüdeki bir satır.
+/// One line of the menu. Texts are shown as they are (already translated).
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Satir {
-    Ayirici,
-    /// Tıklanabilir öğe: (yazı, işaretli).
-    Oge(String, bool),
-    /// Yan yana aç/kapa ya da seçim düğmeleri: (yazı, seçili). Sığmayan alt sıraya geçer.
-    Secim(Vec<(String, bool)>),
+pub enum Row {
+    Line,
+    /// Something to press.
+    Item(String),
+    /// Something to press that stays on or off.
+    Switch(String, bool),
+    /// The pets with their portraits: (portrait, name, on).
+    Pets(Vec<(Option<Thumb>, String, bool)>),
+    /// A heading and a list of which one is chosen: (text, chosen).
+    Pick(&'static str, Vec<(String, bool)>),
 }
 
-const ZEMIN: (u8, u8, u8) = (0x1f, 0x1d, 0x1b);
-const KENAR: (u8, u8, u8) = (0x4a, 0x44, 0x3e);
-const UZERINDE: (u8, u8, u8) = (0x4a, 0x44, 0x3e);
-const SECILI: (u8, u8, u8) = (0xf2, 0x8c, 0x28);
-const SECILI_YAZI: (u8, u8, u8) = (0x1c, 0x14, 0x0c);
-const YAZI: (u8, u8, u8) = (0xd0, 0xcc, 0xc6);
-const PARLAK: (u8, u8, u8) = (0xff, 0xff, 0xff);
-const SOLUK: (u8, u8, u8) = (0x80, 0x78, 0x70);
-
-const BASLIK_H: i32 = 20;
-const OGE_H: i32 = 17;
-const AYIRICI_H: i32 = 7;
-const SOL: i32 = 14;
-const DUGME_H: i32 = 15;
-const DUGME_ARA: i32 = 3;
-const DUGME_SIRA: i32 = DUGME_H + DUGME_ARA;
-const EN_AZ: i32 = 200;
-
-fn en(satirlar: &[Satir]) -> i32 {
-    satirlar
-        .iter()
-        .map(|s| match s {
-            Satir::Ayirici => 0,
-            Satir::Oge(y, _) => font::text_width(y) + SOL + 24,
-            Satir::Secim(d) => d.iter().map(|d| font::text_width(&d.0) + 10 + 16).max().unwrap_or(0),
-        })
-        .fold(EN_AZ, i32::max)
-}
-
-/// Seçim düğmelerinin satır içindeki yerleri: (x, y, genişlik).
-fn dugmeler(d: &[(String, bool)], en: i32) -> Vec<(i32, i32, i32)> {
-    let (mut x, mut y) = (8, 1);
-    d.iter()
-        .map(|(yazi, _)| {
-            let w = font::text_width(yazi) + 10;
-            if x > 8 && x + w > en - 8 {
-                (x, y) = (8, y + DUGME_SIRA);
-            }
-            let yer = (x, y, w);
-            x += w + DUGME_ARA;
-            yer
-        })
-        .collect()
-}
-
-fn boy(s: &Satir, en: i32) -> i32 {
-    match s {
-        Satir::Ayirici => AYIRICI_H,
-        Satir::Oge(..) => OGE_H,
-        Satir::Secim(d) => dugmeler(d, en).last().map_or(0, |d| d.1 + DUGME_SIRA),
+impl Row {
+    /// The menu stays open after a press here, so that the change can be seen.
+    pub fn stays_open(&self) -> bool {
+        matches!(self, Row::Pets(_) | Row::Pick(..))
     }
 }
 
-/// Menünün mantıksal boyutu (büyütülmeden).
-pub fn boyut(satirlar: &[Satir]) -> (i32, i32) {
-    let w = en(satirlar);
-    (w, BASLIK_H + satirlar.iter().map(|s| boy(s, w)).sum::<i32>() + 4)
+const PAD: i32 = 10;
+const ITEM_H: i32 = 32;
+const LINE_H: i32 = 13;
+const HEAD_H: i32 = 26;
+const PICK_H: i32 = 26;
+const LEFT: i32 = 14;
+const TILE: (i32, i32) = (72, 78);
+const GAP: i32 = 8;
+const PER: usize = 4;
+/// As wide as four portraits.
+const LEAST: i32 = 2 * LEFT + PER as i32 * (TILE.0 + GAP) - GAP;
+const SIZE: f32 = 13.5;
+
+fn text_w(s: &str) -> i32 {
+    width(s, SIZE, Face::Regular).ceil() as i32
 }
 
-/// Mantıksal konumdaki tıklanabilir yer: (satır, düğme). Düz öğede düğme 0'dır.
-pub fn vurus(satirlar: &[Satir], x: i32, y: i32) -> Option<(usize, usize)> {
-    let w = en(satirlar);
-    let mut ust = BASLIK_H + 2;
-    for (i, s) in satirlar.iter().enumerate() {
-        if y >= ust && y < ust + boy(s, w) {
-            return match s {
-                Satir::Ayirici => None,
-                Satir::Oge(..) => Some((i, 0)),
-                Satir::Secim(d) => dugmeler(d, w)
-                    .iter()
-                    .position(|&(bx, by, bw)| x >= bx && x < bx + bw && y >= ust + by && y < ust + by + DUGME_H)
-                    .map(|j| (i, j)),
-            };
+fn menu_w(rows: &[Row]) -> i32 {
+    rows.iter()
+        .map(|r| match r {
+            Row::Item(s) => text_w(s) + 2 * LEFT,
+            Row::Switch(s, _) => text_w(s) + 2 * LEFT + 50,
+            _ => 0,
+        })
+        .fold(LEAST, i32::max)
+}
+
+/// Where the parts of a row are, from its upper left corner: (x, y, width, height).
+fn parts(r: &Row, w: i32) -> Vec<(i32, i32, i32, i32)> {
+    match r {
+        Row::Line => Vec::new(),
+        Row::Item(_) | Row::Switch(..) => vec![(6, 0, w - 12, ITEM_H)],
+        Row::Pets(v) => (0..v.len()).map(|i| (LEFT + (i % PER) as i32 * (TILE.0 + GAP), (i / PER) as i32 * (TILE.1 + GAP), TILE.0, TILE.1)).collect(),
+        Row::Pick(_, v) => {
+            let half = (w - 12) / 2;
+            (0..v.len()).map(|i| (6 + (i % 2) as i32 * half, HEAD_H + (i / 2) as i32 * PICK_H, half, PICK_H)).collect()
         }
-        ust += boy(s, w);
+    }
+}
+
+fn row_h(r: &Row, w: i32) -> i32 {
+    let end = parts(r, w).iter().map(|p| p.1 + p.3).max().unwrap_or(0);
+    match r {
+        Row::Line => LINE_H,
+        Row::Pets(_) => end + GAP,
+        _ => end,
+    }
+}
+
+/// Size in units (pixels on a screen at 100 %).
+pub fn size(rows: &[Row]) -> (i32, i32) {
+    let w = menu_w(rows);
+    (w, 2 * PAD + rows.iter().map(|r| row_h(r, w)).sum::<i32>())
+}
+
+/// What is there: (row, part of it). An item has only the part 0.
+pub fn hit(rows: &[Row], x: i32, y: i32) -> Option<(usize, usize)> {
+    let w = menu_w(rows);
+    let mut top = PAD;
+    for (i, r) in rows.iter().enumerate() {
+        let h = row_h(r, w);
+        if (top..top + h).contains(&y) {
+            return parts(r, w).iter().position(|p| (p.0..p.0 + p.2).contains(&x) && (top + p.1..top + p.1 + p.3).contains(&y)).map(|j| (i, j));
+        }
+        top += h;
     }
     None
 }
 
-/// BGRA (tam opak) çizim; `olcek` piksel büyütme katıdır.
-pub fn ciz(satirlar: &[Satir], uzerinde: Option<(usize, usize)>, olcek: i32) -> (Vec<u8>, i32, i32) {
-    let olcek = olcek.max(1);
-    let (lw, lh) = boyut(satirlar);
-    let mut px = vec![ZEMIN; (lw * lh) as usize];
-    let mut put = |x: i32, y: i32, c: (u8, u8, u8)| {
-        if x >= 0 && y >= 0 && x < lw && y < lh {
-            px[(y * lw + x) as usize] = c;
+/// Opaque BGRA pixels at `s` pixels per unit: (pixels, width, height).
+pub fn draw(rows: &[Row], over: Option<(usize, usize)>, s: f32) -> (Vec<u8>, i32, i32) {
+    let (w, h) = size(rows);
+    let mut c = Canvas::default();
+    c.start(w as f32, h as f32, s, LINE);
+    let px = 1.0 / s.max(1.0);
+    c.round(px, px, w as f32 - 2.0 * px, h as f32 - 2.0 * px, 0.0, SIDE_BG);
+    let mut top = PAD;
+    for (i, r) in rows.iter().enumerate() {
+        let y = top as f32;
+        if let Row::Pick(head, _) = r {
+            c.text(t(head), LEFT as f32, y + 12.0, 14.0, Face::Bold, INK);
         }
-    };
-    for x in 0..lw {
-        put(x, 0, KENAR);
-        put(x, lh - 1, KENAR);
-    }
-    for y in 0..lh {
-        put(0, y, KENAR);
-        put(lw - 1, y, KENAR);
-    }
-    font::draw_text("My Fellows", SOL, 6, |x, y| put(x, y, SOLUK));
-    let mut ust = BASLIK_H + 2;
-    for (i, s) in satirlar.iter().enumerate() {
-        match s {
-            Satir::Ayirici => {
-                for x in 8..lw - 8 {
-                    put(x, ust + AYIRICI_H / 2, KENAR);
-                }
+        if *r == Row::Line {
+            c.round(LEFT as f32, y + 6.0, (w - 2 * LEFT) as f32, px, 0.0, LINE);
+        }
+        for (j, p) in parts(r, w).into_iter().enumerate() {
+            let (x, y, pw, ph) = (p.0 as f32, y + p.1 as f32, p.2 as f32, p.3 as f32);
+            let (mid, hover) = (y + ph / 2.0, over == Some((i, j)));
+            if hover && !matches!(r, Row::Pets(_)) {
+                c.round(x, y, pw, ph, 7.0, CARD);
             }
-            Satir::Oge(yazi, isaretli) => {
-                let ust_mu = uzerinde == Some((i, 0));
-                if ust_mu {
-                    for y in ust..ust + OGE_H {
-                        for x in 1..lw - 1 {
-                            put(x, y, UZERINDE);
-                        }
-                    }
+            match r {
+                Row::Line => {}
+                Row::Item(text) => c.text(text, LEFT as f32, mid, SIZE, Face::Regular, INK),
+                Row::Switch(text, on) => {
+                    c.text(text, LEFT as f32, mid, SIZE, Face::Regular, INK);
+                    let (fill, knob) = if *on { (ACCENT, ON_ACCENT) } else { (FIELD_HOVER, INK) };
+                    c.switch((w - LEFT) as f32 - 38.0, mid - 10.0, *on, fill, knob);
                 }
-                let renk = if ust_mu { PARLAK } else { YAZI };
-                let ty = ust + (OGE_H - font::TEXT_H) / 2;
-                font::draw_text(yazi, SOL, ty, |x, y| put(x, y, renk));
-                if *isaretli {
-                    for (dx, dy) in [(0, 3), (1, 4), (2, 5), (3, 4), (4, 3), (5, 2), (6, 1)] {
-                        put(lw - 16 + dx, ty + dy, renk);
-                        put(lw - 16 + dx, ty + dy + 1, renk);
+                Row::Pets(v) => {
+                    let (face, name, on) = &v[j];
+                    let fill = if *on { PICK } else if hover { FIELD } else { CARD };
+                    c.frame(x, y, pw, ph, 9.0, if *on || hover { ACCENT } else { LINE }, fill, if *on { 2.0 } else { 1.0 });
+                    if let Some(face) = face {
+                        c.portrait(face, (x + 8.0, y + 8.0, pw - 16.0, 46.0), (!on).then_some(fill));
                     }
+                    let name = fit(name, 12.0, Face::Bold, pw - 8.0);
+                    c.text(&name, x + (pw - width(&name, 12.0, Face::Bold)) / 2.0, y + 66.0, 12.0, Face::Bold, if *on { INK } else { SOFT });
                 }
-            }
-            Satir::Secim(d) => {
-                for (j, ((yazi, secili), (bx, by, bw))) in d.iter().zip(dugmeler(d, lw)).enumerate() {
-                    let ust_mu = uzerinde == Some((i, j));
-                    let zemin = if *secili { Some(SECILI) } else if ust_mu { Some(UZERINDE) } else { None };
-                    for y in 0..DUGME_H {
-                        for x in 0..bw {
-                            if let Some(z) = zemin {
-                                put(bx + x, ust + by + y, z);
-                            } else if x == 0 || y == 0 || x == bw - 1 || y == DUGME_H - 1 {
-                                put(bx + x, ust + by + y, KENAR);
-                            }
-                        }
+                Row::Pick(_, v) => {
+                    let (text, on) = &v[j];
+                    let x = x + 8.0;
+                    c.frame(x, mid - 6.0, 12.0, 12.0, 6.0, if *on { ACCENT } else { FAINT }, SIDE_BG, 1.5);
+                    if *on {
+                        c.round(x + 3.0, mid - 3.0, 6.0, 6.0, 3.0, ACCENT);
                     }
-                    let renk = if *secili { SECILI_YAZI } else if ust_mu { PARLAK } else { SOLUK };
-                    font::draw_text(yazi, bx + 5, ust + by + (DUGME_H - font::TEXT_H) / 2, |x, y| put(x, y, renk));
+                    c.text(&fit(text, 13.0, Face::Regular, pw - 36.0), x + 20.0, mid, 13.0, Face::Regular, if *on { INK } else { SOFT });
                 }
             }
         }
-        ust += boy(s, lw);
+        top += row_h(r, w);
     }
-    let (w, h) = (lw * olcek, lh * olcek);
-    let mut bgra = vec![255u8; (w * h * 4) as usize];
-    for y in 0..h {
-        for x in 0..w {
-            let (r, g, b) = px[((y / olcek) * lw + x / olcek) as usize];
-            let o = ((y * w + x) * 4) as usize;
-            bgra[o..o + 3].copy_from_slice(&[b, g, r]);
-        }
-    }
-    (bgra, w, h)
+    (c.buf, c.w, c.h)
 }
 
 #[cfg(test)]
@@ -174,13 +156,28 @@ mod tests {
     use super::*;
 
     #[test]
-    fn vurus_ayiriciyi_atlar_dugmeyi_bulur() {
-        let m = vec![Satir::Oge("a".into(), false), Satir::Ayirici, Satir::Secim(vec![("bir".into(), true), ("iki".into(), false)])];
-        assert_eq!(vurus(&m, 5, BASLIK_H + 3), Some((0, 0)));
-        assert_eq!(vurus(&m, 5, BASLIK_H + 2 + OGE_H + 1), None);
-        let y = BASLIK_H + 2 + OGE_H + AYIRICI_H + 3;
-        assert_eq!(vurus(&m, 10, y), Some((2, 0)));
-        assert_eq!(vurus(&m, 8 + font::text_width("bir") + 10 + DUGME_ARA + 1, y), Some((2, 1)));
-        assert_eq!(vurus(&m, 5, 2), None);
+    fn finds_everything_that_can_be_pressed_and_nothing_else() {
+        let pet = |n: &str| (None, n.to_string(), true);
+        let m = vec![
+            Row::Pets((0..5).map(|i| pet(&format!("p{i}"))).collect()),
+            Row::Pick("Mod", vec![("one".into(), true), ("two".into(), false), ("three".into(), false)]),
+            Row::Line,
+            Row::Switch("s".into(), true),
+            Row::Item("a".into()),
+        ];
+        let (w, h) = size(&m);
+        let mut found = std::collections::BTreeSet::new();
+        for y in 0..h {
+            found.extend((0..w).filter_map(|x| hit(&m, x, y)));
+        }
+        let all: Vec<(usize, usize)> = (0..5).map(|j| (0, j)).chain((0..3).map(|j| (1, j))).chain([(3, 0), (4, 0)]).collect();
+        assert_eq!(found.into_iter().collect::<Vec<_>>(), all);
+        // The fifth pet begins a new line under the first one.
+        assert_eq!(hit(&m, LEFT + 3, PAD + TILE.1 + GAP + 3), Some((0, 4)));
+        // Between the headings there is nothing to press.
+        assert_eq!(hit(&m, LEFT + 3, PAD + 2 * (TILE.1 + GAP) + 4), None);
+        let (px, dw, dh) = draw(&m, Some((0, 0)), 1.5);
+        assert_eq!(px.len(), (dw * dh * 4) as usize);
+        assert_eq!((dw, dh), ((w as f32 * 1.5).round() as i32, (h as f32 * 1.5).round() as i32));
     }
 }

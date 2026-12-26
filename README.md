@@ -27,9 +27,9 @@ They walk along your taskbar, sit, stretch, nap and get up to things while you w
 </tr>
 </table>
 
-There is more: a cardboard box, a sun patch, a butterfly, a bedtime, a work-focus mode in which they run from your mouse, and a size for each pet. On Windows they also wander onto the screens beside your main one, and if you drop one over the top edge of a window, it lives up there until it jumps off. The **Together** buttons under Settings, Try play every scene for two or three on demand.
+There is more: a cardboard box, a sun patch, a butterfly, a bedtime, a work-focus mode in which they run from your mouse, and a size for each pet. On Windows they also wander onto the screens beside your main one, and if you drop one over the top edge of a window, it lives up there until it jumps off. The settings have a button for every move and every scene. Each press plays it, or says why it cannot.
 
-Hanım and Refik loaf, knead, climb into the box to peek over its edge, and sleep curled into each other. Small effects show dust, speed lines, hearts, sleep signs, stars after a hard landing and a smoking tail near fire. Everybody arrives from the edge when the app starts, and the dragon sometimes breathes fire while it lands. Refik can tease the dragon and then run from its fire, out of one side of the screen and in from the other. The dragon sneezes flames and shares scenes with the cats, and Bal has tricks and games of his own with them. Dropped from high up, a pet without wings often opens a small parachute, and Bal licks the face of whoever has just landed. Refik rides on the dragon's back until it rolls over and drops him (flight height **Low** or more), and the dragon blows smoke rings when it yawns. Now and then it rains or snows from a small cloud, leaves fall, and fireflies and a shooting star come out at night. On cold nights the others sleep beside the dragon (Windows), and Refik stretches up the edge of the screen. Drawn scenes, dust and smoke effects, weather and night and mood signs each have a switch. For the turn of the year there is a **festive mode** (off at first): snow and lights on the floor, a tree with presents, hats for whoever sits or sleeps, and fireworks at midnight, or whenever you press **Celebrate now**. Bal also fetches a frisbee, often out of the air (Windows), and the dragon may warm its sleeping place with a flame. On snow it blows its fire down, and the floor under the flames is bare until new snow falls. Now and then Refik fires a toy rocket at Ejderya or pushes the red button in his suitcase, and he and Hanım cross glowing swords.
+Hanım and Refik loaf, knead, climb into the box to peek over its edge, and sleep curled into each other. Small effects show dust, speed lines, hearts, sleep signs, stars after a hard landing and a smoking tail near fire. Everybody arrives from the edge when the app starts, and the dragon sometimes breathes fire while it lands. Refik can tease the dragon, at a walk or at full gallop, and then run from its fire, out of one side of the screen and in from the other. The dragon sneezes flames and shares scenes with the cats, and Bal has tricks and games of his own with them. Dropped from high up, a pet without wings often opens a small parachute, and Bal licks the face of whoever has just landed. Refik rides on the dragon's back until it rolls over and drops him (flight height **Low** or more), and the dragon blows smoke rings when it yawns. Now and then it rains or snows from a small cloud, leaves fall, and fireflies and a shooting star come out at night. On cold nights the others sleep beside the dragon (Windows), and Refik stretches up the edge of the screen. Drawn scenes, dust and smoke effects, weather and night and mood signs each have a switch. For the turn of the year there is a **festive mode** (off at first): snow and lights on the floor, a tree with presents, hats for whoever sits or sleeps, and fireworks at midnight, or whenever you press **Celebrate now**. Bal also fetches a frisbee, often out of the air (Windows), and the dragon may warm its sleeping place with a flame. On snow it blows its fire down, and the floor under the flames is bare until new snow falls. Now and then Refik fires a toy rocket at Ejderya or pushes the red button in his suitcase, and he and Hanım cross glowing swords.
 
 <details>
 <summary><b>See more moves</b></summary>
@@ -60,6 +60,8 @@ There is no installer. To remove the app, switch off "Start with Windows" if you
 
 **Android:** download the APK from [Releases](https://github.com/etiyar/My-fellows/releases?q=android&expanded=true), open it and set it as your live wallpaper. Later versions can be installed from the settings screen with **Check for updates**. Hanım and Refik come with the app; download Bal and Ejderya under **Characters**.
 
+**Mac (trial, macOS 11 or later):** download `MyFellows-mac.zip` from [Releases](https://github.com/etiyar/My-fellows/releases?q=mac-v&expanded=true), open it and move **My Fellows** into Applications. The first time macOS stops it: go to System Settings, Privacy & Security, and press **Open Anyway**. After that it updates itself from its menu at the top of the screen. The other screens, standing on windows and moving objects by hand are not there yet.
+
 ## Make your own pet
 
 Your cat, dog or rabbit can live here too.
@@ -76,7 +78,7 @@ Your cat, dog or rabbit can live here too.
 Yes. The app is not code-signed, because a certificate costs money. Click **More info**, then **Run anyway**. The code is all here, and each release has a checksum.
 
 **Does it go online?**<br>
-On Windows, once at startup it asks GitHub whether there is a newer version, and you can switch the check off. On Android it asks only when you press **Check for updates** or download a character. Nothing is installed without you.
+On Windows and Mac, once at startup it asks GitHub whether there is a newer version, and you can switch the check off. On Android it asks only when you press **Check for updates** or download a character. Nothing is installed without you.
 
 **Why is one of Hanım's eyes closed?**<br>
 The real Hanım is blind in her left eye. We drew her as she is.
@@ -85,7 +87,7 @@ The real Hanım is blind in her left eye. We drew her as she is.
 The menus follow the language of your computer or phone. You can also choose English or Turkish in the settings.
 
 **Is there a Mac version?**<br>
-Not yet. The engine is shared between platforms, so it is on the list for later.
+Yes, a first trial version. See **Install** above.
 
 **Is it finished?**<br>
 It is an early version and it changes often. Expect a rough edge here and there.

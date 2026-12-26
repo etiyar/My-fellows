@@ -17,6 +17,7 @@ An example to copy by hand is [`sablon/pet.json`](sablon/pet.json).
 | `asymmetric` | `true` if a mark differs left and right |
 | `tur` | the template of the kind |
 | `oturus_cm` | real sitting height ([Chapter 10](10-size.md)) |
+| `size` | the size it starts with, in tenths: `25` is 2.5x. Without it: as big as the others. A size set by the user always wins. |
 | `run` | running speed in pixels per second and milliseconds per frame |
 | `canvas` | frame size per clip name (`walk`, `sit`, `run`, ...). `new` fills it in. `new_pet.py list` shows the sizes of each kind. |
 | `duzeltme` | corrections per clip, applied while packing: `sira` (frame order), `kaydir` (shift in pixels), `sure` (milliseconds per frame), `boy` (size factor) |

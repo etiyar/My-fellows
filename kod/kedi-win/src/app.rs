@@ -12,8 +12,7 @@ use kedi_core::ortam::Environment;
 use kedi_core::layout::HoverTimer;
 use kedi_core::modlar::{Context, Effective};
 use kedi_core::behavior::floors::{self, Ledge};
-use kedi_core::behavior::together::{Status, Together};
-use kedi_core::dene::Dongu;
+use kedi_core::dene::{Note, Tryout};
 use kedi_core::panel::CatInfo;
 use kedi_core::pack::Pack;
 use kedi_core::pet::{seed_for, start_fraction, PetInfo};
@@ -321,20 +320,8 @@ fn build_cat(root: &Path, pet: &PetInfo, settings: &Settings, i: usize) -> Built
     for w in warns {
         log(&format!("[{name}] {w}"));
     }
-    let thumb = pack.get("sit_breath").and_then(|c| {
-        let n = (c.frame_w * c.frame_h * 4) as usize;
-        kedi_core::pet::thumbnail(
-            &c.rgba[..n],
-            c.frame_w,
-            c.frame_h,
-            kedi_core::panel::Panel::THUMB_W,
-            kedi_core::panel::Panel::THUMB_H,
-        )
-    });
-    let tray = pack.get("sit_breath").map(|c| {
-        let n = (c.frame_w * c.frame_h * 4) as usize;
-        (c.rgba[..n].to_vec(), c.frame_w, c.frame_h)
-    });
+    let thumb = kedi_core::pet::portrait(&pack);
+    let tray = thumb.as_ref().map(|t| t.square()).map(|t| (t.rgba, t.w, t.h));
     let seed = seed
         ^ (std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -369,18 +356,6 @@ fn shown_name(cats: &[Cat], names: &[String], key: &str) -> String {
     cats.iter().position(|c| c.name == key).and_then(|i| names.get(i)).cloned().unwrap_or_else(|| key.to_string())
 }
 
-/// "Dene" sekmesinden gelen eylemleri başlatır; test günlüğü açıksa yazar.
-fn dene(cats: &mut [Cat], adim: &[(usize, &'static str)], gunluk: Option<Instant>) {
-    for &(i, a) in adim {
-        if let Some(c) = cats.get_mut(i) {
-            c.try_action(a);
-            if let Some(bas) = gunluk {
-                log_test(&format!("{:8.1} s  {}  İSTEK {a}", bas.elapsed().as_secs_f32(), c.name));
-            }
-        }
-    }
-}
-
 /// The "weather" entry of the test menu: one random show over the first tested pet, however many are tested.
 fn test_weather(world: &mut World, cats: &[Cat], adim: &[(usize, &'static str)], on: bool) {
     let Some(&(i, _)) = adim.iter().find(|a| a.1 == "weather") else { return };
@@ -395,14 +370,12 @@ fn push_panel(
     hwnd: windows_sys::Win32::Foundation::HWND,
     cats: &[Cat],
     names: &[String],
-    icons: &[kedi_core::pet::IconStyle],
     thumbs: &[Option<kedi_core::pet::Thumb>],
 ) {
     let infos = cat_infos(cats, names);
     let removed = kedi_core::karakter::list_removed(&removed_dir());
     settings_win::with_panel(hwnd, |p| {
         p.set_cats(&infos);
-        p.set_icons(icons);
         p.set_thumbs(thumbs);
         p.set_removed(removed);
     });
@@ -449,7 +422,6 @@ pub fn run() {
     let mut tray_icon_src: Option<(Vec<u8>, u32, u32)> = None;
     // Ayar penceresindeki kart önizlemeleri ve simgeleri: cats ile aynı sırada.
     let mut cat_thumbs: Vec<Option<kedi_core::pet::Thumb>> = Vec::new();
-    let mut cat_icons: Vec<kedi_core::pet::IconStyle> = Vec::new();
     let mut cat_names: Vec<String> = Vec::new();
     for (i, pet) in pets.iter().enumerate() {
         let b = build_cat(&root, pet, &settings, i);
@@ -457,7 +429,6 @@ pub fn run() {
             tray_icon_src = b.tray;
         }
         cat_thumbs.push(b.thumb);
-        cat_icons.push(pet.icon.clone());
         cat_names.push(pet.name.clone());
         cats.push(b.cat);
     }
@@ -564,7 +535,7 @@ pub fn run() {
     let mut edit_was_down = false;
 
     let (icon_rgba, iw, ih) = tray_icon_src.unwrap_or((vec![255; 16 * 16 * 4], 16, 16));
-    let settings_hwnd = settings_win::create(&settings, &cat_infos(&cats, &cat_names), &cat_icons, &cat_thumbs, autostart::is_enabled());
+    let settings_hwnd = settings_win::create(&settings, &cat_infos(&cats, &cat_names), &cat_thumbs, autostart::is_enabled());
     settings_win::with_panel(settings_hwnd, |p| {
         p.set_removed(kedi_core::karakter::list_removed(&removed_dir()));
         p.set_active_mode(&eff.mode);
@@ -584,10 +555,8 @@ pub fn run() {
 
     let mut paused = false;
     let mut test_mode = false;
-    // "Dene" sekmesindeki sırayla deneme.
-    let mut dongu: Option<Dongu> = None;
-    // A scene from the "Together" part, on its way.
-    let mut show: Option<Together> = None;
+    // Whatever the test tab has asked for.
+    let mut tryout = Tryout::default();
     let mut test_start = Instant::now();
     let mut test_last: Vec<String> = vec![String::new(); cats.len()];
     let mut hidden = false;
@@ -615,13 +584,14 @@ pub fn run() {
         if let Some(t) = &tray {
             // Menüdeki karakter ve mod düğmeleri güncel kalsın.
             let durum = (
-                cats.iter().zip(&cat_names).map(|(c, ad)| (ad.clone(), settings.cat(&c.name).enabled)).collect::<Vec<_>>(),
+                cats.iter().zip(&cat_names).map(|(c, ad)| (c.name.clone(), ad.clone(), settings.cat(&c.name).enabled)).collect::<Vec<_>>(),
                 settings.modes.iter().map(|m| m.name.clone()).collect::<Vec<_>>(),
                 settings.mode.as_ref().and_then(|n| settings.modes.iter().position(|m| &m.name == n)),
                 dil::is_english(),
             );
             if tray_durum.as_ref() != Some(&durum) {
-                t.set_state(durum.0.clone(), durum.1.clone(), durum.2);
+                let pets = durum.0.iter().zip(&cat_thumbs).map(|((_, ad, on), face)| (face.clone(), ad.clone(), *on)).collect();
+                t.set_state(pets, durum.1.clone(), durum.2);
                 tray_durum = Some(durum);
             }
             while let Some(cmd) = t.poll() {
@@ -641,7 +611,7 @@ pub fn run() {
                             save_settings(&settings, &settings_path);
                             let snap = settings.clone();
                             settings_win::with_panel(settings_hwnd, |p| p.sync(&snap, autostart::is_enabled()));
-                            dongu = None;
+                            tryout.stop(&mut ball);
                             eff_dirty = true;
                         }
                     }
@@ -667,7 +637,7 @@ pub fn run() {
                         settings_win::with_panel(settings_hwnd, |p| {
                             p.set_running_apps(apps);
                             if dene {
-                                p.set_tab(kedi_core::panel::Tab::Dene);
+                                p.set_tab(kedi_core::panel::Tab::Sahneler);
                                 p.scroll(-10_000);
                             }
                         });
@@ -804,27 +774,15 @@ pub fn run() {
                     }
                 }
                 SettingsEvent::Test(adim) => {
-                    dene(&mut cats, &adim, test_mode.then_some(test_start));
-                    test_weather(&mut world, &cats, &adim, settings.ambient);
+                    tryout.ask(&adim, &mut ball);
                 }
                 SettingsEvent::Together(root) => {
-                    if show.take().is_some_and(|s| s.owns_ball()) {
-                        ball = None;
-                    }
                     let mut first = None;
                     settings_win::with_panel(settings_hwnd, |p| first = p.tested_key());
-                    let (lo, hi) = walk_range(lay.game_w);
-                    let said = match Together::new(&mut cats, &root, first.as_deref(), lo, hi) {
-                        Ok(s) => {
-                            show = Some(s);
-                            t("Yerlerine geliyorlar...").to_string()
-                        }
-                        Err(why) => why.text(|k| shown_name(&cats, &cat_names, k)),
-                    };
-                    settings_win::with_panel(settings_hwnd, |p| p.set_together_status(&said));
+                    tryout.ask_scene(&root, first, &mut ball);
                 }
                 SettingsEvent::TestCycle(adimlar) => {
-                    dongu = (!adimlar.is_empty()).then(|| Dongu::new(adimlar));
+                    tryout.cycle(&adimlar, &mut ball);
                 }
                 SettingsEvent::TestMode(on) => {
                     test_mode = on;
@@ -912,14 +870,13 @@ pub fn run() {
                         settings.cats.remove(&key);
                         cats.remove(i);
                         cat_names.remove(i);
-                        cat_icons.remove(i);
                         cat_thumbs.remove(i);
                         if i < test_last.len() {
                             test_last.remove(i);
                         }
                         save_settings(&settings, &settings_path);
-                        dongu = None;
-                        push_panel(settings_hwnd, &cats, &cat_names, &cat_icons, &cat_thumbs);
+                        tryout.stop(&mut ball);
+                        push_panel(settings_hwnd, &cats, &cat_names, &cat_thumbs);
                         eff_dirty = true;
                         last_key = None;
                     }
@@ -932,8 +889,8 @@ pub fn run() {
                         }
                         Err(e) => {
                             log(&format!("karakter geri alınamadı ({name}): {e}"));
-                            dongu = None;
-                            push_panel(settings_hwnd, &cats, &cat_names, &cat_icons, &cat_thumbs);
+                            tryout.stop(&mut ball);
+                            push_panel(settings_hwnd, &cats, &cat_names, &cat_thumbs);
                         }
                     }
                 }
@@ -942,8 +899,8 @@ pub fn run() {
                     save_settings(&settings, &settings_path);
                     dil::set_english(l.is_english(window::system_is_turkish()));
                     settings_win::retitle(settings_hwnd);
-                    dongu = None;
-                    push_panel(settings_hwnd, &cats, &cat_names, &cat_icons, &cat_thumbs);
+                    tryout.stop(&mut ball);
+                    push_panel(settings_hwnd, &cats, &cat_names, &cat_thumbs);
                     if let Some(tr) = &tray {
                         match &upd_release {
                             Some(sv) => tr.set_update_label(&tf("Yeni sürüm var: {} (indir ve kur)", &[&sv.etiket])),
@@ -970,7 +927,6 @@ pub fn run() {
                                     b.cat.set_effects(settings.effects, settings.mood_signs);
                                     b.cat.set_test_mode(test_mode);
                                     cat_thumbs[i] = b.thumb;
-                                    cat_icons[i] = pet.icon.clone();
                                     cat_names[i] = pet.name.clone();
                                     cats[i] = b.cat;
                                     if held == Some(i) {
@@ -979,8 +935,8 @@ pub fn run() {
                                     press = None;
                                     env_at = None;
                                 }
-                                dongu = None;
-                                push_panel(settings_hwnd, &cats, &cat_names, &cat_icons, &cat_thumbs);
+                                tryout.stop(&mut ball);
+                                push_panel(settings_hwnd, &cats, &cat_names, &cat_thumbs);
                                 eff_dirty = true;
                                 last_key = None;
                             }
@@ -1042,15 +998,14 @@ pub fn run() {
                 b.cat.set_effects(settings.effects, settings.mood_signs);
                 b.cat.set_test_mode(test_mode);
                 cat_thumbs.push(b.thumb);
-                cat_icons.push(pet.icon.clone());
                 cat_names.push(pet.name.clone());
                 cats.push(b.cat);
                 test_last.push(String::new());
                 env_at = None;
             }
             save_settings(&settings, &settings_path);
-            dongu = None;
-            push_panel(settings_hwnd, &cats, &cat_names, &cat_icons, &cat_thumbs);
+            tryout.stop(&mut ball);
+            push_panel(settings_hwnd, &cats, &cat_names, &cat_thumbs);
             eff_dirty = true;
             last_key = None;
         }
@@ -1265,16 +1220,6 @@ pub fn run() {
             etkilesim::welcome(&mut cats);
         }
         // Saat ve pil: 2 saniyede bir. Kablo yeni takıldıysa şok.
-        if let Some(d) = dongu.as_mut() {
-            if let Some(adim) = d.ilerle(dt) {
-                dene(&mut cats, &adim, test_mode.then_some(test_start));
-                test_weather(&mut world, &cats, &adim, settings.ambient);
-            }
-            if d.bitti() {
-                dongu = None;
-                settings_win::with_panel(settings_hwnd, |p| p.set_cycling(false));
-            }
-        }
         shock_ms = (shock_ms - dt as i32).max(0);
         frame_no += 1;
         if env_at.map_or(true, |t| t.elapsed() >= Duration::from_secs(2)) {
@@ -1322,23 +1267,31 @@ pub fn run() {
         // Oyun topu: imleçle tutulur, bırakılınca düşer ve yuvarlanır; en yakın kedi ona koşar.
         // The floor on the screen under screen column `x`.
         let floor_y = |x: i32| lay.top(x) + lay.h - pad;
-        if let Some(s) = show.as_mut() {
+        {
             let (lo, hi) = walk_range(lay.game_w);
-            let st = s.tick(&mut cats, &mut world, &mut ball, dt, lo, hi);
-            let said = match &st {
-                Status::Coming => t("Yerlerine geliyorlar...").to_string(),
-                Status::Playing => t("Oynuyor.").to_string(),
-                Status::Over => String::new(),
-                Status::Failed(why) => why.text(|k| shown_name(&cats, &cat_names, k)),
-            };
-            settings_win::with_panel(settings_hwnd, |p| p.set_together_status(&said));
-            if matches!(st, Status::Over | Status::Failed(_)) {
-                show = None;
+            let had_ball = tryout.owns_ball();
+            let note = tryout.tick(&mut cats, &mut world, &mut ball, dt, lo, hi);
+            for (i, a) in tryout.started() {
+                if a == "weather" {
+                    test_weather(&mut world, &cats, &[(i, a)], settings.ambient);
+                }
+                if let (true, Some(c)) = (test_mode, cats.get(i)) {
+                    log_test(&format!("{:8.1} s  {}  İSTEK {a}", test_start.elapsed().as_secs_f32(), c.name));
+                }
+            }
+            if let Some(note) = &note {
+                let said = note.text(|k| shown_name(&cats, &cat_names, k));
+                settings_win::with_panel(settings_hwnd, |p| p.set_together_status(&said));
+            }
+            if had_ball && !tryout.owns_ball() || matches!(note, Some(Note::Over | Note::Failed(_))) {
                 eff_dirty = true; // the pets get their own settings for the toy back
             }
+            if tryout.cycle_ended() {
+                settings_win::with_panel(settings_hwnd, |p| p.set_cycling(false));
+            }
         }
-        let show_has_ball = show.as_ref().is_some_and(|s| s.holds_ball());
-        let ball_on = eff.ball_play != Frequency::Off || show.as_ref().is_some_and(|s| s.owns_ball());
+        let show_has_ball = tryout.holds_ball();
+        let ball_on = eff.ball_play != Frequency::Off || tryout.owns_ball();
         if ball_on && ball.is_none() {
             ball = Some(if settings.toy == Toy::Disc { Ball::disc(lay.home(0.5)) } else { Ball::new(lay.home(0.5)) });
         } else if !ball_on {

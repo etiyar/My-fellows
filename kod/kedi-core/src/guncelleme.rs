@@ -4,15 +4,19 @@
 
 use serde::Deserialize;
 use crate::dil::{t, tf};
+#[cfg(not(any(target_os = "android", target_os = "macos")))]
 use std::io::Read;
 use std::sync::{Arc, Mutex};
+#[cfg(not(any(target_os = "android", target_os = "macos")))]
 use std::time::Duration;
 
 /// Son sürüm bilgisinin alındığı adres.
+#[cfg(not(target_os = "macos"))]
 const SON_SURUM_ADRESI: &str = "https://api.github.com/repos/etiyar/My-fellows/releases/latest";
 /// Kabul edilen yayın adresi öneki (kabuk bunu tarayıcıda açacak).
 const GUVENLI_ONEK: &str = "https://github.com/etiyar/My-fellows/";
 /// Yanıt gövdesinden en çok bu kadar bayt okunur.
+#[cfg(not(target_os = "macos"))]
 const EN_COK_GOVDE: u64 = 256 * 1024;
 
 /// Bulunan yayın sürümü.
@@ -83,9 +87,9 @@ pub fn daha_yeni(mevcut: &str, etiket: &str) -> bool {
     b > a
 }
 
-/// A newer Android package on the release page.
+/// A newer package for Android or macOS on the release page.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AndroidUpdate {
+pub struct Package {
     pub version: String,
     pub url: String,
     pub sha256: String,
@@ -111,22 +115,31 @@ struct Asset {
 
 /// Reads GitHub's release list and returns the newest Android package above `current`.
 /// Android releases are tagged `android-vX.Y.Z` and marked as pre-releases, so "latest" does not show them.
-pub fn android_update(json: &str, current: &str) -> Result<Option<AndroidUpdate>, String> {
+pub fn android_update(json: &str, current: &str) -> Result<Option<Package>, String> {
+    newest(json, current, "android-v", |tag| format!("MyFellows-{tag}.apk"))
+}
+
+/// The same for macOS: `mac-vX.Y.Z`.
+pub fn mac_update(json: &str, current: &str) -> Result<Option<Package>, String> {
+    newest(json, current, "mac-v", |_| "MyFellows-mac.zip".to_string())
+}
+
+fn newest(json: &str, current: &str, prefix: &str, file: impl Fn(&str) -> String) -> Result<Option<Package>, String> {
     let list: Vec<Release> =
         serde_json::from_str(json).map_err(|e| tf("Yanıt çözümlenemedi: {}", &[&e.to_string()]))?;
     let mut best: Option<(&Release, &str)> = None;
     for release in list.iter().filter(|r| !r.draft && r.prerelease) {
-        let Some(version) = release.tag_name.strip_prefix("android-v") else { continue };
+        let Some(version) = release.tag_name.strip_prefix(prefix) else { continue };
         if daha_yeni(best.map_or(current, |b| b.1), version) {
             best = Some((release, version));
         }
     }
     let Some((release, version)) = best else { return Ok(None) };
     let tag = &release.tag_name;
-    let name = format!("MyFellows-{tag}.apk");
+    let name = file(tag);
     let url = format!("{GUVENLI_ONEK}releases/download/{tag}/{name}");
     let sha256 = digest_of(release, &name, &url, t("Sürümde beklenen paket yok"))?;
-    Ok(Some(AndroidUpdate { version: version.to_string(), url, sha256 }))
+    Ok(Some(Package { version: version.to_string(), url, sha256 }))
 }
 
 /// The checksum that GitHub gives for this file of the release.
@@ -164,13 +177,13 @@ pub fn character_source(json: &str, version: &str, key: &str) -> Result<(String,
 }
 
 /// Android'de sürüm denetimi yoktur.
-#[cfg(target_os = "android")]
+#[cfg(any(target_os = "android", target_os = "macos"))]
 pub fn indir_json(_kullanici_ajani: &str, _zaman_asimi_sn: u64) -> Result<String, String> {
     Err("Bu platformda sürüm denetimi yok".to_string())
 }
 
 /// Son sürüm JSON'unu indirir (en çok 256 KiB okur).
-#[cfg(not(target_os = "android"))]
+#[cfg(not(any(target_os = "android", target_os = "macos")))]
 pub fn indir_json(kullanici_ajani: &str, zaman_asimi_sn: u64) -> Result<String, String> {
     let ajan = ureq::AgentBuilder::new()
         .timeout(Duration::from_secs(zaman_asimi_sn.max(1)))
@@ -290,7 +303,7 @@ pub fn notice_lines(stage: &Stage) -> [String; 2] {
 }
 
 /// Uygulama içinden güncelleme: indir, SHA256 doğrula, exe'yi değiştir. Yalnız bu deponun yayınları.
-#[cfg(not(target_os = "android"))]
+#[cfg(not(any(target_os = "android", target_os = "macos")))]
 pub mod kurulum {
     use super::GUVENLI_ONEK;
     use sha2::{Digest, Sha256};

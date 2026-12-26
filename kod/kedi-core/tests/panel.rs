@@ -1,4 +1,4 @@
-use kedi_core::font::{glyph, text_width};
+use kedi_core::typo::has;
 use kedi_core::modlar::{Mode, Rule, When, ALL_DAYS};
 use kedi_core::panel::{CatInfo, Extra, Panel, PanelEvent, Tab, ADD_HINT};
 use kedi_core::settings::{FlightArea, Frequency, Profile, Settings};
@@ -18,6 +18,15 @@ fn panel() -> Panel {
 
 /// Kimliği `id` olan parçanın merkezini bulur (gerekirse kaydırarak).
 fn find(p: &mut Panel, id: &str) -> Option<(i32, i32)> {
+    // The settings of a pet are on its own page: open that one first.
+    let own = ["Size(", "Area(", "Remove(", "Export(", "Slider(", "Action(", "Profile(", "Enabled("];
+    if let (Tab::Karakterler, Some(k)) = (p.tab(), own.iter().find(|k| id.starts_with(**k))) {
+        let n: String = id[k.len()..].chars().take_while(|c| c.is_ascii_digit()).collect();
+        let pick = format!("CatPick({n})");
+        if p.tested_key() != p.key_of(n.parse().unwrap()) {
+            click(p, &pick);
+        }
+    }
     p.scroll(-100_000);
     for _ in 0..40 {
         if let Some(c) = p.controls().into_iter().find(|c| c.id == id) {
@@ -48,9 +57,11 @@ fn click(p: &mut Panel, id: &str) -> Vec<PanelEvent> {
 fn panel_has_fixed_size_and_renders_all_pixels() {
     let mut p = panel();
     let (w, h) = p.size();
-    assert_eq!((w, h), (340, 344));
-    let buf = p.render().to_vec();
+    assert_eq!((w, h), (900, 640));
+    let buf = p.render(1.0).0.to_vec();
     assert_eq!(buf.len(), (w * h * 4) as usize);
+    let (big, bw, bh) = p.render(1.5);
+    assert_eq!((bw, bh, big.len()), (1350, 960, 1350 * 960 * 4));
     assert!(buf.chunks(4).all(|px| px[3] == 255));
     // Tek karakterle de aynı boyut.
     assert_eq!(Panel::new(&Settings::default(), &cats()[..1], false).size(), (w, h));
@@ -66,12 +77,10 @@ fn tabs_switch_content_and_reset_scroll() {
     assert_eq!(p.tab(), Tab::Genel);
     assert!(find(&mut p, "Autostart").is_some());
     assert!(find(&mut p, "Size(0, 15)").is_none());
-    click(&mut p, "Tab(Davranis)");
-    click(&mut p, "Details(\"kedi:hanim\")");
-    click(&mut p, "Details(\"kedi:ejderya\")");
+    click(&mut p, "Tab(Karakterler)");
     p.scroll(30);
     assert!(p.scroll_pos().0 > 0);
-    click(&mut p, "Tab(Gorunum)");
+    click(&mut p, "Tab(Ortam)");
     assert_eq!(p.scroll_pos().0, 0);
     assert!(find(&mut p, "Opacity(50)").is_some());
 }
@@ -79,23 +88,20 @@ fn tabs_switch_content_and_reset_scroll() {
 #[test]
 fn scroll_is_clamped_and_changes_the_picture() {
     let mut p = panel();
-    p.set_tab(Tab::Davranis);
-    click(&mut p, "Details(\"kedi:hanim\")");
-    click(&mut p, "Details(\"kedi:ejderya\")");
     p.scroll(-1_000_000);
     let (_, max) = p.scroll_pos();
     assert!(max > 0);
-    let top = p.render().to_vec();
+    let top = p.render(1.0).0.to_vec();
     p.scroll(-50);
     assert_eq!(p.scroll_pos().0, 0);
     p.scroll(1_000_000);
     assert_eq!(p.scroll_pos().0, max);
-    assert_ne!(top, p.render().to_vec());
+    assert_ne!(top, p.render(1.0).0.to_vec());
     // Kaydırma çubuğunu sürüklemek de kaydırır.
     p.scroll(-1_000_000);
-    p.mouse_down(336, 150);
-    p.mouse_move(336, 330);
-    p.mouse_up(336, 330);
+    p.mouse_down(887, 150);
+    p.mouse_move(887, 600);
+    p.mouse_up(887, 600);
     assert!(p.scroll_pos().0 > 0);
 }
 
@@ -117,16 +123,17 @@ fn area_chips_only_for_flyers() {
 #[test]
 fn behaviour_tab_shows_extra_actions_only_when_available() {
     let mut p = panel();
-    p.set_tab(Tab::Davranis);
     click(&mut p, "Details(\"kedi:hanim\")");
-    click(&mut p, "Details(\"kedi:ejderya\")");
     assert!(find(&mut p, "Action(0, \"walk\")").is_some());
     assert!(find(&mut p, "Action(0, \"fly\")").is_none());
+    click(&mut p, "CatPick(1)");
+    click(&mut p, "Details(\"kedi:ejderya\")");
     assert!(find(&mut p, "Action(1, \"fire\")").is_some());
     assert!(find(&mut p, "Action(1, \"flap\")").is_some());
     assert_eq!(click(&mut p, "Action(0, \"run\")"), vec![PanelEvent::Action(0, "run", false)]);
     assert_eq!(click(&mut p, "Action(0, \"run\")"), vec![PanelEvent::Action(0, "run", true)]);
     assert_eq!(click(&mut p, "Profile(0, Tembel)"), vec![PanelEvent::Profile(0, Profile::Tembel)]);
+    p.set_tab(Tab::Sahneler);
     assert_eq!(click(&mut p, "Mouse(Often)"), vec![PanelEvent::MousePlay(Frequency::Often)]);
     assert_eq!(click(&mut p, "Ball(Off)"), vec![PanelEvent::BallPlay(Frequency::Off)]);
 }
@@ -134,7 +141,6 @@ fn behaviour_tab_shows_extra_actions_only_when_available() {
 #[test]
 fn slider_drag_follows_the_mouse() {
     let mut p = panel();
-    p.set_tab(Tab::Davranis);
     click(&mut p, "Details(\"kedi:hanim\")");
     let (x, y) = find(&mut p, "Slider(0, 0)").unwrap();
     let mut vals = vec![];
@@ -157,7 +163,7 @@ fn slider_drag_follows_the_mouse() {
 #[test]
 fn look_tab_opacity_and_ground_offset() {
     let mut p = panel();
-    p.set_tab(Tab::Gorunum);
+    p.set_tab(Tab::Ortam);
     assert_eq!(click(&mut p, "Opacity(60)"), vec![PanelEvent::Opacity(60)]);
     assert_eq!(click(&mut p, "GroundStep(5)"), vec![PanelEvent::GroundOffset(5)]);
     assert_eq!(click(&mut p, "GroundStep(-5)"), vec![PanelEvent::GroundOffset(0)]);
@@ -184,7 +190,7 @@ fn remove_needs_two_clicks_and_card_disappears_at_once() {
     assert!(click(&mut p, "Remove(0)").is_empty());
     assert_eq!(click(&mut p, "Remove(0)"), vec![PanelEvent::Remove(0)]);
     // Kart hemen kayboldu; eski sıra artık Ejderya'ya ait ve onay istiyor.
-    assert!(find(&mut p, "Remove(1)").is_none());
+    assert!(find(&mut p, "CatPick(1)").is_none());
     assert!(click(&mut p, "Remove(0)").is_empty());
     assert!(p.labels().iter().any(|l| l == "Emin misin?"));
 }
@@ -192,16 +198,15 @@ fn remove_needs_two_clicks_and_card_disappears_at_once() {
 #[test]
 fn set_cats_rebuilds_without_stale_cards() {
     let mut p = panel();
-    p.set_icons(&[Default::default(), Default::default()]);
     p.set_cats(&cats()[1..]);
     assert!(find(&mut p, "Remove(0)").is_some());
-    assert!(find(&mut p, "Remove(1)").is_none());
+    assert!(find(&mut p, "CatPick(1)").is_none());
     assert!(!p.labels().iter().any(|l| l == "Hanım"));
     assert!(p.labels().iter().any(|l| l == "Ejderya"));
     // Ejderya şimdi 0 numara: uçuş alanı düğmesi 0 için.
     assert!(find(&mut p, "Area(0, Half)").is_some());
     p.set_cats(&[]);
-    let _ = p.render();
+    let _ = p.render(1.0);
 }
 
 #[test]
@@ -241,8 +246,6 @@ fn modes_tab_edits_adds_and_deletes_modes() {
         }
         e => panic!("{e:?}"),
     }
-    assert!(find(&mut p, "ModeSize(67)").is_none(), "ayrıntı kapalı başlar");
-    click(&mut p, "Details(\"mod\")");
     let ev = click(&mut p, "ModeOpacity(Some(50))");
     assert!(matches!(&ev[..], [PanelEvent::ModeSet(m)] if m.opacity == Some(50)));
     let ev = click(&mut p, "ModeSize(67)");
@@ -268,8 +271,8 @@ fn rules_add_edit_cycle_and_remove() {
     let mut p = Panel::new(&s, &cats(), false);
     p.set_tab(Tab::Modlar);
     let labels = p.labels();
-    assert!(labels.iter().any(|l| l == "23:00-07:00 her gün -> Uyku"), "{labels:?}");
-    assert!(labels.iter().any(|l| l == "chrome.exe -> Sessiz"));
+    assert!(labels.iter().any(|l| l == "23:00-07:00 her gün"), "{labels:?}");
+    assert!(labels.iter().any(|l| l == "chrome.exe"));
     // Şalter ve mod döngüsü (Uyku sonrası Sessiz).
     match &click(&mut p, "RuleSwitch(0)")[..] {
         [PanelEvent::RuleSet(0, r)] => assert!(!r.enabled),
@@ -320,7 +323,7 @@ fn app_rule_uses_the_running_apps_pick_list() {
     }
     // Liste kapandı ve yeni kural satırı panelde görünür.
     assert!(find(&mut p, "AppPick(\"Code.exe\")").is_none());
-    assert!(p.labels().iter().any(|l| l.starts_with("chrome.exe ->")));
+    assert!(p.labels().iter().any(|l| l == "chrome.exe"));
 }
 
 #[test]
@@ -336,19 +339,19 @@ fn sync_follows_the_settings_incl_modes_and_rules() {
     assert!(p.take_dirty());
     assert!(!p.take_dirty());
     assert!(find(&mut p, "QuickMode(Some(\"Oyun\"))").is_some());
-    let _ = p.render();
+    let _ = p.render(1.0);
 }
 
 #[test]
 fn hover_and_press_change_the_picture() {
     let mut p = panel();
     let (x, y) = find(&mut p, "Size(0, 40)").unwrap();
-    let base = p.render().to_vec();
+    let base = p.render(1.0).0.to_vec();
     p.mouse_move(x, y);
-    let hovered = p.render().to_vec();
+    let hovered = p.render(1.0).0.to_vec();
     assert_ne!(base, hovered);
     p.mouse_down(x, y);
-    assert_ne!(hovered, p.render().to_vec());
+    assert_ne!(hovered, p.render(1.0).0.to_vec());
     p.mouse_leave();
     assert!(p.mouse_up(x, y).is_empty());
 }
@@ -365,13 +368,13 @@ fn releasing_the_mouse_elsewhere_cancels_the_click() {
 #[test]
 fn clicks_on_scrolled_away_content_hit_nothing() {
     let mut p = panel();
-    p.set_tab(Tab::Davranis);
-    // Üst bölümün altında kalan (kaydırılıp gizlenen) parçalar tıklanamaz.
-    click(&mut p, "Details(\"kedi:hanim\")");
-    click(&mut p, "Details(\"kedi:ejderya\")");
-    let (x, y) = find(&mut p, "Mouse(Off)").unwrap();
-    p.scroll(10_000);
-    assert!(click_at(&mut p, x, y).iter().all(|e| !matches!(e, PanelEvent::MousePlay(_))));
+    // What has scrolled up under the title cannot be pressed.
+    let c = p.controls().into_iter().find(|c| c.id == "CatPick(1)").unwrap();
+    p.scroll(c.h / 2 + 20);
+    let y = c.y - 20;
+    assert!(y < c.y && y > 60);
+    click_at(&mut p, c.x + c.w / 2, 80);
+    assert_eq!(p.tested_key().as_deref(), Some("hanim"));
 }
 
 #[test]
@@ -383,7 +386,6 @@ fn every_label_in_every_tab_uses_known_glyphs() {
     let mut p = Panel::new(&s, &cats(), true);
     p.set_removed(vec!["Refik".into()]);
     p.set_running_apps(vec!["chrome.exe".into()]);
-    let q = glyph('?');
     for round in 0..2 {
         for t in Tab::ALL {
             p.set_tab(t);
@@ -404,10 +406,11 @@ fn every_label_in_every_tab_uses_known_glyphs() {
                     if ch == ' ' || ch == '?' {
                         continue;
                     }
-                    assert_ne!(glyph(ch), q, "{ch:?} yok, yazı: {l:?}, sekme {t:?}");
+                    assert!(has(ch), "{ch:?} yok, yazı: {l:?}, sekme {t:?}");
                 }
             }
-            let _ = p.render();
+            assert!(p.misfits().is_empty(), "{t:?}: {:?}", p.misfits());
+            let _ = p.render(1.0);
         }
     }
 }
@@ -419,32 +422,20 @@ fn thumbnails_follow_the_card_and_fade_when_off() {
     let reds = |b: &[u8]| b.chunks(4).filter(|p| p[2] == 255 && p[1] == 0 && p[0] == 0).count();
     let mut on = panel();
     on.set_thumbs(&[Some(t.clone()), None]);
-    assert_eq!(reds(on.render()), 100);
+    // Small or big, wide or tall: a portrait fills the box in one direction.
+    assert_eq!(reds(on.render(1.0).0), (Panel::THUMB_H * Panel::THUMB_H) as usize);
+    on.set_thumbs(&[Some(Thumb { w: 208, h: 50, rgba: [255u8, 0, 0, 255].repeat(208 * 50) }), None]);
+    assert_eq!(reds(on.render(1.0).0), 104 * 25);
     let mut s = Settings::default();
     s.cat_mut("hanim").enabled = false;
     let mut off = Panel::new(&s, &cats(), false);
     off.set_thumbs(&[Some(t.clone()), None]);
-    assert_eq!(reds(off.render()), 0);
+    assert_eq!(reds(off.render(1.0).0), 0);
     // set_cats ile sıra değişince küçük resim kendi karakterini izler.
     let mut p = panel();
     p.set_thumbs(&[Some(t), None]);
     p.set_cats(&cats()[1..]);
-    assert_eq!(reds(p.render()), 0, "Hanım gitti, küçük resmi de gitti");
-}
-
-#[test]
-fn icons_follow_each_pets_own_colours() {
-    use kedi_core::pet::IconStyle;
-    let mut p = panel();
-    p.set_icons(&[
-        IconStyle { body: (10, 200, 30), mark: (250, 0, 0), marks: vec![(2, 2)] },
-        IconStyle { body: (30, 10, 200), mark: (0, 0, 0), marks: vec![] },
-    ]);
-    let buf = p.render().to_vec();
-    let has = |b: u8, g: u8, r: u8| buf.chunks(4).any(|px| px[0] == b && px[1] == g && px[2] == r);
-    assert!(has(30, 200, 10));
-    assert!(has(200, 10, 30));
-    assert!(has(0, 0, 250));
+    assert_eq!(reds(p.render(1.0).0), 0, "Hanım gitti, küçük resmi de gitti");
 }
 
 // ---- Objeler, mod objeler bayrağı, güncelleme ----
@@ -456,12 +447,16 @@ fn first_obj() -> String {
 #[test]
 fn objects_tab_switches_and_lists_every_placeable_object() {
     let mut p = panel();
-    p.set_tab(Tab::Objeler);
-    assert_eq!(p.tab(), Tab::Objeler);
+    p.set_tab(Tab::Ortam);
+    assert_eq!(p.tab(), Tab::Ortam);
     assert!(find(&mut p, "EditObjects").is_some());
     assert!(find(&mut p, "BallStep(1)").is_some());
     for d in kedi_core::objeler::placeable() {
         assert!(find(&mut p, &format!("ObjEnabled({:?})", d.id)).is_some(), "{} yok", d.id);
+        if !p.settings().objects.iter().any(|o| o.id == d.id && o.enabled) {
+            assert!(find(&mut p, &format!("ObjReset({:?})", d.id)).is_none(), "its details only when it is there");
+            click(&mut p, &format!("ObjEnabled({:?})", d.id));
+        }
         assert!(find(&mut p, &format!("ObjReset({:?})", d.id)).is_some());
     }
     // Sekme çubuğu: tüm sekmeler panel genişliğine sığar.
@@ -470,18 +465,19 @@ fn objects_tab_switches_and_lists_every_placeable_object() {
     }
     // Sekmeye tıklayarak da geçilir.
     let mut q = panel();
-    click(&mut q, "Tab(Objeler)");
-    assert_eq!(q.tab(), Tab::Objeler);
+    click(&mut q, "Tab(Ortam)");
+    assert_eq!(q.tab(), Tab::Ortam);
 }
 
 #[test]
 fn object_events_update_panel_settings() {
     let mut p = panel();
-    p.set_tab(Tab::Objeler);
+    p.set_tab(Tab::Ortam);
     let id = first_obj();
     let was = p.settings().objects.iter().find(|o| o.id == id).unwrap().enabled;
     assert_eq!(click(&mut p, &format!("ObjEnabled({id:?})")), vec![PanelEvent::ObjectEnabled(id.clone(), !was)]);
     assert_eq!(p.settings().objects.iter().find(|o| o.id == id).unwrap().enabled, !was);
+    click(&mut p, &format!("ObjEnabled({id:?})"));
 
     // Boyut: 100 -> 150 -> 200, geri 150.
     assert_eq!(click(&mut p, &format!("ObjSizeStep({id:?}, 1)")), vec![PanelEvent::ObjectSize(id.clone(), 150)]);
@@ -489,9 +485,7 @@ fn object_events_update_panel_settings() {
     assert_eq!(p.settings().objects.iter().find(|o| o.id == id).unwrap().size_pct, 200);
     assert_eq!(click(&mut p, &format!("ObjSizeStep({id:?}, -1)")), vec![PanelEvent::ObjectSize(id.clone(), 150)]);
 
-    // Görünürlük: Ayrıntı altında, 10'ar adım, 20..100.
-    assert!(find(&mut p, &format!("ObjOpacityStep({id:?}, 1)")).is_none());
-    click(&mut p, &format!("Details({:?})", format!("obje:{id}")));
+    // Görünürlük: 10'ar adım, 20..100.
     let cur = p.settings().objects.iter().find(|o| o.id == id).unwrap().opacity;
     assert_eq!(cur, 100);
     assert!(click(&mut p, &format!("ObjOpacityStep({id:?}, 1)")).is_empty());
@@ -526,7 +520,7 @@ fn object_reset_returns_to_default_position() {
         o.size_pct = 200;
     }
     let mut p = Panel::new(&s, &cats(), false);
-    p.set_tab(Tab::Objeler);
+    p.set_tab(Tab::Ortam);
     assert_eq!(click(&mut p, &format!("ObjReset({id:?})")), vec![PanelEvent::ObjectReset(id.clone())]);
     let o = p.settings().objects.iter().find(|o| o.id == id).unwrap();
     assert_eq!((o.x, o.lift), (def.x, def.lift));
@@ -575,13 +569,13 @@ fn update_check_toggle_now_and_status() {
 
 #[test]
 fn new_labels_use_only_glyphs_in_font() {
-    for t in [Tab::Objeler, Tab::Modlar, Tab::Genel] {
+    for t in [Tab::Ortam, Tab::Modlar, Tab::Genel] {
         let mut p = panel();
         p.set_tab(t);
         p.set_update_status("Güncel (0.3.0)");
         for l in p.labels() {
             for ch in l.chars() {
-                assert!(ch == ' ' || ch == '?' || glyph(ch) != glyph('?'), "{ch:?} fontta yok: {l}");
+                assert!(ch == ' ' || ch == '?' || has(ch), "{ch:?} fontta yok: {l}");
             }
         }
     }
@@ -604,7 +598,6 @@ fn missing_clips_hide_action_switches_and_tray_items() {
     assert!(info.can_walk && info.can_stretch);
     assert!(!info.can_run && !info.can_roll && !info.can_sleep && !info.can_yawn && !info.can_fly);
     let mut p = Panel::new(&Settings::default(), &[info], false);
-    p.set_tab(Tab::Davranis);
     click(&mut p, "Details(\"kedi:x\")");
     for (a, shown) in [("walk", true), ("stretch", true), ("run", false), ("roll", false), ("sleep", false), ("yawn", false), ("fly", false)] {
         assert_eq!(find(&mut p, &format!("Action(0, {a:?})")).is_some(), shown, "{a}");
@@ -619,7 +612,6 @@ fn missing_clips_hide_action_switches_and_tray_items() {
 #[test]
 fn details_start_closed_and_open_per_character() {
     let mut p = panel();
-    p.set_tab(Tab::Davranis);
     assert!(find(&mut p, "Profile(0, Tembel)").is_some());
     assert!(find(&mut p, "Slider(0, 0)").is_none());
     assert!(find(&mut p, "Action(0, \"walk\")").is_none());
@@ -635,7 +627,6 @@ fn details_start_closed_and_open_per_character() {
 #[test]
 fn custom_temperament_shows_its_label() {
     let mut p = panel();
-    p.set_tab(Tab::Davranis);
     assert!(find(&mut p, "Profile(0, Ozel)").is_none());
     click(&mut p, "Details(\"kedi:hanim\")");
     click(&mut p, "Slider(0, 0)");
@@ -644,9 +635,8 @@ fn custom_temperament_shows_its_label() {
 }
 
 #[test]
-fn pair_and_care_switches_live_on_general_tab() {
+fn every_switch_is_on_exactly_one_page() {
     let mut p = panel();
-    p.set_tab(Tab::Genel);
     let switches = [
         (Extra::Pairs, "Extra(Pairs)"),
         (Extra::Care, "Extra(Care)"),
@@ -655,9 +645,14 @@ fn pair_and_care_switches_live_on_general_tab() {
         (Extra::Moods, "Extra(Moods)"),
     ];
     for (x, id) in switches {
+        p.set_tab(if matches!(x, Extra::Effects | Extra::Moods) { Tab::Ortam } else { Tab::Sahneler });
         assert_eq!(click(&mut p, id), vec![PanelEvent::Extra(x, false)]);
         assert!(!x.get(p.settings()));
         assert_eq!(click(&mut p, id), vec![PanelEvent::Extra(x, true)]);
+    }
+    for x in Extra::ALL {
+        let n = Tab::ALL.iter().filter(|t| { p.set_tab(**t); find(&mut p, &format!("Extra({x:?})")).is_some() }).count();
+        assert_eq!(n, 1, "{x:?}");
     }
 }
 
@@ -665,12 +660,11 @@ fn pair_and_care_switches_live_on_general_tab() {
 fn add_hint_and_rejection_reason_fit_the_panel() {
     let mut p = panel();
     assert!(p.labels().iter().any(|l| l == ADD_HINT));
-    assert!(text_width(ADD_HINT) <= p.size().0 - 16);
-    let why = "bozuk.karakter: geçerli bir zip değil ve bu satır panele sığmayacak kadar uzun bir açıklama";
+    let why = "bozuk.karakter: geçerli bir zip değil ve bu satır panele sığmayacak kadar uzun bir açıklama; dosyayı yeniden dışa aktarıp bir daha denemek gerekir, eski dosya silinebilir";
     p.set_add_status(why);
     let lines: Vec<String> = p.labels().into_iter().filter(|l| why.contains(l.as_str()) && l.len() > 8).collect();
     assert!(lines.len() >= 2, "{lines:?}");
-    assert!(lines.iter().all(|l| text_width(l) <= p.size().0 - 16));
+    assert!(p.misfits().is_empty(), "{:?}", p.misfits());
     p.set_add_status("");
     assert!(!p.labels().iter().any(|l| l.starts_with("bozuk")));
 }
@@ -681,12 +675,6 @@ fn visibility_is_the_only_word_for_opacity() {
     let mut all = Vec::new();
     for t in Tab::ALL {
         p.set_tab(t);
-        if t == Tab::Modlar {
-            click(&mut p, "Details(\"mod\")");
-        }
-        if t == Tab::Objeler {
-            click(&mut p, &format!("Details({:?})", format!("obje:{}", first_obj())));
-        }
         all.extend(p.labels());
     }
     assert!(all.iter().any(|l| l == "Görünürlük"));
@@ -704,10 +692,10 @@ fn selected_chip_contrast_is_at_least_4_5() {
         0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
     };
     let mut p = panel();
-    let c = p.controls().into_iter().find(|c| c.id == "Tab(Karakterler)").unwrap();
+    let c = p.controls().into_iter().find(|c| c.id == "Size(0, 30)").unwrap();
     let w = p.size().0;
-    let o = (((c.y + 2) * w + c.x + 2) * 4) as usize;
-    let buf = p.render();
+    let o = (((c.y + 4) * w + c.x + c.w / 2) * 4) as usize;
+    let buf = p.render(1.0).0;
     let fill = lum(buf[o + 2], buf[o + 1], buf[o]);
     let text = lum(28, 20, 12);
     let ratio = (fill + 0.05) / (text + 0.05);
@@ -718,9 +706,9 @@ fn selected_chip_contrast_is_at_least_4_5() {
 fn rejection_reason_has_no_missing_glyphs() {
     let mut p = panel();
     p.set_add_status("a_b.karakter: dosya adı yalnız küçük harf, rakam, _ ve - içermeli");
-    assert!(p.labels().iter().any(|l| l.contains("alt çizgi")));
+    assert!(p.labels().iter().any(|l| l.contains("_ ve -")));
     for l in p.labels() {
-        assert!(l.chars().all(|c| c == ' ' || c == '?' || glyph(c) != glyph('?')), "{l}");
+        assert!(l.chars().all(|c| c == ' ' || c == '?' || has(c)), "{l}");
     }
 }
 
@@ -746,4 +734,62 @@ fn scene_test_needs_a_scene_clip_without_an_object() {
     assert!(has(&pack));
     pack.clips.retain(|_, c| c.scene.as_ref().is_none_or(|s| s.object.is_some()));
     assert!(!has(&pack));
+}
+
+#[test]
+fn a_scene_with_somebody_missing_is_listed_last_and_marked() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../kediler");
+    let cats: Vec<CatInfo> = ["hanim", "refik", "bal", "ejderya"]
+        .iter()
+        .map(|k| CatInfo::from_pack(k, k, &kedi_core::pack::Pack::load(&root.join(k).join("paketler/temel")).0))
+        .collect();
+    let mut s = Settings::default();
+    s.cat_mut("bal").enabled = false;
+    let mut p = Panel::new(&s, &cats, false);
+    p.set_tab(Tab::Sahneler);
+    let order: Vec<String> = p.controls().into_iter().filter(|c| c.id.starts_with("Together") || c.id.starts_with("Tease")).map(|c| c.id).collect();
+    let at = |id: &str| order.iter().position(|o| o == id).unwrap_or_else(|| panic!("{id} in {order:?}"));
+    assert!(at("Tease(1)") < at("Together(\"rough\")"), "{order:?}");
+    assert!(at("Together(\"mount\")") < at("Together(\"pile\")"), "{order:?}");
+    // The tease is asked for like any other action and goes through the same queue.
+    assert_eq!(click(&mut p, "Tease(1)"), vec![PanelEvent::Test(vec![(1, "tease")])]);
+}
+
+#[test]
+fn every_mode_can_be_picked_on_every_page() {
+    use kedi_core::panel::Panel;
+    let mut s = kedi_core::settings::Settings::default();
+    kedi_core::modlar::Mode::ensure_defaults(&mut s.modes);
+    for i in 1..=6 {
+        s.modes.push(kedi_core::modlar::Mode { name: format!("Own {i}"), ..s.modes[0].clone() });
+    }
+    let p = Panel::new(&s, &[], false);
+    let shown = p.labels();
+    assert!((1..=6).all(|i| shown.iter().any(|l| l.contains(&format!("Own {i}")))), "{shown:?}");
+    assert!(p.misfits().is_empty(), "{:?}", p.misfits());
+}
+
+#[test]
+fn every_scene_of_our_pets_has_an_icon_and_room_for_it() {
+    use kedi_core::pack::Pack;
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../kediler");
+    let mut infos = Vec::new();
+    for p in kedi_core::pet::PetInfo::discover(&root) {
+        let pack = Pack::load(&root.join(&p.key).join("paketler/temel")).0;
+        for o in kedi_core::behavior::together::offers(&pack) {
+            let icon = kedi_core::scene_icons::icon(&o.root).unwrap_or_else(|| panic!("no icon for {} ({})", o.root, o.label));
+            assert_eq!((icon.w, icon.h), (32, 32), "{}", o.root);
+        }
+        infos.push(CatInfo::from_pack(&p.key, &p.name, &pack));
+    }
+    assert!(kedi_core::scene_icons::icon("tease").is_some());
+    // No name is cut because of the icon, in both languages.
+    for english in [false, true] {
+        kedi_core::dil::set_english(english);
+        let mut p = Panel::new(&Settings::default(), &infos, false);
+        p.set_tab(kedi_core::panel::Tab::Sahneler);
+        let cut: Vec<String> = p.labels().into_iter().filter(|l| l.contains('…')).collect();
+        kedi_core::dil::set_english(false);
+        assert!(cut.is_empty(), "{cut:?}");
+    }
 }

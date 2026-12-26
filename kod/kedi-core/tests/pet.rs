@@ -109,22 +109,22 @@ fn many_pets_stay_inside_the_screen_and_apart() {
 }
 
 #[test]
-fn thumbnail_crops_to_visible_pixels_and_downscales_by_an_integer_factor() {
-    use kedi_core::pet::thumbnail;
-    // 40x40 kare, ortada 20x16 opak dikdortgen
-    let (w, h) = (40u32, 40u32);
-    let mut px = vec![0u8; (w * h * 4) as usize];
-    for y in 10..26 {
-        for x in 10..30 {
-            let o = ((y * w + x) * 4) as usize;
-            px[o..o + 4].copy_from_slice(&[200, 100, 50, 255]);
-        }
+fn every_portrait_shows_the_whole_first_picture() {
+    use kedi_core::pack::Pack;
+    use kedi_core::pet::portrait;
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../kediler");
+    for p in PetInfo::discover(&root) {
+        let pack = Pack::load(&root.join(&p.key).join("paketler/temel")).0;
+        let clip = pack.get("sit_breath").unwrap();
+        let t = portrait(&pack).unwrap();
+        let solid = |x: u32, y: u32| t.rgba[((y * t.w + x) * 4 + 3) as usize] > 0;
+        // Something on all four edges, and not one pixel lost.
+        assert!((0..t.w).any(|x| solid(x, 0)) && (0..t.w).any(|x| solid(x, t.h - 1)), "{}", p.key);
+        assert!((0..t.h).any(|y| solid(0, y)) && (0..t.h).any(|y| solid(t.w - 1, y)), "{}", p.key);
+        let drawn = (0..clip.frame_h).flat_map(|y| (0..clip.frame_w).map(move |x| (x, y))).filter(|(x, y)| clip.pixel(0, *x, *y)[3] > 0).count();
+        assert_eq!(t.rgba.chunks(4).filter(|c| c[3] > 0).count(), drawn, "{}", p.key);
+        let s = t.square();
+        assert!(s.w == s.h && s.w == t.w.max(t.h));
     }
-    let t = thumbnail(&px, w, h, 44, 28).unwrap();
-    assert_eq!((t.w, t.h), (20, 16), "sigiyorsa kucultmez");
-    let t = thumbnail(&px, w, h, 10, 10).unwrap();
-    assert_eq!((t.w, t.h), (10, 8), "2 kat kucultur");
-    assert!(t.rgba.chunks(4).all(|p| p[3] == 255 && p[0] == 200));
-    assert!(thumbnail(&vec![0u8; 16], 2, 2, 10, 10).is_none(), "bos kare");
-    assert!(thumbnail(&px, 0, 0, 10, 10).is_none());
+    assert!(portrait(&Pack::default()).is_none());
 }

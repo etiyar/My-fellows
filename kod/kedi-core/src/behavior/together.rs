@@ -3,7 +3,7 @@
 //! Which scenes there are is in the pack: every scene clip with a `label` gets a button.
 use super::*;
 use crate::ball::Ball;
-use crate::objeler::World;
+use crate::objeler::{ObjInfo, World};
 use crate::pack::Pack;
 
 /// The whole thing gives up after this long, and after so many attempts.
@@ -13,8 +13,10 @@ const TRIES: u32 = 4;
 const BEGIN_MS: i64 = 15_000;
 /// The place of a pet is good enough when it is this close.
 const NEAR: f32 = 2.5;
+/// So long everybody waits for a pet that is only in the way.
+const ASIDE_MS: i64 = 5_000;
 /// Farther than this it runs to its place.
-const RUN_FROM: f32 = 260.0;
+const RUN_FROM: f32 = 160.0;
 /// The disc: shown for so long before the throw, how long one throw may take, and how long it stays afterwards.
 const SHOW_MS: i64 = 900;
 const THROW_MS: i64 = 9_000;
@@ -27,6 +29,8 @@ pub struct Offer {
     pub root: String,
     /// Turkish, translated when it is shown.
     pub label: String,
+    /// Who has to be there besides the pet that has the drawing.
+    pub guests: Vec<String>,
 }
 
 /// What this pack offers, sorted.
@@ -34,7 +38,10 @@ pub fn offers(pack: &Pack) -> Vec<Offer> {
     let mut out: Vec<Offer> = pack
         .clips
         .iter()
-        .filter_map(|(n, c)| c.scene.as_ref()?.label.clone().map(|label| Offer { root: root_of(n).to_string(), label }))
+        .filter_map(|(n, c)| {
+            let s = c.scene.as_ref()?;
+            Some(Offer { root: root_of(n).to_string(), label: s.label.clone()?, guests: s.guests.iter().map(|g| g.pet.clone()).collect() })
+        })
         .collect();
     out.sort_by(|a, b| a.root.cmp(&b.root));
     out.dedup();
@@ -57,6 +64,10 @@ pub enum Reason {
     NoRoom,
     ScenesOff,
     PairsOff,
+    /// What it needs is not on the desktop.
+    NoObject,
+    /// The fire pass is switched off.
+    FireOff,
     /// The mode of the moment lets nobody play.
     Mode,
     /// Something kept getting in the way.
@@ -74,7 +85,9 @@ impl Reason {
             Reason::NoRoom => t("Ekranda yeterli yer yok.").to_string(),
             Reason::ScenesOff => t("Çizili sahneler ayarı kapalı.").to_string(),
             Reason::PairsOff => t("Birlikte oynasınlar ayarı kapalı.").to_string(),
+            Reason::NoObject => t("Bunun için gereken obje kapalı.").to_string(),
             Reason::Mode => t("Şu anki mod oyuna izin vermiyor.").to_string(),
+            Reason::FireOff => t("Ateş geçişi ayarı kapalı.").to_string(),
             Reason::Stuck => t("Olmadı, bir daha dene.").to_string(),
         }
     }
@@ -98,6 +111,9 @@ enum Kind {
     /// Fires at somebody far away, or pushes the red button.
     Rocket,
     Raid,
+    /// One pet does one thing (an action of the test menu).
+    Act(&'static str),
+    Tease,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -124,6 +140,8 @@ pub struct Together {
     own_ball: bool,
     /// Throws go this way.
     dir: f32,
+    /// Pets that are not in it but in the way, and where they wait.
+    aside: Vec<(String, f32)>,
 }
 
 impl Together {
@@ -179,19 +197,106 @@ impl Together {
             return Err(Reason::Flight(host.name.clone()));
         }
         let host = host.name.clone();
-        let mut show = Together { root: root.to_string(), host, kind, places: Vec::new(), phase: Phase::Gather, ms: 0, all_ms: 0, tries: 0, own_ball: false, dir: 1.0 };
+        let mut show = Together { root: root.to_string(), host, kind, places: Vec::new(), phase: Phase::Gather, ms: 0, all_ms: 0, tries: 0, own_ball: false, dir: 1.0, aside: Vec::new() };
         if kind == Kind::Rocket {
             show.places = cast.iter().map(|n| (n.clone(), 0.0)).collect();
         }
-        show.plan(cats, lo, hi)?;
-        for c in cats.iter_mut().filter(|c| cast.contains(&c.name)) {
+        show.plan(cats, &[], lo, hi)?;
+        show.call(cats);
+        Ok(show)
+    }
+
+    /// Everybody it needs stops what it does.
+    fn call(&self, cats: &mut [Cat]) {
+        let mine = |n: &str| self.places.iter().chain(&self.aside).any(|p| p.0 == n);
+        for c in cats.iter_mut().filter(|c| mine(&c.name)) {
             if c.aloft.is_some() {
                 c.reappear(); // on somebody's back: it falls off with its parachute
             } else {
-                c.drop_everything();
+                c.stop_and_wait();
             }
         }
+    }
+
+    /// One pet does one thing from the test menu. Whoever is in the way makes room first.
+    pub fn action(cats: &mut [Cat], world: &World, key: &str, action: &'static str, lo: f32, hi: f32) -> Result<Together, Reason> {
+        let host = cats.iter().find(|c| c.name == key).ok_or(Reason::Stuck)?;
+        if !host.active {
+            return Err(Reason::Absent(key.to_string()));
+        }
+        if host.flee || host.force_sleep {
+            return Err(Reason::Mode);
+        }
+        let kind = match action {
+            "ride" => return Together::new(cats, &crate::dene::ride_scene(&host.pack).ok_or(Reason::Stuck)?, Some(key), lo, hi),
+            "tease" if !host.feat_scenes => return Err(Reason::ScenesOff),
+            "tease" if !host.feat_pair => return Err(Reason::PairsOff),
+            "tease" => Kind::Tease,
+            "fly" | "strafe" if !host.can_fly() => return Err(Reason::Flight(key.to_string())),
+            "strafe" if !host.gecis_mumkun(lo, hi) => return Err(Reason::NoRoom),
+            a => Kind::Act(a),
+        };
+        let mut show = Together { root: action.to_string(), host: key.to_string(), kind, places: Vec::new(), phase: Phase::Gather, ms: 0, all_ms: 0, tries: 0, own_ball: false, dir: 1.0, aside: Vec::new() };
+        show.plan(cats, &world.infos(), lo, hi)?;
+        show.call(cats);
         Ok(show)
+    }
+
+    /// The clip without its side, or the action.
+    pub fn root(&self) -> &str {
+        &self.root
+    }
+
+    /// Who is in it. The first one plays the host.
+    pub fn cast(&self) -> impl Iterator<Item = &str> {
+        self.places.iter().map(|p| p.0.as_str())
+    }
+
+    /// Where the pet stands before it goes to the thing itself, and the place that has to be free.
+    fn act_place(host: &Cat, action: &str, objs: &[ObjInfo], lo: f32, hi: f32) -> Result<(f32, f32), Reason> {
+        let k = host.size_ratio.max(0.1);
+        let role = match action {
+            "eat" => Role::Food,
+            "drink" => Role::Water,
+            "scratch" => Role::Scratch,
+            "bed" => Role::Bed,
+            "box" => Role::Box,
+            "sun" => Role::Sun,
+            // It needs room on both sides for its flames.
+            "warmbed" => {
+                let room = (150.0 * k - 56.0).max(0.0) + 2.0 * NEAR;
+                return if hi - lo < 2.0 * room { Err(Reason::NoRoom) } else { Ok((host.x.clamp(lo + room, hi - room), host.x.clamp(lo + room, hi - room))) };
+            }
+            _ => return Ok((host.x.clamp(lo, hi), host.x.clamp(lo, hi))),
+        };
+        let near = |a: &&ObjInfo, b: &&ObjInfo| (a.x - host.x).abs().total_cmp(&(b.x - host.x).abs());
+        let o = objs.iter().filter(|o| o.role == role && o.on_ground()).min_by(near).ok_or(Reason::NoObject)?;
+        let away = if role == Role::Scratch { 170.0 } else { 80.0 } * k.max(0.5) + o.half_w;
+        // From the side it is on, or from the other one when there is no room.
+        let d = if host.x < o.x { -1.0 } else { 1.0 };
+        let at = [d, -d].into_iter().map(|d| o.x + d * away).find(|x| (lo..=hi).contains(x)).unwrap_or(host.x.clamp(lo, hi));
+        let already = (host.x - o.x).abs() <= away && role != Role::Scratch && (lo..=hi).contains(&host.x);
+        Ok((if already { host.x } else { at }, o.x))
+    }
+
+    /// Sends everybody who is not in it away from these places: (place, free on both sides).
+    fn make_room(&mut self, cats: &[Cat], spots: &[(f32, f32)], lo: f32, hi: f32) {
+        self.aside.clear();
+        for c in cats.iter().filter(|c| c.active && !c.is_airborne() && !self.places.iter().any(|p| p.0 == c.name)) {
+            let free = |x: f32| spots.iter().map(|s| (x - s.0).abs() - s.1).fold(f32::MAX, f32::min);
+            if free(c.x) >= 0.0 {
+                continue;
+            }
+            let taken: Vec<f32> = cats.iter().filter(|o| o.active && o.name != c.name && !self.aside.iter().any(|a| a.0 == o.name)).map(|o| o.x).chain(self.aside.iter().map(|a| a.1)).collect();
+            let cost = |x: f32| {
+                let crowd = taken.iter().map(|t| (50.0 - (x - t).abs()).max(0.0)).sum::<f32>();
+                (x - c.x).abs() + 20.0 * (-free(x)).max(0.0) + 3.0 * crowd
+            };
+            let to = (0..=((hi - lo) / 10.0).max(0.0) as i32).map(|i| lo + 10.0 * i as f32).min_by(|a, b| cost(*a).total_cmp(&cost(*b)));
+            if let Some(to) = to.filter(|t| (t - c.x).abs() > NEAR) {
+                self.aside.push((c.name.clone(), to));
+            }
+        }
     }
 
     /// It holds the toy in the air right now: the hand of the user stays out of it.
@@ -204,9 +309,34 @@ impl Together {
         self.own_ball
     }
 
-    fn plan(&mut self, cats: &[Cat], lo: f32, hi: f32) -> Result<(), Reason> {
+    fn plan(&mut self, cats: &[Cat], objs: &[ObjInfo], lo: f32, hi: f32) -> Result<(), Reason> {
         let host = cats.iter().find(|c| c.name == self.host).ok_or(Reason::Stuck)?;
+        let mut spots: Vec<(f32, f32)> = Vec::new();
         self.places = match self.kind {
+            Kind::Act(a) => {
+                let (at, busy) = Self::act_place(host, a, objs, lo, hi)?;
+                spots.extend([(at, 50.0 + host.pay), (busy, 70.0 + host.pay)]);
+                vec![(host.name.clone(), at)]
+            }
+            Kind::Tease => {
+                let fire = cats.iter().filter(|c| c.name != host.name && c.can_fire() && c.has_flight_clips());
+                let Some(o) = fire.min_by(|a, b| (!a.active, (a.x - host.x).abs()).partial_cmp(&(!b.active, (b.x - host.x).abs())).unwrap_or(std::cmp::Ordering::Equal)) else { return Err(Reason::Stuck) };
+                if !o.active {
+                    return Err(Reason::Absent(o.name.clone()));
+                }
+                if !o.can_fly() {
+                    return Err(Reason::Flight(o.name.clone()));
+                }
+                if o.strafe_play == Frequency::Off || !o.actions.is_enabled("strafe") {
+                    return Err(Reason::FireOff);
+                }
+                let (from, to) = host.tease_room(lo, hi).ok_or(Reason::NoRoom)?;
+                // The other one moves as little as possible, so that somebody fits in front of its nose.
+                let at = if host.x >= o.x { o.x.clamp(lo, to) } else { o.x.clamp(from, hi) };
+                let nose = host.tease_place(at, host.x >= o.x);
+                spots.extend([(at, 50.0 + o.pay), (nose, 50.0 + host.pay)]);
+                vec![(host.name.clone(), host.x.clamp(lo, hi)), (o.name.clone(), at)]
+            }
             Kind::Scene => host.scene_plan(&self.root, cats, lo, hi).ok_or(Reason::NoRoom)?,
             Kind::Raid | Kind::Rocket if hi - lo < prank::ROOM => return Err(Reason::NoRoom),
             Kind::Raid => vec![(host.name.clone(), host.x.clamp(lo + 60.0, hi - 60.0))],
@@ -251,6 +381,12 @@ impl Together {
                 vec![(host.name.clone(), from + self.dir * (hi - lo) * 0.35)]
             }
         };
+        if self.kind == Kind::Scene {
+            let half = 40.0 * host.size_ratio.max(0.1);
+            let wide = if self.places.len() == 1 { host.scene_half(&self.root) } else { half };
+            spots.extend(self.places.iter().map(|p| (p.1, wide.max(40.0) + host.pay + 4.0)));
+        }
+        self.make_room(cats, &spots, lo, hi);
         Ok(())
     }
 
@@ -276,13 +412,15 @@ impl Together {
             self.enter(Phase::After);
             return Status::Playing;
         }
-        if self.all_ms > GIVE_UP_MS || self.tries >= TRIES {
+        if self.all_ms > self.patience() || self.tries >= TRIES {
             return self.end(Status::Failed(Reason::Stuck), ball);
         }
         match self.phase {
             Phase::Gather => {
                 let mut there = true;
-                for (name, at) in &self.places {
+                // Whoever only makes room is not waited for much longer.
+                let aside = if self.ms < ASIDE_MS { &self.aside[..] } else { &[] };
+                for (name, at) in self.places.iter().chain(aside) {
                     let Some(c) = cats.iter_mut().find(|c| c.name == *name) else { continue };
                     there &= c.wait_at(*at);
                 }
@@ -301,7 +439,24 @@ impl Together {
                     }
                     let lost = self.ms > 400 && matches!(cats[h].state, State::Sit { .. }) && cats[h].scene_wish.is_none() && cats[h].forced.is_none();
                     if self.ms > BEGIN_MS || lost {
-                        self.again(cats, lo, hi);
+                        self.again(cats, &[], lo, hi);
+                    }
+                }
+                Kind::Act(_) | Kind::Tease => {
+                    for (name, at) in self.places.iter().skip(1).chain(&self.aside) {
+                        if let Some(c) = cats.iter_mut().find(|c| c.name == *name) {
+                            c.stay_seated(*at);
+                        }
+                    }
+                    // Somebody may have emptied the bowl on its way.
+                    if matches!(self.kind, Kind::Act("eat" | "drink")) {
+                        world.fill_all();
+                    }
+                    // It sits again and nothing has come of it, or it has lain down instead.
+                    let c = &mut cats[h];
+                    if self.ms > 400 && (matches!(c.state, State::Sit { .. }) && c.forced.is_none() || c.clip.starts_with("sleep")) {
+                        c.stop_and_wait();
+                        self.again(cats, &world.infos(), lo, hi);
                     }
                 }
                 Kind::Butterfly => {
@@ -314,7 +469,7 @@ impl Together {
                         cats[h].request_action("butterfly");
                     }
                     if self.ms > BEGIN_MS {
-                        self.again(cats, lo, hi); // somebody has sat down in the way
+                        self.again(cats, &[], lo, hi); // somebody has sat down in the way
                     }
                 }
                 Kind::Disc => self.throw(&cats[h], ball, dt, lo, hi),
@@ -338,18 +493,45 @@ impl Together {
     /// The drawing itself is on the screen.
     fn begun(&self, host: &Cat) -> bool {
         let last_throw = self.kind == Kind::Disc && self.tries + 1 >= TRIES;
-        root_of(&host.clip) == self.root || last_throw && host.has_ball
+        match self.kind {
+            // It may have been doing just that when it was called.
+            Kind::Act(a) => self.phase != Phase::Gather && host.shows(a),
+            Kind::Tease => host.scene_of(&host.clip).is_some_and(|s| s.role.as_deref() == Some("tease")),
+            _ => root_of(&host.clip) == self.root || last_throw && host.has_ball,
+        }
     }
 
-    fn again(&mut self, cats: &[Cat], lo: f32, hi: f32) {
+    /// A long way on a wide screen takes its time.
+    fn patience(&self) -> i64 {
+        if matches!(self.kind, Kind::Act(_) | Kind::Tease) { 2 * GIVE_UP_MS } else { GIVE_UP_MS }
+    }
+
+    fn again(&mut self, cats: &mut [Cat], objs: &[ObjInfo], lo: f32, hi: f32) {
         self.tries += 1;
-        let _ = self.plan(cats, lo, hi);
+        let _ = self.plan(cats, objs, lo, hi);
+        for c in cats.iter_mut().filter(|c| self.aside.iter().any(|a| a.0 == c.name)) {
+            c.stop_and_wait();
+        }
         self.enter(Phase::Gather);
     }
 
     fn begin(&mut self, host: &mut Cat, world: &mut World, ball: &mut Option<Ball>) {
         match self.kind {
-            Kind::Scene => host.request_scene(&self.root),
+            Kind::Scene => {
+                host.insist = true;
+                host.request_scene(&self.root)
+            }
+            Kind::Act(a) => {
+                if matches!(a, "eat" | "drink") {
+                    world.fill_all();
+                }
+                host.insist = true;
+                host.request_action(a);
+            }
+            Kind::Tease => {
+                host.insist = true;
+                host.request_action("tease");
+            }
             Kind::Rocket => host.request_action("rocket"),
             Kind::Raid => host.request_action("raid"),
             Kind::Butterfly => {
@@ -402,6 +584,54 @@ impl Together {
 }
 
 impl Cat {
+    /// Called while it was busy: a flight ends now, and once it is down it does not begin anything of its own.
+    fn come_down(&mut self) {
+        match self.state {
+            State::Fly { .. } => {
+                self.queue = [Step::FlyDown].into();
+                self.state = State::OneShot { left_ms: 0, hold_left_ms: 0, peak: None };
+                self.summoned = true;
+            }
+            _ if self.is_airborne() || self.on_stage() => {}
+            State::OneShot { .. } | State::Walk { .. } | State::SideIdle { .. } | State::Sleeping { .. } | State::Pet { .. } if !self.clip.starts_with("land") => self.stop_and_wait(),
+            _ => {}
+        }
+    }
+
+    /// Leaves what it does and stays seated until it is told where to go: it must not think of something else first.
+    pub(crate) fn stop_and_wait(&mut self) {
+        self.drop_everything();
+        self.summoned = false;
+        (self.forced, self.scene_wish) = (None, None);
+        if let State::Sit { idle_left_ms, .. } = &mut self.state {
+            *idle_left_ms = 1500;
+        }
+    }
+
+    /// This action is on the screen.
+    pub(crate) fn shows(&self, action: &str) -> bool {
+        let starts: &[&str] = match action {
+            "sleep" | "bed" | "sun" => &["lie", "sleep"],
+            "fly" => &["takeoff", "fly"],
+            "fire" => &["breath"],
+            "strafe" => &["dive", "strafe"],
+            "box" => return self.inside.is_some() || self.clip.starts_with("boxin"),
+            "butterfly" => &["turn", "stalk", "gaze"],
+            a => return self.clip.strip_prefix(a).is_some_and(|r| r.starts_with('_')),
+        };
+        starts.iter().any(|s| self.clip.starts_with(s))
+    }
+
+    /// Sits and has nothing to do.
+    pub(crate) fn sits_idle(&self) -> bool {
+        matches!(self.state, State::Sit { .. }) && self.queue.is_empty() && self.forced.is_none() && !self.is_airborne()
+    }
+
+    /// Half the width of a drawn scene.
+    fn scene_half(&self, root: &str) -> f32 {
+        ["_right", "_left", ""].iter().find_map(|s| self.pack.get(&format!("{root}{s}"))).map_or(40.0, |c| c.frame_w as f32 / 2.0) * self.size_ratio.max(0.1)
+    }
+
     fn any_scene(&self, root: &str) -> Option<&crate::pack::Scene> {
         ["_right", "_left", ""].iter().find_map(|s| self.scene_of(&format!("{root}{s}")))
     }
@@ -412,9 +642,13 @@ impl Cat {
             self.drop_off(0.0, 0.0); // down from the window first
         }
         if !matches!(self.state, State::Sit { .. }) || self.is_airborne() {
+            if !self.summoned && !self.is_carried() {
+                self.come_down();
+            }
             return false;
         }
         if (self.x - at).abs() <= NEAR {
+            self.summoned = false;
             self.stay_seated(at);
             return true;
         }
@@ -422,6 +656,7 @@ impl Cat {
         let s = side(way);
         let play = |clip: &str, reverse: bool| Step::Play { clip: format!("{clip}_{s}"), reverse, hold: false };
         self.drop_everything();
+        self.summoned = true;
         self.facing = way;
         self.queue.extend([play("turn", false), play("stand", false)]);
         self.queue.push_back(Step::WalkTo { target: at, run: (self.x - at).abs() > RUN_FROM && self.pack.has(&format!("run_{s}")) });

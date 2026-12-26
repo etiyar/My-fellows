@@ -376,6 +376,12 @@ pub struct Cat {
     prey: Option<(f32, f32)>,
     /// Test modu: istenen eylem bir sonraki karar anında zorla seçilir.
     forced: Option<&'static str>,
+    /// The next choice was asked for and its place was made free: nobody nearby can stop it.
+    insist: bool,
+    /// Of the fire pass that it flies now (`pass_squeeze`).
+    squeeze: f32,
+    /// On its way to the place it was called to (test menu).
+    summoned: bool,
     yangin: Yangin,
     /// No second fire reaction until this runs out.
     burn_cd_ms: i64,
@@ -639,6 +645,9 @@ impl Cat {
             others: Vec::new(),
             leaving: false,
             tease_cd_ms: 60_000,
+            insist: false,
+            squeeze: 1.0,
+            summoned: false,
             chase_dir: None,
             chute: None,
             old_chutes: Vec::new(),
@@ -1446,9 +1455,14 @@ impl Cat {
         self.now_ms
     }
 
+    /// How much steeper and slower the fire pass is on a narrow screen: 1 is the full width.
+    fn pass_squeeze(&self, lo: f32, hi: f32) -> f32 {
+        let full = (gecis::DALIS_DX + gecis::YUKSELIS_DX + gecis::HIZ * gecis::GECIS_MS.0 as f32 / 1000.0) * self.size_ratio;
+        ((hi - lo) / full.max(1.0)).min(1.0)
+    }
+
     fn gecis_mumkun(&self, lo: f32, hi: f32) -> bool {
-        let en = (gecis::DALIS_DX + gecis::YUKSELIS_DX + gecis::HIZ * gecis::GECIS_MS.0 as f32 / 1000.0) * self.size_ratio;
-        hi - lo >= en
+        self.pass_squeeze(lo, hi) >= gecis::EN_DAR
             && ["left", "right"].iter().any(|s| self.can_fly_side(s) && gecis::var(&self.pack, s))
     }
 
@@ -1465,12 +1479,13 @@ impl Cat {
             return false;
         }
         let Some((low, boy)) = gecis::alcak_yukseklik(&self.pack, s, self.max_alt, &mut self.rng) else { return false };
-        let r = self.size_ratio;
+        self.squeeze = self.pass_squeeze(lo, hi);
+        let r = self.size_ratio * self.squeeze;
         let sabit = (gecis::DALIS_DX + gecis::YUKSELIS_DX) * r;
         let sigan = (((hi - lo) - sabit) / (gecis::HIZ * r) * 1000.0) as i64;
         let pass = (self.rng.range_u32(1500, gecis::GECIS_MS.1 as u32) as i64).min(sigan).max(gecis::GECIS_MS.0);
         let yol = sabit + gecis::HIZ * r * pass as f32 / 1000.0;
-        let bas = if dir > 0.0 { self.x.clamp(lo, hi - yol) } else { self.x.clamp(lo + yol, hi) };
+        let bas = if dir > 0.0 { self.x.clamp(lo, (hi - yol).max(lo)) } else { self.x.clamp((lo + yol).min(hi), hi) };
         let high = (self.max_alt * (0.75 + 0.25 * self.rng.next_f32())).max(low);
         let son = bas + dir * yol;
         self.facing = if bas >= self.x { Facing::Right } else { Facing::Left };
@@ -1486,6 +1501,7 @@ impl Cat {
             return true;
         }
         // Yaktıktan sonra hemen konmaz: biraz daha uçar, döner, öyle iner.
+        let r = self.size_ratio;
         let ileri = (son + dir * 90.0 * r).clamp(lo, hi);
         let geri = (ileri - dir * (260.0 + 220.0 * self.rng.next_f32()) * r).clamp(lo, hi);
         steps.push(Step::Cruise { target: ileri, alt: high, land: false });
@@ -2266,6 +2282,9 @@ impl Cat {
 
     /// Hedef konum tüm komşulardan (uyuyanlar dahil) en az `gap` uzakta mı?
     fn clear_of(&self, x: f32, gap: f32) -> bool {
+        if self.insist {
+            return true;
+        }
         let uzak = |(i, n): (usize, &f32)| (x - n).abs() >= gap + self.pay + self.komsu_pay.get(i).copied().unwrap_or(0.0);
         self.neighbors.iter().enumerate().all(uzak) && self.dests.iter().enumerate().all(uzak)
     }
@@ -2658,8 +2677,9 @@ impl Cat {
                 let t = t + dt;
                 let r = self.size_ratio;
                 let yon = side(self.facing);
-                let dalis = gecis::DALIS_DX * r;
-                let duz = gecis::HIZ * r * pass as f32 / 1000.0;
+                let along = r * self.squeeze;
+                let dalis = gecis::DALIS_DX * along;
+                let duz = gecis::HIZ * along * pass as f32 / 1000.0;
                 let yol = if t < gecis::DALIS_MS {
                     let u = t as f32 / gecis::DALIS_MS as f32;
                     self.alt = high + (low - high) * smooth(u);
@@ -2672,7 +2692,7 @@ impl Cat {
                     let u = ((t - gecis::DALIS_MS - pass) as f32 / gecis::YUKSELIS_MS as f32).min(1.0);
                     self.alt = low + (high - low) * smooth(u);
                     self.klip_degistir(&format!("strafe_{yon}"));
-                    dalis + duz + gecis::YUKSELIS_DX * r * u
+                    dalis + duz + gecis::YUKSELIS_DX * along * u
                 };
                 self.x = (x0 + dir * yol).clamp(lo, hi.max(lo));
                 self.last_moved_ms = self.now_ms;
@@ -2690,7 +2710,7 @@ impl Cat {
                 let sinks = matches!(self.queue.front(), Some(Step::Cruise { land: true, .. }));
                 if sinks && t >= gecis::DALIS_MS + pass {
                     self.next_step(lo, hi);
-                    self.fly_v = dir * gecis::HIZ * r;
+                    self.fly_v = dir * gecis::HIZ * along;
                 } else if t >= gecis::DALIS_MS + pass + gecis::YUKSELIS_MS {
                     self.next_step(lo, hi);
                 } else {
@@ -3481,7 +3501,7 @@ impl Cat {
             return None;
         }
         // Yatak ya da leke başka kedi tarafından doluysa üst üste yatma (yanına yatmak ayrı eylem).
-        if self.buddies.iter().any(|b| b.1 && (b.0 - o.x).abs() < 60.0) {
+        if !self.insist && self.buddies.iter().any(|b| b.1 && (b.0 - o.x).abs() < 60.0) {
             return None;
         }
         let f = self.obj_face(o.x);
@@ -3535,7 +3555,7 @@ impl Cat {
             .iter()
             // Tüy her uzaklıktan ilgi çeker ve kelebeğin önüne geçer.
             // "Kelebeği izle" denince uzaktakine de bakar.
-            .filter(|o| o.role == Role::Butterfly && ((o.x - self.x).abs() < BUTTERFLY_DX || self.forced == Some("butterfly")))
+            .filter(|o| o.role == Role::Butterfly && ((o.x - self.x).abs() < BUTTERFLY_DX || self.insist || self.forced == Some("butterfly")))
             .min_by_key(|o| (o.x - self.x).abs() as i32)?;
         let f = self.obj_face(b.x);
         let s = side(f);
@@ -3604,6 +3624,23 @@ impl Cat {
 
     /// `side_only`: yan oturuştan devam, yalnızca bakılan yöne eylem seç.
     fn choose_action(&mut self, lo: f32, hi: f32, side_only: bool) {
+        self.plan_action(lo, hi, side_only);
+        self.insist = false;
+    }
+
+    /// The freest place to walk to when chance found none: it was asked to go, so it goes. At least 40 px away.
+    fn freest_place(&self, lo: f32, hi: f32, only: Option<Facing>) -> Option<f32> {
+        let room = |t: f32| self.neighbors.iter().chain(&self.dests).map(|n| (t - n).abs()).fold(MIN_GAP, f32::min);
+        let ok = |t: &f32| (t - self.x).abs() >= 40.0 && only.is_none_or(|f| (*t > self.x) == (f == Facing::Right));
+        (0..=((hi - lo) / 10.0).max(0.0) as i32)
+            .map(|i| lo + 10.0 * i as f32)
+            .filter(ok)
+            // Room first, then the shorter way.
+            .max_by(|a, b| (room(*a), -(a - self.x).abs()).partial_cmp(&(room(*b), -(b - self.x).abs())).unwrap_or(std::cmp::Ordering::Equal))
+    }
+
+    fn plan_action(&mut self, lo: f32, hi: f32, side_only: bool) {
+        self.summoned = false; // from here on it is its own idea again
         let mut steps: Vec<Step> = Vec::new();
         // Fare oyunu: önce imlecin yönüne dön (yan oturuştan ters yöne ise önden oturuşa).
         if let Some((_, f)) = self.mouse_req.take() {
@@ -3753,6 +3790,7 @@ impl Cat {
                 o.1 *= 3.0;
             }
         }
+        let asked = self.forced;
         let wants_bat = self.forced.filter(|f| *f == "bat" || *f == "gaze");
         if let Some(f) = self.forced.take() {
             if options.iter().any(|o| o.0 == f) {
@@ -3790,9 +3828,10 @@ impl Cat {
         let warms = chosen == "sleep" && self.warms_bed(lo, hi);
         if chosen == "sleep"
             && !warms
+            && !self.insist // asked to sleep, not to go to bed
             && self.actions.is_enabled("bed")
             && !self.objects.is_empty()
-            && self.lie_target(Role::Bed, lo, hi).is_some()
+            && self.lie_target(Role::Bed, lo, hi).is_some_and(|o| (o.x - self.x).abs() < 1.0 || self.clear_of(o.x, STACK_GAP))
             && self.rng.next_f32() < BED_CHANCE
         {
             chosen = "bed";
@@ -3812,6 +3851,7 @@ impl Cat {
         }
         // Kelebek: izleme ya da pusuya çevrilir (mevcut fare oyunu kodu çalışır), hedef kelebeğin x'i.
         if chosen == "butterfly" {
+            self.insist |= asked == Some("butterfly"); // also one that is far away
             let Some((id, bx, watch, hunt)) = self.butterfly_info() else {
                 self.return_to_front(lo, hi);
                 return;
@@ -3819,6 +3859,9 @@ impl Cat {
             self.mouse_target = bx;
             self.bfly = Some(id);
             self.bfly_swatted = false;
+            // Somebody sits where the hunt would end: it only watches.
+            let stalk = (bx - self.x).signum() * ((bx - self.x).abs() - HUNT_STOP_DIST).clamp(0.0, HUNT_MAX_STALK);
+            let hunt = hunt && (!watch || self.clear_of((self.x + stalk).clamp(lo, hi), MIN_GAP));
             chosen = if hunt && (!watch || self.rng.next_f32() >= 0.65) { "hunt" } else { "watch" };
             if chosen == "watch" {
                 let f = self.obj_face(bx);
@@ -3908,7 +3951,8 @@ impl Cat {
                     break;
                 }
             }
-            let Some(target) = found else {
+            let only = side_only.then_some(self.facing);
+            let Some(target) = found.or_else(|| self.freest_place(lo, hi, only).filter(|_| asked == Some(chosen) && !is_chase)) else {
                 self.return_to_front(lo, hi);
                 return;
             };
@@ -4319,12 +4363,11 @@ pub fn update_all(cats: &mut [Cat], dt_ms: u32, min_x: f32, max_x: f32) {
         cats[i].komsu_pay = paylar;
         cats[i].set_buddies(&buddies);
         cats[i].set_buddy_masks(&masks);
-        let (lo, hi) = (min_x.min(max_x), min_x.max(max_x));
         let others: Vec<_> = cats
             .iter()
             .enumerate()
             .filter(|(j, c)| *j != i && c.active)
-            .map(|(_, c)| scenes::Other { name: c.name.clone(), x: c.x, free: c.free_guest(), size: c.size_ratio, burns: c.ready_to_burn(lo, hi), stage: c.on_stage(), target: c.is_target(), warm: c.is_warm() })
+            .map(|(_, c)| scenes::Other { name: c.name.clone(), x: c.x, free: c.free_guest(), size: c.size_ratio, burns: c.ready_to_burn(), stage: c.on_stage(), target: c.is_target(), warm: c.is_warm() })
             .collect();
         cats[i].set_others(others);
         if yawning {

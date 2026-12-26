@@ -561,3 +561,50 @@ fn the_sneeze_burns_with_the_effects_off_too() {
     }
     assert!(burned);
 }
+
+#[test]
+fn signs_tell_moods_apart() {
+    // Danger, sleep and content are not the same sign.
+    let mut c = vec![cat("refik", 420.0, 1), cat("ejderya", 600.0, 2)];
+    c[1].set_max_alt(250.0);
+    c[0].request_action("tease");
+    let mut alarm = false;
+    for _ in 0..3000 {
+        update_all(&mut c, 20, 0.0, 1400.0);
+        alarm |= c[0].fx().has(Kind::Alarm);
+    }
+    assert!(alarm, "nobody runs from fire without a sign");
+    for (pet, likes) in [("ejderya", vec![0, 3]), ("bal", vec![1, 2]), ("hanim", vec![0, 1, 4])] {
+        let mut dreams = std::collections::BTreeSet::new();
+        for seed in 0..40 {
+            let mut c = [cat(pet, 300.0 + 7.0 * seed as f32, seed)];
+            c[0].request_action("sleep");
+            for _ in 0..4000 {
+                update_all(&mut c, 20, 0.0, 1000.0);
+                dreams.extend(c[0].fx().list.iter().filter_map(|p| if let Kind::Dream(n) = p.kind { Some(n) } else { None }));
+            }
+        }
+        assert_eq!(dreams.into_iter().collect::<Vec<_>>(), likes, "{pet}");
+    }
+}
+
+#[test]
+fn it_comes_to_tease_in_three_ways() {
+    let mut ways = std::collections::BTreeSet::new();
+    for seed in 0..40 {
+        let mut c = vec![cat("refik", 100.0, seed), cat("ejderya", 700.0, 2)];
+        c[1].set_max_alt(250.0);
+        c[0].request_action("tease");
+        for _ in 0..1500 {
+            update_all(&mut c, 20, 0.0, 1400.0);
+            let n = c[0].clip_name().split('_').next().unwrap().to_string();
+            if n == "fright" {
+                break;
+            }
+            if ["walk", "run", "panic"].contains(&n.as_str()) {
+                ways.insert(n);
+            }
+        }
+    }
+    assert_eq!(ways.len(), 3, "{ways:?}");
+}

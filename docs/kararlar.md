@@ -290,3 +290,19 @@ Her hayvanın ayar panelinde "Masaüstünde" şalteri var (`CatSettings.enabled`
 - Whoever plays a drawn scene stands in front of whoever watches.
 - Blades of light are drawn by code over plain sword hilts in the art (`blades`), so they can glow and flash (`clash`).
 - No drawings of characters that belong to somebody else.
+
+## Tests run once per commit
+
+- CI is the one place that runs all tests. The release workflows call `.github/workflows/tested.yml`, which waits for the CI run of the same commit and runs the CI tests itself only if there is none. Nothing is published without it.
+- The Windows release job tests only what behaves differently on Windows: the Windows app and the engine tests that work with files and paths.
+
+## 0.18.0
+- A test button never depends on luck. `Tryout` (`dene.rs`) is a queue: it brings everybody to the place, plays, and watches that it really played. What cannot play says why. `tests/try_every_time.rs` holds this for every button on three widths.
+- The settings window is drawn in its own units and scaled with the screen, with a real font (Inter, `typo.rs`). Five subjects on the left: characters, scenes, world, modes, general. Rarely used things are at the end of their page, not on a page of their own.
+- `size` in `kedi.json` is the size a pet starts with, in tenths. It never changes a size that the user has set. It counts for scale 3 and grows with the scale. Pets in one drawing may differ by a fifth, so a dog of 2.5x still plays with cats of 3x; he is a little bigger while such a scene lasts.
+- A mood sign rolls its own dice, so adding a sign cannot change what the pets do.
+- On a narrow screen a scene shrinks its distances before it changes its story. Only when a fire pass does not fit at all does the dragon answer from the floor.
+- macOS: a whole screen without windows lives in the core (`desk.rs`), and the shell only shows pictures and hands over the mouse. The first trial leaves out: screens beside the main one, standing on windows, modes by program, placing objects by hand. There is no Apple membership, so the app is signed for itself only and the first start needs "Open Anyway".
+- The Mac version is published on its own as a pre-release `mac-vX.Y.Z`, like Android, by raising the version in `kod/kedi-mac/Cargo.toml`. 0.0.0 there means: not published yet. It updates itself from that page with the system's `curl`, so the new app is not in quarantine and starts without a warning.
+- A portrait (`pet::portrait`) is the whole first sitting picture. Every portrait fills the same box and stands on the same line, in the settings, the tray menu and the Mac menu. A scene button carries an icon of 32x32 pixels from `scene_icons.py`.
+- On a screen with double pixels (Mac) a first start uses scale 4 instead of 3.

@@ -1,0 +1,127 @@
+name: Mac
+
+# Builds the macOS version, lets it run for a while and lets it update itself. In a pull request nothing is published: the
+# program is a file of the run. On main a new version number in kod/kedi-mac/Cargo.toml is published as mac-vX.Y.Z, a
+# pre-release, so that "latest" stays the Windows version. 0.0.0 means: not published yet.
+on:
+  push:
+    branches: [main]
+    paths: ['kod/kedi-mac/Cargo.toml']
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'kod/kedi-mac/**'
+      - 'kod/kedi-core/src/desk.rs'
+      - 'kod/kedi-core/src/tiles.rs'
+      - 'kod/kedi-core/src/guncelleme.rs'
+      - 'kod/embed_pets.rs'
+      - '.github/workflows/mac.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: Mac-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  decide:
+    runs-on: ubuntu-latest
+    outputs:
+      publish: ${{ steps.d.outputs.publish }}
+      tag: ${{ steps.d.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: d
+        name: Is this a new version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(grep -m1 -oP '^version = "\K[^"]+' kod/kedi-mac/Cargo.toml)
+          PUBLISH=no
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$VERSION" != 0.0.0 ]; then
+            # If the list cannot be read the step fails, so that nothing is published twice.
+            TAGS=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name')
+            grep -qxF "mac-v$VERSION" <<< "$TAGS" || PUBLISH=yes
+          fi
+          printf 'publish=%s\ntag=mac-v%s\n' "$PUBLISH" "$VERSION" | tee -a "$GITHUB_OUTPUT"
+
+  # A release goes out only if the tests passed on this commit.
+  tests:
+    needs: decide
+    if: needs.decide.outputs.publish == 'yes'
+    permissions:
+      actions: read
+      contents: read
+    uses: ./.github/workflows/tested.yml
+
+  mac:
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin, x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: kod
+      - run: kod/kedi-mac/bundle.sh out
+      - name: It starts, draws and keeps running
+        env:
+          MY_FELLOWS_TRIAL: 30
+          MY_FELLOWS_HOME: ${{ github.workspace }}/out/home
+        run: |
+          screencapture -x out/screen-0.png
+          "out/My Fellows.app/Contents/MacOS/my-fellows" &
+          pid=$!
+          sleep 11
+          screencapture -x out/screen-1.png
+          ps -o %cpu=,rss= -p $pid
+          sleep 12
+          screencapture -x out/screen-2.png
+          wait $pid
+          python3 kod/kedi-mac/seen.py out/screen-0.png out/screen-1.png out/screen-2.png
+      - name: It puts a new version into its own place and starts it
+        run: |
+          mkdir -p out/next out/installed
+          ditto "out/My Fellows.app" "out/next/My Fellows.app"
+          plutil -replace CFBundleShortVersionString -string 99.0.0 "out/next/My Fellows.app/Contents/Info.plist"
+          codesign --force --sign - "out/next/My Fellows.app"
+          ditto -c -k --keepParent "out/next/My Fellows.app" out/next.zip
+          ditto "out/My Fellows.app" "out/installed/My Fellows.app"
+          MY_FELLOWS_TRY_UPDATE="$PWD/out/next.zip" "out/installed/My Fellows.app/Contents/MacOS/my-fellows"
+          sleep 8
+          [ "$(plutil -extract CFBundleShortVersionString raw "out/installed/My Fellows.app/Contents/Info.plist")" = 99.0.0 ]
+          [ "$(ls -A out/installed)" = "My Fellows.app" ]
+          pgrep -fl "out/installed/My Fellows.app"
+          pkill -f "out/installed/My Fellows.app"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: My-Fellows-mac
+          path: |
+            out/MyFellows-mac.zip
+            out/screen-*.png
+            out/home/my-fellows.log
+
+  publish:
+    needs: [decide, tests, mac]
+    # Each result by name: the default check also looks at skipped jobs inside tested.yml.
+    if: ${{ !cancelled() && needs.decide.outputs.publish == 'yes' && needs.tests.result == 'success' && needs.mac.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: My-Fellows-mac
+          path: paket
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.decide.outputs.tag }}
+        run: |
+          gh release create "$TAG" paket/MyFellows-mac.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "My Fellows (Mac, trial) ${TAG#mac-v}" \
+            --notes "First trial for macOS 11 and later. Move the app into Applications. The first start needs System Settings, Privacy & Security, Open Anyway. After that it updates itself from its menu. Not here yet: the other screens, standing on windows, modes by program, moving objects by hand."
