@@ -354,9 +354,6 @@ impl App {
             t.invalidate();
         }
         self.tick_ms = ms;
-        if std::env::var_os("MY_FELLOWS_CLOCK").is_some() {
-            return clock_thread(&self.hands, ms);
-        }
         unsafe {
             let t = NSTimer::timerWithTimeInterval_target_selector_userInfo_repeats(ms as f64 / 1000.0, &self.hands, sel!(tick:), None, true);
             NSRunLoop::currentRunLoop().addTimer_forMode(&t, NSRunLoopCommonModes);
@@ -689,33 +686,6 @@ impl App {
     }
 }
 
-/// Trial: a thread keeps the time and wakes the main thread. Written down: how late a plain sleep is on this machine.
-fn clock_thread(hands: &Hands, ms: u32) {
-    static MS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-    use std::sync::atomic::Ordering::Relaxed;
-    if MS.swap(ms, Relaxed) != 0 {
-        return;
-    }
-    let hands = hands as *const Hands as usize;
-    std::thread::spawn(move || {
-        let (mut asleep, mut waited, mut n) = (Duration::ZERO, Duration::ZERO, 0u32);
-        loop {
-            let a = Instant::now();
-            std::thread::sleep(Duration::from_millis(MS.load(Relaxed) as u64));
-            let b = Instant::now();
-            // The app keeps its hands until it ends.
-            unsafe {
-                let hands = hands as *const Hands;
-                let _: () = msg_send![hands, performSelectorOnMainThread: sel!(tick:), withObject: hands, waitUntilDone: true];
-            }
-            (asleep, waited, n) = (asleep + (b - a), waited + b.elapsed(), n + 1);
-            if n % 100 == 0 {
-                system::log(&format!("clock: asked for {} ms, slept {} ms, main thread took {} ms", MS.load(Relaxed), pace((asleep, n)), pace((waited, n))));
-            }
-        }
-    });
-}
-
 fn pace(p: (Duration, u32)) -> u128 {
     p.0.as_millis() / p.1.max(1) as u128
 }
@@ -755,6 +725,14 @@ pub fn run() {
         &NSString::from_str("The pets move"),
     );
     let a = App::new(mtm);
+    if a.trial.is_some() {
+        // A busy machine wakes everybody late: without this number a slow trial run says nothing about the app.
+        std::thread::spawn(|| {
+            let start = Instant::now();
+            (0..100).for_each(|_| std::thread::sleep(Duration::from_millis(33)));
+            system::log(&format!("this machine sleeps {} ms when asked for 33", start.elapsed().as_millis() / 100));
+        });
+    }
     APP.with(|slot| *slot.borrow_mut() = Some(a));
     app.run();
 }
