@@ -382,14 +382,12 @@ fn push_panel(
     hwnd: windows_sys::Win32::Foundation::HWND,
     cats: &[Cat],
     names: &[String],
-    icons: &[kedi_core::pet::IconStyle],
     thumbs: &[Option<kedi_core::pet::Thumb>],
 ) {
     let infos = cat_infos(cats, names);
     let removed = kedi_core::karakter::list_removed(&removed_dir());
     settings_win::with_panel(hwnd, |p| {
         p.set_cats(&infos);
-        p.set_icons(icons);
         p.set_thumbs(thumbs);
         p.set_removed(removed);
     });
@@ -436,7 +434,6 @@ pub fn run() {
     let mut tray_icon_src: Option<(Vec<u8>, u32, u32)> = None;
     // Ayar penceresindeki kart önizlemeleri ve simgeleri: cats ile aynı sırada.
     let mut cat_thumbs: Vec<Option<kedi_core::pet::Thumb>> = Vec::new();
-    let mut cat_icons: Vec<kedi_core::pet::IconStyle> = Vec::new();
     let mut cat_names: Vec<String> = Vec::new();
     for (i, pet) in pets.iter().enumerate() {
         let b = build_cat(&root, pet, &settings, i);
@@ -444,7 +441,6 @@ pub fn run() {
             tray_icon_src = b.tray;
         }
         cat_thumbs.push(b.thumb);
-        cat_icons.push(pet.icon.clone());
         cat_names.push(pet.name.clone());
         cats.push(b.cat);
     }
@@ -551,7 +547,7 @@ pub fn run() {
     let mut edit_was_down = false;
 
     let (icon_rgba, iw, ih) = tray_icon_src.unwrap_or((vec![255; 16 * 16 * 4], 16, 16));
-    let settings_hwnd = settings_win::create(&settings, &cat_infos(&cats, &cat_names), &cat_icons, &cat_thumbs, autostart::is_enabled());
+    let settings_hwnd = settings_win::create(&settings, &cat_infos(&cats, &cat_names), &cat_thumbs, autostart::is_enabled());
     settings_win::with_panel(settings_hwnd, |p| {
         p.set_removed(kedi_core::karakter::list_removed(&removed_dir()));
         p.set_active_mode(&eff.mode);
@@ -652,7 +648,7 @@ pub fn run() {
                         settings_win::with_panel(settings_hwnd, |p| {
                             p.set_running_apps(apps);
                             if dene {
-                                p.set_tab(kedi_core::panel::Tab::Dene);
+                                p.set_tab(kedi_core::panel::Tab::Sahneler);
                                 p.scroll(-10_000);
                             }
                         });
@@ -885,14 +881,13 @@ pub fn run() {
                         settings.cats.remove(&key);
                         cats.remove(i);
                         cat_names.remove(i);
-                        cat_icons.remove(i);
                         cat_thumbs.remove(i);
                         if i < test_last.len() {
                             test_last.remove(i);
                         }
                         save_settings(&settings, &settings_path);
                         tryout.stop(&mut ball);
-                        push_panel(settings_hwnd, &cats, &cat_names, &cat_icons, &cat_thumbs);
+                        push_panel(settings_hwnd, &cats, &cat_names, &cat_thumbs);
                         eff_dirty = true;
                         last_key = None;
                     }
@@ -906,7 +901,7 @@ pub fn run() {
                         Err(e) => {
                             log(&format!("karakter geri alınamadı ({name}): {e}"));
                             tryout.stop(&mut ball);
-                            push_panel(settings_hwnd, &cats, &cat_names, &cat_icons, &cat_thumbs);
+                            push_panel(settings_hwnd, &cats, &cat_names, &cat_thumbs);
                         }
                     }
                 }
@@ -916,7 +911,7 @@ pub fn run() {
                     dil::set_english(l.is_english(window::system_is_turkish()));
                     settings_win::retitle(settings_hwnd);
                     tryout.stop(&mut ball);
-                    push_panel(settings_hwnd, &cats, &cat_names, &cat_icons, &cat_thumbs);
+                    push_panel(settings_hwnd, &cats, &cat_names, &cat_thumbs);
                     if let Some(tr) = &tray {
                         match &upd_release {
                             Some(sv) => tr.set_update_label(&tf("Yeni sürüm var: {} (indir ve kur)", &[&sv.etiket])),
@@ -943,7 +938,6 @@ pub fn run() {
                                     b.cat.set_effects(settings.effects, settings.mood_signs);
                                     b.cat.set_test_mode(test_mode);
                                     cat_thumbs[i] = b.thumb;
-                                    cat_icons[i] = pet.icon.clone();
                                     cat_names[i] = pet.name.clone();
                                     cats[i] = b.cat;
                                     if held == Some(i) {
@@ -953,7 +947,7 @@ pub fn run() {
                                     env_at = None;
                                 }
                                 tryout.stop(&mut ball);
-                                push_panel(settings_hwnd, &cats, &cat_names, &cat_icons, &cat_thumbs);
+                                push_panel(settings_hwnd, &cats, &cat_names, &cat_thumbs);
                                 eff_dirty = true;
                                 last_key = None;
                             }
@@ -1015,7 +1009,6 @@ pub fn run() {
                 b.cat.set_effects(settings.effects, settings.mood_signs);
                 b.cat.set_test_mode(test_mode);
                 cat_thumbs.push(b.thumb);
-                cat_icons.push(pet.icon.clone());
                 cat_names.push(pet.name.clone());
                 cats.push(b.cat);
                 test_last.push(String::new());
@@ -1023,7 +1016,7 @@ pub fn run() {
             }
             save_settings(&settings, &settings_path);
             tryout.stop(&mut ball);
-            push_panel(settings_hwnd, &cats, &cat_names, &cat_icons, &cat_thumbs);
+            push_panel(settings_hwnd, &cats, &cat_names, &cat_thumbs);
             eff_dirty = true;
             last_key = None;
         }

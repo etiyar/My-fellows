@@ -1,6 +1,6 @@
 //! İngilizce arayüz. Dil bütün süreç için geçerlidir; bu yüzden hepsi tek sınamadadır ve ayrı dosyadadır.
 use kedi_core::dil::{self, t, tf, Language};
-use kedi_core::font::{glyph, text_width};
+use kedi_core::typo::has;
 use kedi_core::modlar::{Rule, When};
 use kedi_core::panel::{CatInfo, Panel, PanelEvent, Tab, TRIGGER_LIST};
 use kedi_core::settings::Settings;
@@ -16,7 +16,7 @@ fn ayrintilari_ac(p: &mut Panel) {
         p.scroll(-100_000);
         let mut oldu = false;
         for _ in 0..80 {
-            if let Some(c) = p.controls().into_iter().find(|c| c.id.starts_with("Details") && (c.label.ends_with('+'))) {
+            if let Some(c) = p.controls().into_iter().find(|c| c.id.starts_with("Details") && matches!(c.label.as_str(), "Aç" | "Open")) {
                 p.mouse_down(c.x + 3, c.y + 3);
                 p.mouse_up(c.x + 3, c.y + 3);
                 oldu = true;
@@ -38,7 +38,7 @@ fn dolu_panel() -> Panel {
         tests: Vec::new(),
         strafe: false,
         key: "top".into(), name: "Top".into(), can_walk: true, can_run: true, can_stretch: true, can_yawn: true, can_roll: true,
-        can_sleep: true, can_fly: true, can_flap: true, can_fire: true, riders: Vec::new(), together: vec![kedi_core::behavior::together::Offer { root: "yinyang".into(), label: "Yin yang uykusu".into() }],
+        can_sleep: true, can_fly: true, can_flap: true, can_fire: true, riders: Vec::new(), together: vec![kedi_core::behavior::together::Offer { root: "yinyang".into(), label: "Yin yang uykusu".into(), guests: Vec::new() }],
     };
     let mut p = Panel::new(&s, &[hepsi], false);
     p.set_character_updates(vec![("top".into(), "Top".into())]);
@@ -69,24 +69,21 @@ fn ingilizce_arayuz() {
         assert_eq!(yazilar.len(), turkce[i].len(), "{tab:?}");
         for l in &yazilar {
             assert!(!turkce_mi(l) || l == "Türkçe", "{tab:?}: çevrilmemiş: {l}");
-            assert!(l.chars().all(|c| c == ' ' || c == '?' || glyph(c) != glyph('?')), "{l}");
+            assert!(l.chars().all(|c| c == ' ' || c == '?' || has(c)), "{l}");
         }
-        let sag = p.size().0 - 8;
+        assert!(p.misfits().is_empty(), "{tab:?}: {:?}", p.misfits());
         p.scroll(-100_000);
         loop {
             let c = p.controls();
-            // Sabit başlık kayan içeriğin üstünü örter: ikisi birbiriyle karşılaştırılmaz.
             let sabit = |id: &str| id.starts_with("Tab(") || id.starts_with("QuickMode");
             for a in &c {
-                assert!(a.x + a.w <= sag, "{tab:?}: taşıyor: {}", a.label);
-                assert!(a.label.is_empty() || text_width(&a.label) <= a.w, "{tab:?}: düğmeye sığmıyor: {}", a.label);
                 for b in &c {
                     let ayri = a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
-                    assert!(a.id == b.id || ayri || sabit(&a.id) != sabit(&b.id), "{tab:?}: üst üste: {} / {}", a.label, b.label);
+                    assert!(a.id == b.id || ayri || sabit(&a.id) != sabit(&b.id), "{tab:?}: üst üste: {} / {}", a.id, b.id);
                 }
             }
             let once = p.scroll_pos().0;
-            p.scroll(60);
+            p.scroll(300);
             if p.scroll_pos().0 == once {
                 break;
             }

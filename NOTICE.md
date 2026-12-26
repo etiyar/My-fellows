@@ -14,3 +14,7 @@ The sprite sheets of the built-in characters were generated with Google Gemini. 
 drawn after the author's own cats. Bal is a generic golden retriever. Ejderya is an original dragon.
 
 The ring, fireworks and flower effects are from PVFX Foundry by Studio Deimos (CC0, see `LICENSE-ART.md`).
+
+The text in the settings window and the tray menu is set in Inter by The Inter Project Authors
+(https://github.com/rsms/inter), SIL Open Font License 1.1, cut down to the letters the app needs.
+The licence is in `kod/kedi-core/data/font/OFL.txt`.

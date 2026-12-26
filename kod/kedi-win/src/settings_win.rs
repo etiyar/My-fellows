@@ -1,5 +1,5 @@
 //! Ayarlar penceresi: çizimi ve fare davranışı çekirdekteki `kedi_core::panel` yapar.
-//! Bu dosya yalnızca bir Win32 penceresi açar, panelin pikselini tam sayı katıyla büyütüp
+//! Bu dosya yalnızca bir Win32 penceresi açar, panelin ekran ölçeğinde çizdiği resmi
 //! gösterir ve fare iletilerini panele aktarır. Pencere açık kalır, her tıklama anında uygulanır.
 use kedi_core::panel::Panel;
 use kedi_core::settings::Settings;
@@ -23,8 +23,8 @@ static EVENTS: Mutex<Vec<SettingsEvent>> = Mutex::new(Vec::new());
 
 struct Ctx {
     panel: Panel,
-    /// Sanal pikselin ekrandaki kat sayısı.
-    scale: i32,
+    /// Screen pixels per unit of the panel.
+    scale: f32,
     tracking: bool,
 }
 
@@ -68,18 +68,16 @@ fn push_all(evs: Vec<SettingsEvent>) {
 }
 
 /// Fare iletisinin konumunu sanal piksele çevirir (yakalamada pencere dışı negatif olabilir).
-fn virt(lp: LPARAM, scale: i32) -> (i32, i32) {
+fn virt(lp: LPARAM, scale: f32) -> (i32, i32) {
     let x = (lp & 0xFFFF) as u16 as i16 as i32;
     let y = ((lp >> 16) & 0xFFFF) as u16 as i16 as i32;
-    (x.div_euclid(scale), y.div_euclid(scale))
+    ((x as f32 / scale).floor() as i32, (y as f32 / scale).floor() as i32)
 }
 
 unsafe fn paint(hwnd: HWND, ctx: &mut Ctx) {
     let mut ps: PAINTSTRUCT = std::mem::zeroed();
     let hdc = BeginPaint(hwnd, &mut ps);
-    let (w, h) = ctx.panel.size();
-    let s = ctx.scale;
-    let pixels = ctx.panel.render().to_vec();
+    let (pixels, w, h) = ctx.panel.render(ctx.scale);
     let mut bmi: BITMAPINFO = std::mem::zeroed();
     bmi.bmiHeader.biSize = size_of::<BITMAPINFOHEADER>() as u32;
     bmi.bmiHeader.biWidth = w;
@@ -87,13 +85,12 @@ unsafe fn paint(hwnd: HWND, ctx: &mut Ctx) {
     bmi.bmiHeader.biPlanes = 1;
     bmi.bmiHeader.biBitCount = 32;
     bmi.bmiHeader.biCompression = BI_RGB;
-    SetStretchBltMode(hdc, COLORONCOLOR);
     StretchDIBits(
         hdc,
         0,
         0,
-        w * s,
-        h * s,
+        w,
+        h,
         0,
         0,
         w,
@@ -207,11 +204,11 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             0
         }
         WM_MOUSEWHEEL => {
-            // Tekerlek: bir çentik 24 sanal piksel kaydırır.
+            // Tekerlek: bir çentik 72 birim kaydırır.
             let delta = ((wp >> 16) & 0xFFFF) as u16 as i16 as i32;
             if let Ok(mut g) = CTX.lock() {
                 if let Some(ctx) = g.as_mut() {
-                    ctx.panel.scroll(-delta / 120 * 24);
+                    ctx.panel.scroll(-delta * 72 / 120);
                     refresh_if_dirty(hwnd, ctx);
                 }
             }
@@ -240,11 +237,10 @@ pub fn with_panel<F: FnOnce(&mut Panel)>(hwnd: HWND, f: F) {
     }
 }
 
-/// Pencereyi gizli olarak oluşturur. `cats`: karakter bilgileri (anahtar, ad, yetenekler), `cat_icons`: simge renkleri.
+/// Pencereyi gizli olarak oluşturur. `cats`: karakter bilgileri (anahtar, ad, yetenekler).
 pub fn create(
     settings: &Settings,
     cats: &[kedi_core::panel::CatInfo],
-    cat_icons: &[kedi_core::pet::IconStyle],
     cat_thumbs: &[Option<kedi_core::pet::Thumb>],
     autostart_on: bool,
 ) -> HWND {
@@ -261,23 +257,21 @@ pub fn create(
         RegisterClassW(&wc);
 
         let mut panel = Panel::new(settings, cats, autostart_on);
-        panel.set_icons(cat_icons);
         panel.set_thumbs(cat_thumbs);
         let (vw, vh) = panel.size();
         let dpi = (GetDpiForSystem() as i32).max(96);
         let sx = GetSystemMetrics(SM_CXSCREEN);
         let sy = GetSystemMetrics(SM_CYSCREEN);
-        // Katsayı: 100% ekranda 2, 150% ekranda 3; ekrana sığmıyorsa küçülür.
-        let mut scale = ((dpi * 2 + 48) / 96).max(1);
-        while scale > 1 && (vw * scale > sx * 9 / 10 || vh * scale > sy * 85 / 100) {
-            scale -= 1;
-        }
+        // As big as the screen setting says, smaller when that does not fit.
+        let most = (sx as f32 * 0.92 / vw as f32).min(sy as f32 * 0.86 / vh as f32);
+        let scale = (dpi as f32 / 96.0).min(most).max(0.6);
+        let (pw, ph) = ((vw as f32 * scale).round() as i32, (vh as f32 * scale).round() as i32);
         let style = (WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX) as u32;
         let mut r = RECT {
             left: 0,
             top: 0,
-            right: vw * scale,
-            bottom: vh * scale,
+            right: pw,
+            bottom: ph,
         };
         AdjustWindowRect(&mut r, style, 0);
         let (ww, wh) = (r.right - r.left, r.bottom - r.top);
@@ -329,9 +323,9 @@ fn theme_title_bar(hwnd: HWND) {
     use windows_sys::Win32::Graphics::Dwm::DwmSetWindowAttribute;
     // COLORREF = 0x00BBGGRR
     let rgb = |r: u32, g: u32, b: u32| (b << 16) | (g << 8) | r;
-    let caption = rgb(26, 25, 24); // panel zemini
-    let text = rgb(208, 204, 198); // yazı
-    let border = rgb(74, 68, 62);
+    let caption = rgb(18, 18, 20); // side bar of the panel
+    let text = rgb(236, 236, 240);
+    let border = rgb(50, 50, 56);
     unsafe {
         for (attr, value) in [(34u32, border), (35u32, caption), (36u32, text)] {
             DwmSetWindowAttribute(hwnd, attr as _, &value as *const u32 as *const _, 4);

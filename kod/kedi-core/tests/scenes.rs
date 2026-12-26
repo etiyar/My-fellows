@@ -577,7 +577,7 @@ fn signs_tell_moods_apart() {
     for (pet, likes) in [("ejderya", vec![0, 3]), ("bal", vec![1, 2]), ("hanim", vec![0, 1, 4])] {
         let mut dreams = std::collections::BTreeSet::new();
         for seed in 0..40 {
-            let mut c = [cat(pet, 500.0, seed)];
+            let mut c = [cat(pet, 300.0 + 7.0 * seed as f32, seed)];
             c[0].request_action("sleep");
             for _ in 0..4000 {
                 update_all(&mut c, 20, 0.0, 1000.0);

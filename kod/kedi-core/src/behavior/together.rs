@@ -29,6 +29,8 @@ pub struct Offer {
     pub root: String,
     /// Turkish, translated when it is shown.
     pub label: String,
+    /// Who has to be there besides the pet that has the drawing.
+    pub guests: Vec<String>,
 }
 
 /// What this pack offers, sorted.
@@ -36,7 +38,10 @@ pub fn offers(pack: &Pack) -> Vec<Offer> {
     let mut out: Vec<Offer> = pack
         .clips
         .iter()
-        .filter_map(|(n, c)| c.scene.as_ref()?.label.clone().map(|label| Offer { root: root_of(n).to_string(), label }))
+        .filter_map(|(n, c)| {
+            let s = c.scene.as_ref()?;
+            Some(Offer { root: root_of(n).to_string(), label: s.label.clone()?, guests: s.guests.iter().map(|g| g.pet.clone()).collect() })
+        })
         .collect();
     out.sort_by(|a, b| a.root.cmp(&b.root));
     out.dedup();

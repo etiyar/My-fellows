@@ -91,13 +91,13 @@ fn sirayla_deneme_secilenleri_dolasir() {
         .map(|ad| CatInfo::from_pack(ad, ad, &Pack::load(&kok.join(ad).join("paketler/temel")).0))
         .collect();
     let mut p = Panel::new(&s, &cats, false);
-    p.set_tab(Tab::Dene);
+    p.set_tab(Tab::Karakterler);
     let c = p.controls().into_iter().find(|c| c.id == "TestCycle").unwrap();
     p.mouse_down(c.x + 2, c.y + 2);
     let ev = p.mouse_up(c.x + 2, c.y + 2);
     let Some(PanelEvent::TestCycle(adimlar)) = ev.into_iter().next() else { panic!("döngü olayı yok") };
     assert_eq!(adimlar.len(), p.test_actions().len());
-    assert!(adimlar.iter().all(|a| a.len() == 2), "iki karakter birlikte");
+    assert!(adimlar.iter().all(|a| a.len() == 1 && a[0].0 == 0), "the pet whose page is open");
 
     // The round starts every action once for everybody and then says that it is over.
     let n: usize = adimlar.iter().map(|a| a.len()).sum();

@@ -33,3 +33,4 @@ pub mod settings;
 pub mod sky;
 pub mod temperament;
 pub mod tuy;
+pub mod typo;
