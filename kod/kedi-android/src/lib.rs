@@ -550,6 +550,7 @@ impl Engine {
         let refs: Vec<&Cat> = self.cats.iter().collect();
         if let Some(i) = hit_test(&refs, self.scale, self.ground(), px, py) {
             let g = if self.feat_gestures { self.taps.tap(self.clock_ms) } else { Gesture::Pet };
+            self.cats[i].nudge();
             etkilesim::apply(&mut self.cats[i], g);
             return matches!(g, Gesture::Pet | Gesture::Play);
         }

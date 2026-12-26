@@ -827,6 +827,8 @@ impl Cat {
         if !self.active || self.is_hidden() {
             return;
         }
+        // Its dream is over, or the heart would lie on it.
+        self.fx.list.retain(|p| !matches!(p.kind, crate::fx::Kind::Dream(_)));
         self.sign(if self.annoyed_ms > 0 { crate::fx::Kind::Grumble } else { crate::fx::Kind::Heart });
         // In the air, in the hand and in a drawing with others the picture has its own place.
         if !self.is_airborne() && !self.is_carried() && !self.is_guest() && self.scene_of(&self.clip).is_none() {
@@ -861,12 +863,13 @@ impl Cat {
         }
         let on_its_way = matches!(self.state, State::Walk { .. }) && (self.clip.starts_with("walk_") || self.clip.starts_with("run_"));
         let stand = self.clip_for("stand", side(self.facing));
-        let Some(last) = self.pack.get(&stand).map(|c| c.frame_count - 1).filter(|_| on_its_way && self.scene_of(&self.clip).is_none()) else {
+        if !on_its_way || self.scene_of(&self.clip).is_some() || !self.pack.has(&stand) {
             return false;
-        };
+        }
         let going = self.clip.clone();
-        self.set_clip(&stand);
-        self.player.seek(last);
+        let (clip, frame) = self.firm_stand(&stand);
+        self.set_clip(&clip);
+        self.player.seek(frame);
         (self.halt, self.stroked_ms) = (Some((MS, going)), MS);
         true
     }
@@ -876,6 +879,20 @@ impl Cat {
         if self.pending_pet && matches!(self.state, State::OneShot { .. }) { 1.7 } else { 1.0 }
     }
 
+    /// The picture to stand still in: the end of rising. Some packs rise straight into the first step, a paw in the
+    /// air; there the frame of the walk with the most of the feet on the ground is better.
+    fn firm_stand(&self, stand: &str) -> (String, u32) {
+        let walk = self.clip_for("walk", side(self.facing));
+        let last = self.pack.get(stand).map_or(0, |c| c.frame_count - 1);
+        let (Some(up), Some(step)) = (self.pack.get(stand), self.pack.get(&walk)) else { return (stand.to_string(), last) };
+        let (w, h) = (up.frame_w.min(step.frame_w), up.ground_y.min(step.ground_y));
+        // The same picture, whatever the size of the two sheets.
+        let at = |c: &Clip, f: u32, x: u32, y: u32| c.pixel(f, (c.frame_w - w) / 2 + x, c.ground_y - y);
+        let same = (0..w).all(|x| (0..=h).all(|y| (at(up, last, x, y)[3] > 30) == (at(step, 0, x, y)[3] > 30)));
+        let best = (0..step.frame_count).rev().max_by_key(|f| step.footing(*f)).filter(|f| same && step.footing(*f) > up.footing(last));
+        best.map_or((stand.to_string(), last), |f| (walk, f))
+    }
+
     /// Asked for something else while it stands to be stroked: it sits down first, as after every walk.
     fn leave_halt(&mut self) {
         if self.halt.take().is_none() {
@@ -883,7 +900,8 @@ impl Cat {
         }
         self.stroked_ms = 0;
         self.queue.clear();
-        self.queue.push_back(Step::Play { clip: self.clip.clone(), reverse: true, hold: false });
+        let stand = self.clip_for("stand", side(self.facing));
+        self.queue.push_back(Step::Play { clip: stand, reverse: true, hold: false });
         self.pose = Pose::Side;
         self.state = State::OneShot { left_ms: 0, hold_left_ms: 0, peak: None };
     }

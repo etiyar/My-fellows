@@ -2,6 +2,8 @@
 use std::ffi::c_void;
 use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
+use std::time::Instant;
 use kedi_core::layout::{Monitor, Rect};
 use windows_sys::Win32::Foundation::*;
 use windows_sys::Win32::Graphics::Gdi::*;
@@ -12,6 +14,20 @@ use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 /// Ekran, ayar ya da DPI değişti: ana döngü pencereyi yeniden yerleştirir.
 pub static LAYOUT_DIRTY: AtomicBool = AtomicBool::new(false);
+
+/// Presses and releases of the left button over our windows, with the time they arrived.
+static BUTTON: Mutex<Vec<(bool, Instant)>> = Mutex::new(Vec::new());
+
+pub fn take_button_messages() -> Vec<(bool, Instant)> {
+    BUTTON.lock().map(|mut b| std::mem::take(&mut *b)).unwrap_or_default()
+}
+
+/// Sleeps, but not through a mouse button.
+pub fn wait(ms: u32) {
+    unsafe {
+        MsgWaitForMultipleObjects(0, null(), 0, ms, QS_MOUSEBUTTON);
+    }
+}
 
 fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(std::iter::once(0)).collect()
@@ -61,6 +77,13 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
     match msg {
         WM_DISPLAYCHANGE | WM_SETTINGCHANGE | WM_DPICHANGED => {
             LAYOUT_DIRTY.store(true, Ordering::Relaxed);
+            0
+        }
+        // The second press of a double click arrives under its own name when the window class asks for it; ours does not.
+        WM_LBUTTONDOWN | WM_LBUTTONUP => {
+            if let Ok(mut b) = BUTTON.lock() {
+                b.push((msg == WM_LBUTTONDOWN, Instant::now()));
+            }
             0
         }
         _ => DefWindowProcW(hwnd, msg, wp, lp),
@@ -113,6 +136,11 @@ pub fn keep_on_top(hwnd: HWND) {
             SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
         );
     }
+}
+
+/// The scale of the screen the window is on (100, 125, 150...).
+pub fn screen_percent(hwnd: HWND) -> u32 {
+    unsafe { GetDpiForWindow(hwnd) * 100 / 96 }
 }
 
 pub fn set_visible(hwnd: HWND, visible: bool) {

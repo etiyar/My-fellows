@@ -7,7 +7,8 @@ use kedi_core::ambient::Show;
 use kedi_core::ball::{self, Ball};
 use kedi_core::behavior::{Cat, CursorInfo};
 use kedi_core::efekt::{self, SOK_MS};
-use kedi_core::etkilesim::{self, Taps};
+use crate::meter::Meter;
+use kedi_core::etkilesim::{self, is_near, Button, Taps};
 use kedi_core::ortam::Environment;
 use kedi_core::layout::HoverTimer;
 use kedi_core::modlar::{Context, Effective};
@@ -515,6 +516,12 @@ pub fn run() {
     let mut drag: Option<(String, f32, f32)> = None;
     // Tıklama ritmi, ortam (saat, pil) ve şarj şoku.
     let mut taps = Taps::default();
+    let mut button = Button::default();
+    // Test mode measures itself: when the press being answered arrived.
+    let mut pressed_at: Option<Instant> = None;
+    let mut meter = Meter::new();
+    let mut cursor_moved = Instant::now();
+    let mut cursor_was = (0, 0);
     let mut click_was_down = false;
     let mut env_at: Option<Instant> = None;
     let mut was_charging: Option<bool> = None;
@@ -1307,7 +1314,13 @@ pub fn run() {
             ball_img = (scale, settings.ball_size_pct, px, w, h);
         }
         let (bw, bh) = (ball_img.3, ball_img.4);
-        let down = window::left_button_down();
+        for (down, at) in window::take_button_messages() {
+            button.report(down);
+            if down {
+                pressed_at.get_or_insert(at);
+            }
+        }
+        let down = button.look(window::left_button_down());
         // Balonu tıklama: kapat düğmesi gizler, başka yer güncellemeyi kurar.
         if let Some(b) = &balloon {
             if down && !balloon_was_down {
@@ -1380,6 +1393,9 @@ pub fn run() {
         }
         if down && !click_was_down && !ball_over && !world.edit && settings.gestures {
             press = last_hit.filter(|i| *i < cats.len()).map(|i| (i, mx, my, 0));
+            if let Some((i, ..)) = press {
+                cats[i].nudge();
+            }
         }
         if let Some((i, px, py, ms)) = press {
             let ms = ms + dt;
@@ -1639,9 +1655,19 @@ pub fn run() {
             }
         }
         let spent = now.elapsed().as_millis() as u64;
+        let answer = pressed_at.take().map(|at| at.elapsed());
+        if test_mode {
+            if let Some(line) = meter.turn(now.elapsed(), answer) {
+                log_test(&format!("{line} screen {}% scale {scale}", window::screen_percent(overlays[0])));
+            }
+        }
         // Elde sallanırken ve düşerken akıcı, öbür zamanlarda pil ve işlemci dostu.
-        let akici = carry_layout || sky_top(&cats) > 0.0 || perch_moved.elapsed() < Duration::from_millis(400) || ball.as_ref().is_some_and(Ball::needs_smooth);
+        if (cx, cy) != cursor_was {
+            (cursor_was, cursor_moved) = ((cx, cy), Instant::now());
+        }
+        let coming = cursor_moved.elapsed() < Duration::from_millis(300) && is_near(&cats, (cx - lay.x) as f32 / sc, (floor_y(cx) - cy) as f32 / sc);
+        let akici = coming || button.is_waiting() || press.is_some() || cats.iter().any(Cat::is_nudged) || carry_layout || sky_top(&cats) > 0.0 || perch_moved.elapsed() < Duration::from_millis(400) || ball.as_ref().is_some_and(Ball::needs_smooth);
         let frame_ms = if akici { SMOOTH_FRAME_MS } else { FRAME_MS };
-        std::thread::sleep(Duration::from_millis(frame_ms.saturating_sub(spent)));
+        window::wait(frame_ms.saturating_sub(spent) as u32);
     }
 }

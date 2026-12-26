@@ -1,6 +1,7 @@
 //! Kabukların ortak etkileşimleri: dokunma/tıklama ritmi ve geri dönünce karşılama.
 use crate::behavior::{Cat, PAIR_GAP};
 use crate::pack::Facing;
+use std::collections::VecDeque;
 
 /// Ardışık iki dokunuş arası en çok bu kadarsa "hızlı dizi" sayılır.
 const RAPID_MS: i64 = 450;
@@ -37,6 +38,39 @@ impl Taps {
             _ => Gesture::Zoomies,
         }
     }
+}
+
+/// The left button, for a loop that looks at it now and then. The window reports every press and release as it
+/// happens, so a click that is over before the next look is not lost. While nothing is reported, what the system says
+/// about the button counts: the release may happen over another program.
+#[derive(Clone, Debug, Default)]
+pub struct Button {
+    waiting: VecDeque<bool>,
+}
+
+impl Button {
+    pub fn report(&mut self, down: bool) {
+        self.waiting.push_back(down);
+    }
+
+    /// The state for this turn of the loop: one change per turn. `now`: what the system says.
+    pub fn look(&mut self, now: bool) -> bool {
+        self.waiting.pop_front().unwrap_or(now)
+    }
+
+    /// More to come: the next turn should not wait.
+    pub fn is_waiting(&self) -> bool {
+        !self.waiting.is_empty()
+    }
+}
+
+/// The mouse (px of the world: place, height over the floor) is on its way to a pet: look more often now.
+pub fn is_near(cats: &[Cat], x: f32, above: f32) -> bool {
+    cats.iter().filter(|c| c.is_active() && !c.is_hidden()).any(|c| {
+        let k = c.size_ratio();
+        let up = above - c.alt() * k - c.lift() - c.ledge().map_or(0.0, |l| l.h);
+        (c.x - x).abs() < 70.0 * k.max(0.5) + 30.0 && (-40.0..150.0 * k.max(0.5) + 30.0).contains(&up)
+    })
 }
 
 pub fn apply(cat: &mut Cat, g: Gesture) {

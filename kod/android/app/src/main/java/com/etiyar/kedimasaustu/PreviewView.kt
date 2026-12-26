@@ -204,6 +204,11 @@ class PreviewView(context: Context, private val prefs: Prefs, private val radius
         } catch (e: Throwable) {
             Log.e(TAG, "touch", e)
         }
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            // The answer does not wait for the next picture.
+            handler.removeCallbacks(tick)
+            handler.post(tick)
+        }
         return true
     }
 

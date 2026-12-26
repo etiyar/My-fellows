@@ -253,7 +253,10 @@ impl Desk {
 
     /// Something is in the air: more pictures per second.
     pub fn is_lively(&self) -> bool {
-        self.held.is_some() || self.full_height() || self.sky_top() > 0.0 || self.ball.as_ref().is_some_and(Ball::needs_smooth)
+        let (x, y) = self.last_cursor;
+        let sc = self.sc();
+        let coming = self.moving && etkilesim::is_near(&self.cats, x as f32 / sc, (self.h - self.pad() - y) as f32 / sc);
+        coming || self.press.is_some() || self.cats.iter().any(Cat::is_nudged) || self.held.is_some() || self.full_height() || self.sky_top() > 0.0 || self.ball.as_ref().is_some_and(Ball::needs_smooth)
     }
 
     fn full_height(&self) -> bool {
@@ -414,6 +417,9 @@ impl Desk {
         }
         if down && !self.was_down && !self.ball_held && self.settings.gestures {
             self.press = self.over.filter(|k| *k < self.cats.len()).map(|k| (k, mx, my, 0));
+            if let Some((k, ..)) = self.press {
+                self.cats[k].nudge();
+            }
         }
         if let Some((k, px, py, ms)) = self.press.take().filter(|p| p.0 < self.cats.len()) {
             let ms = ms + dt;

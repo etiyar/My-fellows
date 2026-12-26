@@ -306,3 +306,12 @@ Her hayvanın ayar panelinde "Masaüstünde" şalteri var (`CatSettings.enabled`
 - The Mac version is published on its own as a pre-release `mac-vX.Y.Z`, like Android, by raising the version in `kod/kedi-mac/Cargo.toml`. 0.0.0 there means: not published yet. It updates itself from that page with the system's `curl`, so the new app is not in quarantine and starts without a warning.
 - A portrait (`pet::portrait`) is the whole first sitting picture. Every portrait fills the same box and stands on the same line, in the settings, the tray menu and the Mac menu. A scene button carries an icon of 32x32 pixels from `scene_icons.py`.
 - On a screen with double pixels (Mac) a first start uses scale 4 instead of 3.
+
+## 0.19.0
+- A touch is answered in the frame in which the button goes down (`Cat::nudge`): a hop of 3 px and a sign. What comes of it, stroking or being picked up, follows. Waiting for a bridge clip made every pet look deaf. `tests/touch.rs` holds this for a thousand moments of every pet.
+- One tap does not wake a sleeping pet, it is stroked in its sleep. Two quick taps wake it. Who walks stops, is stroked on its feet and goes on. The button "wake" still wakes.
+- To stand still a pet uses the end of rising. If that is the first step itself (both cats), the engine takes the frame of the walk with the most of the feet on the ground (`firm_stand`).
+- The button comes from window messages, one change per turn of the loop (`etkilesim::Button`), with the state of the system as a fallback. A click shorter than a turn is not lost.
+- The loop runs at 16 ms only while the mouse moves near a pet, not while it rests there.
+- Character files: `ek/` (PNG and JSON) is for later versions. It is kept and exported again but not used. No package may carry it before the adaptation system, because versions up to 0.18 refuse such a file.
+- A clip that cannot be read is dropped alone. Before, one wrong entry in `runtime.json` emptied the whole pet although the app said "installed".

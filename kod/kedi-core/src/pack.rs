@@ -143,6 +143,12 @@ impl Clip {
             .unwrap_or(self.ground_y)
     }
 
+    /// How much of the pet rests on the ground in this frame (columns that reach it).
+    pub fn footing(&self, frame: u32) -> usize {
+        let rows = self.ground_y.saturating_sub(2)..=self.ground_y.min(self.frame_h - 1);
+        (0..self.frame_w).filter(|x| rows.clone().any(|y| self.pixel(frame, *x, y)[3] > 30)).count()
+    }
+
     /// First and last column with something close to the ground in this frame.
     pub fn on_ground(&self, frame: u32) -> Option<(u32, u32)> {
         let rows = self.ground_y.saturating_sub(5)..=self.ground_y.min(self.frame_h - 1);

@@ -1,7 +1,7 @@
 //! A hand on a pet: the answer is on the screen in the same frame, whatever it does.
 mod common;
 use common::{Desk, PETS};
-use kedi_core::etkilesim::{apply, Gesture, Taps};
+use kedi_core::etkilesim::{apply, is_near, Button, Gesture, Taps};
 
 /// Every pet, a thousand moments of its life.
 #[test]
@@ -104,5 +104,54 @@ fn one_tap_lets_it_sleep_two_wake_it() {
             d.tick(None);
         });
         assert_eq!(d.cats[1].is_asleep(), !two);
+    }
+}
+
+/// The loop looks every 50 ms, the click is over after 10: it counts once, and one that the system shows too is not counted twice.
+#[test]
+fn a_short_click_is_not_lost_and_not_doubled() {
+    let clicks = |turns: &[(&[bool], bool)]| {
+        let (mut b, mut was, mut n) = (Button::default(), false, 0);
+        for (messages, system) in turns {
+            messages.iter().for_each(|m| b.report(*m));
+            let down = b.look(*system);
+            n += (was && !down) as u32;
+            was = down;
+        }
+        (n, b.is_waiting() || was)
+    };
+    let quick: &[bool] = &[true, false];
+    assert_eq!(clicks(&[(&[], false), (quick, false), (&[], false), (&[], false)]), (1, false), "short");
+    assert_eq!(clicks(&[(&[true, false, true, false], false), (&[], false), (&[], false), (&[], false)]), (2, false), "double");
+    assert_eq!(clicks(&[(&[true], true), (&[], true), (&[], true), (&[false], false), (&[], false)]), (1, false), "long");
+    assert_eq!(clicks(&[(&[], true), (quick, false), (&[], false), (&[], false)]), (1, false), "seen before the message came");
+    assert_eq!(clicks(&[(&[true], true), (&[], true), (&[], false), (&[], false)]), (1, false), "let go over another program");
+}
+
+#[test]
+fn near_is_around_the_pet_and_nowhere_else() {
+    let d = Desk::new(900.0, 30, 2);
+    let c = d.cats.iter().find(|c| !c.is_airborne() && !c.is_hidden()).unwrap();
+    assert!(is_near(&d.cats, c.x + 40.0, 30.0));
+    assert!(!is_near(&d.cats, c.x, 700.0));
+    assert!(!is_near(&d.cats, 5000.0, 30.0));
+}
+
+/// Nobody is stroked with a paw in the air: the cats rise into their first step, the others have a real stand.
+#[test]
+fn who_is_stroked_on_its_feet_stands_firmly() {
+    for (i, clip) in [(0, "walk_"), (1, "walk_"), (2, "stand_"), (3, "stand_")] {
+        let mut d = Desk::new(900.0, 30, 4);
+        d.cats[i].dene("walk");
+        for _ in 0..200 {
+            d.tick(None);
+            if d.cats[i].clip_name().starts_with("walk_") {
+                break;
+            }
+        }
+        d.cats[i].pet();
+        let c = &d.cats[i];
+        assert!(c.is_stroked() && c.clip_name().starts_with(clip), "{}: {}", PETS[i], c.clip_name());
+        assert!(clip == "stand_" || c.current_clip().unwrap().footing(c.frame_index()) >= 20, "{}", PETS[i]);
     }
 }
