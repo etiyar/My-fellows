@@ -10,9 +10,12 @@ const FIT: f32 = 0.12;
 /// A scene for two starts when the guest is closer than this.
 const GUEST_FAR: f32 = 420.0;
 
+/// Pets in one drawing may differ a little more: a dog of 2.5x plays with cats of 3x.
+const FIT_PETS: f32 = 0.21;
+
 /// One drawing has one scale.
 pub(super) fn same_size(a: f32, b: f32) -> bool {
-    (a / b.max(0.1) - 1.0).abs() <= FIT
+    (a / b.max(0.1) - 1.0).abs() <= FIT_PETS
 }
 
 /// Something a pet asks of another one. `update_all` delivers it.

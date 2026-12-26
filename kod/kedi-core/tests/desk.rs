@@ -1,5 +1,6 @@
 //! The desk without a window: what a new shell gets for free.
 use kedi_core::desk::{Desk, Input};
+use kedi_core::dene::Note;
 use kedi_core::panel::{Panel, PanelEvent};
 use kedi_core::settings::{Frequency, Settings};
 use std::path::Path;
@@ -54,6 +55,40 @@ fn a_pet_is_clicked_carried_and_let_go() {
     assert_eq!(d.picture().map(|p| p.h), Some(1040), "it may be anywhere on the screen");
     run(&mut d, 9000, &input(0, 0, false));
     assert!(!d.cats[k].is_held() && !d.touchable());
+}
+
+#[test]
+fn every_scene_for_several_plays_with_the_sizes_they_come_with() {
+    for scale in [3, 4] {
+        scenes_play(scale);
+    }
+}
+
+fn scenes_play(scale: u32) {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../kediler");
+    let mut d = Desk::new(&root, Settings { scale, ..Settings::default() }, 1000 * scale as i32, 1040, 7);
+    let mut s = d.settings.clone();
+    s.cats.values_mut().for_each(|c| c.enabled = true);
+    d.on_event(PanelEvent::Enabled(0, true), &s);
+    for root in ["hello", "rough", "backnap", "pile", "welcome"] {
+        d.on_event(PanelEvent::Together(root.into()), &s);
+        let mut played = false;
+        for _ in 0..60_000 / 40 {
+            d.tick(40, &input(0, 0, false));
+            if let Some(Note::Failed(why)) = &d.note {
+                panic!("{root}: {why:?}");
+            }
+            played |= d.note == Some(Note::Playing);
+            if played {
+                break;
+            }
+        }
+        assert!(played, "{root}");
+    }
+    // Stopped halfway: the text about it goes away.
+    d.on_event(PanelEvent::TestCycle(Vec::new()), &s);
+    d.tick(40, &input(0, 0, false));
+    assert_eq!(d.note, Some(Note::Over));
 }
 
 #[test]

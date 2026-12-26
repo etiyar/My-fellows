@@ -94,3 +94,4 @@ Do this at the end of every release or stage. Ask: what took us two rounds? Then
 - **New decoration needs dice of its own.** A new mood sign took one number from the shared dice, and from then on a parachute opened at another time.
 - **Look at all clips on one page.** `gallery.py` puts them side by side. Within an hour it showed a blind eye drawn open and frames that jumped sideways, both released long ago.
 - **A shell for a new system gets thin when the core can run a whole screen without a window.** With `desk.rs` the Mac version began with one file of windows, and most of it is tested on Linux.
+- **A new default has to be tried with everything that compares it.** Bal got smaller, and five scenes with the cats stopped without a word, because pets in one drawing must be about the same size. The test now plays them with the sizes that everybody comes with.

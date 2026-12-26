@@ -139,7 +139,7 @@ fn boyut_en_yakin_gecerli_adima_yuvarlanir_ve_bozuk_degerler_duzelir() {
     assert_eq!(s.ground_offset, 60);
     assert!(s.mode.is_none());
     assert_eq!(s.modes.len(), 4);
-    assert_eq!(s.cats["x"].size, Some(40));
+    assert_eq!(s.cats["x"].size, Some(35));
 }
 
 #[test]

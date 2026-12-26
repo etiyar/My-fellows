@@ -163,7 +163,7 @@ impl FlightArea {
 }
 
 /// Seçilebilir karakter boyutları (onda bir birim: 15 = 1,5x). Tam sayı katlar piksel sanatını net tutar.
-pub const SIZE_STEPS: [u8; 10] = [5, 8, 10, 15, 20, 25, 30, 40, 50, 60];
+pub const SIZE_STEPS: [u8; 11] = [5, 8, 10, 15, 20, 25, 30, 35, 40, 50, 60];
 
 /// `tenths` değerine en yakın geçerli boyut.
 pub fn snap_size(tenths: u32) -> u8 {
@@ -382,7 +382,9 @@ impl Settings {
                 .entry(p.key.clone())
                 .or_insert_with(|| CatSettings { enabled: !p.baslangicta_kapali, ..CatSettings::for_profile(p.profile) });
             if c.size.is_none() {
-                c.size = Some(p.default_size.unwrap_or((self.scale * 10) as u8));
+                // A pack gives its size for scale 3.
+                let tenths = p.default_size.unwrap_or(30) as u32 * self.scale / 3;
+                c.size = Some(tenths.clamp(5, 60) as u8);
             }
         }
     }

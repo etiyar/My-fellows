@@ -233,14 +233,17 @@ impl Panel {
         }
         // The mode is needed on every page.
         let modes = self.settings.modes.clone();
-        let mut y = H - 20 - 28 * (modes.len() as i32 + 1).min(7);
+        // Many modes of one's own: the rows move closer together.
+        let rows = (modes.len() as i32 + 1).min(17);
+        let row = (300 / rows).min(28);
+        let mut y = H - 20 - row * rows;
         self.text(24, y - 34, "Mod", Style::Head);
         let now = tf("Şu an: {}", &[t(&self.active_mode)]);
         self.raw_text(24, y - 14, &fit(&now, SMALL, Face::Regular, (SIDE - 48) as f32), Style::Note);
-        for m in std::iter::once(None).chain(modes.iter().map(|m| Some(m.name.clone()))).take(7) {
+        for m in std::iter::once(None).chain(modes.iter().map(|m| Some(m.name.clone()))).take(rows as usize) {
             let l = m.clone().unwrap_or_else(|| "Otomatik".to_string());
-            self.add(12, y, SIDE - 24, 28, Look::Mode, Kind::QuickMode(m), &l);
-            y += 28;
+            self.add(12, y, SIDE - 24, row, Look::Mode, Kind::QuickMode(m), &l);
+            y += row;
         }
         self.text(X, 34, self.tab.label(), Style::Title);
         self.text(X, 62, self.tab.about(), Style::Soft);

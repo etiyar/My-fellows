@@ -518,6 +518,7 @@ impl App {
         }
         if let Some(why) = r.iter().find_map(|r| if let karakter::ImportStatus::Rejected(w) = &r.status { Some(w) } else { None }) {
             self.panel.set_add_status(why);
+            self.seen = None; // perhaps it was still being copied
         }
     }
 

@@ -751,3 +751,17 @@ fn a_scene_with_somebody_missing_is_listed_last_and_marked() {
     // The tease is asked for like any other action and goes through the same queue.
     assert_eq!(click(&mut p, "Tease(1)"), vec![PanelEvent::Test(vec![(1, "tease")])]);
 }
+
+#[test]
+fn every_mode_can_be_picked_on_every_page() {
+    use kedi_core::panel::Panel;
+    let mut s = kedi_core::settings::Settings::default();
+    kedi_core::modlar::Mode::ensure_defaults(&mut s.modes);
+    for i in 1..=6 {
+        s.modes.push(kedi_core::modlar::Mode { name: format!("Own {i}"), ..s.modes[0].clone() });
+    }
+    let p = Panel::new(&s, &[], false);
+    let shown = p.labels();
+    assert!((1..=6).all(|i| shown.iter().any(|l| l.contains(&format!("Own {i}")))), "{shown:?}");
+    assert!(p.misfits().is_empty(), "{:?}", p.misfits());
+}

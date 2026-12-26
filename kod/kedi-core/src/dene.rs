@@ -75,6 +75,8 @@ impl Note {
 #[derive(Default)]
 pub struct Tryout {
     jobs: VecDeque<Job>,
+    /// Stopped halfway: the panel still shows a note about it.
+    cleared: bool,
     show: Option<Together>,
     /// Being watched: (who, ms so far, at most).
     watch: Option<(Vec<String>, i64, i64)>,
@@ -110,6 +112,7 @@ impl Tryout {
     }
 
     pub fn stop(&mut self, ball: &mut Option<Ball>) {
+        self.cleared |= self.is_busy();
         if self.show.take().is_some_and(|s| s.owns_ball()) {
             *ball = None;
         }
@@ -163,6 +166,9 @@ impl Tryout {
     }
 
     pub fn tick(&mut self, cats: &mut [Cat], world: &mut World, ball: &mut Option<Ball>, dt: u32, lo: f32, hi: f32) -> Option<Note> {
+        if std::mem::take(&mut self.cleared) && !self.is_busy() {
+            return Some(Note::Over);
+        }
         if let Some(s) = self.show.as_mut() {
             let st = s.tick(cats, world, ball, dt, lo, hi);
             return Some(match st {
