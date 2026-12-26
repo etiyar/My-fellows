@@ -82,6 +82,15 @@ jobs:
           screencapture -x out/screen-2.png
           wait $pid
           python3 kod/kedi-mac/seen.py out/screen-0.png out/screen-1.png out/screen-2.png
+      - name: Another clock
+        env:
+          MY_FELLOWS_TRIAL: 20
+          MY_FELLOWS_CLOCK: thread
+          MY_FELLOWS_HOME: ${{ github.workspace }}/out/home
+        run: |
+          sysctl -n machdep.cpu.brand_string hw.ncpu; uptime
+          "out/My Fellows.app/Contents/MacOS/my-fellows"
+          uptime
       - name: It puts a new version into its own place and starts it
         run: |
           mkdir -p out/next out/installed

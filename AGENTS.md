@@ -34,7 +34,7 @@ Rules that matter:
 - Before every push run `python3 kod/araclar/gonder_oncesi.py` (clean copy, Rust, Python, curriculum, Windows type check). Red means do not push. While you work, `--quick` runs only what your changes can break; it does not replace the full run.
 - New behaviour goes into `kedi-core`. Shells hold only what a platform forces on them (window, mouse, tray), because there are three of them.
 - `README.md` and `README.tr.md` have the same layout. Change both; `test_sayfa.py` compares them. Images on that page come from `kod/araclar/vitrin.py`. Record them again when a character or a movement changes.
-- Raising the version in `kod/kedi-win/Cargo.toml` or `versionName` in `kod/android/app/build.gradle.kts` publishes a release as soon as it reaches `main`.
+- Raising the version in `kod/kedi-win/Cargo.toml`, `kod/kedi-mac/Cargo.toml` or `versionName` in `kod/android/app/build.gradle.kts` publishes a release as soon as it reaches `main`.
 - Lessons: at the end of every release or stage, without being asked, record what took two rounds of work. Order of preference: a tool or test, then a ready message, then one line in `rehber/11-lessons.md`.
 - `rehber/mufredat.json` is the single list of clips: order, start pose, end pose, frames, timing. Add a clip there first. Check with `kod/araclar/mufredat.py denetle hanim refik --borc rehber/mufredat_borc.json`. Never add to the debt file just to make CI green; that needs an explicit decision by the owner.
 - Art standard: `art_standard.py` holds the style text of every request and the check for new art (picture size, sharpness and outline against the pet's own approved clips). Do not write style sentences elsewhere. Art that fails is downloaded again in full size or redrawn, never let through.
