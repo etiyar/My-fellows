@@ -234,7 +234,62 @@ struct RawClip {
 
 #[derive(Deserialize)]
 struct RawPack {
-    clips: HashMap<String, RawClip>,
+    clips: HashMap<String, serde_json::Value>,
+}
+
+impl RawClip {
+    /// One clip that cannot be read must not take the others with it.
+    fn read(v: serde_json::Value) -> Result<RawClip, String> {
+        let rc: RawClip = serde_json::from_value(v).map_err(|e| e.to_string())?;
+        if rc.frame_count == 0 || rc.frame_w == 0 || rc.frame_h == 0 {
+            return Err("sıfır boyut".into());
+        }
+        if rc.ground_y >= rc.frame_h {
+            return Err("ground_y tuval dışında".into());
+        }
+        if !rc.frame_durations.is_empty()
+            && (rc.frame_durations.len() != rc.frame_count as usize || rc.frame_durations.iter().any(|d| !(1..=60_000).contains(d)))
+        {
+            return Err("frame_durations kare sayısına uymuyor".into());
+        }
+        if !rc.order.is_empty() && rc.order.len() != rc.frame_count as usize {
+            return Err("order kare sayısına uymuyor".into());
+        }
+        Ok(rc)
+    }
+
+    fn fits(&self, (w, h): (u32, u32)) -> Result<(), String> {
+        let pictures = self.order.iter().max().map_or(self.frame_count, |m| m.saturating_add(1).min(10_000));
+        let wide = self.frame_w as u64 * pictures as u64;
+        if w as u64 != wide || h != self.frame_h {
+            return Err(format!("boyut uyuşmuyor: png {w}x{h}, beklenen {wide}x{}", self.frame_h));
+        }
+        Ok(())
+    }
+}
+
+/// Looks through a pack that is not on the disk yet: the clips that would not load, by name, and why.
+/// Only the sitting picture is opened in full, of the others the size is read.
+pub(crate) fn check<'a>(runtime: &[u8], sheet: impl Fn(&str) -> Option<&'a [u8]>) -> Result<Vec<(String, String)>, String> {
+    let raw: RawPack = serde_json::from_slice(runtime).map_err(|e| e.to_string())?;
+    let mut bad: Vec<(String, String)> = Vec::new();
+    for (name, v) in raw.clips {
+        let look = || -> Result<(), String> {
+            let rc = RawClip::read(v)?;
+            let data = sheet(&rc.sheet).ok_or_else(|| crate::dil::tf("{} yok", &[&rc.sheet]))?;
+            let size = image::ImageReader::with_format(std::io::Cursor::new(data), image::ImageFormat::Png).into_dimensions();
+            rc.fits(size.map_err(|e| format!("{}: {e}", rc.sheet))?)?;
+            if name == "sit_breath" {
+                image::load_from_memory(data).map_err(|e| format!("{}: {e}", rc.sheet))?;
+            }
+            Ok(())
+        };
+        if let Err(why) = look() {
+            bad.push((name, why));
+        }
+    }
+    bad.sort();
+    Ok(bad)
 }
 
 impl Pack {
@@ -256,8 +311,8 @@ impl Pack {
                 return (pack, warnings);
             }
         };
-        for (name, rc) in raw.clips {
-            match Self::load_clip(dir, &name, &rc) {
+        for (name, v) in raw.clips {
+            match RawClip::read(v).and_then(|rc| Self::load_clip(dir, &name, &rc)) {
                 Ok(c) => {
                     pack.clips.insert(name, c);
                 }
@@ -268,33 +323,10 @@ impl Pack {
     }
 
     fn load_clip(dir: &Path, name: &str, rc: &RawClip) -> Result<Clip, String> {
-        if rc.frame_count == 0 || rc.frame_w == 0 || rc.frame_h == 0 {
-            return Err("sıfır boyut".into());
-        }
-        if rc.ground_y >= rc.frame_h {
-            return Err("ground_y tuval dışında".into());
-        }
-        if !rc.frame_durations.is_empty()
-            && (rc.frame_durations.len() != rc.frame_count as usize || rc.frame_durations.iter().any(|d| !(1..=60_000).contains(d)))
-        {
-            return Err("frame_durations kare sayısına uymuyor".into());
-        }
-        if !rc.order.is_empty() && rc.order.len() != rc.frame_count as usize {
-            return Err("order kare sayısına uymuyor".into());
-        }
-        let pictures = rc.order.iter().max().map_or(rc.frame_count, |m| m.saturating_add(1).min(10_000));
         let img = image::open(dir.join(&rc.sheet))
             .map_err(|e| format!("{}: {e}", rc.sheet))?
             .to_rgba8();
-        if img.width() != rc.frame_w * pictures || img.height() != rc.frame_h {
-            return Err(format!(
-                "boyut uyuşmuyor: png {}x{}, beklenen {}x{}",
-                img.width(),
-                img.height(),
-                rc.frame_w * pictures,
-                rc.frame_h
-            ));
-        }
+        rc.fits(img.dimensions())?;
         Ok(Clip {
             name: name.to_string(),
             frame_w: rc.frame_w,

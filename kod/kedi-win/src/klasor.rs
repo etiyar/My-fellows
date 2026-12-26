@@ -19,6 +19,8 @@ pub struct Watcher {
     seen: BTreeMap<PathBuf, (Sig, bool)>,
     /// Reddedilen dosyalar ve nedenleri.
     rejected: BTreeMap<PathBuf, String>,
+    /// Installed, but with something the user should know.
+    remarks: BTreeMap<PathBuf, String>,
     /// Kurulu karakterin başka sürümü: kullanıcıya sorulur.
     updates: BTreeMap<PathBuf, Update>,
 }
@@ -53,6 +55,7 @@ impl Watcher {
         let now = list(dir);
         self.seen.retain(|p, _| now.iter().any(|(f, _)| f == p));
         self.rejected.retain(|p, _| now.iter().any(|(f, _)| f == p));
+        self.remarks.retain(|p, _| now.iter().any(|(f, _)| f == p));
         self.updates.retain(|p, _| now.iter().any(|(f, _)| f == p));
         let mut new = Vec::new();
         for (file, sig) in now {
@@ -75,11 +78,21 @@ impl Watcher {
         self.seen.insert(file.clone(), (sig, true));
         self.updates.remove(&file);
         self.rejected.remove(&file);
+        self.remarks.remove(&file);
         let name = file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         let r = import_file(&file, root);
         match r.status {
             ImportStatus::Imported => {
                 log(&format!("karakter kuruldu: {}", r.key));
+                for f in &r.skipped {
+                    log(&format!("  unknown file left out: {f}"));
+                }
+                for c in &r.lost_clips {
+                    log(&format!("  clip left out: {c}"));
+                }
+                if let Some(remark) = r.remark() {
+                    self.remarks.insert(file, format!("{name}: {remark}"));
+                }
                 new.push(r.key);
             }
             // Aynı karakter kurulu. Atılan dosya farklıysa sorulur, aynıysa söylenir. Açılışta aynı dosyanın durması
@@ -117,6 +130,12 @@ impl Watcher {
         let dosya = self.updates.iter().filter(|(_, u)| u.key == key).map(|(p, _)| p.clone()).max_by_key(|p| self.seen.get(p).and_then(|s| s.0 .1));
         self.updates.retain(|_, u| u.key != key);
         dosya
+    }
+
+    /// What to show in the panel: files that were refused first, then remarks, three lines at most.
+    pub fn message(&self) -> String {
+        let refused = self.status();
+        refused.lines().chain(self.remarks.values().map(String::as_str)).take(3).collect::<Vec<_>>().join("\n")
     }
 
     /// Panelde gösterilecek yazı: en çok üç dosya, her biri bir satır.

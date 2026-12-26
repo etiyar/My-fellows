@@ -2,7 +2,8 @@ use kedi_core::karakter::{import_dir, import_file, key_from_name, ImportStatus};
 use std::io::Write;
 use std::path::Path;
 
-const PNG: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
+/// A real picture of one pixel.
+const PNG: [u8; 70] = [137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 31, 21, 196, 137, 0, 0, 0, 13, 73, 68, 65, 84, 120, 156, 99, 224, 18, 145, 251, 15, 0, 1, 164, 1, 60, 147, 139, 14, 183, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130];
 
 fn make_zip(path: &Path, entries: &[(&str, &[u8])]) {
     let f = std::fs::File::create(path).unwrap();
@@ -20,7 +21,7 @@ fn good(path: &Path) {
         path,
         &[
             ("kedi.json", br#"{"name":"Pamuk"}"#),
-            ("paketler/temel/runtime.json", br#"{"clips":{"sit_breath":{}}}"#),
+            ("paketler/temel/runtime.json", br#"{"clips":{"sit_breath":{"sheet":"sheets/sit_breath.png","frame_w":1,"frame_h":1,"frame_count":1,"ground_y":0,"frame_ms":100}}}"#),
             ("paketler/temel/sheets/sit_breath.png", &PNG),
         ],
     );
@@ -63,15 +64,14 @@ fn never_overwrites_an_existing_character() {
 }
 
 #[test]
-fn rejects_path_traversal_and_foreign_files() {
+fn rejects_names_that_leave_the_folder() {
     for bad in [
         "../kacak.png",
         "paketler/temel/sheets/../../../x.png",
         "/mutlak.json",
         "paketler\\temel\\runtime.json",
-        "paketler/temel/sheets/a.exe",
-        "calistir.bat",
-        "paketler/temel/sheets/alt/a.png",
+        "ek/../../x.json",
+        "C:/x.png",
     ] {
         let d = tempfile::tempdir().unwrap();
         let kediler = d.path().join("kediler");
@@ -142,7 +142,7 @@ fn export_then_import_round_trips_and_leaves_private_files_out() {
     std::fs::create_dir_all(c.join("ozel")).unwrap();
     std::fs::create_dir_all(&b).unwrap();
     std::fs::write(c.join("kedi.json"), br#"{"name":"Pamuk"}"#).unwrap();
-    std::fs::write(c.join("paketler/temel/runtime.json"), br#"{"clips":{"sit_breath":{}}}"#).unwrap();
+    std::fs::write(c.join("paketler/temel/runtime.json"), br#"{"clips":{"sit_breath":{"sheet":"sheets/sit_breath.png","frame_w":1,"frame_h":1,"frame_count":1,"ground_y":0,"frame_ms":100}}}"#).unwrap();
     std::fs::write(c.join("paketler/temel/sheets/sit_breath.png"), PNG).unwrap();
     std::fs::write(c.join("ozel/foto.jpg"), b"gizli").unwrap();
     let out = d.path().join("pamuk.karakter");
@@ -217,7 +217,8 @@ fn kimlikli(path: &Path) {
         path,
         &[
             ("karakter.json", br#"{"ad":"Ejderya","anahtar":"ejderya","bicim":1}"#),
-            ("paketler/temel/runtime.json", br#"{"clips":{"sit_breath":{}}}"#),
+            ("paketler/temel/sheets/sit_breath.png", &PNG),
+            ("paketler/temel/runtime.json", br#"{"clips":{"sit_breath":{"sheet":"sheets/sit_breath.png","frame_w":1,"frame_h":1,"frame_count":1,"ground_y":0,"frame_ms":100}}}"#),
         ],
     );
 }
@@ -287,7 +288,7 @@ fn guncelleme_yalniz_farkli_ve_daha_yeni_surumde_sorulur() {
             &[
                 ("kedi.json", format!(r#"{{"name":"{ad}"}}"#).as_bytes()),
                 ("karakter.json", format!(r#"{{"anahtar":"bal","yapim":{yapim}}}"#).as_bytes()),
-                ("paketler/temel/runtime.json", br#"{"clips":{"sit_breath":{}}}"#),
+                ("paketler/temel/runtime.json", br#"{"clips":{"sit_breath":{"sheet":"sheets/sit_breath.png","frame_w":1,"frame_h":1,"frame_count":1,"ground_y":0,"frame_ms":100}}}"#),
                 ("paketler/temel/sheets/sit_breath.png", &PNG),
             ],
         )
@@ -312,4 +313,126 @@ fn guncelleme_yalniz_farkli_ve_daha_yeni_surumde_sorulur() {
     std::fs::write(&f, b"bozuk").unwrap();
     assert!(update_file(&f, &kediler, &onceki).is_err());
     assert!(ad(&kediler).contains("Bal 2"));
+}
+
+const RT: &str = r#"{"clips":{"sit_breath":{"sheet":"sheets/sit_breath.png","frame_w":1,"frame_h":1,"frame_count":1,"ground_y":0,"frame_ms":100}}}"#;
+
+fn install(d: &Path, entries: &[(&str, &[u8])]) -> (kedi_core::karakter::ImportReport, std::path::PathBuf) {
+    let kediler = d.join("kediler");
+    std::fs::create_dir_all(&kediler).unwrap();
+    let f = d.join("pamuk.karakter");
+    make_zip(&f, entries);
+    (import_file(&f, &kediler), kediler)
+}
+
+#[test]
+fn unknown_files_are_left_out_and_reported() {
+    let d = tempfile::tempdir().unwrap();
+    let foreign = ["paketler/temel/sheets/a.exe", "calistir.bat", "paketler/temel/sheets/alt/a.png", "ek/a.exe"];
+    let mut entries: Vec<(&str, &[u8])> = vec![("paketler/temel/runtime.json", RT.as_bytes()), ("paketler/temel/sheets/sit_breath.png", &PNG)];
+    entries.extend(foreign.iter().map(|n| (*n, b"zzz".as_slice())));
+    let (r, kediler) = install(d.path(), &entries);
+    assert_eq!(r.status, ImportStatus::Imported);
+    assert_eq!(r.skipped, foreign);
+    assert!(foreign.iter().all(|n| !kediler.join("pamuk").join(n).exists()));
+}
+
+#[test]
+fn files_of_a_later_version_are_kept_and_exported_again() {
+    let d = tempfile::tempdir().unwrap();
+    let (r, kediler) = install(
+        d.path(),
+        &[
+            ("paketler/temel/runtime.json", RT.as_bytes()),
+            ("paketler/temel/sheets/sit_breath.png", &PNG),
+            ("ek/card.json", br#"{"legs":2}"#),
+            ("ek/face.png", &PNG),
+        ],
+    );
+    assert_eq!((r.status, r.skipped.len()), (ImportStatus::Imported, 0));
+    let out = d.path().join("again.karakter");
+    kedi_core::karakter::export(&kediler, "pamuk", &out).unwrap();
+    let other = d.path().join("other");
+    std::fs::create_dir(&other).unwrap();
+    assert_eq!(import_file(&out, &other).status, ImportStatus::Imported);
+    assert_eq!(std::fs::read(other.join("pamuk/ek/card.json")).unwrap(), br#"{"legs":2}"#);
+    assert_eq!(std::fs::read(other.join("pamuk/ek/face.png")).unwrap(), PNG);
+}
+
+#[test]
+fn a_package_of_a_newer_format_is_not_installed() {
+    for (info, ok) in [
+        (r#"{"anahtar":"pamuk"}"#, true),
+        (r#"{"anahtar":"pamuk","bicim":1}"#, true),
+        (r#"{"anahtar":"pamuk","bicim":2}"#, false),
+        (r#"{"anahtar":"pamuk","bicim":"x"}"#, false),
+    ] {
+        let d = tempfile::tempdir().unwrap();
+        // It says so even when the newer format breaks other rules.
+        let runtime = if ok { RT } else { "[]" };
+        let (r, _) = install(d.path(), &[("karakter.json", info.as_bytes()), ("paketler/temel/runtime.json", runtime.as_bytes()), ("paketler/temel/sheets/sit_breath.png", &PNG)]);
+        match r.status {
+            ImportStatus::Imported => assert!(ok, "{info}"),
+            ImportStatus::Rejected(why) => assert!(!ok && why.contains("daha yeni"), "{info}: {why}"),
+            s => panic!("{s:?}"),
+        }
+    }
+}
+
+#[test]
+fn without_a_sitting_picture_nothing_is_installed_and_the_file_is_named() {
+    let d = tempfile::tempdir().unwrap();
+    let cut = &PNG[..PNG.len() - 20];
+    let cases: [&[(&str, &[u8])]; 2] = [
+        &[("paketler/temel/runtime.json", RT.as_bytes())],
+        &[("paketler/temel/runtime.json", RT.as_bytes()), ("paketler/temel/sheets/sit_breath.png", cut)],
+    ];
+    for entries in cases {
+        let (r, kediler) = install(d.path(), entries);
+        assert!(matches!(&r.status, ImportStatus::Rejected(w) if w.contains("sheets/sit_breath.png")), "{r:?}");
+        assert_eq!(std::fs::read_dir(&kediler).unwrap().count(), 0);
+    }
+}
+
+#[test]
+fn one_damaged_clip_does_not_take_the_others_with_it() {
+    let d = tempfile::tempdir().unwrap();
+    let rt = r#"{"clips":{"sit_breath":{"sheet":"sheets/sit_breath.png","frame_w":1,"frame_h":1,"frame_count":1,"ground_y":0,"frame_ms":100},"yawn":{"sheet":"a"},"walk_left":{"sheet":"sheets/w.png","frame_w":1,"frame_h":1,"frame_count":1,"ground_y":0,"frame_ms":100}}}"#;
+    let (r, kediler) = install(d.path(), &[("paketler/temel/runtime.json", rt.as_bytes()), ("paketler/temel/sheets/sit_breath.png", &PNG)]);
+    assert_eq!(r.status, ImportStatus::Imported);
+    assert_eq!(r.lost_clips.len(), 2, "{r:?}");
+    assert!(r.remark().is_some_and(|t| t.starts_with('2')));
+    let (pack, _) = kedi_core::pack::Pack::load(&kediler.join("pamuk/paketler/temel"));
+    assert!(pack.has("sit_breath") && pack.clips.len() == 1);
+}
+
+#[test]
+fn a_damaged_update_leaves_the_installed_character_alone_and_says_why() {
+    let d = tempfile::tempdir().unwrap();
+    let (r, kediler) = install(d.path(), &[("paketler/temel/runtime.json", RT.as_bytes()), ("paketler/temel/sheets/sit_breath.png", &PNG)]);
+    assert_eq!(r.status, ImportStatus::Imported);
+    let (r, _) = install(d.path(), &[("kedi.json", br#"{"name":"New"}"#), ("paketler/temel/runtime.json", RT.as_bytes())]);
+    assert!(matches!(&r.status, ImportStatus::Rejected(w) if w.contains("sit_breath.png")), "{r:?}");
+    assert!(kedi_core::karakter::update_file(&d.path().join("pamuk.karakter"), &kediler, &d.path().join("old")).is_err());
+    assert!(kediler.join("pamuk/paketler/temel/sheets/sit_breath.png").exists());
+    assert!(!kediler.join("pamuk/kedi.json").exists());
+}
+
+/// The biggest pet with room to grow: 0.18 stopped at 120 files.
+#[test]
+fn a_real_pet_with_many_more_sheets_goes_out_and_in() {
+    let d = tempfile::tempdir().unwrap();
+    let from = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../kediler/refik/paketler/temel");
+    let to = d.path().join("a/refik/paketler/temel");
+    std::fs::create_dir_all(to.join("sheets")).unwrap();
+    std::fs::copy(from.join("runtime.json"), to.join("runtime.json")).unwrap();
+    for e in std::fs::read_dir(from.join("sheets")).unwrap().flatten() {
+        std::fs::copy(e.path(), to.join("sheets").join(e.file_name())).unwrap();
+    }
+    (0..200).for_each(|i| std::fs::write(to.join(format!("sheets/more_{i}.png")), PNG).unwrap());
+    let (out, b) = (d.path().join("refik.karakter"), d.path().join("b"));
+    std::fs::create_dir(&b).unwrap();
+    kedi_core::karakter::export(&d.path().join("a"), "refik", &out).unwrap();
+    let r = import_file(&out, &b);
+    assert_eq!((&r.status, r.lost_clips.len()), (&ImportStatus::Imported, 0), "{r:?}");
 }

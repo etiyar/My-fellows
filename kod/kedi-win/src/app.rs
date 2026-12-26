@@ -539,7 +539,7 @@ pub fn run() {
     settings_win::with_panel(settings_hwnd, |p| {
         p.set_removed(kedi_core::karakter::list_removed(&removed_dir()));
         p.set_active_mode(&eff.mode);
-        p.set_add_status(&watcher.status());
+        p.set_add_status(&watcher.message());
         p.set_character_updates(pending(&watcher));
     });
     let tray = match Tray::new(icon_rgba, iw, ih) {
@@ -960,7 +960,7 @@ pub fn run() {
         if watch_dir_at.elapsed() >= Duration::from_secs(2) {
             watch_dir_at = Instant::now();
             new_keys.extend(watcher.poll(&characters_dir(), &root, &log));
-            let status = watcher.status();
+            let status = watcher.message();
             let bekleyen = pending(&watcher);
             // Yeni soru geldiyse ayar penceresi açılır, yoksa kimse görmez.
             let yeni_soru = bekleyen.iter().any(|b| !asked.contains(b));

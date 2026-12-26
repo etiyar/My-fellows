@@ -604,6 +604,9 @@ impl App {
         if r.iter().any(|r| matches!(r.status, karakter::ImportStatus::Imported)) {
             self.reload();
         }
+        if let Some(remark) = r.iter().find_map(|r| r.remark()) {
+            self.panel.set_add_status(&remark);
+        }
         if let Some(why) = r.iter().find_map(|r| if let karakter::ImportStatus::Rejected(w) = &r.status { Some(w) } else { None }) {
             self.panel.set_add_status(why);
             self.seen = None; // perhaps it was still being copied
