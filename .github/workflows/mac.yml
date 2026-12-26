@@ -32,17 +32,19 @@ jobs:
       - run: kod/kedi-mac/bundle.sh out
       - name: It starts, draws and keeps running
         env:
-          MY_FELLOWS_TRIAL: 25
+          MY_FELLOWS_TRIAL: 30
           MY_FELLOWS_HOME: ${{ github.workspace }}/out/home
         run: |
+          screencapture -x out/screen-0.png
           "out/My Fellows.app/Contents/MacOS/my-fellows" &
           pid=$!
-          sleep 12
-          screencapture -x out/screen-1.png || true
+          sleep 11
+          screencapture -x out/screen-1.png
           ps -o %cpu=,rss= -p $pid
-          sleep 6
-          screencapture -x out/screen-2.png || true
+          sleep 12
+          screencapture -x out/screen-2.png
           wait $pid
+          python3 kod/kedi-mac/seen.py out/screen-0.png out/screen-1.png out/screen-2.png
       - uses: actions/upload-artifact@v4
         if: always()
         with:

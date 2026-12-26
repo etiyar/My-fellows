@@ -194,6 +194,12 @@ fn image(bgra: &[u8], w: i32, h: i32) -> Option<CFRetained<CGImage>> {
     }
 }
 
+/// The view shows only what `show` gives it: AppKit must not draw over it when the size changes.
+fn ours(v: &NSView) {
+    v.setWantsLayer(true);
+    v.setLayerContentsRedrawPolicy(NSViewLayerContentsRedrawPolicy::Never);
+}
+
 /// Puts the picture into the window.
 fn show(win: &NSWindow, img: &CGImage) {
     let Some(layer) = win.contentView().and_then(|v| v.layer()) else { return };
@@ -214,7 +220,7 @@ fn overlay(mtm: MainThreadMarker) -> Retained<NSPanel> {
     w.setLevel(NSFloatingWindowLevel);
     w.setCollectionBehavior(NSWindowCollectionBehavior::CanJoinAllSpaces | NSWindowCollectionBehavior::Stationary | NSWindowCollectionBehavior::IgnoresCycle);
     if let Some(v) = w.contentView() {
-        v.setWantsLayer(true);
+        ours(&v);
     }
     w
 }
@@ -258,7 +264,7 @@ impl App {
         window.setTitle(&NSString::from_str(t("My Fellows, Ayarlar")));
         window.setAcceptsMouseMovedEvents(true);
         let view = PanelView::new(mtm, frame);
-        view.setWantsLayer(true);
+        ours(&view);
         window.setContentView(Some(&view));
         window.makeFirstResponder(Some(&view));
         window.center();
@@ -294,7 +300,7 @@ impl App {
         };
         a.build_menu();
         a.beat(TICK.1);
-        if first || trial.is_some() {
+        if first && trial.is_none() {
             a.open_settings();
         }
         a
@@ -399,8 +405,11 @@ impl App {
             self.look_for_characters();
         }
         if let Some((start, secs)) = self.trial {
+            if start.elapsed() > Duration::from_secs(secs / 2) && !self.window.isVisible() {
+                self.open_settings();
+            }
             if start.elapsed() > Duration::from_secs(secs) {
-                system::log(&format!("trial over: {} ticks, {} pictures, floor {:?}, screen {area:?} at {px}", self.ticks, self.pictures, self.floor.frame()));
+                system::log(&format!("trial over: {} ticks of {} ms, {} pictures, floor {:?}, screen {area:?} at {px}", self.ticks, start.elapsed().as_millis() as u64 / self.ticks, self.pictures, self.floor.frame()));
                 std::process::exit(if self.pictures > 0 && self.floor.isVisible() { 0 } else { 1 });
             }
         }
@@ -580,6 +589,11 @@ pub fn run() {
     app.setActivationPolicy(NSApplicationActivationPolicy::Accessory);
     app.finishLaunching();
     system::watch_battery();
+    // We are never in front, and macOS slows the timers of such programs down to a stutter.
+    let _awake = NSProcessInfo::processInfo().beginActivityWithOptions_reason(
+        NSActivityOptions::UserInitiatedAllowingIdleSystemSleep | NSActivityOptions::LatencyCritical,
+        &NSString::from_str("The pets move"),
+    );
     let a = App::new(mtm);
     APP.with(|slot| *slot.borrow_mut() = Some(a));
     app.run();
