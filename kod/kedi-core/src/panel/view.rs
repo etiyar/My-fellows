@@ -17,6 +17,8 @@ pub(super) const TOP: i32 = 84;
 const ROW: i32 = 46;
 const ROW_TALL: i32 = 58;
 pub(super) const CTRL_H: i32 = 28;
+/// The picture in the button of a scene.
+const ICON: i32 = 32;
 const SMALL: f32 = 12.0;
 const BODY: f32 = 14.0;
 
@@ -405,7 +407,7 @@ impl Panel {
                 let i = i as i32;
                 self.add(IX + (i % per) * (w + gap), ry + 20 + (i / per) * 60, w, 52, Look::Scene(*missing), kind.clone(), label);
                 if let Some(x) = self.widgets.last_mut() {
-                    x.sub = fit(who, SMALL, Face::Regular, (w - 24) as f32);
+                    x.sub = fit(who, SMALL, Face::Regular, (w - 24 - ICON) as f32);
                 }
             }
             let rows = (list.len() as i32 + per - 1) / per;
@@ -689,8 +691,16 @@ impl Panel {
             }
             Look::Scene(missing) => {
                 c.frame(x, y, ww, h, 9.0, if hover && !missing { ACCENT } else { LINE }, if hover { FIELD } else { (40, 40, 45) }, 1.0);
-                c.text(&fit(&w.label, 13.0, Face::Bold, ww - 24.0), x + 12.0, y + 18.0, 13.0, Face::Bold, if missing { FAINT } else { INK });
+                c.text(&fit(&w.label, 13.0, Face::Bold, ww - 24.0 - ICON as f32), x + 12.0, y + 18.0, 13.0, Face::Bold, if missing { FAINT } else { INK });
                 c.text(&w.sub, x + 12.0, y + 36.0, SMALL, Face::Regular, if missing { FAINT } else { SOFT });
+                let scene = match &w.kind {
+                    Kind::Together(root) => root,
+                    _ => "tease",
+                };
+                if let Some(icon) = crate::scene_icons::icon(scene) {
+                    let side = ICON as f32;
+                    c.portrait(icon, (x + ww - 10.0 - side, y + (h - side) / 2.0, side, side), missing.then_some((40, 40, 45)));
+                }
             }
             Look::Link => {
                 let col = if on || hover { ACCENT_HOVER } else { INK };

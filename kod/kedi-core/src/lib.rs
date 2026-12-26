@@ -30,6 +30,7 @@ pub mod panel;
 pub mod pet;
 pub mod rng;
 pub mod scene;
+pub mod scene_icons;
 pub mod settings;
 pub mod sky;
 pub mod temperament;

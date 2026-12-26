@@ -6,7 +6,7 @@ The artwork of the cats Hanım and Refik, the dog Bal and the dragon Ejderya is 
 Full text: https://creativecommons.org/licenses/by-nc/4.0/legalcode
 
 Covered files: everything in `kediler/`, `uretim/onayli/`, `uretim/scenes/`, `uretim/promptlar/`, `docs/img/`,
-`kod/uretim/objeler/`, `kod/kedi-core/data/objeler/`, `kod/kedi-win/ikon/` and `kod/kedi-mac/ikon/`.
+`kod/uretim/objeler/`, `kod/kedi-core/data/objeler/`, `kod/kedi-core/data/scene_icons/`, `kod/kedi-win/ikon/` and `kod/kedi-mac/ikon/`.
 
 You may share and adapt the artwork for non-commercial purposes if you give credit ("My Fellows artwork by etiyar") and say if you made changes.
 

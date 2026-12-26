@@ -20,7 +20,7 @@ When you change one thing, update the others in the same pull request. `test_tut
 | New built-in character | `.gitignore`, `README.md`, `README.tr.md`, `LICENSE-ART.md`, `NOTICE.md` (all test), release note |
 | New character for download on Android | `TO_DOWNLOAD` in `kod/kedi-android/build.rs` (the release and its test follow) |
 | New kind or wizard command | `rehber/08` and `SKILL.md` (test), `rehber/README.md` if the main way changes |
-| New scene | `uretim/scenes/scenes.json`, the sheet `uretim/scenes/<page>_sheet.png`, release note |
+| New scene | `uretim/scenes/scenes.json`, its icon in `kod/araclar/scene_icons.py` and `kedi-core/src/scene_icons.rs` (test), the sheet `uretim/scenes/<page>_sheet.png`, release note |
 | New action in the test menu | `kedi-core/src/dene.rs`; `tests/try_every_time.rs` presses every button on three screen widths and must see it play |
 | New setting | `Panel` in `kedi-core/src/panel.rs`, `en.json`; `tests/panel.rs` checks that texts fit and that every control answers |
 | New object | `kod/uretim/objeler`, `kedi-core/data/objeler`, UI texts in `en.json` |
