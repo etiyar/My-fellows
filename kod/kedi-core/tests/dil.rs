@@ -108,7 +108,7 @@ fn ingilizce_arayuz() {
     // Kaynaktaki her t("..."), tf("...") ve Kotlin'deki her Türkçe yazı sözlükte var.
     let kod = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let mut dosyalar: Vec<PathBuf> = Vec::new();
-    for d in ["kedi-core/src", "kedi-core/src/behavior", "kedi-win/src", "kedi-android/src", "android/app/src/main/java/com/etiyar/kedimasaustu"] {
+    for d in ["kedi-core/src", "kedi-core/src/behavior", "kedi-win/src", "kedi-mac/src", "kedi-android/src", "android/app/src/main/java/com/etiyar/kedimasaustu"] {
         dosyalar.extend(std::fs::read_dir(kod.join(d)).unwrap().flatten().map(|e| e.path()).filter(|p| p.is_file()));
     }
     let mut eksik = Vec::new();

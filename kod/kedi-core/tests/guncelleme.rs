@@ -148,3 +148,19 @@ fn a_character_comes_from_the_release_of_this_app_and_from_nowhere_else() {
     assert!(character_source(&format!("[{}]", release("0.16.0", "https://example.com/x")), "0.16.0", "bal").is_err());
     assert!(character_source(&list.replace("sha256:", "md5:"), "0.16.0", "bal").is_err());
 }
+
+#[test]
+fn the_mac_takes_only_mac_releases() {
+    use kedi_core::guncelleme::mac_update;
+    let sum = "ab".repeat(32);
+    let release = |tag: &str, file: &str| {
+        format!(
+            r#"{{"tag_name":"{tag}","prerelease":true,"assets":[{{"name":"{file}","browser_download_url":"https://github.com/etiyar/My-fellows/releases/download/{tag}/{file}","digest":"sha256:{sum}"}}]}}"#
+        )
+    };
+    let list = format!("[{},{},{}]", release("android-v9.0.0", "MyFellows-android-v9.0.0.apk"), release("mac-v0.18.1", "MyFellows-mac.zip"), release("mac-v0.18.0", "MyFellows-mac.zip"));
+    let found = mac_update(&list, "0.18.0").unwrap().unwrap();
+    assert_eq!((found.version.as_str(), found.sha256.as_str()), ("0.18.1", sum.as_str()));
+    assert!(found.url.ends_with("/mac-v0.18.1/MyFellows-mac.zip"));
+    assert_eq!(mac_update(&list, "0.18.1").unwrap(), None);
+}

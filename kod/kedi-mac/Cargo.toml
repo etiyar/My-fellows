@@ -1,12 +1,14 @@
 [package]
 name = "kedi-mac"
-version = "0.1.0"
+# 0.0.0: not published yet. A new number on main publishes `mac-vX.Y.Z` (mac.yml).
+version = "0.0.0"
 edition = "2021"
 publish = false
 
 [dependencies]
 kedi-core = { path = "../kedi-core" }
 libc = "0.2"
+sha2 = "0.10"
 
 [build-dependencies]
 zip = { version = "2", default-features = false, features = ["deflate"] }

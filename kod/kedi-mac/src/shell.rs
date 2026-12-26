@@ -1,10 +1,13 @@
 //! The windows. Everything runs on the main thread: a timer drives the desk, AppKit hands us the mouse.
 use crate::system;
+use crate::update::{self, State, Updater};
 use kedi_core::desk::{Desk, Input, Picture};
 use kedi_core::dil::{set_english, t};
 use kedi_core::karakter;
-use kedi_core::panel::{Panel, PanelEvent};
+use kedi_core::panel::{Panel, PanelEvent, Tab};
+use kedi_core::pet::Thumb;
 use kedi_core::settings::Settings;
+use kedi_core::tiles::{Tile, Tiles, SIDE};
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::{define_class, msg_send, sel, AnyThread, MainThreadMarker, MainThreadOnly};
@@ -12,8 +15,9 @@ use objc2_app_kit::*;
 use objc2_core_foundation::{CFData, CFRetained, CGPoint, CGRect, CGSize};
 use objc2_core_graphics::*;
 use objc2_foundation::*;
-use objc2_quartz_core::CATransaction;
+use objc2_quartz_core::{kCAFilterNearest, CALayer, CATransaction};
 use std::cell::RefCell;
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
@@ -24,6 +28,8 @@ const TICK: (u32, u32) = (16, 33);
 const SETTINGS: isize = -1;
 const QUIT: isize = -2;
 const AUTO: isize = -3;
+const TESTS: isize = -4;
+const UPDATE: isize = -5;
 const MODE: isize = 1000;
 
 thread_local! {
@@ -154,6 +160,13 @@ struct App {
     floor: Retained<NSPanel>,
     toy: Retained<NSPanel>,
     toy_at: Option<Picture>,
+    /// The floor lies in layers, so that only what has changed goes to the screen.
+    tiles: Tiles,
+    layers: HashMap<(i32, i32), Retained<CALayer>>,
+    updater: Updater,
+    /// Once, a little after the start.
+    check_at: Option<Instant>,
+    update: State,
     window: Retained<NSWindow>,
     status: Retained<NSStatusItem>,
     hands: Retained<Hands>,
@@ -169,6 +182,9 @@ struct App {
     /// Time spent inside the ticks (trial run).
     busy: Duration,
     pictures: u64,
+    /// From one tick to the next: (sum, number) after a tick without and with something new on the screen (trial run).
+    pace: [(Duration, u32); 2],
+    drew: bool,
 }
 
 /// (work area in points, pixels per point)
@@ -194,6 +210,13 @@ fn image(bgra: &[u8], w: i32, h: i32) -> Option<CFRetained<CGImage>> {
     unsafe {
         CGImage::new(w, h, 8, 32, w * 4, Some(&space), info, Some(&from), std::ptr::null(), false, CGColorRenderingIntent::RenderingIntentDefault)
     }
+}
+
+/// A portrait for the menu.
+fn picture(t: &Thumb) -> Option<Retained<NSImage>> {
+    let bgra: Vec<u8> = t.rgba.chunks(4).flat_map(|p| [2, 1, 0].map(|i| (p[i] as u32 * p[3] as u32 / 255) as u8).into_iter().chain([p[3]])).collect();
+    let img = image(&bgra, t.w as i32, t.h as i32)?;
+    Some(NSImage::initWithCGImage_size(NSImage::alloc(), &img, CGSize::new(t.w as f64, t.h as f64)))
 }
 
 /// The view shows only what `show` gives it: AppKit must not draw over it when the size changes.
@@ -280,6 +303,7 @@ impl App {
             }
         }
         let trial = std::env::var("MY_FELLOWS_TRIAL").ok().and_then(|s| s.parse().ok()).map(|s| (Instant::now(), s));
+        let check_at = (desk.settings.update_check && trial.is_none()).then(|| Instant::now() + Duration::from_secs(20));
         let mut a = App {
             mtm,
             root,
@@ -288,6 +312,11 @@ impl App {
             floor: overlay(mtm),
             toy: overlay(mtm),
             toy_at: None,
+            tiles: Tiles::default(),
+            layers: HashMap::new(),
+            updater: Updater::new(),
+            check_at,
+            update: State::Idle,
             window,
             status,
             hands: Hands::new(mtm),
@@ -300,6 +329,8 @@ impl App {
             ticks: 0,
             busy: Duration::ZERO,
             pictures: 0,
+            pace: Default::default(),
+            drew: false,
         };
         a.build_menu();
         a.beat(TICK.1);
@@ -333,6 +364,10 @@ impl App {
     fn tick(&mut self) {
         let now = Instant::now();
         let dt = now.duration_since(self.last).as_millis().min(100) as u32;
+        let (sum, n) = &mut self.pace[self.drew as usize];
+        *sum += now.duration_since(self.last);
+        *n += 1;
+        self.drew = false;
         self.last = now;
         self.ticks += 1;
         let (area, px) = work_area(self.mtm);
@@ -370,14 +405,16 @@ impl App {
         if hidden {
             self.floor.orderOut(None);
         } else if let Some(p) = self.desk.picture() {
-            if let Some(i) = image(&p.bgra, p.w, p.h) {
-                let at = place(&p);
-                if self.floor.frame() != at {
-                    self.floor.setFrame_display(at, false);
-                }
-                show(&self.floor, &i);
-                self.pictures += 1;
+            if self.floor.frame() != area {
+                self.floor.setFrame_display(area, false);
+                self.tiles.forget();
+                self.layers.drain().for_each(|(_, l)| l.removeFromSuperlayer());
             }
+            for tile in self.tiles.changed(p) {
+                self.lay(tile, px);
+                self.drew = true;
+            }
+            self.pictures += self.drew as u64;
         }
         if !hidden && !self.floor.isVisible() {
             self.floor.orderFrontRegardless();
@@ -407,15 +444,62 @@ impl App {
             self.slow_ms = 0;
             self.look_for_characters();
         }
+        self.look_for_update();
+        if self.check_at.is_some_and(|t| now >= t) {
+            self.check_at = None;
+            self.updater.go();
+        }
         self.busy += now.elapsed();
         if let Some((start, secs)) = self.trial {
             if start.elapsed() > Duration::from_secs(secs / 2) && !self.window.isVisible() {
                 self.open_settings();
             }
             if start.elapsed() > Duration::from_secs(secs) {
-                system::log(&format!("trial over: {} ticks of {} ms ({} ms of work), {} pictures, floor {:?}, screen {area:?} at {px}", self.ticks, start.elapsed().as_millis() as u64 / self.ticks, self.busy.as_millis() as u64 / self.ticks, self.pictures, self.floor.frame()));
+                system::log(&format!("trial over: {} ticks of {} ms ({} ms of work), {} pictures; from tick to tick {} ms with nothing new, {} ms after a picture; floor {:?}, screen {area:?} at {px}", self.ticks, start.elapsed().as_millis() as u64 / self.ticks, self.busy.as_millis() as u64 / self.ticks, self.pictures, pace(self.pace[0]), pace(self.pace[1]), self.floor.frame()));
                 std::process::exit(if self.pictures > 0 && self.floor.isVisible() { 0 } else { 1 });
             }
+        }
+    }
+
+    /// One piece of the floor.
+    fn lay(&mut self, tile: Tile, px: f64) {
+        let key = (tile.col, tile.row);
+        let Some(bgra) = tile.bgra else {
+            if let Some(l) = self.layers.remove(&key) {
+                l.removeFromSuperlayer();
+            }
+            return;
+        };
+        let Some(img) = image(&bgra, tile.w, tile.h) else { return };
+        let Some(floor) = self.floor.contentView().and_then(|v| v.layer()) else { return };
+        let layer = self.layers.entry(key).or_insert_with(|| {
+            let l = CALayer::new();
+            let side = SIDE as f64 / px;
+            l.setFrame(rect(tile.col as f64 * side, tile.row as f64 * side, tile.w as f64 / px, tile.h as f64 / px));
+            l.setMagnificationFilter(unsafe { kCAFilterNearest });
+            floor.addSublayer(&l);
+            l
+        });
+        let obj: &AnyObject = (*img).as_ref();
+        unsafe { layer.setContents(Some(obj)) };
+    }
+
+    /// The updater works in the background; here its news come to the window and the menu.
+    fn look_for_update(&mut self) {
+        let now = self.updater.state();
+        if now == self.update {
+            return;
+        }
+        if let State::Failed(why) = &now {
+            system::log(why);
+        }
+        self.panel.set_update_status(&now.text());
+        self.update = now.clone();
+        self.build_menu();
+        if let State::Ready(app) = now {
+            self.save();
+            update::open_after_us(&app);
+            NSApplication::sharedApplication(self.mtm).terminate(None);
         }
     }
 
@@ -475,7 +559,7 @@ impl App {
                 return;
             }
             PanelEvent::UpdateNow => {
-                system::open("https://github.com/etiyar/My-fellows/releases".as_ref());
+                self.updater.go();
                 return;
             }
             PanelEvent::AddCharacter => {
@@ -539,8 +623,14 @@ impl App {
     }
 
     fn choose(&mut self, tag: isize) {
-        if tag == SETTINGS {
-            return self.open_settings();
+        match tag {
+            SETTINGS => return self.open_settings(),
+            TESTS => {
+                self.panel.set_tab(Tab::Sahneler);
+                return self.open_settings();
+            }
+            UPDATE => return self.updater.go(),
+            _ => {}
         }
         let mut s = self.desk.settings.clone();
         match tag {
@@ -558,11 +648,15 @@ impl App {
 
     fn build_menu(&self) {
         let menu = NSMenu::new(self.mtm);
-        let add = |text: &str, tag: isize, on: bool| {
+        let add = |text: &str, tag: isize, on: bool, face: Option<Thumb>| {
             let i = NSMenuItem::new(self.mtm);
             i.setTitle(&NSString::from_str(text));
             i.setTag(tag);
             i.setState(if on { NSControlStateValueOn } else { NSControlStateValueOff });
+            if let Some(p) = face.and_then(|f| picture(&f.square())) {
+                p.setSize(CGSize::new(22.0, 22.0));
+                i.setImage(Some(&p));
+            }
             unsafe {
                 i.setTarget(Some(&self.hands));
                 i.setAction(Some(sel!(choose:)));
@@ -571,22 +665,53 @@ impl App {
         };
         let line = || menu.addItem(&NSMenuItem::separatorItem(self.mtm));
         let s = &self.desk.settings;
-        for (i, c) in self.desk.cats.iter().enumerate() {
-            add(&self.desk.names[i], i as isize, s.cat(&c.name).enabled);
+        for ((i, c), face) in self.desk.cats.iter().enumerate().zip(self.desk.thumbs()) {
+            add(&self.desk.names[i], i as isize, s.cat(&c.name).enabled, face);
         }
         line();
-        add(t("Otomatik"), AUTO, s.mode.is_none());
+        add(t("Otomatik"), AUTO, s.mode.is_none(), None);
         for (i, m) in s.modes.iter().enumerate() {
-            add(t(&m.name), MODE + i as isize, s.mode.as_ref() == Some(&m.name));
+            add(t(&m.name), MODE + i as isize, s.mode.as_ref() == Some(&m.name), None);
         }
         line();
-        add(t("Ayarlar..."), SETTINGS, false);
-        add(t("Çıkış"), QUIT, false);
+        add(t("Ayarlar..."), SETTINGS, false, None);
+        add(t("Sahne oynat..."), TESTS, false, None);
+        line();
+        match &self.update {
+            State::Idle | State::UpToDate | State::Failed(_) => add(t("Güncellemeleri denetle"), UPDATE, false, None),
+            s => add(&s.text(), UPDATE, false, None),
+        }
+        add(t("Çıkış"), QUIT, false, None);
         self.status.setMenu(Some(&menu));
     }
 }
 
+fn pace(p: (Duration, u32)) -> u128 {
+    p.0.as_millis() / p.1.max(1) as u128
+}
+
+/// `MY_FELLOWS_TRY_UPDATE`: puts the app of this zip into the place of the running one, as an update does (mac.yml).
+fn try_update(zip: &std::ffi::OsStr) {
+    use sha2::{Digest, Sha256};
+    let done = std::fs::read(zip).map_err(|e| e.to_string()).and_then(|z| {
+        let sum: String = Sha256::digest(&z).iter().map(|b| format!("{b:02x}")).collect();
+        let app = update::bundle(&std::env::current_exe().map_err(|e| e.to_string())?)?;
+        update::install(&z, &sum, &app).map(|()| app)
+    });
+    match done {
+        Ok(app) => update::open_after_us(&app),
+        Err(e) => {
+            eprintln!("{e}");
+            std::process::exit(1);
+        }
+    }
+}
+
 pub fn run() {
+    if let Some(zip) = std::env::var_os("MY_FELLOWS_TRY_UPDATE") {
+        std::env::remove_var("MY_FELLOWS_TRY_UPDATE");
+        return try_update(&zip);
+    }
     let mtm = MainThreadMarker::new().expect("main thread");
     let _ = std::fs::create_dir_all(system::home_dir());
     let Some(_lock) = system::only_one() else { return };

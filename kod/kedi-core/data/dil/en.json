@@ -421,5 +421,7 @@
  "Başlarının üstünde kalp, soru, uyku ve rüya": "Hearts, questions, sleep and dreams over their heads",
  "Birden çok ekranın varsa hepsini kullanırlar": "They use all screens if you have more than one",
  "Bir pencerenin üstüne bırakınca orada kalırlar": "Drop one on a window and it stays there",
- "Sahne oynat...": "Play a scene..."
+ "Sahne oynat...": "Play a scene...",
+ "Uygulama kendi klasöründen çalışmıyor": "The app does not run from its own folder",
+ "Önce uygulamayı Uygulamalar klasörüne taşı, sonra güncelle": "Move the app into the Applications folder first, then update"
 }

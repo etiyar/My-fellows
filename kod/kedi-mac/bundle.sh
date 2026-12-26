@@ -42,4 +42,4 @@ PLIST
 # Without an Apple membership there is only this signature: the first start needs "Open Anyway" in the system settings.
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
-ditto -c -k --keepParent "$app" "$out/My-Fellows-mac.zip"
+ditto -c -k --keepParent "$app" "$out/MyFellows-mac.zip"

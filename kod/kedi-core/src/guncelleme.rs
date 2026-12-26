@@ -87,9 +87,9 @@ pub fn daha_yeni(mevcut: &str, etiket: &str) -> bool {
     b > a
 }
 
-/// A newer Android package on the release page.
+/// A newer package for Android or macOS on the release page.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AndroidUpdate {
+pub struct Package {
     pub version: String,
     pub url: String,
     pub sha256: String,
@@ -115,22 +115,31 @@ struct Asset {
 
 /// Reads GitHub's release list and returns the newest Android package above `current`.
 /// Android releases are tagged `android-vX.Y.Z` and marked as pre-releases, so "latest" does not show them.
-pub fn android_update(json: &str, current: &str) -> Result<Option<AndroidUpdate>, String> {
+pub fn android_update(json: &str, current: &str) -> Result<Option<Package>, String> {
+    newest(json, current, "android-v", |tag| format!("MyFellows-{tag}.apk"))
+}
+
+/// The same for macOS: `mac-vX.Y.Z`.
+pub fn mac_update(json: &str, current: &str) -> Result<Option<Package>, String> {
+    newest(json, current, "mac-v", |_| "MyFellows-mac.zip".to_string())
+}
+
+fn newest(json: &str, current: &str, prefix: &str, file: impl Fn(&str) -> String) -> Result<Option<Package>, String> {
     let list: Vec<Release> =
         serde_json::from_str(json).map_err(|e| tf("Yanıt çözümlenemedi: {}", &[&e.to_string()]))?;
     let mut best: Option<(&Release, &str)> = None;
     for release in list.iter().filter(|r| !r.draft && r.prerelease) {
-        let Some(version) = release.tag_name.strip_prefix("android-v") else { continue };
+        let Some(version) = release.tag_name.strip_prefix(prefix) else { continue };
         if daha_yeni(best.map_or(current, |b| b.1), version) {
             best = Some((release, version));
         }
     }
     let Some((release, version)) = best else { return Ok(None) };
     let tag = &release.tag_name;
-    let name = format!("MyFellows-{tag}.apk");
+    let name = file(tag);
     let url = format!("{GUVENLI_ONEK}releases/download/{tag}/{name}");
     let sha256 = digest_of(release, &name, &url, t("Sürümde beklenen paket yok"))?;
-    Ok(Some(AndroidUpdate { version: version.to_string(), url, sha256 }))
+    Ok(Some(Package { version: version.to_string(), url, sha256 }))
 }
 
 /// The checksum that GitHub gives for this file of the release.

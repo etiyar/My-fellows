@@ -5,6 +5,9 @@ mod shell;
 #[cfg(unix)]
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 mod system;
+#[cfg(unix)]
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+mod update;
 
 fn main() {
     #[cfg(target_os = "macos")]
