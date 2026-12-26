@@ -461,6 +461,12 @@ pub struct Cat {
     asleep: bool,
     /// Uyku bitince okşanmaya geç.
     pending_pet: bool,
+    /// Stroked without leaving what it does (asleep, on its feet): hearts for so long.
+    stroked_ms: i64,
+    /// It stopped on its way to be stroked: (what is left, the clip it goes on with).
+    halt: Option<(i64, String)>,
+    /// When a hand came down on it: the small answer that is seen at once.
+    nudged_at: Option<u64>,
     clip: String,
     player: Player,
     now_ms: u64,
@@ -676,6 +682,9 @@ impl Cat {
             last_action: "",
             asleep: false,
             pending_pet: false,
+            stroked_ms: 0,
+            halt: None,
+            nudged_at: None,
             clip: String::new(),
             player: Player::new(1, 1000, true),
             now_ms: 0,
@@ -751,7 +760,7 @@ impl Cat {
         if self.clip != name && self.alt == 0.0 && !self.is_carried() && !self.is_hidden() && (melts(&self.clip) || melts(name)) && !IN_MOTION.iter().any(|m| name.starts_with(m)) {
             let frame = self.player.frame();
             let shown = self.pack.get(&self.clip).map(|c| c.frame_count);
-            self.melt = shown.map(|n| (self.clip.clone(), frame.min(n.max(1) - 1), self.now_ms, (self.x, self.lift())));
+            self.melt = shown.map(|n| (self.clip.clone(), frame.min(n.max(1) - 1), self.now_ms, (self.x, self.lift)));
         } else if self.clip != name {
             self.melt = None;
         }
@@ -762,7 +771,7 @@ impl Cat {
         let (clip, frame, since, (x, lift)) = self.melt.as_ref()?;
         let t = self.now_ms.saturating_sub(*since);
         // A pet that was put somewhere else (into the box, out of it) leaves no ghost beside it.
-        let moved = (self.x - x).abs() > 6.0 || (self.lift() - lift).abs() > 2.0;
+        let moved = (self.x - x).abs() > 6.0 || (self.lift - lift).abs() > 2.0;
         if moved || t >= MELT_MS || self.is_carried() || self.is_hidden() {
             return None;
         }
@@ -770,6 +779,7 @@ impl Cat {
     }
 
     fn set_clip_dir(&mut self, name: &str, reverse: bool) {
+        self.halt = None;
         // Oturuşu yana bakan karakterlerde (ör. ejderha) sola bakan oturuş ayrı klip olabilir: `sit_breath_left`.
         let sola = (name.starts_with("sit_") && self.facing == Facing::Left)
             .then(|| format!("{name}_left"))
@@ -811,7 +821,118 @@ impl Cat {
         self.pack.get(&self.clip)
     }
 
+    /// A hand came down on it. The answer is on the screen in the same frame, whatever it does: a small hop and a sign.
+    /// What comes of it (stroking, being picked up) follows later.
+    pub fn nudge(&mut self) {
+        if !self.active || self.is_hidden() {
+            return;
+        }
+        // Its dream is over, or the heart would lie on it.
+        self.fx.list.retain(|p| !matches!(p.kind, crate::fx::Kind::Dream(_)));
+        self.sign(if self.annoyed_ms > 0 { crate::fx::Kind::Grumble } else { crate::fx::Kind::Heart });
+        // In the air, in the hand and in a drawing with others the picture has its own place.
+        let with_others = self.is_guest() || self.scene_of(&self.clip).is_some_and(|s| !s.guests.is_empty());
+        if !self.is_airborne() && !self.is_carried() && !with_others {
+            self.nudged_at = Some(self.now_ms);
+        }
+    }
+
+    /// Height of the hop after `nudge` (px of the world). Highest after 50 ms, gone after 200; one asleep only stirs.
+    fn hop(&self) -> f32 {
+        let Some(t) = self.nudged_at.map(|at| self.now_ms - at).filter(|t| *t < 200) else { return 0.0 };
+        if self.asleep || self.sleeps_in_scene() {
+            return if t < 120 { 1.0 } else { 0.0 };
+        }
+        if t < 40 { 2.0 } else if t < 110 { 3.0 } else if t < 160 { 2.0 } else { 1.0 }
+    }
+
+    /// It is being stroked right now, in whatever pose.
+    pub fn is_stroked(&self) -> bool {
+        self.stroked_ms > 0 || matches!(self.state, State::Pet { .. })
+    }
+
+    pub fn is_nudged(&self) -> bool {
+        self.hop() > 0.0
+    }
+
+    /// Somebody walks or runs: it stops where it is, stands to be stroked, then goes on.
+    fn halt_to_be_stroked(&mut self) -> bool {
+        const MS: i64 = 2500;
+        if let Some((left, _)) = &mut self.halt {
+            (*left, self.stroked_ms) = (MS, MS);
+            return true;
+        }
+        let on_its_way = matches!(self.state, State::Walk { .. }) && (self.clip.starts_with("walk_") || self.clip.starts_with("run_"));
+        let stand = self.clip_for("stand", side(self.facing));
+        if !on_its_way || self.scene_of(&self.clip).is_some() || !self.pack.has(&stand) {
+            return false;
+        }
+        let going = self.clip.clone();
+        let (clip, frame) = self.firm_stand(&stand);
+        self.set_clip(&clip);
+        self.player.seek(frame);
+        (self.halt, self.stroked_ms) = (Some((MS, going)), MS);
+        true
+    }
+
+    /// Somebody waits with a hand on it: the way to the stroking pose is quicker than its own pace.
+    fn haste(&self) -> f32 {
+        if self.pending_pet && matches!(self.state, State::OneShot { .. }) { 1.7 } else { 1.0 }
+    }
+
+    /// The picture to stand still in: the end of rising. Some packs rise straight into the first step, a paw in the
+    /// air; there the frame of the walk with the most of the feet on the ground is better.
+    fn firm_stand(&self, stand: &str) -> (String, u32) {
+        let walk = self.clip_for("walk", side(self.facing));
+        let last = self.pack.get(stand).map_or(0, |c| c.frame_count - 1);
+        let (Some(up), Some(step)) = (self.pack.get(stand), self.pack.get(&walk)) else { return (stand.to_string(), last) };
+        let (w, h) = (up.frame_w.min(step.frame_w), up.ground_y.min(step.ground_y));
+        // The same picture, whatever the size of the two sheets.
+        let at = |c: &Clip, f: u32, x: u32, y: u32| c.pixel(f, (c.frame_w - w) / 2 + x, c.ground_y - y);
+        let same = (0..w).all(|x| (0..=h).all(|y| (at(up, last, x, y)[3] > 30) == (at(step, 0, x, y)[3] > 30)));
+        let best = (0..step.frame_count).rev().max_by_key(|f| step.footing(*f)).filter(|f| same && step.footing(*f) > up.footing(last));
+        best.map_or((stand.to_string(), last), |f| (walk, f))
+    }
+
+    /// Asked for something else while it stands to be stroked: it sits down first, as after every walk.
+    fn leave_halt(&mut self) {
+        if self.halt.take().is_none() {
+            return;
+        }
+        (self.stroked_ms, self.asleep) = (0, false);
+        self.queue.clear();
+        let stand = self.clip_for("stand", side(self.facing));
+        self.queue.push_back(Step::Play { clip: stand, reverse: true, hold: false });
+        self.pose = Pose::Side;
+        self.state = State::OneShot { left_ms: 0, hold_left_ms: 0, peak: None };
+    }
+
+    /// Stroking. One asleep sleeps on, one on its feet stays on them, everybody else sits down for it.
     pub fn pet(&mut self) {
+        if self.is_airborne() || self.is_carried() || self.annoyed_ms > 0 {
+            return;
+        }
+        // On the way to its bed it already counts as asleep, but it is on its feet.
+        if !self.force_sleep && self.halt_to_be_stroked() {
+            return;
+        }
+        if self.asleep || self.sleeps_in_scene() {
+            self.stroked_ms = 2500;
+            return;
+        }
+        self.pet_seated();
+    }
+
+    /// Two quick taps: no more sleep, whether it sleeps already, is about to, or does it in a drawing.
+    pub fn rouse(&mut self) {
+        if (self.asleep || self.sleeps_in_scene()) && self.halt.is_none() {
+            self.pet_seated();
+            self.pending_pet = false;
+        }
+    }
+
+    /// Wakes up if it has to and comes to sit in front to be stroked.
+    fn pet_seated(&mut self) {
         // Havadaki, uyku modundaki ya da dokunmaktan bıkmış karakter okşanmaz.
         if self.is_airborne() || self.is_carried() || self.force_sleep || self.annoyed_ms > 0 {
             return;
@@ -969,6 +1090,7 @@ impl Cat {
             self.state = State::Sit { idle_left_ms: 1000, blink_in_ms: 3000, blinking: false };
         }
         (self.arriving, self.leaving, self.chase_dir) = (None, false, None);
+        (self.halt, self.stroked_ms, self.nudged_at) = (None, 0, None);
         self.invite = None;
         self.active = on;
     }
@@ -1035,7 +1157,7 @@ impl Cat {
 
     /// Objenin içindeyken zeminden yükseklik (oyun pikseli).
     pub fn lift(&self) -> f32 {
-        self.lift
+        self.lift + self.hop()
     }
 
     /// Karakterin içinde olduğu obje (yatak, kutu). Yalnız onun ön kenarı karakteri örter.
@@ -1137,7 +1259,8 @@ impl Cat {
         self.drift_px_s = 0.0;
         self.asleep = false;
         (self.obj_use, self.obj_retry) = (None, None);
-        let kalkik = std::mem::take(&mut self.lift);
+        let kalkik = std::mem::take(&mut self.lift) + self.hop();
+        (self.nudged_at, self.stroked_ms, self.halt) = (None, 0, None);
         (self.inside, self.lift_v) = (None, 0.0);
         self.fly_v = 0.0;
         self.bob = (0.0, 0.0);
@@ -1894,7 +2017,11 @@ impl Cat {
             "rocket" => "rocket",
             "raid" => "raid",
             "butterfly" => "butterfly",
-            "wake" | "pet" => {
+            "wake" => {
+                self.pet_seated();
+                return;
+            }
+            "pet" => {
                 self.pet();
                 return;
             }
@@ -1905,6 +2032,7 @@ impl Cat {
             self.mouse_target = c.x;
         }
         self.forced = Some(a);
+        self.leave_halt();
         match &mut self.state {
             State::Sit { idle_left_ms, blinking, .. } if !*blinking => *idle_left_ms = 0,
             State::SideIdle { left_ms } => *left_ms = 0,
@@ -1936,6 +2064,7 @@ impl Cat {
             self.zoomies_ms = 0;
             (self.obj_use, self.obj_retry) = (None, None);
             self.lift = 0.0;
+            (self.stroked_ms, self.halt) = (0, None);
             self.clip.clear();
             self.state = State::Sit { idle_left_ms: 0, blink_in_ms: 3000, blinking: false };
         }
@@ -2092,6 +2221,10 @@ impl Cat {
     /// Çok sık dokunuldu: kedi huzursuzlanır, uzaklaşır ve bir süre okşatmaz.
     pub fn annoy(&mut self, ms: i64) {
         self.annoyed_ms = ms;
+        self.stroked_ms = 0;
+        if let Some((left, _)) = &mut self.halt {
+            *left = 0; // goes on at once
+        }
         if matches!(self.state, State::Pet { .. }) {
             self.request_action("walk");
         } else {
@@ -2322,6 +2455,7 @@ impl Cat {
         self.tease_cd_ms = (self.tease_cd_ms - dt_ms as i64).max(0);
         self.prank_cd_ms = (self.prank_cd_ms - dt_ms as i64).max(0);
         self.welcome_ms = (self.welcome_ms - dt).max(0);
+        self.stroked_ms = (self.stroked_ms - dt).max(0);
         if self.chute.as_ref().is_some_and(|c| c.is_over(self.now_ms)) {
             self.chute = None;
         }
@@ -2345,10 +2479,11 @@ impl Cat {
                 ..
             } => *hold_left_ms > 0 && self.player.frame() >= *p,
             State::SideIdle { .. } | State::Hop { .. } => true,
+            State::Walk { .. } => self.halt.is_some(),
             _ => false,
         };
         if !frozen {
-            self.player.tick((dt_ms as f32 * self.rush()).round() as u32);
+            self.player.tick((dt_ms as f32 * self.rush() * self.haste()).round() as u32);
         } else if self.clip.starts_with("follow_") {
             self.look_at_prey();
         }
@@ -2430,6 +2565,19 @@ impl Cat {
                 };
             }
             State::Walk { target, tail_left_ms } => {
+                if let Some((left, going)) = self.halt.clone() {
+                    self.last_moved_ms = self.now_ms;
+                    if left > dt {
+                        self.halt = Some((left - dt, going));
+                    } else if tail_left_ms.is_some() {
+                        // It was there already and stands: the last steps are not needed.
+                        self.halt = None;
+                        self.next_step(lo, hi);
+                    } else {
+                        self.set_clip(&going);
+                    }
+                    return;
+                }
                 // Ekran daralmış olabilir: ulaşılamayan hedefe sonsuza dek yürümesin.
                 let target = self.stalk_aim(target, dt).clamp(lo, hi.max(lo));
                 // Ayak kaymasın: klibin ölçülen zemin hızı varsa onu kullan.
@@ -2532,6 +2680,7 @@ impl Cat {
                     self.x = (self.x + self.drift_px_s * dt as f32 / 1000.0).clamp(lo, hi);
                     self.last_moved_ms = self.now_ms;
                 }
+                let dt = (dt as f32 * self.haste()).round() as i64;
                 let left = left_ms - dt;
                 let hold = if frozen {
                     (hold_left_ms - dt).max(0)

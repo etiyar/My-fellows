@@ -11,6 +11,8 @@ mod klasor;
 #[cfg(windows)]
 mod autostart;
 #[cfg(windows)]
+mod meter;
+#[cfg(windows)]
 mod settings_win;
 #[cfg(windows)]
 mod tray;

@@ -10,7 +10,13 @@ The file is a zip that holds only the finished pet. Use one of these:
 - Windows: put it in the `karakterler` folder next to the app. The "Add character" button in the settings opens that folder.
 - Android: in the settings, under "Add character", tap the button that picks a file.
 
-The pet appears within seconds, without a restart. If the pet is already installed and the file holds a different version, the settings ask "Update?". Your settings stay, and the Windows app keeps the previous version in the `onceki` folder. The app refuses files with unexpected contents, never overwrites a character without asking, and logs the reason when it refuses.
+The pet appears within seconds, without a restart. If the pet is already installed and the file holds a different version, the settings ask "Update?". Your settings stay, and the Windows app keeps the previous version in the `onceki` folder. The app never overwrites a character without asking, and it says why when it refuses a file:
+
+- The sitting picture (`sit_breath`) must be there and must open. Without it nothing is installed.
+- One damaged movement is left out, the others work. The settings say how many were left out.
+- A file the app does not know is left out and named in the log. A name that leaves the folder of the pet rejects the whole file.
+- `bicim` in `karakter.json` is the format number, 1 today. A higher number means the pet needs a newer app.
+- A file may hold up to 600 entries, 8 MB each and 64 MB together. Versions up to 0.18 stop at 120.
 
 Only install files from people you trust. The check is strict, but the pictures inside are someone else's work. Respect their licence.
 
@@ -25,7 +31,7 @@ To try a pet without the desktop: `cargo run -p kedi-onizleme` writes a short fr
 
 ## Test mode
 
-Test mode shortens all timers and writes `kedi_test.log` next to the app. Use it when a clip never seems to play. The log says what the engine chose and which clips it could not find.
+Test mode shortens all timers and writes `kedi_test.log` next to the app. Use it when a clip never seems to play. The log says what the engine chose and which clips it could not find. On Windows a line `MEASURE` once a minute says how much processor and memory the app uses and how long a press takes to be answered. Nothing is sent anywhere.
 
 ## Other systems
 

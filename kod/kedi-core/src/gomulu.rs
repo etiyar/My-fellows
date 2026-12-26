@@ -137,7 +137,7 @@ fn oner(root: &Path, key: &str, files: &[(String, Vec<u8>)]) -> std::io::Result<
     let klasor = root.with_file_name("karakterler");
     let hedef = klasor.join(format!("{key}.karakter"));
     if hedef.exists() {
-        let waiting = crate::karakter::read_package(&hedef).ok();
+        let waiting = crate::karakter::read_package(&hedef).ok().map(|p| p.files);
         let complete = waiting
             .is_some_and(|w| brings_all(files, |n| w.iter().find(|(m, _)| m == n).map(|(_, d)| d.clone())));
         if complete && crate::karakter::update_info(&hedef, root).is_some() {

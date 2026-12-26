@@ -3,6 +3,7 @@ use crate::system;
 use crate::update::{self, State, Updater};
 use kedi_core::desk::{Desk, Input, Picture};
 use kedi_core::dil::{set_english, t};
+use kedi_core::etkilesim::Button;
 use kedi_core::karakter;
 use kedi_core::panel::{Panel, PanelEvent, Tab};
 use kedi_core::pet::Thumb;
@@ -34,6 +35,8 @@ const MODE: isize = 1000;
 
 thread_local! {
     static APP: RefCell<Option<App>> = const { RefCell::new(None) };
+    /// The left button over the floor and the toy, as it happens.
+    static BUTTON: RefCell<Button> = RefCell::new(Button::default());
 }
 
 /// Nothing happens when we are already in there (AppKit called us from one of our own calls).
@@ -133,6 +136,38 @@ define_class!(
         }
     }
 );
+
+define_class!(
+    /// The inside of the windows over the desktop: tells about the button at once, the timer does the rest.
+    #[unsafe(super(NSView))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "MyFellowsFloor"]
+    struct FloorView;
+
+    impl FloorView {
+        #[unsafe(method(acceptsFirstMouse:))]
+        fn accepts_first_mouse(&self, _e: Option<&NSEvent>) -> bool {
+            true
+        }
+
+        #[unsafe(method(mouseDown:))]
+        fn mouse_down(&self, _e: &NSEvent) {
+            BUTTON.with(|b| b.borrow_mut().report(true));
+            with_app(App::tick);
+        }
+
+        #[unsafe(method(mouseUp:))]
+        fn mouse_up(&self, _e: &NSEvent) {
+            BUTTON.with(|b| b.borrow_mut().report(false));
+        }
+    }
+);
+
+impl FloorView {
+    fn new(mtm: MainThreadMarker, frame: NSRect) -> Retained<FloorView> {
+        unsafe { msg_send![FloorView::alloc(mtm), initWithFrame: frame] }
+    }
+}
 
 impl PanelView {
     fn new(mtm: MainThreadMarker, frame: NSRect) -> Retained<PanelView> {
@@ -244,9 +279,9 @@ fn overlay(mtm: MainThreadMarker) -> Retained<NSPanel> {
     w.setHidesOnDeactivate(false);
     w.setLevel(NSFloatingWindowLevel);
     w.setCollectionBehavior(NSWindowCollectionBehavior::CanJoinAllSpaces | NSWindowCollectionBehavior::Stationary | NSWindowCollectionBehavior::IgnoresCycle);
-    if let Some(v) = w.contentView() {
-        ours(&v);
-    }
+    let v = FloorView::new(mtm, rect(0.0, 0.0, 64.0, 64.0));
+    ours(&v);
+    w.setContentView(Some(&v));
     w
 }
 
@@ -377,7 +412,7 @@ impl App {
         let (minute, weekday, date) = system::clock();
         let input = Input {
             cursor: (((m.x - area.origin.x) * px) as i32, ((top - m.y) * px) as i32),
-            down: NSEvent::pressedMouseButtons() & 1 == 1,
+            down: BUTTON.with(|b| b.borrow_mut().look(NSEvent::pressedMouseButtons() & 1 == 1)),
             minute,
             weekday,
             date,
@@ -603,6 +638,9 @@ impl App {
         let r = karakter::import_dir(&dir, &self.root);
         if r.iter().any(|r| matches!(r.status, karakter::ImportStatus::Imported)) {
             self.reload();
+        }
+        if let Some(remark) = r.iter().find_map(|r| r.remark()) {
+            self.panel.set_add_status(&remark);
         }
         if let Some(why) = r.iter().find_map(|r| if let karakter::ImportStatus::Rejected(w) = &r.status { Some(w) } else { None }) {
             self.panel.set_add_status(why);

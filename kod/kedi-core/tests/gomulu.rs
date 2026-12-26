@@ -2,7 +2,8 @@ use kedi_core::gomulu::{seed, STAMP_FILE};
 use std::fs;
 use std::io::Write;
 
-const PNG: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
+/// A real picture of one pixel.
+const PNG: [u8; 70] = [137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 31, 21, 196, 137, 0, 0, 0, 13, 73, 68, 65, 84, 120, 156, 99, 224, 18, 145, 251, 15, 0, 1, 164, 1, 60, 147, 139, 14, 183, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130];
 
 fn make_zip(entries: &[(&str, &[u8])]) -> Vec<u8> {
     let mut z = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
@@ -140,8 +141,8 @@ fn guncelleme_yuklenen_karakteri_korur_yeni_geleni_kurar() {
 
 #[test]
 fn kullanicinin_karakterine_yeni_cizim_gelirse_guncelleme_onerilir() {
-    const RT: &[u8] = br#"{"clips":{"sit_breath":{}}}"#;
-    const RT2: &[u8] = br#"{"clips":{"sit_breath":{},"dive":{}}}"#;
+    const RT: &[u8] = br#"{"clips":{"sit_breath":{"sheet":"sheets/fly.png","frame_w":1,"frame_h":1,"frame_count":1,"ground_y":0,"frame_ms":100}}}"#;
+    const RT2: &[u8] = br#"{"clips":{"sit_breath":{"sheet":"sheets/fly.png","frame_w":1,"frame_h":1,"frame_count":1,"ground_y":0,"frame_ms":100},"dive":{}}}"#;
     let tmp = std::env::temp_dir().join(format!("kedi_oneri_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&tmp);
     let root = tmp.join("kediler");
@@ -189,7 +190,7 @@ fn installed_by_user(tmp: &std::path::Path) -> std::path::PathBuf {
 fn with_dive() -> Vec<u8> {
     make_zip(&[
         ("ejder/kedi.json", br#"{"name":"Ejder"}"#),
-        ("ejder/paketler/temel/runtime.json", br#"{"clips":{"sit_breath":{},"dive":{}}}"#),
+        ("ejder/paketler/temel/runtime.json", br#"{"clips":{"sit_breath":{"sheet":"sheets/fly.png","frame_w":1,"frame_h":1,"frame_count":1,"ground_y":0,"frame_ms":100},"dive":{}}}"#),
         ("ejder/paketler/temel/sheets/fly.png", &PNG),
         ("ejder/paketler/temel/sheets/dive.png", &PNG),
     ])

@@ -186,6 +186,11 @@ impl Cat {
                     self.emit(Kind::Speed, back - 12.0, up, (-30.0, 0.0));
                 }
             }
+            // Stroked in its sleep or on its feet.
+            _ if due && self.stroked_ms > 0 => {
+                self.sign(Kind::Heart);
+                wait = 900;
+            }
             (State::Pet { .. }, _) if due => {
                 self.sign(Kind::Heart);
                 wait = 900;
@@ -328,7 +333,7 @@ impl Cat {
         }
     }
 
-    fn sleeps_in_scene(&self) -> bool {
+    pub(super) fn sleeps_in_scene(&self) -> bool {
         self.scene_of(&self.clip).is_some_and(|s| s.from.0 == "sleep") || self.is_guest() && root_is(&self.clip, "sleep")
     }
 }

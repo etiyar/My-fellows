@@ -297,6 +297,11 @@ class KediWallpaperService : WallpaperService() {
             } catch (e: Throwable) {
                 Log.e(TAG, "touch hatasi", e)
             }
+            // The answer does not wait for the next picture.
+            if (visible && keepRunning(SystemClock.uptimeMillis())) {
+                handler.removeCallbacks(tick)
+                handler.post(tick)
+            }
         }
 
         /** Kısa, hafif, kesikli titreşim: mırlama. */

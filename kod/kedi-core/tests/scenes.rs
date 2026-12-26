@@ -84,7 +84,15 @@ fn a_host_that_is_picked_up_or_stroked_gives_the_guest_back() {
                 let x = c[0].x;
                 c[0].grab(x, 60.0)
             }
-            "pet" => c[0].pet(),
+            "pet" => {
+                // One tap strokes them in their sleep, the second wakes the host.
+                c[0].pet();
+                for _ in 0..50 {
+                    update_all(&mut c, 20, 0.0, 1000.0);
+                }
+                assert!(c[1].is_hidden() && c[0].is_stroked() && c[0].clip_name().starts_with("yinyang"));
+                kedi_core::etkilesim::apply(&mut c[0], kedi_core::etkilesim::Gesture::Play);
+            }
             _ => c[0].set_active(false),
         }
         for _ in 0..5 {
