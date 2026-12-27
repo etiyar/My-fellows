@@ -106,6 +106,8 @@ pub struct Clip {
     pub grip: Option<[f32; 2]>,
     /// Kare başına ağız (ya da akışın ağza bağlanan ucu): karenin ortasından sağa uzaklık ve `ground_y` üstü yükseklik.
     pub mouth: Vec<[f32; 2]>,
+    /// Eating and drinking: where the mouth is when the head is lowest, like `mouth`. Measured in the drawing (`find_bite`).
+    pub bite: Option<[f32; 2]>,
     /// Clips that touch an object: distance from the middle of the frame to the edge the paws press on.
     pub contact: Option<f32>,
     /// Kare başına süre (ms). Boşsa her kare `frame_ms` sürer. Doluysa uzunluğu `frame_count` kadardır.
@@ -155,6 +157,34 @@ impl Clip {
         let mut on = (0..self.frame_w).filter(|x| rows.clone().any(|y| self.pixel(frame, *x, y)[3] > 30));
         let first = on.next()?;
         Some((first, on.next_back().unwrap_or(first)))
+    }
+
+    /// The lowest point of the muzzle over all frames. Seen from the nose backwards the lower edge of the drawing goes down
+    /// to the mouth, or to the tongue, and up again to the throat: the front paws come only after that.
+    fn find_bite(&self) -> Option<[f32; 2]> {
+        let left = self.facing == Facing::Left;
+        // Thin hairs are not the nose.
+        let lower_edge = |frame: u32, x: u32| {
+            let on = |y: u32| self.pixel(frame, x, y)[3] > 30;
+            let (first, last) = ((0..self.frame_h).find(|y| on(*y))?, (0..self.frame_h).rev().find(|y| on(*y))?);
+            (last >= first + 3).then_some(last)
+        };
+        let rise = (self.frame_h / 30).max(3);
+        let mut best: Option<(u32, f32)> = None;
+        for frame in 0..self.frame_count {
+            let edge: Vec<(u32, u32)> = (0..self.frame_w).map(|i| if left { i } else { self.frame_w - 1 - i }).filter_map(|x| Some((x, lower_edge(frame, x)?))).collect();
+            let mut low = edge.first()?.1;
+            let Some(end) = edge.iter().position(|(_, y)| {
+                low = low.max(*y);
+                y + rise <= low
+            }) else { continue };
+            let at: Vec<u32> = edge[..end].iter().filter(|e| e.1 + 1 >= low).map(|e| e.0).collect();
+            let middle = at.iter().sum::<u32>() as f32 / at.len().max(1) as f32 + 0.5;
+            if best.is_none_or(|b| low > b.0) {
+                best = Some((low, middle));
+            }
+        }
+        best.map(|(y, x)| [x - self.frame_w as f32 / 2.0, self.ground_y as f32 - y as f32])
     }
 
     /// Kare `i` içindeki (x, y) pikselinin RGBA değeri.
@@ -340,7 +370,7 @@ impl Pack {
             .map_err(|e| format!("{}: {e}", rc.sheet))?
             .to_rgba8();
         rc.fits(img.dimensions())?;
-        Ok(Clip {
+        let mut clip = Clip {
             name: name.to_string(),
             frame_w: rc.frame_w,
             frame_h: rc.frame_h,
@@ -356,8 +386,15 @@ impl Pack {
             scene: rc.scene.clone(),
             mouth: rc.mouth.clone(),
             contact: rc.contact.filter(|c| *c > 0.0 && *c < rc.frame_w as f32 / 2.0),
+            bite: None,
             rgba: img.into_raw(),
-        })
+        };
+        if name.starts_with("eat_") || name.starts_with("drink_") {
+            // What the pack says about the mouth comes first.
+            let lowest = clip.mouth.iter().copied().min_by(|a, b| a[1].total_cmp(&b[1]));
+            clip.bite = lowest.or_else(|| clip.find_bite());
+        }
+        Ok(clip)
     }
 
     pub fn has(&self, name: &str) -> bool {

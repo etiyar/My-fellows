@@ -36,6 +36,10 @@ A good result: in the two-legged and scratching frames the paws reach 0 to 6 pix
 
 If some scratching frames make the hind feet slide, leave them out. The frame order is set in the pet file.
 
+### A bowl
+
+Nothing to do: the app looks for the mouth in your `eat` and `drink` frames (the lowest point of the muzzle or the tongue, in the frame with the lowest head) and lets the pet stand so that it is over the middle of the bowl. The front paws must stay behind the head. `cargo run -p kedi-core --example bowl_png -- OUT.png` shows it.
+
 ### A feather
 
 The same tool makes a page for a feather toy: add `--what feather` to both commands. The stand-ins are a floor bar and a small square where the paw must land. The Android app uses these clips when a paw goes for the feather.

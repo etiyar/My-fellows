@@ -279,8 +279,10 @@ const BALL_ROUNDS: (u32, u32) = (2, 4);
 /// Top yerde bu kadar süre durgunsa kedi ilgilenebilir (ms).
 const BALL_IDLE_MS: i64 = 3000;
 const SWAT_DWELL_MS: i64 = 1000;
-/// Kap ve direk eylemleri: kap merkezi kedinin ağzının önünde olsun (kedi merkezinden uzaklık, oyun pikseli).
+/// How far ahead the mouth is in a pack whose drawing does not tell (`Clip::bite`), and how far beside the middle of the
+/// bowl it may be before the pet takes a step back.
 const EAT_REACH: f32 = 38.0;
+const BOWL_TOO_CLOSE: f32 = 2.0;
 /// Tırmalama klibinde (`scratch_*`, 96x128 kare, ayak merkezi 48) kare 0..5'te en sağdaki opak piksel
 /// merkezden hanim'de 32 ile 33, refik'te 34 ile 36 piksel uzakta (pati ucu). Direk yüzü patinin ucunda
 /// olsun diye en küçük ölçümden iki piksel eksik alındı.
@@ -1164,7 +1166,15 @@ impl Cat {
 
     /// Çizim ölçeğinin dünya ölçeğine oranı (1: aynı). Yürüme hızı buna göre ayarlanır.
     pub fn set_size_ratio(&mut self, r: f32) {
-        self.size_ratio = r.clamp(0.08, 12.0);
+        let r = r.clamp(0.08, 12.0);
+        if r != self.size_ratio {
+            self.size_ratio = r;
+            // At a bowl or on the way to it: its mouth is somewhere else now, so it comes up to the bowl again.
+            if let Some((_, _, x)) = self.obj_use.as_mut().filter(|u| matches!(u.0, "eat" | "drink")) {
+                *x = f32::NAN;
+                self.objects.clear();
+            }
+        }
     }
 
     pub fn size_ratio(&self) -> f32 {
@@ -1747,23 +1757,42 @@ impl Cat {
         }
     }
 
-    /// Where to stand at the post: (place, facing, ready). `ready` is false when the pet is too close:
-    /// it then walks to the place, away from the post, and tries again from there.
+    /// Where to stand at the post, see `exact_place`.
     fn scratch_target(&self, o: &ObjInfo, lo: f32, hi: f32) -> Option<(f32, Facing, bool)> {
-        let dir = if o.x >= self.x { 1.0f32 } else { -1.0 };
-        let toward = |d: f32| if d > 0.0 { Facing::Right } else { Facing::Left };
-        let Some(contact) = self.pack.get(&self.clip_for("scratch", side(toward(dir)))).and_then(|c| c.contact) else {
+        let contact = |f: Facing| self.pack.get(&self.clip_for("scratch", side(f))).and_then(|c| c.contact);
+        let toward = if o.x >= self.x { Facing::Right } else { Facing::Left };
+        if contact(toward).is_none() {
             return self.reach_target(o, SCRATCH_REACH, lo, hi).map(|(t, f)| (t, f, true));
-        };
-        let reach = contact * self.size_ratio.max(0.1) + o.half_w * POST_COLUMN;
-        let place = o.x - dir * reach;
-        if (place - self.x) * dir >= -POST_TOO_CLOSE {
-            // Paws in the air look wrong: the pet uses the post only where it can stand exactly right.
-            return (place >= lo && place <= hi && self.can_walk_to(place - self.x, toward(dir))).then_some((place, toward(dir), true));
         }
-        [-dir, dir].into_iter().find_map(|d| {
-            let away = o.x + d * (reach + 30.0);
-            (away >= lo && away <= hi && self.can_walk_to(away - self.x, toward(d))).then_some((away, toward(d), false))
+        let reach = |f: Facing| contact(f).map(|c| c * self.size_ratio.max(0.1) + o.half_w * POST_COLUMN);
+        self.exact_place(o.x, reach, POST_TOO_CLOSE, lo, hi)
+    }
+
+    /// Where to stand at a bowl so that the mouth is over the middle of it (`action`: "eat" or "drink"), see `exact_place`.
+    fn bowl_target(&self, action: &str, o: &ObjInfo, lo: f32, hi: f32) -> Option<(f32, Facing, bool)> {
+        let k = self.size_ratio.max(0.1);
+        let reach = |f: Facing| {
+            let clip = self.pack.get(&self.clip_for(action, side(f)))?;
+            Some(clip.bite.map_or(EAT_REACH, |b| b[0].abs()) * k)
+        };
+        self.exact_place(o.x, reach, BOWL_TOO_CLOSE, lo, hi)
+    }
+
+    /// Where to stand so that what is `reach` ahead of the pet is exactly at `x`: (place, facing, ready). From the side it is
+    /// on, or from the other one where the screen ends. `ready` is false when it is too close or on the wrong side: it then
+    /// walks there, away from the thing, and tries again. Nothing is done into the air: no room, no place.
+    fn exact_place(&self, x: f32, reach: impl Fn(Facing) -> Option<f32>, slack: f32, lo: f32, hi: f32) -> Option<(f32, Facing, bool)> {
+        let toward = |d: f32| if d > 0.0 { Facing::Right } else { Facing::Left };
+        let here = if x >= self.x { 1.0f32 } else { -1.0 };
+        let places: Vec<(f32, f32)> = [here, -here].into_iter().filter_map(|d| Some((x - d * reach(toward(d))?, d))).filter(|p| (lo..=hi).contains(&p.0)).collect();
+        // A step more or less makes no difference, a walk backwards would.
+        if let Some((place, d)) = places.iter().find(|(p, d)| (p - self.x) * d >= -slack) {
+            return self.can_walk_to(place - self.x, toward(*d)).then_some((*place, toward(*d), true));
+        }
+        places.into_iter().find_map(|(place, d)| {
+            let away = (place - d * 30.0).clamp(lo, hi);
+            let way = toward(away - self.x);
+            (self.can_walk_to(away - self.x, way)).then_some((away, way, false))
         })
     }
 
@@ -1812,6 +1841,14 @@ impl Cat {
         self.asleep = false;
         self.pose = Pose::Side;
         self.climb_down();
+        // Not another bite from a bowl that is gone: it only ends the frame that is on the screen.
+        if matches!(eylem, "eat" | "drink") && basinda {
+            let (frame, since) = self.player.frame_since();
+            let long = self.current_clip().map_or(0, |c| c.frame_durations.get(frame as usize).copied().unwrap_or(c.frame_ms));
+            if let State::OneShot { left_ms, .. } = &mut self.state {
+                *left_ms = (*left_ms).min(long as i64 - since as i64).max(0);
+            }
+        }
         if yuruyor || basinda || self.clip.starts_with("stand_") {
             let kalk = self.clip_for("stand", side(self.facing));
             self.queue.push_back(Step::Play { clip: kalk, reverse: true, hold: false });
@@ -3782,7 +3819,7 @@ impl Cat {
             let plan = if role == Role::Scratch {
                 self.scratch_target(o, lo, hi).map(|(t, f, _)| (t, f))
             } else {
-                self.reach_target(o, EAT_REACH, lo, hi)
+                self.bowl_target(clip, o, lo, hi).map(|(t, f, _)| (t, f))
             };
             let Some((_, f)) = plan else { continue };
             if self.pack.has(&format!("{clip}_{}", side(f))) {
@@ -4215,8 +4252,7 @@ impl Cat {
             };
             let found = self.nearest_obj(role, fill0).cloned();
             let plan = found.as_ref().and_then(|o| match chosen {
-                "eat" | "drink" => self.reach_target(o, EAT_REACH, lo, hi),
-                "scratch" => self.scratch_target(o, lo, hi).map(|(t, f, ready)| {
+                "eat" | "drink" | "scratch" => if chosen == "scratch" { self.scratch_target(o, lo, hi) } else { self.bowl_target(chosen, o, lo, hi) }.map(|(t, f, ready)| {
                     step_back = !ready;
                     (t, f)
                 }),
@@ -4317,9 +4353,9 @@ impl Cat {
                 steps.push(play(stand.clone(), false, false));
                 steps.push(Step::WalkTo { target: walk_target.unwrap_or(self.x), run: self.is_far(walk_target.unwrap_or(self.x)) });
                 if step_back {
-                    // Too close to the post: walk off, then the same action starts again from there.
+                    // Too close to it: walk off, then the same action starts again from there.
                     steps.push(play(stand, true, false));
-                    self.forced = Some("scratch");
+                    self.forced = Some(chosen);
                     self.queue = steps.into();
                     self.next_step(lo, hi);
                     return;
