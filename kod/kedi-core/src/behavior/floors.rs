@@ -133,7 +133,7 @@ impl Cat {
         let way = if to < self.x || to == lo { Facing::Left } else { Facing::Right };
         let s = side(way);
         let play = |clip: &str| Step::Play { clip: format!("{clip}_{s}"), reverse: false, hold: false };
-        self.drop_everything();
+        self.settle(None, Vec::new());
         self.facing = way;
         self.pose = Pose::Side;
         self.queue.extend([play("turn"), play("stand")]);

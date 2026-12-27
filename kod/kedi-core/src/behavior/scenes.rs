@@ -616,7 +616,7 @@ impl Cat {
     }
 
     /// Nobody comes: the drawing for two is skipped, the bridge back stays.
-    fn give_up_waiting(&mut self) {
+    pub(super) fn give_up_waiting(&mut self) {
         self.invite = None;
         // The ride has no bridge of its own back to the floor.
         let ride = self.queue.iter().any(|s| matches!(s, Step::Ride));

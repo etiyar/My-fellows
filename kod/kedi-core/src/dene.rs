@@ -194,7 +194,7 @@ impl Tryout {
                 if c.shows(a) || *left == 0 {
                     return false;
                 }
-                if c.sits_idle() {
+                if c.rests() {
                     *left -= 1;
                     c.try_action(a);
                 }

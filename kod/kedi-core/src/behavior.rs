@@ -23,6 +23,7 @@ use ballgame::STALK_MS;
 mod night;
 mod prank;
 mod ride;
+mod settle;
 mod soar;
 mod warm_bed;
 mod frisbee;
@@ -158,6 +159,8 @@ enum Step {
         frames: u32,
         reverse: bool,
     },
+    /// Quickly back from this frame to the beginning of a movement that was broken off.
+    Back { clip: String, frames: u32 },
     /// Drawn scenes (`behavior/scenes.rs`): ask the guest, vanish into the drawing of the host.
     Invite(scenes::Invite),
     Vanish { host: String, from: (String, u32) },
@@ -392,6 +395,10 @@ pub struct Cat {
     squeeze: f32,
     /// On its way to the place it was called to (test menu).
     summoned: bool,
+    /// Called away from what it did (`settle`): on its way to sitting, where it waits for what it was called for.
+    called: bool,
+    /// Its bridges are quicker until it does something else.
+    hurry: bool,
     yangin: Yangin,
     /// No second fire reaction until this runs out.
     burn_cd_ms: i64,
@@ -671,6 +678,8 @@ impl Cat {
             insist: false,
             squeeze: 1.0,
             summoned: false,
+            called: false,
+            hurry: false,
             chase_dir: None,
             chute: None,
             old_chutes: Vec::new(),
@@ -908,7 +917,7 @@ impl Cat {
 
     /// Somebody waits with a hand on it: the way to the stroking pose is quicker than its own pace.
     fn haste(&self) -> f32 {
-        if self.pending_pet && matches!(self.state, State::OneShot { .. }) { 1.7 } else { 1.0 }
+        if (self.pending_pet || self.hurry) && matches!(self.state, State::OneShot { .. } | State::Walk { tail_left_ms: Some(_), .. }) { settle::HURRY } else { 1.0 }
     }
 
     /// The picture to stand still in: the end of rising. Some packs rise straight into the first step, a paw in the
@@ -998,56 +1007,13 @@ impl Cat {
         if self.is_guest() || matches!(self.state, State::Waiting { .. } | State::Dash { .. } | State::Slide { .. }) {
             return;
         }
-        if self.leave_scene() {
-            self.inside = None;
-            self.pending_pet = true;
+        if matches!(self.state, State::Sit { .. }) {
+            self.pet_now();
             return;
         }
-        // Ayakta, yatık ya da yan duruyorsa önce köprü klipleriyle oturur, sonra okşanır: bir karede oturuşa zıplamaz.
-        let kok = self.clip.split('_').next().unwrap_or("");
-        // Zaten bir köprü klibi oynuyorsa yarıda kesilmez: biter, gerekiyorsa geri döner, sonra okşanır.
-        if matches!(kok, "stand" | "turn" | "lie") && matches!(self.state, State::OneShot { .. }) {
-            let ters = self.player.is_reversed();
-            let klip = self.clip.clone();
-            self.queue.clear();
-            if !ters && kok != "turn" {
-                self.queue.push_back(Step::Play { clip: klip, reverse: true, hold: false });
-            }
-            self.pose = if ters && kok == "turn" { Pose::Front } else { Pose::Side };
-            self.pending_pet = true;
-            return;
-        }
-        let kopru = match kok {
-            "walk" | "run" | "stalk" | "stretch" | "eat" | "drink" | "scratch" | "scratchin" | "pounce" => "stand",
-            "lie" | "roll" => "lie",
-            _ => "",
-        };
-        if kok == "pin" {
-            // Starts half risen, so it goes back through the same half.
-            let clip = self.clip_for("stand", side(self.facing));
-            self.queue.clear();
-            self.queue.push_back(Step::Part { clip, frames: 2, reverse: true });
-            self.pose = Pose::Side;
-            self.pending_pet = true;
-            self.state = State::OneShot { left_ms: 0, hold_left_ms: 0, peak: None };
-            return;
-        }
-        let yon = side(self.facing);
-        let klip = format!("{kopru}_{yon}");
-        let kopru_var = !kopru.is_empty() && self.pack.has(&klip);
-        if self.pack.has(&format!("turn_{yon}")) && (kopru_var || (kopru.is_empty() && self.pose == Pose::Side)) {
-            self.queue.clear();
-            self.climb_down();
-            if kopru_var {
-                self.queue.push_back(Step::Play { clip: klip, reverse: true, hold: false });
-            }
-            self.pose = Pose::Side;
-            self.pending_pet = true;
-            self.drift_px_s = 0.0;
-            self.state = State::OneShot { left_ms: 0, hold_left_ms: 0, peak: None };
-            return;
-        }
-        self.pet_now();
+        // It sits down the way it would by itself, only quicker, and is stroked then.
+        self.settle(None, Vec::new());
+        self.pending_pet = true;
     }
 
     /// Köprüler bitti (ya da gerek yok): kedi önden oturuşta okşanır.
@@ -1121,6 +1087,7 @@ impl Cat {
         (self.arriving, self.leaving, self.chase_dir) = (None, false, None);
         (self.halt, self.stroked_ms, self.nudged_at) = (None, 0, None);
         self.invite = None;
+        (self.called, self.hurry) = (false, false);
         self.active = on;
     }
 
@@ -1292,6 +1259,7 @@ impl Cat {
         self.forced = None;
         self.mouse_req = None;
         self.pending_pet = false;
+        (self.called, self.hurry) = (false, false);
         self.kick_armed = false;
         self.drift_px_s = 0.0;
         self.asleep = false;
@@ -1656,7 +1624,7 @@ impl Cat {
         let bas = if dir > 0.0 { self.x.clamp(lo, (hi - yol).max(lo)) } else { self.x.clamp((lo + yol).min(hi), hi) };
         let high = (self.max_alt * (0.75 + 0.25 * self.rng.next_f32())).max(low);
         let son = bas + dir * yol;
-        self.facing = if bas >= self.x { Facing::Right } else { Facing::Left };
+        self.face_for_takeoff(if bas >= self.x { Facing::Right } else { Facing::Left }, steps);
         steps.push(Step::Takeoff { to_alt: 0.0 });
         steps.push(Step::Cruise { target: bas, alt: high, land: false });
         steps.push(Step::Strafe { dir, pass, low, boy });
@@ -2121,26 +2089,9 @@ impl Cat {
         if self.aloft.is_some() {
             return; // rides on somebody else
         }
-        self.drop_everything();
+        self.settle(None, Vec::new());
         self.request_action(action);
-    }
-
-    /// Leaves whatever it does and sits. In the air or in the hand it only forgets its plans.
-    fn drop_everything(&mut self) {
-        (self.arriving, self.leaving, self.chase_dir) = (None, false, None);
-        if !self.is_airborne() && !self.is_carried() {
-            self.queue.clear();
-            self.asleep = false;
-            self.pose = Pose::Front;
-            self.mouse_req = None;
-            self.zoomies_ms = 0;
-            (self.obj_use, self.obj_retry) = (None, None);
-            self.lift = 0.0;
-            (self.stroked_ms, self.halt) = (0, None);
-            self.state = State::Sit { idle_left_ms: 0, blink_in_ms: 3000, blinking: false };
-            // Whoever keeps it seated from here on sees it sit: there is no moment without a picture.
-            self.set_clip("sit_breath");
-        }
+        self.heard();
     }
 
     /// Tüye yürüyüp pati at ya da atıl. Uyuyan ya da eylemin ortasındaki kedi şimdilik bakmaz.
@@ -2243,7 +2194,8 @@ impl Cat {
     /// Bu kedinin paketinde klibi eksiksiz olan eşli eylemler (bit i = `PAIR_ACTIONS[i]`).
     pub fn pair_mask(&self) -> u8 {
         let mut m = 0u8;
-        if self.on_stage() {
+        // Nobody plays with one that is walking off.
+        if self.on_stage() || matches!(self.state, State::Walk { .. }) {
             return m;
         }
         for (i, (base, _)) in PAIR_ACTIONS.iter().enumerate() {
@@ -2351,24 +2303,29 @@ impl Cat {
         self.yawn_echo_ms = 9_000;
     }
 
-    /// Eşli eylemde partner olarak katıl: kuyruğu bırak, yönü `f` yap, klibi hemen oynat.
-    /// Uyuyan ya da havadaki kedi katılmaz; klip yoksa `false`.
-    pub fn start_pair(&mut self, base: &str, f: Facing) -> bool {
+    /// Joins a drawing for two: ends what it does, turns to `f`, then plays its half. How long that takes (ms).
+    /// None: it is asleep, in the air or has no such clip.
+    pub fn start_pair(&mut self, base: &str, f: Facing) -> Option<i64> {
         if self.asleep || self.alt > 0.0 || self.lift > 0.0 || self.on_stage() {
-            return false;
+            return None;
         }
         let clip = format!("{base}_{}", side(f));
-        let Some(c) = self.pack.get(&clip) else {
-            return false;
-        };
-        let dur = c.total_ms() as i64;
-        self.queue.clear();
-        self.facing = f;
-        self.pose = Pose::Side;
-        self.drift_px_s = 0.0;
-        self.state = State::OneShot { left_ms: dur, hold_left_ms: 0, peak: None };
-        self.set_clip_dir(&clip, false);
-        true
+        if !self.pack.has(&clip) {
+            return None;
+        }
+        self.settle(Some(f), Vec::new());
+        let ms = self.bridge_ms();
+        self.queue.push_back(Step::Play { clip, reverse: false, hold: false });
+        self.called = false;
+        self.get_going();
+        Some(ms)
+    }
+
+    /// Its half of a drawing for two waits in the first picture until the other one is ready.
+    fn hold_first(&mut self, ms: i64) {
+        if let State::OneShot { left_ms, hold_left_ms, peak } = &mut self.state {
+            (*left_ms, *hold_left_ms, *peak) = (*left_ms + ms, ms, Some(0));
+        }
     }
 
     /// Yanına gidilecek komşu: yatan (`sleeping`) ya da uyanık en yakın kedi; duruş noktası ve bakış yönü.
@@ -2662,15 +2619,17 @@ impl Cat {
                     // Hedefe varıldı; adım döngüsü bitene kadar aynı yönde yürü.
                     let dir = if self.facing == Facing::Left { -1.0 } else { 1.0 };
                     // Obje eylemlerinde kedi hedefte kalır: adım klibi oynar ama ilerlemez.
-                    let next = if self.walk_exact { self.x } else { (self.x + step * dir).clamp(lo, hi) };
+                    let next = if self.walk_exact { self.x } else { (self.x + step * self.haste() * dir).clamp(lo, hi) };
                     self.x = next;
                     self.last_moved_ms = self.now_ms;
-                    if t - dt <= 0 {
+                    // The legs may be quicker than the clock.
+                    let t = t - (dt as f32 * self.rush() * self.haste()).round() as i64;
+                    if t <= 0 {
                         self.next_step(lo, hi);
                     } else {
                         self.state = State::Walk {
                             target,
-                            tail_left_ms: Some(t - dt),
+                            tail_left_ms: Some(t),
                         };
                     }
                     return;
@@ -3082,53 +3041,38 @@ impl Cat {
         if first {
             self.singe();
         }
-        self.queue.clear();
         let play = |clip: String, reverse: bool| Step::Play { clip, reverse, hold: false };
-        let root = self.clip.split('_').next().unwrap_or("");
-        let on_feet = matches!(self.state, State::Walk { .. });
+        let mut next = Vec::new();
         // Running the right way already: keep going.
-        if !(on_feet && self.facing == to) {
-            let old = side(self.facing);
-            let bridge = match root {
-                "walk" | "run" | "stalk" | "stretch" | "eat" | "drink" | "scratch" | "scratchin" | "pounce" | "stand" => "stand",
-                "lie" | "roll" => "lie",
-                _ => "",
-            };
-            let mut side_on = self.pose == Pose::Side || root == "turn";
-            if !bridge.is_empty() {
-                self.climb_down();
-                self.queue.push_back(play(self.clip_for(bridge, old), true));
-                side_on = true;
-            }
-            if side_on && self.facing != to {
-                self.queue.push_back(play(self.clip_for("turn", old), true));
-                side_on = false;
-            }
-            if !side_on {
-                self.queue.push_back(play(self.clip_for("turn", away), false));
-            }
+        let on = matches!(self.state, State::Walk { tail_left_ms: None, .. }) && self.facing == to && self.halt.is_none();
+        if !on {
             if first {
-                self.queue.push_back(play(format!("shock_{away}"), false));
+                next.push(play(format!("shock_{away}"), false));
             }
-            self.queue.push_back(play(self.clip_for("stand", away), false));
+            next.push(play(self.clip_for("stand", away), false));
         }
-        self.facing = to;
+        let was = std::mem::replace(&mut self.facing, to);
         if self.can_dash(away) {
-            let steps = self.dash_steps(target, None);
-            self.queue.extend(steps);
+            next.extend(self.dash_steps(target, None));
         } else {
-            self.queue.push_back(Step::Walk { target, run });
-            self.queue.push_back(play(self.clip_for("stand", away), true));
+            next.push(Step::Walk { target, run });
+            next.push(play(self.clip_for("stand", away), true));
         }
-        self.queue.push_back(play(self.clip_for("lick", away), false));
-        self.pose = Pose::Side;
+        next.push(play(self.clip_for("lick", away), false));
         self.pending_pet = false;
-        self.mouse_req = None;
-        self.forced = None;
-        self.kick_armed = false;
-        self.drift_px_s = 0.0;
-        (self.obj_use, self.obj_retry) = (None, None);
-        self.next_step(lo, hi);
+        // What it was asked for comes after the fright.
+        let asked = if self.called { self.forced } else { None };
+        self.forced = asked;
+        if on {
+            (self.mouse_req, self.kick_armed, self.drift_px_s, self.pose) = (None, false, 0.0, Pose::Side);
+            (self.obj_use, self.obj_retry, self.called) = (None, None, false);
+            self.queue = next.into();
+            self.next_step(lo, hi);
+            return;
+        }
+        self.facing = was;
+        self.settle(Some(to), next);
+        self.get_going();
     }
 
     /// The left edge of the roaming area moved (a screen came or went): every stored place moves with it,
@@ -3197,7 +3141,12 @@ impl Cat {
     fn go_sit(&mut self) {
         self.alt = 0.0;
         self.pose = Pose::Front;
-        let idle = self.roll_idle();
+        let idle = match std::mem::take(&mut self.called) {
+            false => self.roll_idle(),
+            // Called: it begins at once, or waits to be told where to go.
+            true => if self.forced.is_some() { 0 } else { 1500 },
+        };
+        self.hurry = false;
         let blink = self.rng.range_u32(3000, 8000) as i64;
         self.state = State::Sit {
             idle_left_ms: idle,
@@ -3281,6 +3230,9 @@ impl Cat {
             self.kick_armed = false;
         }
         loop {
+            if !matches!(self.queue.front(), None | Some(Step::Play { .. } | Step::Part { .. } | Step::Quick { .. } | Step::Back { .. } | Step::Face(_) | Step::Leave | Step::InBox(_) | Step::OutOfBox(..) | Step::Slide)) {
+                self.hurry = false;
+            }
             match self.queue.pop_front() {
                 None => {
                     self.finish_action(lo, hi);
@@ -3325,6 +3277,18 @@ impl Cat {
                     if reverse {
                         self.player.seek(frames - 1);
                     }
+                    return;
+                }
+                Some(Step::Back { clip, frames }) => {
+                    let Some(c) = self.pack.get(&clip) else { continue };
+                    let frames = frames.clamp(1, c.frame_count);
+                    let slow = (c.first_ms(frames) as f32 / settle::BACK_MS as f32).max(1.0);
+                    let times: Vec<u32> = (0..c.frame_count).map(|f| ((c.first_ms(f + 1) - c.first_ms(f)) as f32 / slow).max(1.0) as u32).collect();
+                    let count = c.frame_count;
+                    self.set_clip_dir(&clip, true);
+                    self.player = Player::new(count, 1, false).with_durations(&times).reversed(true);
+                    self.player.seek(frames - 1);
+                    self.state = State::OneShot { left_ms: times[..frames as usize].iter().sum::<u32>() as i64, hold_left_ms: 0, peak: None };
                     return;
                 }
                 Some(Step::Invite(inv)) => {
@@ -3411,6 +3375,14 @@ impl Cat {
                         continue;
                     };
                     if !ok {
+                        continue;
+                    }
+                    if side(toward) != side(f) {
+                        // The friend is behind it: it turns round first.
+                        let play = |clip: String, reverse: bool| Step::Play { clip, reverse, hold: false };
+                        for s in [Step::Pair { base }, play(self.clip_for("turn", side(toward)), false), Step::Face(toward), play(self.clip_for("turn", side(f)), true)] {
+                            self.queue.push_front(s);
+                        }
                         continue;
                     }
                     let dur = c.total_ms() as i64;
@@ -3665,6 +3637,10 @@ impl Cat {
             self.pet_now();
             return;
         }
+        if self.pose == Pose::Side && self.forced.is_none() && self.called {
+            self.return_to_front(lo, hi);
+            return;
+        }
         if self.pose == Pose::Side && self.forced.is_some() {
             // İstenen eylem varsa önden oturuşa dönmeden yan oturuştan başla.
             self.choose_action(lo, hi, true);
@@ -3762,11 +3738,14 @@ impl Cat {
         let dx = bx - self.x;
         let toward = if dx >= 0.0 { Facing::Right } else { Facing::Left };
         if toward != self.facing && dx.abs() > 30.0 * self.size_ratio.clamp(0.1, 1.0) {
-            let clip = self.clip_for("turn", side(toward));
-            if let Some(total) = self.pack.get(&clip).map(|c| c.total_ms() as u32) {
-                self.facing = toward;
-                self.set_clip(&clip);
-                self.player.tick(total);
+            let (old, new) = (self.clip_for("turn", side(self.facing)), self.clip_for("turn", side(toward)));
+            if let (true, State::SideIdle { left_ms }) = (self.pack.has(&new), &self.state) {
+                // Over the front to the other side, and on with watching.
+                let ms = (*left_ms).max(1000);
+                for s in [Step::Watch { ms }, Step::Quick { clip: new, reverse: false }, Step::Face(toward), Step::Quick { clip: old, reverse: true }] {
+                    self.queue.push_front(s);
+                }
+                return true;
             }
         }
         if !self.bfly_swatted && toward == self.facing && self.jump_at(&id, dx, lift) {
@@ -3869,6 +3848,15 @@ impl Cat {
         self.facing = f;
     }
 
+    /// It sits sideways and is about to fly the other way: it turns round first.
+    fn face_for_takeoff(&mut self, f: Facing, steps: &mut Vec<Step>) {
+        if f != self.facing {
+            self.turn_to(f, steps);
+            steps.push(Step::Play { clip: self.clip_for("turn", side(f)), reverse: false, hold: false });
+            self.pose = Pose::Side;
+        }
+    }
+
     /// `side_only`: yan oturuştan devam, yalnızca bakılan yöne eylem seç.
     fn choose_action(&mut self, lo: f32, hi: f32, side_only: bool) {
         self.plan_action(lo, hi, side_only);
@@ -3886,8 +3874,16 @@ impl Cat {
             .max_by(|a, b| (room(*a), -(a - self.x).abs()).partial_cmp(&(room(*b), -(b - self.x).abs())).unwrap_or(std::cmp::Ordering::Equal))
     }
 
+    /// Nothing comes of what it wanted: it still sits as it did before.
+    fn think_better(&mut self, (facing, pose): (Facing, Pose), lo: f32, hi: f32) {
+        (self.facing, self.pose) = (facing, pose);
+        self.return_to_front(lo, hi);
+    }
+
     fn plan_action(&mut self, lo: f32, hi: f32, side_only: bool) {
         self.summoned = false; // from here on it is its own idea again
+        (self.called, self.hurry) = (false, false);
+        let was = (self.facing, self.pose);
         let mut steps: Vec<Step> = Vec::new();
         // Fare oyunu: önce imlecin yönüne dön (yan oturuştan ters yöne ise önden oturuşa).
         if let Some((_, f)) = self.mouse_req.take() {
@@ -4059,7 +4055,7 @@ impl Cat {
         }
         let total: f32 = options.iter().map(|o| o.1).sum();
         if options.is_empty() || total <= 0.0 {
-            self.return_to_front(lo, hi);
+            self.think_better(was, lo, hi);
             return;
         }
         let mut pick = self.rng.next_f32() * total;
@@ -4089,7 +4085,7 @@ impl Cat {
             self.obj_use = None;
             let ok = if chosen == "rocket" || chosen == "raid" { self.prank_steps(chosen == "rocket", lo, hi, &mut steps) } else if chosen == "tease" { self.tease_steps(lo, hi, &mut steps) } else { self.scene_steps(lo, hi, side_only, &mut steps) };
             if ok.is_none() {
-                self.return_to_front(lo, hi);
+                self.think_better(was, lo, hi);
                 return;
             }
             self.queue = steps.into();
@@ -4100,7 +4096,7 @@ impl Cat {
         if chosen == "butterfly" {
             self.insist |= asked == Some("butterfly"); // also one that is far away
             let Some((id, bx, watch, hunt)) = self.butterfly_info() else {
-                self.return_to_front(lo, hi);
+                self.think_better(was, lo, hi);
                 return;
             };
             self.mouse_target = bx;
@@ -4130,7 +4126,7 @@ impl Cat {
             let run = (t - self.x).abs() > CHASE_RUN_DIST && self.pack.has(&format!("run_{}", side(new_facing)));
             let clip = if run { "run" } else { "walk" };
             if !self.pack.has(&format!("{clip}_{}", side(new_facing))) && t != self.x {
-                self.return_to_front(lo, hi);
+                self.think_better(was, lo, hi);
                 return;
             }
             if self.pose == Pose::Side && new_facing != self.facing {
@@ -4161,7 +4157,7 @@ impl Cat {
                 || !self.pack.has(&format!("pounce_{}", side(new_facing)))
                 || !self.clear_of(t, MIN_GAP)
             {
-                self.return_to_front(lo, hi);
+                self.think_better(was, lo, hi);
                 return;
             }
             if self.pose == Pose::Side && new_facing != self.facing {
@@ -4200,7 +4196,7 @@ impl Cat {
             }
             let only = side_only.then_some(self.facing);
             let Some(target) = found.or_else(|| self.freest_place(lo, hi, only).filter(|_| asked == Some(chosen) && !is_chase)) else {
-                self.return_to_front(lo, hi);
+                self.think_better(was, lo, hi);
                 return;
             };
             let new_facing = if target >= self.x {
@@ -4209,7 +4205,7 @@ impl Cat {
                 Facing::Left
             };
             if !self.pack.has(&format!("{}_{}", if is_run { "run" } else { "walk" }, side(new_facing))) {
-                self.return_to_front(lo, hi);
+                self.think_better(was, lo, hi);
                 return;
             }
             // Yön değişiyorsa ve yan oturuştaysak önce önden oturuşa dön.
@@ -4231,7 +4227,7 @@ impl Cat {
         if matches!(chosen, "visit" | "snuggle" | "pair_greet" | "pair_groom" | "pair_play") {
             let warm = if chosen == "snuggle" { self.warm_place(lo, hi) } else { None };
             let Some((t, f)) = warm.or_else(|| self.buddy_target(chosen == "snuggle", lo, hi)) else {
-                self.return_to_front(lo, hi);
+                self.think_better(was, lo, hi);
                 return;
             };
             self.turn_to(f, &mut steps);
@@ -4262,7 +4258,7 @@ impl Cat {
             // Obje başında (yatak, kutu, güneş dahil) başka kedi varsa üstüne binmez.
             let plan = plan.filter(|p| (p.0 - self.x).abs() < 1.0 || self.clear_of(p.0, STACK_GAP));
             let (Some(o), Some((t, f))) = (found, plan) else {
-                self.return_to_front(lo, hi);
+                self.think_better(was, lo, hi);
                 return;
             };
             self.turn_to(f, &mut steps);
@@ -4389,7 +4385,7 @@ impl Cat {
                     styles.retain(|st| st.is_empty());
                 }
                 if styles.is_empty() {
-                    self.return_to_front(lo, hi);
+                    self.think_better(was, lo, hi);
                     return;
                 }
                 let stand = self.clip_for("stand", s);
@@ -4514,11 +4510,11 @@ impl Cat {
                     dir = -dir;
                 }
                 let Some(first) = pts.first().copied() else {
-                    self.return_to_front(lo, hi);
+                    self.think_better(was, lo, hi);
                     return;
                 };
                 let new_facing = if first.0 >= self.x { Facing::Right } else { Facing::Left };
-                self.facing = new_facing;
+                self.face_for_takeoff(new_facing, &mut steps);
                 // Havalanma yüksekliği ilk ayağın yüksekliği; iniş son ayağın konumunda.
                 // Havalanma klibi sanatı zaten ~10 piksel kaldırır; ek yükselme uçuş sırasında olur.
                 steps.push(Step::Takeoff { to_alt: 0.0 });
@@ -4538,7 +4534,7 @@ impl Cat {
             }
             "strafe" => {
                 if !self.gecis_planla(lo, hi, &mut steps) {
-                    self.return_to_front(lo, hi);
+                    self.think_better(was, lo, hi);
                     return;
                 }
             }
@@ -4633,7 +4629,9 @@ pub fn update_all(cats: &mut [Cat], dt_ms: u32, min_x: f32, max_x: f32) {
                 .min_by(|a, b| (cats[*a].x - xi).abs().total_cmp(&(cats[*b].x - xi).abs()));
             if let Some(j) = partner {
                 let f = if xi >= cats[j].x { Facing::Right } else { Facing::Left };
-                cats[j].start_pair(base, f);
+                if let Some(ms) = cats[j].start_pair(base, f) {
+                    cats[i].hold_first(ms);
+                }
             }
         }
     }

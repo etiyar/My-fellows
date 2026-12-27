@@ -214,6 +214,7 @@ impl Together {
                 c.reappear(); // on somebody's back: it falls off with its parachute
             } else {
                 c.stop_and_wait();
+                c.heard();
             }
         }
     }
@@ -493,9 +494,11 @@ impl Together {
     /// The drawing itself is on the screen.
     fn begun(&self, host: &Cat) -> bool {
         let last_throw = self.kind == Kind::Disc && self.tries + 1 >= TRIES;
+        if self.phase == Phase::Gather {
+            return false; // it may have been doing just that when it was called
+        }
         match self.kind {
-            // It may have been doing just that when it was called.
-            Kind::Act(a) => self.phase != Phase::Gather && host.shows(a),
+            Kind::Act(a) => host.shows(a),
             Kind::Tease => host.scene_of(&host.clip).is_some_and(|s| s.role.as_deref() == Some("tease")),
             _ => root_of(&host.clip) == self.root || last_throw && host.has_ball,
         }
@@ -548,9 +551,18 @@ impl Together {
 
     fn tries_elsewhere(&mut self, host: &Cat, lo: f32, hi: f32) {
         self.tries += 1;
-        self.dir = if host.x < (lo + hi) / 2.0 { 1.0 } else { -1.0 };
         let share = [0.35, 0.65, 0.2, 0.5][self.tries as usize % 4];
-        self.places = vec![(host.name.clone(), lo + (hi - lo) * share)];
+        // The nearest place from which a throw can be caught, as the others sit now.
+        let mut there = host.clone();
+        let mut catches = |x: f32| {
+            there.x = x;
+            there.best_throw(lo, hi).is_some()
+        };
+        let mut tries: Vec<f32> = (0..=12).map(|i| lo + (hi - lo) * i as f32 / 12.0).filter(|x| (x - host.x).abs() > 30.0).collect();
+        tries.sort_by(|a, b| (a - host.x).abs().total_cmp(&(b - host.x).abs()));
+        let at = tries.into_iter().find(|x| catches(*x)).unwrap_or(lo + (hi - lo) * share);
+        self.dir = if at < (lo + hi) / 2.0 { 1.0 } else { -1.0 };
+        self.places = vec![(host.name.clone(), at)];
         self.enter(Phase::Gather);
     }
 
@@ -585,12 +597,19 @@ impl Together {
 
 impl Cat {
     /// Called while it was busy: a flight ends now, and once it is down it does not begin anything of its own.
-    fn come_down(&mut self) {
+    fn come_down(&mut self, at: f32) {
+        if self.called && !self.is_airborne() {
+            return; // it is coming
+        }
         match self.state {
             State::Fly { .. } => {
-                self.queue = [Step::FlyDown].into();
+                // Where it is wanted is on the way: it lands there.
+                self.queue = match (at - self.x).abs() > 200.0 {
+                    true => [Step::Cruise { target: at, alt: self.alt, land: true }, Step::Land].into(),
+                    false => [Step::FlyDown].into(),
+                };
                 self.state = State::OneShot { left_ms: 0, hold_left_ms: 0, peak: None };
-                self.summoned = true;
+                (self.summoned, self.called) = (true, true);
             }
             _ if self.is_airborne() || self.on_stage() => {}
             State::OneShot { .. } | State::Walk { .. } | State::SideIdle { .. } | State::Sleeping { .. } | State::Pet { .. } if !self.clip.starts_with("land") => self.stop_and_wait(),
@@ -598,9 +617,9 @@ impl Cat {
         }
     }
 
-    /// Leaves what it does and stays seated until it is told where to go: it must not think of something else first.
+    /// Leaves what it does, sits down and stays seated until it is told where to go: it must not think of something else first.
     pub(crate) fn stop_and_wait(&mut self) {
-        self.drop_everything();
+        self.settle(None, Vec::new());
         self.summoned = false;
         (self.forced, self.scene_wish) = (None, None);
         if let State::Sit { idle_left_ms, .. } = &mut self.state {
@@ -627,6 +646,11 @@ impl Cat {
         matches!(self.state, State::Sit { .. }) && self.queue.is_empty() && self.forced.is_none() && !self.is_airborne()
     }
 
+    /// The same, also when it sits sideways for a moment.
+    pub(crate) fn rests(&self) -> bool {
+        self.sits_idle() || matches!(self.state, State::SideIdle { .. }) && self.queue.is_empty() && self.forced.is_none()
+    }
+
     /// Half the width of a drawn scene.
     fn scene_half(&self, root: &str) -> f32 {
         ["_right", "_left", ""].iter().find_map(|s| self.pack.get(&format!("{root}{s}"))).map_or(40.0, |c| c.frame_w as f32 / 2.0) * self.size_ratio.max(0.1)
@@ -641,9 +665,9 @@ impl Cat {
         if self.floor.is_some() && !self.is_carried() {
             self.drop_off(0.0, 0.0); // down from the window first
         }
-        if !matches!(self.state, State::Sit { .. }) || self.is_airborne() {
+        if !matches!(self.state, State::Sit { .. }) || self.is_airborne() || self.leaving || self.arriving.is_some() {
             if !self.summoned && !self.is_carried() {
-                self.come_down();
+                self.come_down(at);
             }
             return false;
         }
@@ -655,7 +679,7 @@ impl Cat {
         let way = if at > self.x { Facing::Right } else { Facing::Left };
         let s = side(way);
         let play = |clip: &str, reverse: bool| Step::Play { clip: format!("{clip}_{s}"), reverse, hold: false };
-        self.drop_everything();
+        self.settle(None, Vec::new());
         self.summoned = true;
         self.facing = way;
         self.queue.extend([play("turn", false), play("stand", false)]);

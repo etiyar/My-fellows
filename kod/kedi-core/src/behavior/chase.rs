@@ -9,6 +9,8 @@ const SLIDE_FROM: f32 = 210.0;
 const SLIDE_MS: i64 = 620;
 /// How far from the other pet the teasing happens, and how long the pet waits for an answer.
 const NOSE_GAP: f32 = 104.0;
+/// So long it takes to turn round and stand up on the other side (s).
+const TURN_S: f32 = 1.1;
 /// The longest run without a rest.
 const MOST_DASH: f32 = 1100.0;
 const DARE_MS: i64 = 14_000;
@@ -35,6 +37,7 @@ impl Cat {
         let s = side(self.facing);
         out.push(Step::Dash { target, leave: false });
         out.push(Step::Slide);
+        out.push(self.sit_back());
         out.push(Step::Play { clip: format!("look_{s}"), reverse: false, hold: false });
         out
     }
@@ -151,6 +154,7 @@ impl Cat {
                 let before = at - slide * (at - self.x).signum();
                 steps.push(Step::Dash { target: before, leave: false });
                 steps.push(Step::Slide);
+                steps.push(self.sit_back());
                 steps.push(play(format!("look_{w}"), false));
             } else {
                 steps.push(Step::WalkTo { target: at, run: long && dice >= GAIT.0 && self.pack.has(&format!("run_{w}")) });
@@ -186,17 +190,18 @@ impl Cat {
 
     /// The fire comes: turns on the spot and runs, over the edge of the screen and in again on the other side.
     pub(super) fn run_for_it(&mut self, dir: f32, lo: f32, hi: f32) {
-        self.queue.clear();
-        self.facing = if dir > 0.0 { Facing::Right } else { Facing::Left };
-        self.pose = Pose::Side;
         self.sign(crate::fx::Kind::Exclaim);
+        let away = if dir > 0.0 { Facing::Right } else { Facing::Left };
+        let was = std::mem::replace(&mut self.facing, away);
         let edge = if dir > 0.0 { hi + self.outside() } else { lo - self.outside() };
         let stop = if dir > 0.0 { lo + (hi - lo) * 0.3 } else { hi - (hi - lo) * 0.3 };
         // On a wide screen the edge may be too far away: there it only runs a good way.
         let near = (edge - self.x).abs() < MOST_DASH;
-        let steps = if near { self.dash_steps(stop, Some(edge)) } else { self.dash_steps(self.x + dir * MOST_DASH * 0.7, None) };
-        self.queue.extend(steps);
-        self.state = State::OneShot { left_ms: 0, hold_left_ms: 0, peak: None };
+        let mut steps = vec![Step::Play { clip: format!("stand_{}", side(away)), reverse: false, hold: false }];
+        steps.extend(if near { self.dash_steps(stop, Some(edge)) } else { self.dash_steps(self.x + dir * MOST_DASH * 0.7, None) });
+        self.facing = was;
+        self.settle(Some(away), steps);
+        self.get_going();
     }
 
     /// Could fly a fire pass at once.
@@ -247,7 +252,8 @@ pub(super) fn direct(cats: &mut [Cat], lo: f32, hi: f32) {
             State::Strafe { dir, .. } => {
                 // Runs when the fire is about to reach it.
                 let ahead = (x - cats[j].x) * dir;
-                if ahead < 230.0 * cats[j].size_ratio.max(0.5) {
+                let turning = gecis::HIZ * cats[j].size_ratio * cats[j].squeeze * TURN_S;
+                if ahead < 230.0 * cats[j].size_ratio.max(0.5) + turning {
                     cats[i].run_for_it(dir, lo, hi);
                 }
             }

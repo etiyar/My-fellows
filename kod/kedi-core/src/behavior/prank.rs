@@ -149,19 +149,18 @@ impl Cat {
 
     /// Hears the rocket: up and away, to and fro.
     fn fly_for_it(&mut self, from: f32, lo: f32, hi: f32) {
-        self.drop_everything();
         self.sign(Kind::Exclaim);
         let away = if self.x >= from { 1.0 } else { -1.0 };
-        self.facing = if away > 0.0 { Facing::Right } else { Facing::Left };
-        self.pose = Pose::Side;
         let (near, far) = if away > 0.0 { (lo + (hi - lo) * 0.45, hi) } else { (hi - (hi - lo) * 0.45, lo) };
-        self.queue.push_back(Step::Takeoff { to_alt: 0.0 });
+        let mut next = vec![Step::Takeoff { to_alt: 0.0 }];
         for i in 0..8 {
             let alt = self.max_alt.min(170.0) * if i % 2 == 0 { 0.7 } else { 0.95 };
-            self.queue.push_back(Step::Cruise { target: if i % 2 == 0 { far } else { near }, alt, land: false });
+            next.push(Step::Cruise { target: if i % 2 == 0 { far } else { near }, alt, land: false });
         }
-        self.queue.push_back(Step::FlyDown);
-        self.state = State::OneShot { left_ms: 0, hold_left_ms: 0, peak: None };
+        next.push(Step::FlyDown);
+        self.forced = None;
+        self.settle(Some(if away > 0.0 { Facing::Right } else { Facing::Left }), next);
+        self.get_going();
     }
 
     /// Turns to the rocket and blows.
@@ -208,20 +207,21 @@ impl Cat {
         let d = if self.x >= x { 1.0 } else { -1.0 };
         let d = if (d > 0.0 && hi - self.x < 80.0) || (d < 0.0 && self.x - lo < 80.0) { -d } else { d };
         let to = (self.x + d * 260.0).clamp(lo, hi);
-        self.drop_everything();
-        self.facing = if d > 0.0 { Facing::Right } else { Facing::Left };
-        self.pose = Pose::Side;
         self.sign(Kind::Exclaim);
-        let s = side(self.facing);
+        let to_side = if d > 0.0 { Facing::Right } else { Facing::Left };
+        let was = std::mem::replace(&mut self.facing, to_side);
+        let s = side(to_side);
+        let up = Step::Play { clip: format!("stand_{s}"), reverse: false, hold: false };
         let steps = if self.can_dash(s) {
-            let mut v = self.dash_steps(to, None);
-            v.push(Step::Play { clip: format!("turn_{s}"), reverse: true, hold: false });
+            let mut v = vec![up];
+            v.extend(self.dash_steps(to, None));
             v
         } else {
-            vec![Step::Walk { target: to, run: self.pack.has(&format!("run_{s}")) }, Step::Play { clip: format!("stand_{s}"), reverse: true, hold: false }]
+            vec![up, Step::Walk { target: to, run: self.pack.has(&format!("run_{s}")) }, Step::Play { clip: format!("stand_{s}"), reverse: true, hold: false }]
         };
-        self.queue.extend(steps);
-        self.state = State::OneShot { left_ms: 0, hold_left_ms: 0, peak: None };
+        self.facing = was;
+        self.settle(Some(to_side), steps);
+        self.get_going();
     }
 }
 
