@@ -260,8 +260,12 @@ pub const KANAT_ICIN_YUKSEKLIK: f32 = 60.0;
 /// Kanatla süzülüşün düşey ivmesi: ağırlığı taşır, düşüşü söndürür, yere yaklaştıkça yavaşlatır.
 /// `t_ms` bırakılalı geçen süre, `ayak` ayağın yüksekliği, `vh` düşey hız, `itis` `kanat_itisi`.
 pub fn kanat_ivmesi(t_ms: i64, ayak: f32, vh: f32, itis: f32) -> f32 {
-    let dolu = ((t_ms - KANAT_ACMA_MS) as f32 / KANAT_DOLMA_MS).clamp(0.0, 1.0);
-    let istenen = -(1.6 * ayak + 14.0).min(150.0);
-    let duzelt = (6.0 * (istenen - vh)).clamp(-0.6 * YERCEKIMI, 1.6 * YERCEKIMI);
-    dolu * (YERCEKIMI + duzelt + CIRPMA_G * YERCEKIMI * itis)
+    hover(t_ms, -(1.6 * ayak + 14.0).min(150.0), vh, itis)
+}
+
+/// The lift of the wings that brings the body to the speed `want` (upwards positive), `t_ms` after it was let go.
+pub fn hover(t_ms: i64, want: f32, vh: f32, push: f32) -> f32 {
+    let open = ((t_ms - KANAT_ACMA_MS) as f32 / KANAT_DOLMA_MS).clamp(0.0, 1.0);
+    let more = (6.0 * (want - vh)).clamp(-0.6 * YERCEKIMI, 1.6 * YERCEKIMI);
+    open * (YERCEKIMI + more + CIRPMA_G * YERCEKIMI * push)
 }

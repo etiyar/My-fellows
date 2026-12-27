@@ -23,6 +23,7 @@ use ballgame::STALK_MS;
 mod night;
 mod prank;
 mod ride;
+mod soar;
 mod warm_bed;
 mod frisbee;
 pub mod floors;
@@ -510,6 +511,9 @@ pub struct Cat {
     kick_out: Option<f32>,
     /// Fareyle tutma ve bırakma fiziği (yalnız o sırada dolu).
     tasima: Option<Tutus>,
+    /// Its way down on its wings (`behavior/soar.rs`), and the top of the screen (game px).
+    soar: Option<soar::Soar>,
+    ceiling: f32,
     /// Tutulurken başın tepesinden göğse uzaklık (sprite pikseli).
     carry_top: f32,
     /// Asılı duruşta göğsün ayaktan yüksekliği (oyun pikseli): altına inince ayaklar yere değer.
@@ -723,6 +727,8 @@ impl Cat {
             kick_armed: false,
             kick_out: None,
             tasima: None,
+            soar: None,
+            ceiling: f32::MAX,
             carry_top: 0.0,
             hang_h: 0.0,
             grip_dx: 0.0,
@@ -1335,6 +1341,7 @@ impl Cat {
             return;
         };
         t.birak();
+        self.soar = None;
         let (vx, ayak) = (t.vx, t.ayak() - self.under);
         if vx.abs() > 40.0 {
             self.facing = if vx > 0.0 { Facing::Right } else { Facing::Left };
@@ -1406,19 +1413,24 @@ impl Cat {
             State::Dropped { ms, kanat } => {
                 let ms = ms + dt;
                 let mut itis = 0.0;
-                if kanat && ms >= tasima::KANAT_ACMA_MS {
-                    let klip = self.wing_clip();
-                    self.set_carry_clip(&klip, 0);
-                    let vh = self.tasima.as_ref().map_or(0.0, |t| t.vh);
-                    // Düşerken ve frenlerken sık, süzülürken seyrek çırpar.
-                    let hiz = (0.75 + vh.abs() / 220.0).min(1.7);
+                if kanat && ms >= self.opens_at() {
+                    let (vx, vh) = self.tasima.as_ref().map_or((0.0, 0.0), |t| (t.vx, t.vh));
+                    let brakes = ["brake", "touch"].iter().any(|c| self.clip.starts_with(c));
+                    if !brakes && vx.abs() > 25.0 {
+                        self.facing = if vx > 0.0 { Facing::Right } else { Facing::Left };
+                    }
+                    let klip = if self.beats_on(ms) { self.clip_for("fly", side(self.facing)) } else { self.wing_clip() };
+                    // A turn does not interrupt the beat.
+                    let kare = if klip.starts_with("fly") && self.clip.starts_with("fly") { self.player.frame() } else { 0 };
+                    self.set_carry_clip(&klip, kare);
+                    let hiz = self.beat_pace(vh);
                     self.player.tick((dt_ms as f32 * hiz) as u32);
                     if klip.starts_with("fly") {
                         itis = self.wing_push();
                     }
                 }
+                let (ax, ah) = if kanat { self.soar(ms, dt_ms, itis, lo, hi) } else { (0.0, 0.0) };
                 let Some(t) = self.tasima.as_mut() else { return self.go_sit() };
-                let (ax, ah) = if kanat { (-1.4 * t.vx, tasima::kanat_ivmesi(ms, (t.ayak() - self.under).max(0.0), t.vh, itis)) } else { (0.0, 0.0) };
                 let carpma = t.havada(dt_ms, ax, ah, lo, hi);
                 let vx = t.vx;
                 self.place_carried();
@@ -1470,15 +1482,17 @@ impl Cat {
         let Some(t) = &self.tasima else { return self.clip.clone() };
         let r = self.size_ratio.max(0.1);
         let [suzul, frenle, deg] = ["glide", "brake", "touch"].map(|a| self.clip_for(a, s));
+        // A drawing that hangs lower from its chest than the chest is high would push the body up.
+        let fits = |c: &String| self.pack.get(c).is_some_and(|k| k.grip.is_none_or(|g| g[1] * r <= t.h - self.under + 1.0));
         // Frenleme geri dönmez: klip değişince ayak yüksekliği de değişir, aşamalar gidip gelmesin.
-        if self.clip == deg || (self.clip == frenle && (t.ayak() - self.under) < BRAKE_TOUCH * r && self.pack.has(&deg)) {
+        if self.clip == deg || (self.clip == frenle && (t.ayak() - self.under) < BRAKE_TOUCH * r && fits(&deg)) {
             return deg;
         }
-        if self.clip == frenle || (t.vh < 0.0 && (t.ayak() - self.under) < BRAKE_FROM * r && self.pack.has(&frenle)) {
+        if self.clip == frenle || (t.vh < 0.0 && (t.ayak() - self.under) < BRAKE_FROM * r && fits(&frenle)) {
             return frenle;
         }
         let hizli = if self.clip == suzul { GLIDE_MIN * 0.6 } else { GLIDE_MIN };
-        if t.vx.abs() > hizli && t.vh.abs() < 200.0 && self.pack.has(&suzul) {
+        if t.vx.abs() > hizli && t.vh.abs() < 360.0 && self.pack.has(&suzul) {
             return suzul;
         }
         self.clip_for("fly", s)

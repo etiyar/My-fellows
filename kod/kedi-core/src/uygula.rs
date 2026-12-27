@@ -31,6 +31,7 @@ pub fn apply(cats: &mut [Cat], settings: &Settings, eff: &Effective, work_h_px: 
         let draw = draw_scale(settings, eff, c);
         c.set_size_ratio(draw / world);
         c.set_max_alt(max_alt(cs.area, c.sit_h(), c.canvas_h(), draw, work_h_px));
+        c.set_ceiling(work_h_px as f32 / world.max(0.1));
         c.set_flee(eff.flee);
         c.set_force_sleep(eff.sleep);
         c.set_mouse_play(eff.mouse_play);
