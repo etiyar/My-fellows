@@ -175,7 +175,7 @@ jobs:
           Start-For 10
           # What a user has: changed settings and a pet of their own.
           $settings = Join-Path $dir "kedi_ayarlar.json"
-          Set-Content -Path $settings -Value '{"scale":2}' -Encoding ascii
+          Set-Content -Path $settings -Value '{"opacity":60}' -Encoding ascii
           Copy-Item (Join-Path $dir "kediler/bal") (Join-Path $dir "kediler/mypet") -Recurse
           # Swap the program the way the updater does.
           Rename-Item $exe "MyFellows.exe.old"
@@ -184,7 +184,7 @@ jobs:
           Start-For 10
           $log = Join-Path $dir "kedi.log"
           if (Test-Path $log) { Get-Content $log }
-          if ((Get-Content $settings -Raw | ConvertFrom-Json).scale -ne 2) { throw "The settings were lost." }
+          if ((Get-Content $settings -Raw | ConvertFrom-Json).opacity -ne 60) { throw "The settings were lost." }
           if (Test-Path "$settings.bozuk") { throw "The old settings file was rejected." }
           if (Test-Path "$dir/kediler/mypet/paketler/temel/runtime.json") { "Own pet kept." } else { throw "The user's own pet is gone." }
           if (Test-Path "$exe.old") { throw "The old program was not removed." }
