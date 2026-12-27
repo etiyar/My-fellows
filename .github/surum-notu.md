@@ -1,16 +1,8 @@
 **New in this version**
-- Pets answer a touch at once: a small hop and a heart the moment you press. Before, many needed a second or two.
-- A walking pet no longer sits down to be stroked. It stops, enjoys it and goes on.
-- A sleeping pet can be stroked without waking it. Two quick clicks wake it.
-- Fixed: very short clicks were sometimes missed on Windows and Mac.
-- Character files are sturdier: many more movements fit into one, a damaged movement no longer spoils the whole character, and the settings say what is wrong with a file.
+- Fixed: when a pet was called for a movement or a game, it could be missing from the screen for up to three seconds.
 
 **Bu sürümde yeni**
-- Karakterler dokunuşa hemen karşılık verir: bastığın anda küçük bir sıçrama ve kalp. Önceden çoğu bir iki saniye gecikiyordu.
-- Yürüyen karakter okşanmak için artık oturmaz. Durur, keyfini çıkarır, yoluna gider.
-- Uyuyan karakter uyanmadan okşanır. İki hızlı tıklama uyandırır.
-- Düzeltildi: Windows ve Mac'te çok kısa tıklamalar bazen kaçıyordu.
-- Karakter dosyaları daha sağlam: birine çok daha fazla hareket sığar, bozuk bir hareket bütün karakteri bozmaz, ayarlar dosyada neyin yanlış olduğunu yazar.
+- Düzeltildi: bir karakter bir harekete ya da oyuna çağrılınca üç saniyeye kadar ekrandan kaybolabiliyordu.
 
 **Updating from KediMasaustu:** close the old app, copy `MyFellows.exe` into your old folder, start it and delete `KediMasaustu.exe`. Your settings and characters stay.
 **KediMasaustu'dan güncelleme:** eski uygulamayı kapat, `MyFellows.exe` dosyasını eski klasörüne kopyala, onu başlat ve `KediMasaustu.exe` dosyasını sil. Ayarların ve karakterlerin kalır.
