@@ -91,7 +91,7 @@ impl Cat {
         self.pose = Pose::Side;
         self.x = x;
         self.alt = 0.0;
-        self.clip = String::new();
+        self.set_clip("sit_breath"); // not the pose it had in the drawing of the other one
         self.grab(x, up);
         let s = side(self.facing);
         let tumble = format!("tumble_{s}");

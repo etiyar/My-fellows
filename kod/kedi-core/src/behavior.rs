@@ -780,11 +780,8 @@ impl Cat {
 
     fn set_clip_dir(&mut self, name: &str, reverse: bool) {
         self.halt = None;
-        // Oturuşu yana bakan karakterlerde (ör. ejderha) sola bakan oturuş ayrı klip olabilir: `sit_breath_left`.
-        let sola = (name.starts_with("sit_") && self.facing == Facing::Left)
-            .then(|| format!("{name}_left"))
-            .filter(|n| self.pack.has(n));
-        let name = sola.as_deref().unwrap_or(name);
+        let sitting = self.sitting_clip(name);
+        let name = sitting.as_deref().unwrap_or(name);
         if self.pack.has(name) {
             self.start_melt(name);
         }
@@ -803,6 +800,20 @@ impl Cat {
                 }
             }
         }
+    }
+
+    /// A pet that sits sideways may have a sitting clip for each side (`sit_breath_left`): the one for the side it looks
+    /// to, else the plain one, else whichever there is. None: the name is no sitting clip, or stands as it is.
+    fn sitting_clip(&self, name: &str) -> Option<String> {
+        if !name.starts_with("sit_") || name.ends_with("_left") || name.ends_with("_right") {
+            return None;
+        }
+        let own = format!("{name}_{}", side(self.facing));
+        if self.pack.has(&own) {
+            return Some(own);
+        }
+        let any = || ["left", "right"].map(|s| format!("{name}_{s}")).into_iter().find(|n| self.pack.has(n));
+        if self.pack.has(name) { None } else { any() }
     }
 
     pub fn clip_name(&self) -> &str {
@@ -1075,10 +1086,8 @@ impl Cat {
             self.alt = 0.0;
             let idle = self.rng.range_u32(self.params.idle_ms.0, self.params.idle_ms.1) as i64;
             self.state = State::Sit { idle_left_ms: idle, blink_in_ms: 3000, blinking: false };
-            self.clip.clear();
-            if self.pack.has("sit_breath") {
-                self.set_clip("sit_breath");
-            }
+            self.set_clip("sit_breath");
+            self.melt = None;
         }
         if !on {
             self.welcome_ms = 0;
@@ -2065,8 +2074,9 @@ impl Cat {
             (self.obj_use, self.obj_retry) = (None, None);
             self.lift = 0.0;
             (self.stroked_ms, self.halt) = (0, None);
-            self.clip.clear();
             self.state = State::Sit { idle_left_ms: 0, blink_in_ms: 3000, blinking: false };
+            // Whoever keeps it seated from here on sees it sit: there is no moment without a picture.
+            self.set_clip("sit_breath");
         }
     }
 
