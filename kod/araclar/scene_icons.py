@@ -302,7 +302,76 @@ def ride():
     return i
 
 
+CREAM, SHADE, BILL, BILL2 = (240, 238, 229, 255), (188, 188, 192, 255), (255, 136, 38, 255), (228, 98, 38, 255)
+
+
+def goose(d, x, y):
+    """Head and neck of a goose that looks to the right."""
+    d.ellipse([x, y, x + 11, y + 9], fill=CREAM)
+    d.polygon([(x, y + 5), (x + 7, y + 8), (x + 8, y + 22), (x - 1, y + 22)], fill=CREAM)
+    d.line([(x + 1, y + 10), (x, y + 22)], fill=SHADE)
+    d.rectangle([x + 7, y + 3, x + 8, y + 4], fill=(62, 122, 184, 255))
+
+
+def honk():
+    i, d = new()
+    goose(d, 3, 6)
+    d.polygon([(14, 9), (21, 7), (14, 12)], fill=BILL)
+    d.polygon([(14, 13), (20, 17), (13, 15)], fill=BILL2)
+    for a, b in (((25, 5), (29, 2)), ((26, 11), (30, 11)), ((25, 17), (29, 20))):
+        d.line([a, b], fill=(232, 74, 58, 255), width=2)
+    return outline(i)
+
+
+def carry():
+    i, d = new()
+    d.ellipse([2, 15, 23, 28], fill=CREAM)
+    d.arc([5, 17, 19, 27], 20, 160, fill=SHADE)
+    d.polygon([(18, 18), (21, 6), (27, 6), (24, 24)], fill=CREAM)
+    d.ellipse([19, 2, 28, 9], fill=CREAM)
+    d.polygon([(27, 5), (31, 7), (27, 8)], fill=BILL)
+    d.point((25, 5), (40, 60, 110, 255))
+    c = (124, 124, 134, 255)
+    d.ellipse([4, 10, 16, 18], fill=c)
+    d.ellipse([11, 6, 18, 13], fill=c)
+    d.polygon([(11, 8), (12, 4), (14, 7)], fill=c)
+    d.polygon([(15, 7), (18, 4), (18, 9)], fill=c)
+    for x in (6, 9):
+        d.line([(x, 11), (x, 14)], fill=(60, 60, 70, 255))
+    return outline(i)
+
+
+def tailpull():
+    i, d = new()
+    for n in range(10):
+        c = (124, 124, 134, 255) if n // 2 % 2 else (60, 60, 70, 255)
+        d.ellipse([12 + 2 * n, 13 + round(3 * math.sin(n / 2)), 17 + 2 * n, 18 + round(3 * math.sin(n / 2))], fill=c)
+    d.ellipse([0, 7, 9, 18], fill=CREAM)
+    d.rectangle([5, 10, 6, 11], fill=(62, 122, 184, 255))
+    d.polygon([(8, 10), (16, 13), (8, 14)], fill=BILL)
+    d.polygon([(8, 16), (16, 18), (8, 18)], fill=BILL2)
+    return outline(i)
+
+
+def wingnap():
+    i, d = new()
+    for n in range(4):
+        d.polygon([(2 + 4 * n, 14 + n), (22, 12), (8 + 5 * n, 27)], fill=CREAM if n % 2 == 0 else (214, 215, 211, 255))
+    d.ellipse([16, 9, 25, 18], fill=CREAM)
+    l, d2 = new()
+    zed(d2, 17, 4, 4)
+    zed(d2, 24, 0, 6)
+    o = outline(i)
+    o.alpha_composite(outline(l))
+    return o
+
+
 ICONS = {
+    "honk": honk,
+    "carry": carry,
+    "tailpull": tailpull,
+    "wingnap": wingnap,
+
     "aim": bazooka,
     "button": case,
     "catch": butterfly,

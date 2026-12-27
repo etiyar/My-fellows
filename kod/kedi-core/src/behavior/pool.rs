@@ -1,0 +1,122 @@
+//! The paddling pool. A bird that can swim (`swim` in its card) hops in, floats, does this and that, hops out and shakes the
+//! water off. Whoever has a drawing for it (scene role `pawdip`) dips a paw in from the edge.
+use super::*;
+use crate::fx::Kind;
+
+/// How long it floats (ms), and how high it bobs (px).
+const FLOAT_MS: (u32, u32) = (16_000, 38_000);
+const BOB: f32 = 1.6;
+/// Splashes reach this far: whoever sits there gets wet.
+const WET: f32 = 150.0;
+
+impl Cat {
+    fn swims(&self, s: &str) -> bool {
+        self.pack.role("swim", s).is_some() && self.pack.has(&format!("stand_{s}"))
+    }
+
+    /// Where it goes for the pool, and the way it looks.
+    pub(super) fn pool_target(&self, lo: f32, hi: f32) -> Option<(f32, Facing)> {
+        let o = self.nearest_obj(Role::Pool, false)?;
+        let f = self.obj_face(o.x);
+        if self.swims(side(f)) {
+            return ((lo..=hi).contains(&o.x) && self.can_walk_to(o.x - self.x, f)).then_some((o.x, f));
+        }
+        let size = o.half_w * 2.0 / crate::objeler::def(&o.id)?.frame_w as f32;
+        let k = self.size_ratio.max(0.1);
+        if !self.feat_scenes || (k / size.max(0.1) - 1.0).abs() > 0.12 {
+            return None;
+        }
+        // From the side it is on, or from the other one.
+        let near = if o.x >= self.x { [1.0, -1.0] } else { [-1.0, 1.0] };
+        near.into_iter().find_map(|d: f32| {
+            let f = if d > 0.0 { Facing::Right } else { Facing::Left };
+            let clip = self.prank_clip("pawdip", side(f))?;
+            let dx = self.scene_of(&clip)?.object.as_ref()?.dx;
+            let at = o.x - d * (dx + (crate::objeler::def(&o.id)?.frame_w as f32 - POOL_DRAWN) / 2.0) * k;
+            let ahead = (at - self.x) * d;
+            ((lo..=hi).contains(&at) && (ahead.abs() < 1.0 || ahead > 0.0 && self.can_walk_to(at - self.x, f))).then_some((at, f))
+        })
+    }
+
+    /// The steps at the pool, from sitting sideways.
+    pub(super) fn pool_steps(&mut self, at: f32) -> Vec<Step> {
+        let s = side(self.facing);
+        let play = |clip: String, reverse: bool| Step::Play { clip, reverse, hold: false };
+        let stand = format!("stand_{s}");
+        let mut out = vec![play(stand.clone(), false), Step::WalkTo { target: at, run: self.is_far(at) }, play(stand.clone(), true)];
+        let Some(float) = self.pack.role("swim", s).filter(|_| self.swims(s)) else {
+            out.extend(self.prank_clip("pawdip", s).map(|c| play(c, false)));
+            return out;
+        };
+        out.push(Step::Enter);
+        out.push(play(float.clone(), false));
+        let all = self.rng.range_u32(FLOAT_MS.0, FLOAT_MS.1) as i64;
+        // It floats, now and then it beats its wings or tidies its feathers, and floats on.
+        out.push(Step::Float { ms: all / 2 });
+        out.push(play(float.clone(), true));
+        let between = ["tail", "lick", "honk"].map(|c| format!("{c}_{s}")).into_iter().filter(|c| self.pack.has(c)).collect::<Vec<_>>();
+        if !between.is_empty() {
+            let n = self.rng.range_u32(0, between.len() as u32 - 1) as usize;
+            out.push(play(between[n].clone(), false));
+        }
+        out.push(play(float.clone(), false));
+        out.push(Step::Float { ms: all / 2 });
+        out.push(play(float, true));
+        out.push(Step::Leave);
+        if self.pack.has(&format!("tail_{s}")) {
+            out.push(Step::Splash);
+            out.push(play(format!("tail_{s}"), false));
+        }
+        out
+    }
+
+    /// Floating: the picture stands still, the water carries it up and down.
+    pub(super) fn bob(&self) -> f32 {
+        match self.state {
+            State::Floating { .. } => (self.now_ms as f32 / 620.0).sin() * BOB * self.size_ratio,
+            _ => 0.0,
+        }
+    }
+
+    pub(super) fn splash(&mut self, n: u32, ahead: f32, up: f32) {
+        for i in 0..n {
+            let v = (self.fx_rng.next_f32() - 0.5) * 120.0;
+            let rise = 40.0 + 60.0 * self.fx_rng.next_f32();
+            self.emit(Kind::Drop, ahead + v * 0.12, up + (i % 3) as f32 * 3.0, (v, rise));
+        }
+    }
+
+    /// Water in the drawings and round a pet that swims or shakes itself. Called once per tick.
+    pub(super) fn wet_effects(&mut self) {
+        let frame = self.player.frame();
+        let turned = std::mem::replace(&mut self.wet.1, frame) != frame;
+        if let Some([ahead, up]) = self.scene_of(&self.clip).and_then(|s| s.splash) {
+            let n = self.pack.get(&self.clip).map_or(0, |c| c.frame_count);
+            if turned && frame >= 5 && frame + 6 < n && frame % 2 == 0 {
+                self.splash(4, ahead, up);
+            }
+            return;
+        }
+        let shakes = self.clip.starts_with("tail");
+        if self.wet.0 && !shakes && !matches!(self.state, State::Hop { .. }) {
+            self.wet.0 = false;
+        }
+        if turned && shakes && (self.wet.0 || self.in_pool()) && (1..8).contains(&frame) {
+            let top = self.outline().map_or(40.0, |o| o.2);
+            self.splash(5, 0.0, top * 0.45);
+        }
+    }
+
+    pub(super) fn in_pool(&self) -> bool {
+        self.inside.as_ref().is_some_and(|id| self.objects.iter().any(|o| o.id == *id && o.role == Role::Pool))
+    }
+
+    /// `Step::Splash`: out of the water, and everybody near it gets some.
+    pub(super) fn shake_off(&mut self) {
+        self.wet.0 = true;
+        self.noise = Some(react::Noise::Splash { x: self.x, reach: WET * self.size_ratio.max(0.3) });
+    }
+}
+
+/// The pool in the drawings with a paw in it was this wide (px).
+const POOL_DRAWN: f32 = 110.0;

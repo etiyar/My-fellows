@@ -111,7 +111,7 @@ impl Cat {
     }
 
     /// The side a pet at rest shows. The plain sitting clip of a pet that sits sideways looks to the right.
-    fn resting_side(&self) -> Option<Facing> {
+    pub(super) fn resting_side(&self) -> Option<Facing> {
         let sideways = self.clip.starts_with("sit_") && self.pack.has("sit_breath_left");
         self.drawn_side().or(sideways.then_some(Facing::Right))
     }
@@ -264,7 +264,14 @@ impl Cat {
             self.leave_scene();
             return if self.pose == Pose::Front { Now::Front } else { Now::Side };
         }
+        let leaps = self.queue.iter().any(|s| matches!(s, Step::Leap { .. }));
         self.queue.clear();
+        if leaps && name == "pounce" {
+            // Crouched for a leap that does not come.
+            self.queue.push_back(Step::Back { clip, frames: self.frame_index() + 1 });
+            self.state = AT_ONCE;
+            return Now::Feet;
+        }
         let back = self.player.is_reversed();
         // A bridge: (how it is at its beginning, at its end).
         let bridge = match name.as_str() {

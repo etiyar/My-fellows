@@ -31,6 +31,7 @@ fn beklenen(a: &str) -> &'static [&'static str] {
         "scratch" => &["scratch"],
         "bed" | "sun" => &["sleep", "lie"],
         "box" => &["sit_breath", "walk"],
+        "pool" => &["pawdip", "lie"],
         "butterfly" => &["turn", "stalk", "gaze", "walk"],
         _ => &[],
     }

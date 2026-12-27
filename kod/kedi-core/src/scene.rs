@@ -23,7 +23,7 @@ fn placement(c: &Cat, world_scale: f32, ground_px: i32) -> Option<(i32, i32, f32
 fn place_of(c: &Cat, clip: &crate::pack::Clip, world_scale: f32, ground_px: i32) -> Option<(i32, i32, f32)> {
     let s = draw_scale(c, world_scale);
     let x0 = (c.x * world_scale - clip.frame_w as f32 * s / 2.0).round() as i32;
-    let y0 = ground_px - ((clip.ground_y as f32 + c.alt()) * s + c.lift() * world_scale).round() as i32;
+    let y0 = ground_px - ((clip.ground_y as f32 + c.alt()) * s + c.shown_lift() * world_scale).round() as i32;
     Some((x0, y0, s))
 }
 
@@ -169,7 +169,7 @@ pub fn render(cats: &[&Cat], width: u32, height: u32, scale: f32, ground_px: i32
 /// Bir sprite'ı hedef tamponun üstüne bindirir (önceden çarpılmış alfa, en yakın komşu örnekleme).
 /// `rows`: kaynak karede çizilecek satırlar [başla, bit). `amul`: ek saydamlık çarpanı, 0 ile 100.
 #[allow(clippy::too_many_arguments)]
-fn blit(
+pub(crate) fn blit(
     out: &mut [u8],
     width: u32,
     height: u32,
@@ -423,7 +423,7 @@ pub fn render_scene_with(
     if shadow_pct > 0 {
         let base = shadow_pct.min(100) as f32 * 0.8 * 255.0 / 100.0 * opacity as f32 / 100.0;
         let ws = scale;
-        for o in objs.iter().filter(|o| matches!(o.def().role, Role::Bed | Role::Box | Role::Scratch | Role::Food | Role::Water)) {
+        for o in objs.iter().filter(|o| matches!(o.def().role, Role::Bed | Role::Box | Role::Scratch | Role::Food | Role::Water | Role::Pool)) {
             let (ox, _, s) = obj_placement(o, scale, ground_px);
             let rx = o.def().frame_w as f32 * s * 0.5;
             let ry = (rx * 0.16).max(2.0 * ws * 0.5);
@@ -463,6 +463,9 @@ pub fn render_scene_with(
         if !dolu(o) {
             draw_obj(&mut out, width, height, o, scale, ground_px, true);
         }
+    }
+    for c in cats.iter().filter(|c| c.is_active() && !c.sky().props.is_empty()) {
+        crate::sky::draw_props(&mut out, width, height, c.sky(), false, scale, draw_scale(c, scale), ground_px);
     }
     // Kelebek kedilerin yüzünü örtmesin diye arkalarında uçar.
     for o in objs.iter().filter(|o| o.def().role == Role::Butterfly) {
@@ -541,6 +544,7 @@ pub fn render_scene_with(
         crate::fx::draw(&mut out, width, height, c.fx(), c.now_ms(), scale, draw_scale(c, scale), ground_px);
     }
     for c in cats.iter().filter(|c| c.is_active() && !c.sky().is_empty()) {
+        crate::sky::draw_props(&mut out, width, height, c.sky(), true, scale, draw_scale(c, scale), ground_px);
         crate::sky::draw(&mut out, width, height, c.sky(), c.now_ms(), scale, draw_scale(c, scale), ground_px);
     }
     if let Some(w) = world.filter(|w| w.visible) {

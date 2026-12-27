@@ -1,6 +1,7 @@
-//! What flies and bursts in the slapstick scenes: a toy rocket, jets with cartoon bombs, and the bangs. Positions are
+//! What flies and bursts in the slapstick scenes: a toy rocket and its bang, jets, and the things of the big scenes. Positions are
 //! game px over the floor. Who fires and who gets hit is decided in `behavior/prank.rs`. Drawn by code, no sheet.
 use crate::fx::block;
+use crate::props::Prop;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Rocket {
@@ -12,19 +13,11 @@ pub struct Rocket {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct Bomb {
-    pub x: f32,
-    pub h: f32,
-    pub vx: f32,
-    pub vh: f32,
-}
-
-#[derive(Clone, Debug, PartialEq)]
 pub struct Jet {
     pub x: f32,
     pub h: f32,
     pub dir: f32,
-    /// Where it lets its bombs go.
+    /// Where it lets its parcels go.
     pub drops: Vec<f32>,
 }
 
@@ -39,13 +32,15 @@ pub struct Bang {
 pub struct Sky {
     pub rocket: Option<Rocket>,
     pub jets: Vec<Jet>,
-    pub bombs: Vec<Bomb>,
     pub bangs: Vec<Bang>,
+    /// Things of a big scene (`props.rs`).
+    pub props: Vec<Prop>,
+    /// How high the jets fly.
+    pub ceiling: f32,
 }
 
 pub const BANG_MS: u64 = 760;
 const JET_PX_S: f32 = 330.0;
-const FALL: f32 = 520.0;
 
 /// The highest a jet or a rocket gets, with its picture (game px).
 pub const TOP: f32 = 270.0;
@@ -53,11 +48,11 @@ pub const TOP: f32 = 270.0;
 impl Sky {
     /// Room it needs over the floor (game px).
     pub fn top(&self) -> f32 {
-        if self.is_empty() { 0.0 } else { TOP }
+        if self.is_empty() { 0.0 } else if self.jets.is_empty() && self.props.is_empty() { TOP } else { TOP.max(self.ceiling + 30.0) }
     }
 
     pub fn is_empty(&self) -> bool {
-        self.rocket.is_none() && self.jets.is_empty() && self.bombs.is_empty() && self.bangs.is_empty()
+        self.rocket.is_none() && self.jets.is_empty() && self.props.is_empty() && self.bangs.is_empty()
     }
 
     pub fn bang(&mut self, x: f32, h: f32, now: u64) {
@@ -70,37 +65,30 @@ impl Sky {
             j.x += d;
             j.drops.iter_mut().for_each(|x| *x += d);
         });
-        self.bombs.iter_mut().for_each(|b| b.x += d);
+        self.props.iter_mut().for_each(|p| p.x += d);
         self.bangs.iter_mut().for_each(|b| b.x += d);
     }
 
-    /// Jets and bombs, one tick. Returns where bombs have hit the floor.
-    pub fn tick(&mut self, dt: u32, now: u64, lo: f32, hi: f32) -> Vec<f32> {
+    /// Where a thing begins to fall.
+    pub fn high(&self) -> f32 {
+        self.ceiling.max(200.0) + 40.0
+    }
+
+    /// One tick. Returns where a jet has let a parcel go.
+    pub fn tick(&mut self, dt: u32, now: u64, lo: f32, hi: f32) -> Vec<(f32, f32)> {
         let s = dt as f32 / 1000.0;
+        let mut gone = Vec::new();
         self.bangs.retain(|b| now.saturating_sub(b.born) < BANG_MS);
         for j in &mut self.jets {
             let from = j.x;
             j.x += j.dir * JET_PX_S * s;
             let (a, b) = (from.min(j.x), from.max(j.x));
             for x in j.drops.iter().filter(|x| **x > a && **x <= b) {
-                self.bombs.push(Bomb { x: *x, h: j.h - 8.0, vx: j.dir * 90.0, vh: 0.0 });
+                gone.push((*x, j.h - 60.0));
             }
         }
         self.jets.retain(|j| if j.dir > 0.0 { j.x < hi + 160.0 } else { j.x > lo - 160.0 });
-        let mut hits = Vec::new();
-        self.bombs.retain_mut(|b| {
-            b.vh -= FALL * s;
-            b.x += b.vx * s;
-            b.h += b.vh * s;
-            if b.h <= 6.0 {
-                hits.push(b.x);
-            }
-            b.h > 6.0
-        });
-        for x in &hits {
-            self.bang(*x, 16.0, now);
-        }
-        hits
+        gone
     }
 
     /// Changes when the picture changes.
@@ -108,9 +96,13 @@ impl Sky {
         let p = |v: f32| (v * world).round() as i64 as u64;
         let mut k = 17u64;
         let mut add = |v: u64| k = k.wrapping_mul(1_000_003).wrapping_add(v);
-        for (x, h) in self.rocket.iter().map(|r| (r.x, r.h)).chain(self.jets.iter().map(|j| (j.x, j.h))).chain(self.bombs.iter().map(|b| (b.x, b.h))) {
+        for (x, h) in self.rocket.iter().map(|r| (r.x, r.h)).chain(self.jets.iter().map(|j| (j.x, j.h))) {
             add(p(x));
             add(p(h));
+        }
+        for t in &self.props {
+            add(p(t.x));
+            add(p(t.h) * 31 + t.pic as u64 * 7 + t.shown as u64 * 1009 + t.flip as u64);
         }
         for b in &self.bangs {
             add(now.saturating_sub(b.born) / 40 + 1);
@@ -134,7 +126,6 @@ const ROCKET: &[&str] = &[
     "krrk..............",
     "kkk...............",
 ];
-const BOMB: &[&str] = &["..f.....", "...y....", "..kkkk..", ".kdddLk.", "kdddddLk", "kddddddk", "kddddddk", ".kddddk.", "..kkkk.."];
 const JET: &[&str] = &[
     "..kkkk................................",
     "..kmmmk...............................",
@@ -200,9 +191,6 @@ pub fn draw(out: &mut [u8], w: u32, h: u32, sky: &Sky, now: u64, world: f32, s: 
     for j in &sky.jets {
         sprite(out, w, h, JET, at(j.x, j.h), s * 1.5, 0.0, j.dir < 0.0);
     }
-    for b in &sky.bombs {
-        sprite(out, w, h, BOMB, at(b.x, b.h), s, 0.0, false);
-    }
     if let Some(r) = &sky.rocket {
         sprite(out, w, h, ROCKET, at(r.x, r.h), s, r.vh.atan2(r.vx), false);
     }
@@ -236,6 +224,17 @@ pub fn draw(out: &mut [u8], w: u32, h: u32, sky: &Sky, now: u64, world: f32, s: 
                 block(out, w, h, cx + i as f32 * s, cy + j as f32 * s, s, c, alpha);
             }
         }
+    }
+}
+
+/// The things of a big scene, those behind the pets or those in front of them.
+#[allow(clippy::too_many_arguments)]
+pub fn draw_props(out: &mut [u8], w: u32, h: u32, sky: &Sky, front: bool, world: f32, s: f32, ground: i32) {
+    use crate::props::{dims, pixel};
+    for t in sky.props.iter().filter(|t| t.front == front && t.shown > 0) {
+        let (pw, ph) = dims(t.pic);
+        let at = ((t.x * world - pw as f32 / 2.0 * s).round() as i32, (ground as f32 - t.h * world - ph as f32 * s).round() as i32);
+        crate::scene::blit(out, w, h, at, s, (pw, ph), (0, ph), t.shown, &|x, y| pixel(t.pic, if t.flip { pw - 1 - x } else { x }, y));
     }
 }
 

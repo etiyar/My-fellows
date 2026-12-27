@@ -88,15 +88,28 @@
     },
     {
       "id": "yumak",
-      "label": "Yumak (top)",
+      "label": "Top",
       "role": "ball",
       "sheet": "yumak.png",
-      "frame_w": 37,
-      "frame_h": 36,
+      "frame_w": 21,
+      "frame_h": 21,
       "frame_count": 1,
       "frame_ms": 1000,
-      "scale": 0.36,
+      "scale": 1.0,
       "front_y": null
+    },
+    {
+      "id": "havuz",
+      "label": "Şişme havuz",
+      "role": "pool",
+      "sheet": "havuz.png",
+      "frame_w": 152,
+      "frame_h": 50,
+      "frame_count": 4,
+      "frame_ms": 520,
+      "scale": 1.0,
+      "front_y": 25,
+      "seat": 17
     }
   ]
 }

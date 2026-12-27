@@ -28,7 +28,7 @@ fn find(p: &mut Panel, id: &str) -> Option<(i32, i32)> {
         }
     }
     p.scroll(-100_000);
-    for _ in 0..40 {
+    for _ in 0..80 {
         if let Some(c) = p.controls().into_iter().find(|c| c.id == id) {
             return Some((c.x + c.w / 2, c.y + c.h / 2));
         }

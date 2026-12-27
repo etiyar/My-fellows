@@ -1,22 +1,22 @@
-//! Oyun yumağı: yerçekimi, yumuşak düşüş ve yuvarlanma. Yumak lastik top değildir: düşünce ezilir, bir kez
-//! hafifçe seker, dönerek yuvarlanır ve kısa yolda durur. Koordinatlar oyun pikselidir;
-//! `h` zeminden yüksekliktir (yukarı artı). Çizim ve fare tutma kabukta, fizik burada.
+//! The toy ball: gravity, bounces that get lower and lower, and rolling. It is a light rubber ball: it squashes when it
+//! lands, springs back and rolls a good way. Positions are game px, `h` is the height over the floor. Drawing and the hand of
+//! the user are in the shell, the physics is here.
 
 /// Topun yarıçapı (oyun pikseli).
-pub const RADIUS: f32 = 6.0;
+pub const RADIUS: f32 = 10.5;
 const GRAVITY: f32 = crate::tasima::YERCEKIMI;
 /// Yere çarpınca dikey hızın korunan oranı: sekme yüksekliği düşüş yüksekliğine göre değişir.
-const RESTITUTION: f32 = 0.22;
+const RESTITUTION: f32 = 0.66;
 /// Bu dikey hızın altındaki sekme olmaz, top yerde yuvarlanır.
-const MIN_BOUNCE_SPEED: f32 = 45.0;
+const MIN_BOUNCE_SPEED: f32 = 85.0;
 /// Yuvarlanırken saniyedeki yavaşlama (hızın oranı).
-const ROLL_DRAG: f32 = 1.2;
+const ROLL_DRAG: f32 = 0.55;
 /// Yün zemine tutunur: hızdan bağımsız sabit yavaşlama (px/sn²).
-const ROLL_FRICTION: f32 = 110.0;
+const ROLL_FRICTION: f32 = 52.0;
 /// Yere değince yatay hızın korunan oranı.
-const LANDING_GRIP: f32 = 0.6;
+const LANDING_GRIP: f32 = 0.88;
 /// Kenara çarpınca korunan hız oranı.
-const WALL_KEEP: f32 = 0.25;
+const WALL_KEEP: f32 = 0.6;
 /// Ezilme süresi ve ezilme yapan en düşük çarpma hızı.
 const SQUASH_MS: f32 = 130.0;
 const SQUASH_MIN_HIT: f32 = 180.0;
@@ -201,7 +201,7 @@ impl Ball {
             return;
         }
         self.vx = dir.signum() * speed;
-        self.vh = 70.0;
+        self.vh = 120.0 + 0.45 * speed;
         self.h = self.h.max(0.5);
         self.since_release_ms = 0;
         self.bounces = 0;

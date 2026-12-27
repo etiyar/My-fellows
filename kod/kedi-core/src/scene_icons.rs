@@ -7,7 +7,7 @@ macro_rules! icons {
     ($($name:literal),* $(,)?) => { &[$(($name, include_bytes!(concat!("../data/scene_icons/", $name, ".png")) as &[u8])),*] };
 }
 
-const FILES: &[(&str, &[u8])] = icons!["aim", "backnap", "button", "catch", "duel", "hello", "mount", "pile", "rough", "smokering", "snatch", "tails", "tease", "underwing", "yinyang"];
+const FILES: &[(&str, &[u8])] = icons!["aim", "backnap", "button", "carry", "catch", "duel", "hello", "honk", "mount", "pile", "rough", "smokering", "snatch", "tailpull", "tails", "tease", "underwing", "wingnap", "yinyang"];
 
 /// `scene`: the clip without its side. A scene that is not ours has no icon.
 pub fn icon(scene: &str) -> Option<&'static Thumb> {

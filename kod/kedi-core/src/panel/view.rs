@@ -430,7 +430,7 @@ impl Panel {
         ry = self.choice_row(ry, "Fareyle oyun", "", &Self::freq_items(Kind::Mouse));
         ry = self.choice_row(ry, "Oyuncakla oyun", "", &Self::freq_items(Kind::Ball));
         if self.settings.ball_play != Frequency::Off {
-            ry = self.choice_row(ry, "Oyuncak", "", &[(Kind::Toy(Toy::Yarn), "Yumak".to_string()), (Kind::Toy(Toy::Disc), "Frizbi".to_string())]);
+            ry = self.choice_row(ry, "Oyuncak", "", &[(Kind::Toy(Toy::Yarn), "Top".to_string()), (Kind::Toy(Toy::Disc), "Frizbi".to_string())]);
         }
         // Only when there is somebody who can do it.
         if self.cats.iter().any(|c| c.strafe) {

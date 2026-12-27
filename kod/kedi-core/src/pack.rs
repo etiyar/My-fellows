@@ -224,6 +224,42 @@ pub struct Pack {
     pub clips: HashMap<String, Clip>,
     /// Where a hat sits (`hat` in `kedi.json`). None: this pet wears none.
     pub hat: Option<Hat>,
+    pub card: Card,
+}
+
+/// What a pet says about itself (`card` in `kedi.json`), so that a new kind of pet fits in without new code.
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct Card {
+    /// What a movement is for: meaning to clips (without their side), the first one that exists counts. Meanings: `angry`,
+    /// `greet`, `swim` (the way into the floating pose), `peck`, `flinch`.
+    pub roles: HashMap<String, Vec<String>>,
+    /// Actions it never does.
+    pub avoids: Vec<String>,
+    /// What it wants most of what comes out of a parcel: `fish`, `mouse`, `bone`, `stick`, `corn`, `chili`.
+    pub likes: Vec<String>,
+    /// Beside these pets it is quiet.
+    pub fond: Vec<String>,
+}
+
+impl Card {
+    /// Read line by line: what cannot be read is left out, the pet comes all the same.
+    fn load(dir: &Path) -> Card {
+        let text = dir.parent().and_then(Path::parent).and_then(|d| std::fs::read_to_string(d.join("kedi.json")).ok());
+        let raw: Option<serde_json::Value> = text.and_then(|t| serde_json::from_str(&t).ok());
+        let Some(card) = raw.as_ref().and_then(|v| v.get("card")) else { return Card::default() };
+        let words = |v: &serde_json::Value| v.as_array().map(|a| a.iter().filter_map(|w| w.as_str().map(str::to_string)).collect::<Vec<_>>()).unwrap_or_default();
+        Card {
+            roles: card.get("roles").and_then(|r| r.as_object()).map(|r| r.iter().map(|(k, v)| (k.clone(), words(v))).collect()).unwrap_or_default(),
+            avoids: card.get("avoids").map(words).unwrap_or_default(),
+            likes: card.get("likes").map(words).unwrap_or_default(),
+            fond: card.get("fond").map(words).unwrap_or_default(),
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        *self == Card::default()
+    }
 }
 
 /// The place of a hat on the head, for the clips in which the pet wears it.
@@ -271,6 +307,9 @@ struct RawClip {
     ground_speed: Option<f32>,
     #[serde(default, rename = "grip_px")]
     grip: Option<[f32; 2]>,
+    /// Where the mouth is over the bowl, for a pet whose mouth is no muzzle (a bill).
+    #[serde(default, rename = "bite_px")]
+    bite: Option<[f32; 2]>,
     #[serde(default, rename = "mouth_px")]
     mouth: Vec<[f32; 2]>,
     #[serde(default, rename = "contact_px")]
@@ -352,9 +391,14 @@ pub(crate) fn check<'a>(runtime: &[u8], sheet: impl Fn(&str) -> Option<&'a [u8]>
 
 impl Pack {
     /// Paketi okur. Bozuk ya da eksik klipler atlanır, uyarı listesine yazılır. Asla çökmez.
+    /// The clip that has this meaning for the pet, on this side (`Card::roles`).
+    pub fn role(&self, meaning: &str, side: &str) -> Option<String> {
+        self.card.roles.get(meaning)?.iter().map(|c| format!("{c}_{side}")).find(|c| self.has(c))
+    }
+
     pub fn load(dir: &Path) -> (Pack, Vec<String>) {
         let mut warnings = Vec::new();
-        let mut pack = Pack { hat: Hat::load(dir), ..Pack::default() };
+        let mut pack = Pack { hat: Hat::load(dir), card: Card::load(dir), ..Pack::default() };
         let text = match std::fs::read_to_string(dir.join("runtime.json")) {
             Ok(t) => t,
             Err(e) => {
@@ -407,7 +451,7 @@ impl Pack {
         if name.starts_with("eat_") || name.starts_with("drink_") {
             // What the pack says about the mouth comes first.
             let lowest = clip.mouth.iter().copied().min_by(|a, b| a[1].total_cmp(&b[1]));
-            clip.bite = lowest.or_else(|| clip.find_bite());
+            clip.bite = rc.bite.or(lowest).or_else(|| clip.find_bite());
         }
         Ok(clip)
     }

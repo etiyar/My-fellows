@@ -22,6 +22,8 @@ pub enum Role {
     Sun,
     /// Havada dolaşır; kediler izler, bazen atlar.
     Butterfly,
+    /// Water to swim in; what stands in it is hidden up to the rim.
+    Pool,
     /// Oyun topunun görünüşü (yerleştirilemez; top ayrı çalışır).
     Ball,
 }
@@ -94,7 +96,7 @@ static CATALOG: OnceLock<Vec<ObjDef>> = OnceLock::new();
 /// Tüm obje türleri (gömülü). Bozuk gömülü veri derleme sınamalarında yakalanır.
 pub fn catalog() -> &'static [ObjDef] {
     CATALOG.get_or_init(|| {
-        let sheets: [(&str, &[u8]); 8] = [
+        let sheets: [(&str, &[u8]); 9] = [
             sheet!("yatak"),
             sheet!("kutu"),
             sheet!("mama"),
@@ -103,6 +105,7 @@ pub fn catalog() -> &'static [ObjDef] {
             sheet!("gunes"),
             sheet!("kelebek"),
             sheet!("yumak"),
+            sheet!("havuz"),
         ];
         let raw: RawList = serde_json::from_str(include_str!("../data/objeler/objeler.json")).expect("objeler.json");
         let mut out = Vec::new();
@@ -170,6 +173,7 @@ impl ObjectSettings {
             Role::Water => (true, 0.94, 0.0, 100),
             Role::Box => (false, 0.30, 0.0, 100),
             Role::Scratch => (false, 0.72, 0.0, 100),
+            Role::Pool => (true, 0.42, 0.0, 100),
             Role::Sun => (false, 0.50, 0.0, 60),
             Role::Butterfly => (false, 0.5, 60.0, 100),
             Role::Ball => (false, 0.5, 0.0, 100),
@@ -312,6 +316,7 @@ impl Obj {
     pub fn frame(&self) -> u32 {
         match self.def.role {
             Role::Food | Role::Water => (self.fill as u32).min(self.def.frame_count - 1),
+            Role::Pool => ((self.anim_ms / self.def.frame_ms as i64) as u32) % self.def.frame_count,
             Role::Butterfly => (((self.anim_ms + self.variant as i64 * 170) / self.def.frame_ms as i64) as u32) % self.def.frame_count,
             _ => 0,
         }
@@ -725,8 +730,8 @@ pub struct BallImage {
 }
 
 /// Yumağın gövdesi kare içinde bu dairedir; dışında kalan her şey iptir.
-const YUMAK_MERKEZ: f32 = 15.0;
-const YUMAK_YARICAP: f32 = 15.4;
+const YUMAK_MERKEZ: f32 = 10.5;
+const YUMAK_YARICAP: f32 = 11.1;
 /// Bir turda kaç ayrı dönme resmi var (her birinin pikselleri yerine oturur).
 pub const BALL_STEPS: u32 = 24;
 
@@ -840,10 +845,10 @@ pub fn ball_image(scale: f32, size: f32, look: BallLook) -> Option<BallImage> {
     if let Some(lean) = look.disc {
         return Some(reduced(scale * size, |k| disc_image(k, look, lean)));
     }
-    Some(reduced(scale * d.scale * size, |k| yarn_image(d, k, look)))
+    Some(reduced(scale * d.scale * size, |k| toy_image(d, k, look)))
 }
 
-fn yarn_image(d: &ObjDef, k: f32, look: BallLook) -> BallImage {
+fn toy_image(d: &ObjDef, k: f32, look: BallLook) -> BallImage {
     let half = d.frame_w as f32 - YUMAK_MERKEZ;
     let w = ((2.0 * half * k).round() as i32).max(1);
     let h = ((d.frame_h as f32 * k).round() as i32).max(1);

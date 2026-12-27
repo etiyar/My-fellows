@@ -1,4 +1,5 @@
-//! Slapstick: a pet fires a toy rocket at a pet that breathes fire, or pushes the red button and jets drop cartoon bombs.
+//! Slapstick: a pet fires a toy rocket at a pet that breathes fire, or pushes the red button and jets drop parcels
+//! (`behavior/show.rs`).
 //! Nobody is hurt: whoever is too near a bang is dizzy and full of soot for a while.
 //! The pack says who can do it (scene roles `rocket`, `raid`) and who can be shot down (`sooty`).
 use super::*;
@@ -22,23 +23,15 @@ const FLY_MS: i64 = 11_000;
 const FIRE_AT: f32 = 150.0;
 const MELTS_AT: f32 = 74.0;
 const TOUCH: f32 = 26.0;
-/// Bombs: soot this near, flight that near.
-const SOOT_AT: f32 = 62.0;
-const RUN_AT: f32 = 240.0;
 const SOOT_MS: u64 = 12_000;
-const JET_UP: f32 = 200.0;
+/// Jets fly no higher than this over the floor.
+const MOST_UP: f32 = 420.0;
 const PRANK_CD_MS: i64 = 12 * 60_000;
-
-/// The red button rests: nobody pushes it of his own accord and no menu offers it. It comes back with parcels instead of
-/// bombs, so the jets, the drawings and the scene itself stay ready (`Together::new` still plays it).
-pub(super) const RAID_RESTS: bool = true;
 
 #[derive(Clone, Debug, PartialEq)]
 pub(super) enum Prank {
     /// The rocket is for `to`. `hits`: it cannot stop it. `over`: ms since the bang.
     Rocket { to: String, hits: bool, burns: bool, over: Option<i64> },
-    /// `last`: the one for the pet itself has been dropped.
-    Raid { ms: i64, last: bool, over: Option<i64> },
 }
 
 impl Cat {
@@ -82,7 +75,7 @@ impl Cat {
             if can && (asked || self.prank_cd_ms <= 0) { if asked { 1.0 } else { self.params.w_yawn.max(self.params.w_stretch) * 0.35 } } else { 0.0 }
         };
         let has = |role: &str| self.prank_clip(role, "right").is_some() && self.prank_clip(role, "left").is_some();
-        (w("rocket", has("rocket") && self.target(lo, hi).is_some()), w("raid", (self.forced == Some("raid") || !RAID_RESTS) && has("raid") && !self.others.is_empty()))
+        (w("rocket", has("rocket") && self.target(lo, hi).is_some()), w("raid", has("raid") && self.parcels.is_none() && !self.others.is_empty()))
     }
 
     pub(super) fn prank_steps(&mut self, rocket: bool, lo: f32, hi: f32, steps: &mut Vec<Step>) -> Option<()> {
@@ -103,7 +96,8 @@ impl Cat {
         } else {
             steps.push(Step::Button);
             steps.push(play(format!("skyward_{s}"), false));
-            steps.push(Step::Sleep { clip: format!("hide_{s}"), ms: 20_000 });
+            steps.push(Step::Sleep { clip: format!("skyward_{s}"), ms: 2200 });
+            steps.push(play(format!("turn_{s}"), true));
         }
         self.pose = Pose::Side;
         Some(())
@@ -123,20 +117,22 @@ impl Cat {
         self.prank = Some(Prank::Rocket { to, hits: self.rng.next_f32() < HIT, burns: false, over: None });
     }
 
-    /// `Step::Button`.
+    /// `Step::Button`: jets cross the sky, high up, and let parcels go. How many, where and what is different every time.
     pub(super) fn push_button(&mut self, lo: f32, hi: f32) {
-        let d = if self.rng.next_f32() < 0.5 { -1.0 } else { 1.0 };
-        for n in 0..3 {
-            let back = 150.0 + 95.0 * n as f32;
+        let up = self.ceiling.min(MOST_UP) - 34.0;
+        self.sky.ceiling = up;
+        let jets = self.rng.range_u32(2, 3);
+        let mut left = self.rng.range_u32(4, 6);
+        for n in 0..jets {
+            let d = if self.rng.next_f32() < 0.5 { -1.0 } else { 1.0 };
+            let back = 150.0 + (260.0 + 420.0 * self.rng.next_f32()) * n as f32;
             let x = if d > 0.0 { lo - back } else { hi + back };
-            let drops = (0..2)
-                .map(|_| lo + (hi - lo) * (0.08 + 0.84 * self.rng.next_f32()))
-                // Its own one comes later.
-                .filter(|x| (x - self.x).abs() > 90.0)
-                .collect();
-            self.sky.jets.push(Jet { x, h: JET_UP + 26.0 * (n % 2) as f32, dir: d, drops });
+            let share = if n + 1 == jets { left } else { (left / (jets - n)).max(1) };
+            left -= share;
+            let drops = (0..share).map(|_| lo + (hi - lo) * (0.06 + 0.88 * self.rng.next_f32())).collect();
+            self.sky.jets.push(Jet { x, h: up - 22.0 * (n % 2) as f32, dir: d, drops });
         }
-        self.prank = Some(Prank::Raid { ms: 0, last: false, over: None });
+        self.parcels = Some(show::Parcels::default());
     }
 
     /// The waiting pose ends, and this comes next.
@@ -198,31 +194,6 @@ impl Cat {
         self.seen.smoke_until = self.now_ms + 9000;
         self.sign(Kind::Dizzy);
     }
-
-    /// Away from a bomb at `x`.
-    fn scatter(&mut self, x: f32, lo: f32, hi: f32) {
-        if !matches!(self.state, State::Sit { .. } | State::SideIdle { .. } | State::Walk { .. }) || self.is_airborne() {
-            return;
-        }
-        let d = if self.x >= x { 1.0 } else { -1.0 };
-        let d = if (d > 0.0 && hi - self.x < 80.0) || (d < 0.0 && self.x - lo < 80.0) { -d } else { d };
-        let to = (self.x + d * 260.0).clamp(lo, hi);
-        self.sign(Kind::Exclaim);
-        let to_side = if d > 0.0 { Facing::Right } else { Facing::Left };
-        let was = std::mem::replace(&mut self.facing, to_side);
-        let s = side(to_side);
-        let up = Step::Play { clip: format!("stand_{s}"), reverse: false, hold: false };
-        let steps = if self.can_dash(s) {
-            let mut v = vec![up];
-            v.extend(self.dash_steps(to, None));
-            v
-        } else {
-            vec![up, Step::Walk { target: to, run: self.pack.has(&format!("run_{s}")) }, Step::Play { clip: format!("stand_{s}"), reverse: true, hold: false }]
-        };
-        self.facing = was;
-        self.settle(Some(to_side), steps);
-        self.get_going();
-    }
 }
 
 pub(super) fn direct(cats: &mut [Cat], dt: u32, lo: f32, hi: f32) {
@@ -231,20 +202,19 @@ pub(super) fn direct(cats: &mut [Cat], dt: u32, lo: f32, hi: f32) {
             continue;
         }
         let now = cats[i].now_ms;
-        for x in cats[i].sky.tick(dt, now, lo, hi) {
-            for (j, c) in cats.iter_mut().enumerate().filter(|(_, c)| c.active && !c.is_carried() && c.alt < 40.0) {
-                let d = (c.x - x).abs();
-                if d < SOOT_AT {
-                    c.sooty();
-                }
-                if d < RUN_AT && j != i {
-                    c.scatter(x, lo, hi);
+        let gone = cats[i].sky.tick(dt, now, lo, hi);
+        if !gone.is_empty() {
+            let mut rng = cats[i].rng.clone();
+            let gifts = show::choose_gifts(cats, &mut rng, gone.len());
+            cats[i].rng = rng;
+            for ((x, h), g) in gone.into_iter().zip(gifts) {
+                if let Some(p) = cats[i].parcels.as_mut() {
+                    p.drop(x, h, g);
                 }
             }
         }
         match cats[i].prank.clone() {
             Some(Prank::Rocket { to, hits, burns, over }) => rocket(cats, i, &to, (hits, burns, over), dt, lo, hi),
-            Some(Prank::Raid { ms, last, over }) => raid(cats, i, (ms, last, over), dt, lo, hi),
             None => {}
         }
     }
@@ -362,35 +332,4 @@ impl Cat {
     fn is_target_clip(&self) -> bool {
         self.pack.has(&format!("sootfall_{}", side(self.facing)))
     }
-}
-
-fn raid(cats: &mut [Cat], i: usize, (ms, mut last, mut over): (i64, bool, Option<i64>), dt: u32, _lo: f32, _hi: f32) {
-    if ms == 0 {
-        for c in cats.iter_mut().filter(|c| c.active && c.free_guest()) {
-            c.sign(Kind::Exclaim);
-        }
-    }
-    let ms = ms + dt as i64;
-    let quiet = cats[i].sky.jets.is_empty() && cats[i].sky.bombs.is_empty();
-    if quiet && !last {
-        // One is left, and it knows where the button was pushed.
-        last = true;
-        let x = cats[i].x;
-        cats[i].sky.bombs.push(crate::sky::Bomb { x, h: JET_UP + 40.0, vx: 0.0, vh: 0.0 });
-    } else if quiet && over.is_none() {
-        over = Some(0);
-    }
-    if let Some(t) = &mut over {
-        *t += dt as i64;
-        if *t > 900 {
-            let s = side(cats[i].facing);
-            // Picked up or woken in between, it does something else by now.
-            if matches!(cats[i].state, State::Sleeping { .. }) && cats[i].clip.starts_with("hide") {
-                cats[i].go_on(vec![Step::Play { clip: format!("turn_{s}"), reverse: true, hold: false }]);
-            }
-            cats[i].prank = None;
-            return;
-        }
-    }
-    cats[i].prank = (ms < 30_000).then_some(Prank::Raid { ms, last, over });
 }

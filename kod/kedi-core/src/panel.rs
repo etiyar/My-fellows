@@ -27,7 +27,7 @@ pub const ACTION_LIST: [(&str, &str); 6] = [
 pub const ACTION_EXTRA: [(&str, &str); 3] = [("Uçuş", "fly"), ("Kanat çırpma", "flap"), ("Ateş", "fire")];
 
 /// Tepsideki "Eylem başlat" öğeleri: (etiket, eylem adı).
-pub const TRIGGER_LIST: [(&str, &str); 27] = [
+pub const TRIGGER_LIST: [(&str, &str); 28] = [
     ("Yürü", "walk"),
     ("Koş", "run"),
     ("Pati vur", "swat"),
@@ -50,6 +50,7 @@ pub const TRIGGER_LIST: [(&str, &str); 27] = [
     ("Yatakta uyu", "bed"),
     ("Kutuya gir", "box"),
     ("Güneşlen", "sun"),
+    ("Havuza gir", "pool"),
     ("Kelebeği izle", "butterfly"),
     ("Sahne oynat", "scene"),
     ("Kızdır", "tease"),
@@ -76,6 +77,7 @@ pub fn can_do(pack: &Pack, action: &str) -> bool {
         "warmbed" => can_sleep() && SIDES.iter().all(|s| ["warmbed", "beddown", "turn", "stand"].iter().all(|c| pack.has(&format!("{c}_{s}")))),
         "strafe" => can_do(pack, "fly") && SIDES.iter().any(|s| crate::gecis::var(pack, s)),
         "box" => pack.has("sit_breath"),
+        "pool" => SIDES.iter().any(|s| pack.role("swim", s).is_some()) || has_role(pack, "pawdip"),
         "butterfly" => has("turn") || (has("stalk") && has("pounce")),
         // Only scenes the pet starts by itself: object scenes are tried through their object.
         "scene" => pack.clips.values().any(|c| c.scene.as_ref().is_some_and(|s| s.object.is_none() && s.weight > 0.0)),
@@ -89,6 +91,10 @@ pub fn can_do(pack: &Pack, action: &str) -> bool {
         "wake" | "weather" => true,
         a => has(a),
     }
+}
+
+fn has_role(pack: &Pack, role: &str) -> bool {
+    pack.clips.values().any(|c| c.scene.as_ref().is_some_and(|s| s.role.as_deref() == Some(role)))
 }
 
 /// Some pets sniff the ground where others lick a paw (`koklama` in `kedi.json`).
@@ -157,7 +163,7 @@ impl CatInfo {
             together: crate::behavior::together::offers(pack),
             tests: {
                 let buyuk = crate::behavior::Cat::new(key, std::sync::Arc::new(pack.clone()), crate::temperament::Params::from_temperament(&crate::temperament::Temperament::dengeli()), crate::rng::Rng::new(1), 0.0).buyuk();
-                triggers_for(pack).into_iter().filter(|t| !(buyuk && matches!(t.1, "bed" | "box"))).collect()
+                triggers_for(pack).into_iter().filter(|t| !(buyuk && (t.1 == "bed" || t.1 == "box" && !pack.has("boxpeek")))).collect()
             },
         }
     }
@@ -835,6 +841,7 @@ impl Panel {
             "bed" => has(Role::Bed),
             "box" => has(Role::Box),
             "sun" => has(Role::Sun),
+            "pool" => has(Role::Pool),
             "butterfly" => has(Role::Butterfly),
             "fly" | "strafe" => self.settings.cat(&cat.key).area != FlightArea::Ground,
             "tease" | "ride" | "weather" => false,

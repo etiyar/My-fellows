@@ -1,5 +1,5 @@
 //! Films the whole desktop: all pets, the objects and one press in the test menu. Raw RGB frames (25 per second) on stdout.
-//! cargo run --release -p kedi-core --example desk_film -- WIDTH HEIGHT SECONDS SEED together:SCENE|PET:ACTION|wait [pets,off] [objects,on] | ffmpeg ...
+//! cargo run --release -p kedi-core --example desk_film -- WIDTH HEIGHT SECONDS SEED together:SCENE|PET:ACTION|rain|snow|wait [pets,off] [objects,on] | ffmpeg ...
 use kedi_core::desk::{Desk, Input, Picture};
 use kedi_core::panel::PanelEvent;
 use kedi_core::pet::PetInfo;
@@ -29,7 +29,10 @@ fn main() {
         d.tick(40, &input);
     }
     let settings = d.settings.clone();
-    if let Some(root) = a[4].strip_prefix("together:") {
+    let sky = kedi_core::ambient::Show::ALL.into_iter().find(|s| format!("{s:?}").to_lowercase() == a[4]);
+    if let Some(show) = sky {
+        d.world.ambient.request(show, 400.0);
+    } else if let Some(root) = a[4].strip_prefix("together:") {
         d.on_event(PanelEvent::Together(root.to_string()), &settings);
     } else if let Some((pet, action)) = a[4].split_once(':') {
         let infos = d.infos();

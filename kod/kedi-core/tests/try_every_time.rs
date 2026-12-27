@@ -36,7 +36,8 @@ fn press(d: &mut Desk, i: usize, action: &'static str) -> Result<f32, Option<Not
         let clip = c.clip_name();
         let seen = match action {
             "scene" => scenes_alone(&c.pack).iter().any(|s| clip.starts_with(s.as_str())),
-            "box" => c.inside().is_some(),
+    "box" => c.inside().is_some(),
+            "pool" => c.inside().is_some() || clip.starts_with("pawdip"),
             a if proof(a).is_empty() => clip.starts_with(&format!("{a}_")),
             a => proof(a).iter().any(|p| clip.starts_with(p)),
         };

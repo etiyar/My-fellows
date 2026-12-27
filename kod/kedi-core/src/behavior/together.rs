@@ -39,7 +39,7 @@ pub fn offers(pack: &Pack) -> Vec<Offer> {
         .clips
         .iter()
         .filter_map(|(n, c)| {
-            let s = c.scene.as_ref().filter(|s| !(prank::RAID_RESTS && s.role.as_deref() == Some("raid")))?;
+            let s = c.scene.as_ref()?;
             Some(Offer { root: root_of(n).to_string(), label: s.label.clone()?, guests: s.guests.iter().map(|g| g.pet.clone()).collect() })
         })
         .collect();
@@ -263,6 +263,7 @@ impl Together {
             "bed" => Role::Bed,
             "box" => Role::Box,
             "sun" => Role::Sun,
+            "pool" => Role::Pool,
             // It needs room on both sides for its flames.
             "warmbed" => {
                 let room = (150.0 * k - 56.0).max(0.0) + 2.0 * NEAR;
@@ -272,11 +273,11 @@ impl Together {
         };
         let near = |a: &&ObjInfo, b: &&ObjInfo| (a.x - host.x).abs().total_cmp(&(b.x - host.x).abs());
         let o = objs.iter().filter(|o| o.role == role && o.on_ground()).min_by(near).ok_or(Reason::NoObject)?;
-        let away = if role == Role::Scratch { 170.0 } else { 80.0 } * k.max(0.5) + o.half_w;
+        let away = if matches!(role, Role::Scratch | Role::Pool) { 170.0 } else { 80.0 } * k.max(0.5) + o.half_w;
         // From the side it is on, or from the other one when there is no room.
         let d = if host.x < o.x { -1.0 } else { 1.0 };
         let at = [d, -d].into_iter().map(|d| o.x + d * away).find(|x| (lo..=hi).contains(x)).unwrap_or(host.x.clamp(lo, hi));
-        let already = (host.x - o.x).abs() <= away && role != Role::Scratch && (lo..=hi).contains(&host.x);
+        let already = (host.x - o.x).abs() <= away && !matches!(role, Role::Scratch | Role::Pool) && (lo..=hi).contains(&host.x);
         Ok((if already { host.x } else { at }, o.x))
     }
 
@@ -635,6 +636,7 @@ impl Cat {
             "fire" => &["breath"],
             "strafe" => &["dive", "strafe"],
             "box" => return self.inside.is_some() || self.clip.starts_with("boxin"),
+            "pool" => return self.in_pool() || self.scene_of(&self.clip).is_some_and(|s| s.role.as_deref() == Some("pawdip")),
             "butterfly" => &["turn", "stalk", "gaze"],
             a => return self.clip.strip_prefix(a).is_some_and(|r| r.starts_with('_')),
         };
@@ -690,7 +692,7 @@ impl Cat {
     }
 
     /// Keeps sitting for now, unless it has left its place.
-    fn stay_seated(&mut self, at: f32) {
+    pub(super) fn stay_seated(&mut self, at: f32) {
         if (self.x - at).abs() > NEAR * 2.0 {
             return;
         }

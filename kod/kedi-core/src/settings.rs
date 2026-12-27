@@ -112,7 +112,7 @@ impl Actions {
             "flap" => self.flap,
             "fire" => self.fire,
             "strafe" => self.fire && self.fly,
-            "eat" | "drink" | "scratch" | "bed" | "box" | "sun" | "butterfly" => self.objects,
+            "eat" | "drink" | "scratch" | "bed" | "box" | "sun" | "pool" | "butterfly" => self.objects,
             _ => true,
         }
     }
@@ -128,7 +128,7 @@ impl Actions {
             "fly" => self.fly = on,
             "flap" => self.flap = on,
             "fire" => self.fire = on,
-            "eat" | "drink" | "scratch" | "bed" | "box" | "sun" | "butterfly" => self.objects = on,
+            "eat" | "drink" | "scratch" | "bed" | "box" | "sun" | "pool" | "butterfly" => self.objects = on,
             _ => {}
         }
     }

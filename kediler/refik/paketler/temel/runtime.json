@@ -2296,7 +2296,7 @@
     },
     "boxslide_right": {
       "sheet": "sheets/boxslide_right.png",
-      "frame_w": 120,
+      "frame_w": 126,
       "frame_h": 97,
       "frame_count": 23,
       "ground_y": 95,
@@ -2359,12 +2359,13 @@
           1
         ],
         "weight": 0,
-        "role": "boxslide"
+        "role": "boxslide",
+        "speed": 200
       }
     },
     "boxslide_left": {
       "sheet": "sheets/boxslide_left.png",
-      "frame_w": 120,
+      "frame_w": 126,
       "frame_h": 97,
       "frame_count": 23,
       "ground_y": 95,
@@ -2427,7 +2428,8 @@
           1
         ],
         "weight": 0,
-        "role": "boxslide"
+        "role": "boxslide",
+        "speed": 200
       }
     },
     "pawdip_right": {
@@ -2490,7 +2492,6 @@
         0
       ],
       "scene": {
-        "label": "Havuza pati",
         "from": [
           "turn",
           4
@@ -2567,7 +2568,6 @@
         0
       ],
       "scene": {
-        "label": "Havuza pati",
         "from": [
           "turn",
           4

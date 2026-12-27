@@ -22,9 +22,12 @@ mod ballgame;
 use ballgame::STALK_MS;
 mod leap;
 mod night;
+mod pool;
 mod prank;
+mod react;
 mod ride;
 mod settle;
+mod show;
 mod soar;
 mod warm_bed;
 mod frisbee;
@@ -69,6 +72,8 @@ enum State {
         /// Girilen objenin kimliği; çıkarken yok.
         into: Option<String>,
     },
+    /// On the water, in the last picture of the way into it.
+    Floating { left_ms: i64 },
     /// A leap from one height to another (`behavior/leap.rs`).
     Leap(leap::Leap),
     /// Kıvrılmış uyku: döngü klibi oynar, süre bitince uyanır.
@@ -178,6 +183,15 @@ enum Step {
     Ride,
     /// Leaps to `x`, `lift` px over the floor, and stays there as long as `perch` says on what.
     Leap { x: f32, lift: f32, perch: Option<String> },
+    /// Floats in the pool for so long, and shakes the water off.
+    Float { ms: i64 },
+    Splash,
+    /// The box comes off its head.
+    Unbox,
+    /// Up here from now on (the drawing that comes shows the floor or the seat).
+    Lift { up: f32 },
+    /// Leaps down from where it sits, so far ahead.
+    Out { ahead: f32 },
     /// Slapstick (`behavior/prank.rs`): the rocket goes off, the red button is pushed.
     Fire,
     Button,
@@ -463,6 +477,14 @@ pub struct Cat {
     invite: Option<scenes::Invite>,
     /// Up on something that carries it (the back of another pet, a basket): it does not fall down from there.
     perch: Option<String>,
+    /// What the others hear or feel of it (`behavior/react.rs`), and it is calling right now.
+    /// The parcels it has called for (`behavior/show.rs`), and the box has just come off its head.
+    parcels: Option<show::Parcels>,
+    unboxed: bool,
+    noise: Option<react::Noise>,
+    calling: bool,
+    /// Dripping, and the picture that was on the screen before.
+    wet: (bool, u32),
     /// Coming in from the edge after the start: ms until its turn, 0 = on the way.
     arriving: Option<i64>,
     /// Effects drawn by code: own random numbers, so they never change what the pet does.
@@ -702,6 +724,11 @@ impl Cat {
             aloft: None,
             invite: None,
             perch: None,
+            parcels: None,
+            unboxed: false,
+            noise: None,
+            calling: false,
+            wet: (false, 0),
             arriving: None,
             fx: Default::default(),
             fx_rng: Rng::new(0x5EED ^ x.to_bits() as u64),
@@ -1159,6 +1186,7 @@ impl Cat {
     /// Hareket alanının en büyük yüksekliği (sprite pikseli). 0 ya da çok küçükse karakter uçmaz.
     pub fn set_max_alt(&mut self, a: f32) {
         self.free_alt = a;
+
         self.limit_alt();
     }
 
@@ -1170,6 +1198,11 @@ impl Cat {
     /// Objenin içindeyken zeminden yükseklik (oyun pikseli).
     pub fn lift(&self) -> f32 {
         self.lift + self.hop()
+    }
+
+    /// The same as it is drawn: whoever floats goes up and down with the water.
+    pub fn shown_lift(&self) -> f32 {
+        self.lift() + self.bob()
     }
 
     /// Karakterin içinde olduğu obje (yatak, kutu). Yalnız onun ön kenarı karakteri örter.
@@ -2060,6 +2093,7 @@ impl Cat {
             "bed" => "bed",
             "box" => "box",
             "sun" => "sun",
+            "pool" => "pool",
             "scene" => "scene",
             "tease" => "tease",
             "rocket" => "rocket",
@@ -2476,6 +2510,8 @@ impl Cat {
         let (min_x, max_x) = self.arrival(dt_ms as i64, min_x.min(max_x), min_x.max(max_x));
         self.advance(dt_ms, min_x, max_x);
         self.update_ball();
+        self.calls_out();
+        self.wet_effects();
         self.update_catch(dt_ms, min_x, max_x);
         self.update_frisbee(dt_ms, min_x, max_x);
         self.update_effects();
@@ -2517,7 +2553,7 @@ impl Cat {
                 peak: Some(p),
                 ..
             } => *hold_left_ms > 0 && self.player.frame() >= *p,
-            State::SideIdle { .. } | State::Hop { .. } => true,
+            State::SideIdle { .. } | State::Hop { .. } | State::Floating { .. } => true,
             State::Leap(_) => !self.clip.starts_with("fly"),
             // It keeps the pose (eating runs on and on).
             State::Waiting { .. } => self.clip.starts_with("eat"),
@@ -2785,6 +2821,10 @@ impl Cat {
                     self.state = State::Hop { v, to, into };
                 }
             }
+            State::Floating { left_ms } => match left_ms - dt {
+                left if left > 0 && self.in_pool() => self.state = State::Floating { left_ms: left },
+                _ => self.next_step(lo, hi),
+            },
             State::Leap(l) => self.update_leap(l, dt, lo, hi),
             State::Waiting { left_ms } => {
                 // Whoever comes to it stands in front of it.
@@ -3352,6 +3392,20 @@ impl Cat {
                     self.start_daring(name);
                     return;
                 }
+                Some(Step::Float { ms }) => {
+                    self.state = State::Floating { left_ms: ms };
+                    return;
+                }
+                Some(Step::Splash) => self.shake_off(),
+                Some(Step::Lift { up }) => self.lift = up,
+                Some(Step::Out { ahead }) => {
+                    let to = (self.x + ahead).clamp(lo, hi);
+                    let steps = self.leap_steps(self.facing, to, 0.0, None);
+                    steps.into_iter().rev().for_each(|s| self.queue.push_front(s));
+                    self.queue.push_front(Step::Play { clip: self.clip_for("stand", side(self.facing)), reverse: false, hold: false });
+                    self.queue.push_front(Step::Play { clip: self.clip_for("turn", side(self.facing)), reverse: false, hold: false });
+                }
+                Some(Step::Unbox) => self.unboxed = true,
                 Some(Step::Leap { x, lift, perch }) => {
                     self.start_leap(x, lift, perch);
                     return;
@@ -3832,9 +3886,12 @@ impl Cat {
         }
         if let Some(o) = self.nearest_obj(Role::Box, false) {
             let f = self.obj_face(o.x);
-            if !self.buyuk() && o.x >= lo && o.x <= hi && self.pack.has("sit_breath") && self.can_walk_to(o.x - self.x, f) {
+            if (!self.buyuk() || self.pack.has("boxpeek")) && o.x >= lo && o.x <= hi && self.pack.has("sit_breath") && self.can_walk_to(o.x - self.x, f) {
                 out.push(("box", wt("box", w_walk * 0.3)));
             }
+        }
+        if self.pool_target(lo, hi).is_some() {
+            out.push(("pool", wt("pool", w_walk * 0.5)));
         }
         for (name, role, mult) in [("bed", Role::Bed, 1.5), ("sun", Role::Sun, 0.8)] {
             if self.lie_target(role, lo, hi).is_some() && (w_sleep > 0.0 || forced == Some(name)) {
@@ -4069,7 +4126,7 @@ impl Cat {
             }
         } else {
             let actions = self.actions;
-            options.retain(|o| actions.is_enabled(o.0));
+            options.retain(|o| actions.is_enabled(o.0) && !self.pack.card.avoids.iter().any(|a| a == o.0));
             if options.len() > 1 {
                 // Aynı hareketi art arda seçme (tek seçenek kalırsa izin ver).
                 options.retain(|o| o.0 != self.last_action);
@@ -4292,6 +4349,17 @@ impl Cat {
             self.obj_retry = None;
             obj_id = Some(o.id);
         }
+        if chosen == "pool" {
+            let target = self.pool_target(lo, hi).filter(|p| (p.0 - self.x).abs() < 1.0 || self.clear_of(p.0, STACK_GAP));
+            let Some(((at, f), (id, x))) = target.zip(self.nearest_obj(Role::Pool, false).map(|o| (o.id.clone(), o.x))) else {
+                self.think_better(was, lo, hi);
+                return;
+            };
+            self.turn_to(f, &mut steps);
+            walk_target = Some(at);
+            self.obj_use = Some((chosen, id, x));
+            self.obj_retry = None;
+        }
         let is_bat = chosen == "bat";
         if is_bat {
             // Tüyün bir pati boyu gerisinde dur; her seferinde biraz farklı.
@@ -4457,6 +4525,10 @@ impl Cat {
                 let ms = self.rng.range_u32(BUDDY_SIT_MS.0, BUDDY_SIT_MS.1) as i64;
                 steps.push(Step::Sleep { clip: "sit_breath".to_string(), ms });
             }
+            "pool" => {
+                let more = self.pool_steps(walk_target.unwrap_or(self.x));
+                steps.extend(more);
+            }
             "box" if !drawn.is_empty() => steps.extend(drawn),
             "box" => {
                 let stand = self.clip_for("stand", s);
@@ -4468,7 +4540,19 @@ impl Cat {
                 let turn = self.clip_for("turn", s);
                 steps.push(play(turn.clone(), true, false));
                 let ms = self.rng.range_u32(BOX_SIT_MS.0, BOX_SIT_MS.1) as i64;
-                steps.push(Step::Sleep { clip: "sit_breath".to_string(), ms });
+                let peeks = self.feat_scenes && self.scene_of("boxpeek").is_some();
+                steps.push(Step::Sleep { clip: "sit_breath".to_string(), ms: if peeks { ms / 2 } else { ms } });
+                // The drawing in the box begins with a look to the right.
+                let mut s = s;
+                if peeks && s == "left" && self.pack.has("about_left") && self.pack.has("about_right") {
+                    s = "right";
+                    steps.extend([play("about_left".into(), false, false), Step::Face(Facing::Right), play("about_right".into(), true, false)]);
+                }
+                let turn = self.clip_for("turn", s);
+                if let Some(id) = self.obj_use.as_ref().map(|u| u.1.clone()).filter(|_| peeks) {
+                    steps.extend([Step::OnBox(id.clone()), play("boxpeek".into(), false, false), Step::InBox(id)]);
+                    steps.push(Step::Sleep { clip: "sit_breath".to_string(), ms: ms / 3 });
+                }
                 steps.push(play(turn, false, false));
                 steps.push(Step::Leave);
             }
@@ -4634,7 +4718,7 @@ pub fn update_all(cats: &mut [Cat], dt_ms: u32, min_x: f32, max_x: f32) {
             .iter()
             .enumerate()
             .filter(|(j, c)| *j != i && c.active)
-            .map(|(_, c)| scenes::Other { name: c.name.clone(), x: c.x, free: c.free_guest(), size: c.size_ratio, burns: c.ready_to_burn(), stage: c.on_stage(), target: c.is_target(), warm: c.is_warm() })
+            .map(|(_, c)| scenes::Other { name: c.name.clone(), x: c.x, free: c.free_guest(), size: c.size_ratio, burns: c.ready_to_burn(), stage: c.on_stage() || c.parcels.is_some(), target: c.is_target(), warm: c.is_warm() })
             .collect();
         cats[i].set_others(others);
         if yawning {
@@ -4661,6 +4745,8 @@ pub fn update_all(cats: &mut [Cat], dt_ms: u32, min_x: f32, max_x: f32) {
         }
     }
     scenes::link(cats);
+    react::direct(cats);
+    show::direct(cats, dt_ms, min_x.min(max_x), min_x.max(max_x));
     prank::direct(cats, dt_ms, min_x.min(max_x), min_x.max(max_x));
     chase::direct(cats, min_x.min(max_x), min_x.max(max_x));
     ride::direct(cats);

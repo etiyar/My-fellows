@@ -124,6 +124,9 @@ impl Cat {
             let Some(s) = &clip.scene else { continue };
             let root = name.strip_suffix("_right").or(name.strip_suffix("_left")).unwrap_or(name);
             let wished = self.scene_wish.as_deref() == Some(root);
+            if s.role.as_deref() == Some("honk") && !wished && self.quiet_here() {
+                continue;
+            }
             let edge = s.object.as_ref().filter(|o| o.role == "edge");
             if (s.weight <= 0.0 && !wished) || s.object.is_some() && edge.is_none() && s.ball.is_empty() || (self.scene_wish.is_some() && !wished) {
                 continue;
@@ -196,7 +199,9 @@ impl Cat {
         let c = self.pack.get(&self.clip)?;
         let v = c.scene.as_ref()?.speed;
         let f = self.player.frame();
-        (v != 0.0 && f > 0 && f + 1 < c.frame_count).then_some(v)
+        // Pushed once, it slides more and more slowly.
+        let left = if c.scene.as_ref()?.role.as_deref() == Some("boxslide") { 1.9 * (1.0 - f as f32 / c.frame_count as f32) } else { 1.0 };
+        (v != 0.0 && f > 0 && f + 1 < c.frame_count).then_some(v * left)
     }
 
     /// How far the drawing moves over the floor while it plays.
