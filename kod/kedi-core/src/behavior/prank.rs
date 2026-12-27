@@ -29,6 +29,10 @@ const SOOT_MS: u64 = 12_000;
 const JET_UP: f32 = 200.0;
 const PRANK_CD_MS: i64 = 12 * 60_000;
 
+/// The red button rests: nobody pushes it of his own accord and no menu offers it. It comes back with parcels instead of
+/// bombs, so the jets, the drawings and the scene itself stay ready (`Together::new` still plays it).
+pub(super) const RAID_RESTS: bool = true;
+
 #[derive(Clone, Debug, PartialEq)]
 pub(super) enum Prank {
     /// The rocket is for `to`. `hits`: it cannot stop it. `over`: ms since the bang.
@@ -78,7 +82,7 @@ impl Cat {
             if can && (asked || self.prank_cd_ms <= 0) { if asked { 1.0 } else { self.params.w_yawn.max(self.params.w_stretch) * 0.35 } } else { 0.0 }
         };
         let has = |role: &str| self.prank_clip(role, "right").is_some() && self.prank_clip(role, "left").is_some();
-        (w("rocket", has("rocket") && self.target(lo, hi).is_some()), w("raid", has("raid") && !self.others.is_empty()))
+        (w("rocket", has("rocket") && self.target(lo, hi).is_some()), w("raid", (self.forced == Some("raid") || !RAID_RESTS) && has("raid") && !self.others.is_empty()))
     }
 
     pub(super) fn prank_steps(&mut self, rocket: bool, lo: f32, hi: f32, steps: &mut Vec<Step>) -> Option<()> {

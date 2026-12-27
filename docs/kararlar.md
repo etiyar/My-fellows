@@ -322,3 +322,4 @@ Her hayvanın ayar panelinde "Masaüstünde" şalteri var (`CatSettings.enabled`
 - With the first start of settings version 3 every size goes back to the general 100 %, once (`settings::upgrade`). Later versions do not touch sizes.
 - Below 1 a drawing is reduced to the mean of the area. Leaving out rows and columns tore holes into the outlines. From 1 on it stays nearest neighbour, on Android too.
 - The world of a small pet is wide (1920 game px on full HD). `Cat::roam` lets it look and stroll farther there, and a long way is run. Speeds stay, because they belong to the legs.
+- The red button rests (`RAID_RESTS` in `prank.rs`): no pet pushes it by itself and no menu offers it. A new version with parcels comes later, so the drawings, the jets and the tests of the scene stay.

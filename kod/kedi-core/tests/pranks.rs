@@ -187,3 +187,19 @@ fn a_scene_asked_for_in_the_middle_of_a_ride_leaves_nobody_stuck() {
         }));
     }
 }
+
+#[test]
+fn the_red_button_rests() {
+    let mut rockets = 0;
+    for seed in 1..=4 {
+        let mut c = cats(seed, 1.0);
+        assert!(c.iter().all(|c| kedi_core::behavior::together::offers(&c.pack).iter().all(|o| o.root != "button")));
+        // Four hours without anybody asking for anything.
+        for _ in 0..4 * 3600 * 10 {
+            update_all(&mut c, 100, 56.0, 584.0);
+            assert!(c.iter().all(|c| c.sky().jets.is_empty() && c.sky().bombs.is_empty()), "seed {seed}");
+            rockets += c[0].clip_name().starts_with("aim") as u32;
+        }
+    }
+    assert!(rockets > 0, "the other prank goes on");
+}

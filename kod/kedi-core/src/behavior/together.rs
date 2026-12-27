@@ -39,7 +39,7 @@ pub fn offers(pack: &Pack) -> Vec<Offer> {
         .clips
         .iter()
         .filter_map(|(n, c)| {
-            let s = c.scene.as_ref()?;
+            let s = c.scene.as_ref().filter(|s| !(prank::RAID_RESTS && s.role.as_deref() == Some("raid")))?;
             Some(Offer { root: root_of(n).to_string(), label: s.label.clone()?, guests: s.guests.iter().map(|g| g.pet.clone()).collect() })
         })
         .collect();
