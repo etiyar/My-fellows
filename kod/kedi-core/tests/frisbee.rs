@@ -103,7 +103,7 @@ fn every_look_of_the_disc_is_a_picture() {
     for lean in -1..=1 {
         for step in 0..4 {
             for scale in [2, 3, 4] {
-                let i = ball_image(scale, 100, BallLook { step, tail_left: false, squash_pct: 100, disc: Some(lean) }).unwrap();
+                let i = ball_image(scale as f32, 1.0, BallLook { step, tail_left: false, squash_pct: 100, disc: Some(lean) }).unwrap();
                 assert!(i.bgra.chunks(4).filter(|p| p[3] > 0).count() > 80 * (scale * scale) as usize);
                 assert!(i.w > i.h * 2);
             }

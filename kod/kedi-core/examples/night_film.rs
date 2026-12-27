@@ -26,7 +26,7 @@ fn main() {
         }
         update_all(&mut c, 20, 0.0, 480.0);
         if n % 50 == 0 {
-            let b = render_scene_with(&c.iter().collect::<Vec<_>>(), None, 960, 540, 2, 500, 100, 30);
+            let b = render_scene_with(&c.iter().collect::<Vec<_>>(), None, 960, 540, 2.0, 500, 100, 30);
             let rgb: Vec<u8> = b.chunks(4).flat_map(|p| [(2, 34u32), (1, 40), (0, 66)].map(|(k, bg)| (p[k] as u32 + bg * (255 - p[3] as u32) / 255).min(255) as u8)).collect();
             std::io::stdout().write_all(&rgb).unwrap();
         }

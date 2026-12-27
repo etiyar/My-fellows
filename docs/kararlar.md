@@ -315,3 +315,10 @@ Her hayvanın ayar panelinde "Masaüstünde" şalteri var (`CatSettings.enabled`
 - The loop runs at 16 ms only while the mouse moves near a pet, not while it rests there.
 - Character files: `ek/` (PNG and JSON) is for later versions. It is kept and exported again but not used. No package may carry it before the adaptation system, because versions up to 0.18 refuse such a file.
 - A clip that cannot be read is dropped alone. Before, one wrong entry in `runtime.json` emptied the whole pet although the app said "installed".
+
+## 0.20
+- One measure for size: 100 % is one pixel of the drawing on one pixel of a screen at 100 %, times what the system enlarges (`Settings::screen`, told by the shell, never saved). The general size is also the scale of the world (`world_scale`), so pets, objects, toy, weather and effects always fit together. A size of its own is a ratio to it.
+- This replaces the scale 3 (Mac 4) of the world and the tenths of the pets. `size` in `kedi.json` is only a proportion now (25: 25/30 of the drawing), shown as 100 %.
+- With the first start of settings version 3 every size goes back to the general 100 %, once (`settings::upgrade`). Later versions do not touch sizes.
+- Below 1 a drawing is reduced to the mean of the area. Leaving out rows and columns tore holes into the outlines. From 1 on it stays nearest neighbour, on Android too.
+- The world of a small pet is wide (1920 game px on full HD). `Cat::roam` lets it look and stroll farther there, and a long way is run. Speeds stay, because they belong to the legs.

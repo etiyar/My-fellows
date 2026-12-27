@@ -35,7 +35,7 @@ fn is_odagi_modu_yalniz_kacar_saydamlasmaz_kuculmez() {
     assert_eq!(e.opacity, s.opacity);
     assert_eq!(e.size_pct, 100);
     assert_eq!(e.mouse_play, Frequency::Off);
-    assert_eq!(e.size_for(Some(40), 3), 40);
+    assert_eq!((e.size_for(Some(400), 100), e.size_for(None, 100)), (400.0, 100.0));
 }
 
 #[test]
@@ -108,15 +108,14 @@ fn ilk_eslesen_kural_kazanir() {
 }
 
 #[test]
-fn v1_ayarlari_goc_eder_ve_gorunum_ayni_kalir() {
+fn a_file_of_the_first_version_still_loads() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("a.json");
     std::fs::write(&path, r#"{"version":1,"scale":2,"cats":{"hanim":{},"refik":{"enabled":false}}}"#).unwrap();
     let (s, warn) = Settings::load(&path);
     assert!(warn.is_none());
     assert_eq!(s.version, VERSION);
-    assert_eq!(s.cats["hanim"].size, Some(20));
-    assert_eq!(s.cats["refik"].size, Some(20));
+    assert!(s.cats.values().all(|c| c.size_pct.is_none()));
     assert!(!s.cats["refik"].enabled);
     assert_eq!(s.opacity, 100);
     assert_eq!(s.modes.len(), 4);
@@ -124,30 +123,28 @@ fn v1_ayarlari_goc_eder_ve_gorunum_ayni_kalir() {
 
 #[test]
 fn boyut_en_yakin_gecerli_adima_yuvarlanir_ve_bozuk_degerler_duzelir() {
-    assert_eq!(snap_size(22), 20);
-    assert_eq!(snap_size(26), 25);
-    assert_eq!(snap_size(12), 10);
-    assert_eq!(snap_size(200), 60);
+    assert_eq!([0, 110, 170, 260, 9000].map(snap_size), [50, 100, 150, 250, 600]);
     let mut s = Settings::default();
     s.opacity = 5;
     s.ground_offset = 900;
     s.mode = Some("Olmayan".into());
     s.modes.clear();
-    s.cats.insert("x".into(), CatSettings { size: Some(37), ..CatSettings::default() });
+    s.cats.insert("x".into(), CatSettings { size_pct: Some(370), ..CatSettings::default() });
     s.sanitize();
     assert_eq!(s.opacity, 20);
     assert_eq!(s.ground_offset, 60);
     assert!(s.mode.is_none());
     assert_eq!(s.modes.len(), 4);
-    assert_eq!(s.cats["x"].size, Some(35));
+    assert_eq!(s.cats["x"].size_pct, Some(400));
 }
 
 #[test]
-fn yeni_hayvan_onerilen_boyutla_gelir() {
+fn the_size_of_a_pack_is_a_proportion_not_a_setting() {
     use kedi_core::pet::PetInfo;
     let mut s = Settings::default();
     let mut p = PetInfo::load(std::path::Path::new("/nonexistent"), "ejderya");
-    p.default_size = Some(40);
+    p.default_size = Some(25);
+    assert!((p.proportion() - 25.0 / 30.0).abs() < 1e-6);
     s.ensure_pets(&[p]);
-    assert_eq!(s.cats["ejderya"].size, Some(40));
+    assert_eq!(s.cats["ejderya"].size_pct, None, "it follows the general size");
 }

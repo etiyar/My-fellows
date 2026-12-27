@@ -200,7 +200,7 @@ impl Cat {
                     let at = p + g.dx * d;
                     // One drawing has one scale.
                     self.others.iter().any(|n| {
-                        n.name == g.pet && n.free && same_size(n.size, k) && (n.x - self.x).abs() <= far && (n.x - at).abs() <= GUEST_FAR && at >= lo && at <= hi
+                        n.name == g.pet && n.free && same_size(n.size, k) && (n.x - self.x).abs() <= far * self.roam && (n.x - at).abs() <= GUEST_FAR * self.roam && at >= lo && at <= hi
                     })
                 })
         };
@@ -294,7 +294,7 @@ impl Cat {
                     return None;
                 }
                 steps.push(play(&stand, false));
-                steps.push(Step::WalkTo { target: place, run: false });
+                steps.push(Step::WalkTo { target: place, run: self.is_far(place) });
                 steps.push(play(&stand, true));
             }
             if shared_front && (far || !was_front) {
@@ -317,7 +317,7 @@ impl Cat {
                 if (place - self.x).abs() > 3.0 {
                     let stand = format!("stand_{side}");
                     steps.push(play(&stand, false));
-                    steps.push(Step::WalkTo { target: place, run: false });
+                    steps.push(Step::WalkTo { target: place, run: self.is_far(place) });
                     // It stays on its feet for a drawing that starts standing.
                     on_feet = scene.from.0 == "stand";
                     if !on_feet {
@@ -372,7 +372,7 @@ impl Cat {
             return Vec::new();
         }
         let play = |clip: &str, reverse: bool| Step::Play { clip: clip.to_string(), reverse, hold: false };
-        let mut out = vec![play(&stand, false), Step::WalkTo { target: place, run: false }, play(&climb, false), Step::InBox(o.id.clone())];
+        let mut out = vec![play(&stand, false), Step::WalkTo { target: place, run: self.is_far(place) }, play(&climb, false), Step::InBox(o.id.clone())];
         out.push(Step::Sleep { clip: "sit_breath".into(), ms: self.rng.range_u32(BOX_SIT_MS.0, BOX_SIT_MS.1) as i64 / 2 });
         if self.scene_of("boxpeek").is_some() && self.rng.next_f32() < 0.8 {
             out.push(Step::OnBox(o.id.clone()));
@@ -471,7 +471,7 @@ impl Cat {
         let play = |clip: String, reverse: bool| Step::Play { clip, reverse, hold: false };
         let way = if inv.x > self.x { Facing::Right } else { Facing::Left };
         let far = (self.x - inv.x).abs() > 3.0;
-        if !self.free_guest() || (self.x - inv.x).abs() > GUEST_FAR || !self.has_bridge(from, s) || far && !self.pack.has(&format!("walk_{}", side(way))) {
+        if !self.free_guest() || (self.x - inv.x).abs() > GUEST_FAR * self.roam || !self.has_bridge(from, s) || far && !self.pack.has(&format!("walk_{}", side(way))) {
             return false;
         }
         self.queue.clear();
@@ -480,7 +480,7 @@ impl Cat {
             for (clip, reverse) in [("turn", false), ("stand", false)] {
                 self.queue.push_back(play(format!("{clip}_{w}"), reverse));
             }
-            self.queue.push_back(Step::WalkTo { target: inv.x, run: false });
+            self.queue.push_back(Step::WalkTo { target: inv.x, run: self.is_far(inv.x) });
             self.queue.push_back(play(format!("stand_{w}"), true));
             if way != inv.facing {
                 self.queue.push_back(play(format!("turn_{w}"), true));
@@ -685,7 +685,7 @@ impl Cat {
             self.queue.clear();
             let s = side(self.facing);
             let stand = Step::Play { clip: format!("stand_{s}"), reverse: true, hold: false };
-            let runs = self.pack.has(&format!("run_{s}")) && self.params.w_run >= self.params.w_walk * 0.5;
+            let runs = self.pack.has(&format!("run_{s}")) && (self.is_far(home) || self.params.w_run >= self.params.w_walk * 0.5);
             if self.can_fly_side(s) && self.max_alt > 60.0 {
                 self.alt = self.max_alt * 0.8;
                 self.queue.push_back(Step::Cruise { target: home, alt: self.alt, land: true });

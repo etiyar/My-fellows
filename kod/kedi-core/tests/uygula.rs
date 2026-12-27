@@ -50,32 +50,31 @@ fn alan_secenekleri_yuksekligi_siniflar() {
 #[test]
 fn mod_boyut_oranini_ve_bayraklari_uygular() {
     let mut s = Settings::default();
-    s.scale = 3;
-    s.cat_mut("a").size = Some(40);
+    s.cat_mut("a").size_pct = Some(125);
     let mut cats = vec![cat("a", 64), cat("b", 64)];
     let eff = s.effective(&ctx());
     apply(&mut cats, &s, &eff, 1000);
-    assert!((cats[0].size_ratio() - 40.0 / 10.0 / 3.0).abs() < 1e-4);
+    assert!((cats[0].size_ratio() - 1.25).abs() < 1e-4);
     assert!((cats[1].size_ratio() - 1.0).abs() < 1e-4, "kendi boyutu yoksa genel ölçek");
     // İş odağı yalnız kaçar, boyut aynı kalır. Küçülme ayrı bir mod seçeneğidir.
     s.mode = Some("İş odağı".into());
     let eff = s.effective(&ctx());
     apply(&mut cats, &s, &eff, 1000);
-    assert!((cats[0].size_ratio() - 40.0 / 10.0 / 3.0).abs() < 1e-4);
+    assert!((cats[0].size_ratio() - 1.25).abs() < 1e-4);
     let mut small = Mode::named("Küçük");
     small.size_pct = 50;
     s.modes.push(small);
     s.mode = Some("Küçük".into());
     let eff = s.effective(&ctx());
     apply(&mut cats, &s, &eff, 1000);
-    assert!(cats[0].size_ratio() < 40.0 / 10.0 / 3.0);
+    assert!(cats[0].size_ratio() < 1.25);
     let _ = Mode::default;
 }
 
 #[test]
 fn overlay_yuksekligi_ucus_payi_ve_ofseti_icerir_ve_ekrani_asmaz() {
     let mut s = Settings::default();
-    s.scale = 2;
+    s.size_pct = 200;
     let mut cats = vec![cat("a", 100)];
     let eff = s.effective(&ctx());
     apply(&mut cats, &s, &eff, 1000);

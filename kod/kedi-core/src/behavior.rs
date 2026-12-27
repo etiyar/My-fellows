@@ -296,6 +296,9 @@ const OBJ_RANGE_SLACK: f32 = 40.0;
 /// How long an old pose melts away at the edges of a drawn scene, and the clips at full speed that never do.
 const MELT_MS: u64 = 140;
 const IN_MOTION: [&str; 9] = ["panic", "brake", "look", "ride", "rollout", "laugh", "tumble", "fly", "walk"];
+/// Width of the floor that the distances here are made for (`Cat::roam`), and the way that is run on a wider one.
+const FULL_HD: f32 = 528.0;
+const LONG_WAY: f32 = 400.0;
 /// The farthest butterfly that gets a reaction (px to the side).
 const BUTTERFLY_DX: f32 = 450.0;
 /// Kendiliğinden hızlı turlar arası uyanık süre ve turun uzunluğu.
@@ -329,6 +332,8 @@ const FLEE_CD_MS: i64 = 3000;
 const MIN_FLIGHT_ALT: f32 = 24.0;
 const FLY_SPEED_MUL: f32 = 2.4;
 const ALT_RISE_PX_S: f32 = 70.0;
+/// Where it may fly higher than this (sprite px) it also climbs faster.
+const TALL: f32 = 280.0;
 /// İnişte yükseklik, hedefe kalan yolun bu oranını geçemez (sprite pikseli / sprite pikseli).
 const DESCENT_SLOPE: f32 = 0.5;
 /// Uçarken yatay ivme sınırı (oyun pikseli/sn²): hız birden başlamaz, birden bitmez.
@@ -357,6 +362,8 @@ pub struct CursorInfo {
 
 #[derive(Clone, Debug)]
 pub struct Cat {
+    /// How big its drawing is shown beside the others at the same size (`PetInfo::proportion`).
+    pub proportion: f32,
     /// Its `lick` drawing is a sniff of the ground; only changes a label.
     pub sniffs: bool,
     pub name: String,
@@ -516,6 +523,9 @@ pub struct Cat {
     bob: (f32, f32),
     /// Çizim ölçeğinin dünya ölçeğine oranı (hız ve boyut tutarlılığı için).
     size_ratio: f32,
+    /// 1 on a world as wide as a full HD screen with everything three times as big, more on a wider one: small pets on a
+    /// big screen look and go farther, so that they still meet.
+    roam: f32,
     /// Zeminden yükseklik, bu karakterin sprite pikseli.
     alt: f32,
     /// Hareket alanının izin verdiği en büyük yükseklik (sprite pikseli); 0: uçmaz.
@@ -610,6 +620,7 @@ impl Cat {
         let idle = rng.range_u32(params.idle_ms.0, params.idle_ms.1) as i64;
         let blink = rng.range_u32(3000, 8000) as i64;
         let mut c = Cat {
+            proportion: 1.0,
             sniffs: false,
             name: name.to_string(),
             x,
@@ -719,6 +730,7 @@ impl Cat {
             wing_tops: Vec::new(),
             bob: (0.0, 0.0),
             size_ratio: 1.0,
+            roam: 1.0,
             alt: 0.0,
             max_alt: 0.0,
             free_alt: 0.0,
@@ -1146,7 +1158,7 @@ impl Cat {
 
     /// Çizim ölçeğinin dünya ölçeğine oranı (1: aynı). Yürüme hızı buna göre ayarlanır.
     pub fn set_size_ratio(&mut self, r: f32) {
-        self.size_ratio = r.clamp(0.2, 4.0);
+        self.size_ratio = r.clamp(0.08, 12.0);
     }
 
     pub fn size_ratio(&self) -> f32 {
@@ -2362,7 +2374,7 @@ impl Cat {
         let near = |sl: bool, min: f32| {
             self.buddies
                 .iter()
-                .any(|b| b.1 == sl && (b.0 - self.x).abs() >= min && (b.0 - self.x).abs() <= BUDDY_RANGE)
+                .any(|b| b.1 == sl && (b.0 - self.x).abs() >= min && (b.0 - self.x).abs() <= BUDDY_RANGE * self.roam)
         };
         if near(false, BUDDY_GAP + 24.0) && self.buddy_target(false, lo, hi).is_some() {
             out.push(("visit", self.params.w_walk * 0.45));
@@ -2372,7 +2384,7 @@ impl Cat {
             .buddies
             .iter()
             .enumerate()
-            .filter(|(_, b)| !b.1 && (b.0 - self.x).abs() >= BUDDY_GAP + 24.0 && (b.0 - self.x).abs() <= BUDDY_RANGE)
+            .filter(|(_, b)| !b.1 && (b.0 - self.x).abs() >= BUDDY_GAP + 24.0 && (b.0 - self.x).abs() <= BUDDY_RANGE * self.roam)
             .min_by(|a, b| (a.1 .0 - self.x).abs().total_cmp(&(b.1 .0 - self.x).abs()))
             .map(|(i, _)| i)
         {
@@ -2444,6 +2456,7 @@ impl Cat {
     }
 
     pub fn update(&mut self, dt_ms: u32, min_x: f32, max_x: f32) {
+        self.roam = ((max_x - min_x).abs() / FULL_HD).clamp(1.0, 3.0);
         let (min_x, max_x) = self.arrival(dt_ms as i64, min_x.min(max_x), min_x.max(max_x));
         self.advance(dt_ms, min_x, max_x);
         self.update_ball();
@@ -2805,7 +2818,7 @@ impl Cat {
                 };
                 self.last_moved_ms = self.now_ms;
                 // İnişe yaklaşırken alçalma yükselmeden hızlıdır.
-                let rate = if land { ALT_RISE_PX_S * 2.0 } else { ALT_RISE_PX_S };
+                let rate = if land { 2.0 } else { 1.0 } * ALT_RISE_PX_S * (self.max_alt / TALL).clamp(1.0, 1.8);
                 let climb = rate * dt as f32 / 1000.0;
                 // Son ayakta: kalan yola göre tavan, böylece iniş klibi yere yakın başlar.
                 let ceiling = if land { (target - self.x).abs() / self.size_ratio.max(0.1) * DESCENT_SLOPE } else { f32::MAX };
@@ -3110,6 +3123,19 @@ impl Cat {
         for y in self.yangin.yamalar.iter_mut() {
             y.x += d;
         }
+    }
+
+    /// One game pixel is something else on the screen from now on (`k`: old by new): everybody stays where it is there.
+    pub fn rescale(&mut self, k: f32) {
+        if let Some(f) = &mut self.floor {
+            for v in [&mut f.l, &mut f.r, &mut f.h, &mut f.room, &mut f.win_l, &mut f.win_w] {
+                *v *= k;
+            }
+            // `shift_x` moves these along.
+            let d = self.x * (k - 1.0);
+            (f.l, f.r, f.win_l) = (f.l - d, f.r - d, f.win_l - d);
+        }
+        self.shift_x(self.x * (k - 1.0));
     }
 
     /// Sets a flame on the ground, as a fire pass does. For tests.
@@ -3714,7 +3740,7 @@ impl Cat {
             .iter()
             // Tüy her uzaklıktan ilgi çeker ve kelebeğin önüne geçer.
             // "Kelebeği izle" denince uzaktakine de bakar.
-            .filter(|o| o.role == Role::Butterfly && ((o.x - self.x).abs() < BUTTERFLY_DX || self.insist || self.forced == Some("butterfly")))
+            .filter(|o| o.role == Role::Butterfly && ((o.x - self.x).abs() < BUTTERFLY_DX * self.roam || self.insist || self.forced == Some("butterfly")))
             .min_by_key(|o| (o.x - self.x).abs() as i32)?;
         let f = self.obj_face(b.x);
         let s = side(f);
@@ -3764,6 +3790,17 @@ impl Cat {
             out.push(("butterfly", wt("butterfly", w_walk * 0.8)));
         }
         out
+    }
+
+    /// A long way on a wide screen is run.
+    fn is_far(&self, to: f32) -> bool {
+        let s = if to < self.x { "left" } else { "right" };
+        self.roam > 1.0 && (to - self.x).abs() > LONG_WAY && self.pack.has(&format!("run_{s}"))
+    }
+
+    /// Mostly a stroll of the usual length, on a wide screen now and then a longer one.
+    fn farther(&mut self) -> f32 {
+        if self.roam <= 1.0 { 1.0 } else { 1.0 + (self.roam - 1.0) * self.rng.next_f32() }
     }
 
     /// Bakış yönünü değiştirir; yan oturuştaysa önce dönüş klibini tersten oynatacak adımı ekler.
@@ -4103,7 +4140,7 @@ impl Cat {
                 } else {
                     1.0
                 };
-                let dist = if is_run { 120.0 + self.rng.next_f32() * 280.0 } else { 50.0 + self.rng.next_f32() * 130.0 };
+                let dist = if is_run { 120.0 + self.rng.next_f32() * 280.0 } else { 50.0 + self.rng.next_f32() * 130.0 } * self.farther();
                 let t = (self.x + dir * dist).clamp(lo, hi);
                 if (t - self.x).abs() >= 20.0 && self.clear_of(t, if is_run { RUN_GAP } else { MIN_GAP }) {
                     found = Some(t);
@@ -4264,7 +4301,7 @@ impl Cat {
             "eat" | "drink" | "scratch" => {
                 let stand = self.clip_for("stand", s);
                 steps.push(play(stand.clone(), false, false));
-                steps.push(Step::WalkTo { target: walk_target.unwrap_or(self.x), run: false });
+                steps.push(Step::WalkTo { target: walk_target.unwrap_or(self.x), run: self.is_far(walk_target.unwrap_or(self.x)) });
                 if step_back {
                     // Too close to the post: walk off, then the same action starts again from there.
                     steps.push(play(stand, true, false));
@@ -4312,7 +4349,7 @@ impl Cat {
                 let (a, b) = self.params.sleep_ms;
                 let ms = self.rng.range_u32(a, b.max(a)) as i64;
                 steps.push(play(stand.clone(), false, false));
-                steps.push(Step::WalkTo { target: walk_target.unwrap_or(self.x), run: false });
+                steps.push(Step::WalkTo { target: walk_target.unwrap_or(self.x), run: self.is_far(walk_target.unwrap_or(self.x)) });
                 steps.push(play(stand, true, false));
                 if chosen == "bed" {
                     steps.push(Step::Enter);
@@ -4331,14 +4368,14 @@ impl Cat {
                 let base = PAIR_ACTIONS.iter().find(|p| p.0 == chosen).map(|p| p.0).unwrap_or("pair_greet");
                 let stand = self.clip_for("stand", s);
                 steps.push(play(stand.clone(), false, false));
-                steps.push(Step::WalkTo { target: walk_target.unwrap_or(self.x), run: false });
+                steps.push(Step::WalkTo { target: walk_target.unwrap_or(self.x), run: self.is_far(walk_target.unwrap_or(self.x)) });
                 steps.push(play(stand, true, false));
                 steps.push(Step::Pair { base });
             }
             "visit" => {
                 let stand = self.clip_for("stand", s);
                 steps.push(play(stand.clone(), false, false));
-                steps.push(Step::WalkTo { target: walk_target.unwrap_or(self.x), run: false });
+                steps.push(Step::WalkTo { target: walk_target.unwrap_or(self.x), run: self.is_far(walk_target.unwrap_or(self.x)) });
                 steps.push(play(stand, true, false));
                 // Yanına önden oturur ve nefes alır.
                 let turn = self.clip_for("turn", s);
@@ -4353,7 +4390,7 @@ impl Cat {
             "box" => {
                 let stand = self.clip_for("stand", s);
                 steps.push(play(stand.clone(), false, false));
-                steps.push(Step::WalkTo { target: walk_target.unwrap_or(self.x), run: false });
+                steps.push(Step::WalkTo { target: walk_target.unwrap_or(self.x), run: self.is_far(walk_target.unwrap_or(self.x)) });
                 steps.push(play(stand, true, false));
                 steps.push(Step::Enter);
                 // Kutuda önden oturur (uyku bayrağı yok: yalnız nefes döngüsü oynar), çıkarken yine yana döner.
@@ -4410,7 +4447,7 @@ impl Cat {
                 for i in 0..legs {
                     let mut t = cur;
                     for _ in 0..8 {
-                        let dist = 160.0 + self.rng.next_f32() * 300.0;
+                        let dist = (160.0 + self.rng.next_f32() * 300.0) * self.farther();
                         let cand = (cur + dir * dist).clamp(lo, hi);
                         if (cand - cur).abs() >= 60.0 && (i + 1 < legs || self.clear_of(cand, MIN_GAP)) {
                             t = cand;

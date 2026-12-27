@@ -138,6 +138,17 @@ pub fn keep_on_top(hwnd: HWND) {
     }
 }
 
+/// How much the system enlarges things on the main screen (1.25 at 125 %).
+pub fn main_scale() -> f32 {
+    let (mut x, mut y) = (96, 96);
+    unsafe {
+        // The main screen holds the point (0, 0).
+        let m = MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY);
+        GetDpiForMonitor(m, MDT_EFFECTIVE_DPI, &mut x, &mut y);
+    }
+    (x as f32 / 96.0).clamp(1.0, 5.0)
+}
+
 /// The scale of the screen the window is on (100, 125, 150...).
 pub fn screen_percent(hwnd: HWND) -> u32 {
     unsafe { GetDpiForWindow(hwnd) * 100 / 96 }

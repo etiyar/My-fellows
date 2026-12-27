@@ -27,7 +27,6 @@ fn main() {
         let info = PetInfo::load(&root, key);
         let pack = Pack::load(&root.join(key).join("paketler/temel")).0;
         s.cat_mut(key).enabled = key != "bal";
-        s.cat_mut(key).size = Some(info.default_size.unwrap_or(30));
         thumbs.push(pet::portrait(&pack));
         cats.push(CatInfo::from_pack(key, &info.name, &pack));
     }

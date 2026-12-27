@@ -219,6 +219,11 @@ impl Panel {
         FREQ_LIST.iter().map(|(l, f)| (mk(*f), l.to_string())).collect()
     }
 
+    /// Follows the general size, or has one of its own.
+    fn size_items(mk: impl Fn(Option<u16>) -> Kind) -> Vec<(Kind, String)> {
+        std::iter::once((mk(None), "Genel".to_string())).chain(SIZE_STEPS.iter().map(|p| (mk(Some(*p)), format!("{p}%")))).collect()
+    }
+
     pub(super) fn relayout(&mut self) {
         self.widgets.clear();
         self.texts.clear();
@@ -273,6 +278,14 @@ impl Panel {
             self.add(IX + button_w("Güncelle") + 8, ry, button_w("Şimdi değil"), CTRL_H, Look::Button, Kind::CharacterUpdate(key, false), "Şimdi değil");
             y = self.card_end(ry + CTRL_H + 8);
         }
+        let ry = self.card(y, "");
+        let items: Vec<_> = SIZE_STEPS.iter().map(|p| (Kind::GeneralSize(*p), format!("{p}%"))).collect();
+        let mut ry = self.choice_row(ry, "Genel boyut", "Karakterler, objeler, oyuncak ve hava buna uyar", &items);
+        // Only while something has a size of its own.
+        if self.settings.has_own_sizes() {
+            ry = self.button_row(ry, "Hepsi genel boyuta dönsün", "", Look::Button, Kind::FollowSize, "Eşitle");
+        }
+        y = self.card_end(ry);
         // The pets, and a place to add one.
         let (tile, gap, per) = (118, 10, 5);
         for i in 0..=self.cats.len() {
@@ -318,7 +331,7 @@ impl Panel {
         self.raw_text(IX, y + 24, &cat.name, Style::Head);
         ry += 38;
         ry = self.toggle_row(ry, "Masaüstünde göster", "", Kind::Enabled(ci));
-        let items: Vec<_> = SIZE_STEPS.iter().map(|s| (Kind::Size(ci, *s), size_label(*s))).collect();
+        let items = Self::size_items(|p| Kind::Size(ci, p));
         ry = self.choice_row(ry, "Boyut", "", &items);
         if cat.can_fly {
             let items: Vec<_> = FlightArea::ALL.iter().map(|a| (Kind::Area(ci, *a), a.label().to_string())).collect();
@@ -457,11 +470,11 @@ impl Panel {
             if !o.enabled {
                 continue;
             }
+            self.text(IX, ry + 8, "Boyut", Style::Soft);
+            ry = self.choices(IX, ry + 20, IR, Look::Choice, &Self::size_items(|p| Kind::ObjSize(d.id.clone(), p))) + 10;
             let mid = ry + CTRL_H / 2 - 2;
-            self.text(IX, mid, "Boyut", Style::Soft);
-            self.stepper(IX + 172, mid, Kind::ObjSizeStep(d.id.clone(), -1), Kind::ObjSizeStep(d.id.clone(), 1), &format!("{}%", o.size_pct));
-            self.text(IX + 192, mid, "Görünürlük", Style::Soft);
-            self.stepper(IX + 382, mid, Kind::ObjOpacityStep(d.id.clone(), -1), Kind::ObjOpacityStep(d.id.clone(), 1), &format!("{}%", o.opacity));
+            self.text(IX, mid, "Görünürlük", Style::Soft);
+            self.stepper(IX + 190, mid, Kind::ObjOpacityStep(d.id.clone(), -1), Kind::ObjOpacityStep(d.id.clone(), 1), &format!("{}%", o.opacity));
             let l = "Konumu sıfırla";
             self.add(IR - button_w(l), mid - CTRL_H / 2, button_w(l), CTRL_H, Look::Button, Kind::ObjReset(d.id.clone()), l);
             ry += CTRL_H + 10;
@@ -469,12 +482,11 @@ impl Panel {
                 let mid = ry + CTRL_H / 2 - 2;
                 self.text(IX, mid, "Sayı", Style::Soft);
                 let n = self.settings.butterflies.to_string();
-                self.stepper(IX + 172, mid, Kind::ButterflyStep(-1), Kind::ButterflyStep(1), &n);
+                self.stepper(IX + 190, mid, Kind::ButterflyStep(-1), Kind::ButterflyStep(1), &n);
                 ry += CTRL_H + 10;
             }
         }
-        let v = format!("{}%", self.settings.ball_size_pct);
-        ry = self.step_row(ry, "Top boyutu", "", Kind::BallStep(-1), Kind::BallStep(1), &v);
+        ry = self.choice_row(ry, "Oyuncak boyutu", "", &Self::size_items(Kind::BallSize));
         self.card_end(ry)
     }
 

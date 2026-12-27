@@ -252,6 +252,13 @@ impl Ambient {
         }
     }
 
+    pub fn scale_x(&mut self, k: f32) {
+        self.run.iter_mut().for_each(|r| r.x *= k);
+        self.patch.iter_mut().for_each(|p| p.x *= k);
+        self.prints.iter_mut().for_each(|p| p.x *= k);
+        self.wet.iter_mut().for_each(|w| w.1 *= k);
+    }
+
     pub fn shift_x(&mut self, d: f32) {
         self.run.iter_mut().for_each(|r| r.x += d);
         self.patch.iter_mut().for_each(|p| p.x += d);
@@ -364,7 +371,7 @@ impl Ambient {
             }
             Show::Leaves => {
                 let wide = w as f32 / s;
-                let many = ((wide / 55.0) as u32).clamp(8, 34);
+                let many = ((wide / 55.0) as u32).clamp(8, 90);
                 for i in 0..many {
                     let start = (noise(r.seed, i) * (len as f32 - 15_000.0)) as u64;
                     let fall = 6000 + (noise(r.seed, i + 40) * 2500.0) as u64;

@@ -23,7 +23,7 @@ fn run(d: &mut Desk, ms: u32, i: &Input) {
 
 /// Somewhere on the pet, in screen pixels.
 fn on(d: &Desk, k: usize) -> (i32, i32) {
-    ((d.cats[k].x * 3.0) as i32, 1040 - 100)
+    (d.cats[k].x as i32, 1040 - 30)
 }
 
 #[test]
@@ -59,14 +59,15 @@ fn a_pet_is_clicked_carried_and_let_go() {
 
 #[test]
 fn every_scene_for_several_plays_with_the_sizes_they_come_with() {
-    for scale in [3, 4] {
-        scenes_play(scale);
+    // The same world on a full HD screen, a 4K one at 150 %, and with everything three times as big.
+    for (w, h, screen, size_pct) in [(1920, 1040, 1.0, 100), (3840, 2080, 1.5, 100), (3000, 1040, 1.0, 300)] {
+        scenes_play(w, h, Settings { screen, size_pct, ..Settings::default() });
     }
 }
 
-fn scenes_play(scale: u32) {
+fn scenes_play(w: i32, h: i32, s: Settings) {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../kediler");
-    let mut d = Desk::new(&root, Settings { scale, ..Settings::default() }, 1000 * scale as i32, 1040, 7);
+    let mut d = Desk::new(&root, s, w, h, 7);
     let mut s = d.settings.clone();
     s.cats.values_mut().for_each(|c| c.enabled = true);
     d.on_event(PanelEvent::Enabled(0, true), &s);
@@ -89,6 +90,25 @@ fn scenes_play(scale: u32) {
     d.on_event(PanelEvent::TestCycle(Vec::new()), &s);
     d.tick(40, &input(0, 0, false));
     assert_eq!(d.note, Some(Note::Over));
+}
+
+#[test]
+fn another_size_leaves_everybody_where_it_is() {
+    let mut d = desk();
+    run(&mut d, 3000, &input(0, 0, false));
+    let at = |d: &Desk, k: f32| d.cats.iter().map(|c| c.x * k).collect::<Vec<_>>();
+    let before = at(&d, 1.0);
+    let mut s = d.settings.clone();
+    s.size_pct = 300;
+    d.on_event(PanelEvent::GeneralSize(300), &s);
+    let after = at(&d, 3.0);
+    assert!(before.iter().zip(&after).all(|(a, b)| (a - b).abs() < 1.0), "{before:?} {after:?}");
+    assert!(d.cats.iter().all(|c| c.size_ratio() == c.proportion), "everybody has grown with the world");
+    d.set_screen_scale(2.0);
+    assert_eq!(d.settings.world_scale(), 6.0);
+    // The settings window knows nothing about the screen.
+    d.on_event(PanelEvent::GeneralSize(300), &Settings { screen: 1.0, ..s });
+    assert_eq!(d.settings.world_scale(), 6.0);
 }
 
 #[test]

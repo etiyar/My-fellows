@@ -527,7 +527,7 @@ fn a_far_second_guest_stops_the_scene_before_it_starts() {
     let mut c = vec![cat("bal", 330.0, 1), cat("hanim", 500.0, 2), cat("refik", 100.0, 3)];
     c[0].request_scene("pile");
     for _ in 0..200 {
-        update_all(&mut c, 20, 0.0, 1400.0);
+        update_all(&mut c, 20, 0.0, 528.0); // farther on a wider floor is not far
         assert!(!c[0].clip_name().starts_with("sleepin"), "it lay down for nothing");
     }
 }

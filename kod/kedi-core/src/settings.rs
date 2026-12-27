@@ -5,8 +5,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::Path;
 
-/// Ayar dosyası sürümü (ileride göç gerekirse).
-pub const VERSION: u32 = 2;
+/// Version of the settings file. 3: sizes in percent (`upgrade`).
+pub const VERSION: u32 = 3;
 
 /// Hazır karakter profilleri. `Ozel`: kedinin kendi `temperament` değerleri kullanılır.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -162,16 +162,14 @@ impl FlightArea {
     }
 }
 
-/// Seçilebilir karakter boyutları (onda bir birim: 15 = 1,5x). Tam sayı katlar piksel sanatını net tutar.
-pub const SIZE_STEPS: [u8; 11] = [5, 8, 10, 15, 20, 25, 30, 35, 40, 50, 60];
+/// The sizes to choose from, in percent. 100: one pixel of the drawing is one pixel of a screen at 100 %.
+pub const SIZE_STEPS: [u16; 11] = [50, 75, 100, 125, 150, 200, 250, 300, 400, 500, 600];
+pub const MIN_SIZE: u16 = SIZE_STEPS[0];
+pub const MAX_SIZE: u16 = SIZE_STEPS[SIZE_STEPS.len() - 1];
 
-/// `tenths` değerine en yakın geçerli boyut.
-pub fn snap_size(tenths: u32) -> u8 {
-    SIZE_STEPS
-        .iter()
-        .copied()
-        .min_by_key(|s| (*s as i32 - tenths as i32).abs())
-        .unwrap_or(30)
+/// The step next to this size.
+pub fn snap_size(pct: u16) -> u16 {
+    SIZE_STEPS.into_iter().min_by_key(|s| s.abs_diff(pct)).unwrap_or(100)
 }
 
 /// Bir kedinin ayarları.
@@ -186,8 +184,8 @@ pub struct CatSettings {
     pub enabled: bool,
     /// Ileride: giyilen aksesuarlar.
     pub accessories: Vec<String>,
-    /// Çizim boyutu, onda bir birim (30 = 3x, 15 = 1,5x). Yoksa genel ölçek kullanılır.
-    pub size: Option<u8>,
+    /// A size of its own in percent. None: the general size.
+    pub size_pct: Option<u16>,
     /// Uçabilen karakterlerin hareket alanı.
     pub area: FlightArea,
 }
@@ -207,7 +205,7 @@ impl CatSettings {
             actions: Actions::default(),
             enabled: true,
             accessories: Vec::new(),
-            size: None,
+            size_pct: None,
             area: FlightArea::default(),
         }
     }
@@ -249,9 +247,13 @@ pub enum Toy {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
+    #[serde(default)] // a file without it is an old one
     pub version: u32,
-    /// Ekran ölçeği: 2, 3 ya da 4.
-    pub scale: u32,
+    /// The general size in percent: of everything that has no size of its own, and of the world they live in.
+    pub size_pct: u16,
+    /// How much the system enlarges everything on this screen (1.25 at 125 %). The shell says so, it is never saved.
+    #[serde(skip, default = "one")]
+    pub screen: f32,
     /// Fare oyunları (ileride).
     pub mouse_play: Frequency,
     /// Oyun topu: kapalıysa top hiç çıkmaz; diğerleri kedilerin topla oynama sıklığı.
@@ -275,8 +277,8 @@ pub struct Settings {
     pub mode: Option<String>,
     /// Masaüstü objeleri (yatak, kutu, kaplar...). Eksikler `ensure_objects` ile varsayılanla eklenir.
     pub objects: Vec<crate::objeler::ObjectSettings>,
-    /// Oyun topunun (yumak) boyutu, yüzde (50 ile 300); kedi boyutundan bağımsız.
-    pub ball_size_pct: u16,
+    /// A size of its own for the toy, in percent. None: the general size.
+    pub ball_size_pct: Option<u16>,
     /// Kelebek açıkken kaç tane uçar (1 ile 5).
     pub butterflies: u8,
     /// Zemin gölgesi: 0 kapalı, 100 en koyu.
@@ -321,7 +323,8 @@ impl Default for Settings {
     fn default() -> Self {
         Settings {
             version: VERSION,
-            scale: 3,
+            size_pct: 100,
+            screen: 1.0,
             mouse_play: Frequency::Rare,
             ball_play: Frequency::Off,
             toy: Toy::Yarn,
@@ -334,7 +337,7 @@ impl Default for Settings {
             rules: Vec::new(),
             mode: None,
             objects: Vec::new(),
-            ball_size_pct: 100,
+            ball_size_pct: None,
             butterflies: 1,
             shadow_pct: 0,
             shock_effect: true,
@@ -358,6 +361,32 @@ impl Default for Settings {
     }
 }
 
+fn one() -> f32 {
+    1.0
+}
+
+/// Until version 2 a size counted for a world that was always drawn 3 (or 4) times as big, and pets, objects and the toy
+/// had scales of their own. From version 3 on 100 percent is one pixel for all of them, and everybody starts there, once.
+/// Later versions leave the sizes alone.
+fn upgrade(raw: &mut serde_json::Value) {
+    let version = raw.get("version").and_then(|v| v.as_u64()).unwrap_or(0);
+    let Some(file) = raw.as_object_mut().filter(|_| version < 3) else { return };
+    let old = file.remove("scale").and_then(|v| v.as_f64()).unwrap_or(3.0).clamp(2.0, 4.0);
+    file.remove("size_pct");
+    file.remove("ball_size_pct");
+    for o in file.get_mut("objects").and_then(|v| v.as_array_mut()).into_iter().flatten().filter_map(|o| o.as_object_mut()) {
+        o.remove("size_pct");
+        // What hangs in the air stays where it is on the screen.
+        if let Some(up) = o.get("lift").and_then(|v| v.as_f64()) {
+            o.insert("lift".into(), (up * old).into());
+        }
+    }
+    for c in file.get_mut("cats").and_then(|v| v.as_object_mut()).into_iter().flat_map(|m| m.values_mut()).filter_map(|c| c.as_object_mut()) {
+        c.remove("size");
+        c.remove("size_pct");
+    }
+}
+
 impl Settings {
     /// Kedinin ayarları; yoksa varsayılanla oluşturulur.
     pub fn cat_mut(&mut self, name: &str) -> &mut CatSettings {
@@ -377,35 +406,59 @@ impl Settings {
     /// Ayar dosyasında olmayan hayvanları kendi başlangıç profilleriyle ekler; var olanlara dokunmaz.
     pub fn ensure_pets(&mut self, pets: &[crate::pet::PetInfo]) {
         for p in pets {
-            let c = self
-                .cats
+            self.cats
                 .entry(p.key.clone())
                 .or_insert_with(|| CatSettings { enabled: !p.baslangicta_kapali, ..CatSettings::for_profile(p.profile) });
-            if c.size.is_none() {
-                // A pack gives its size for scale 3.
-                let tenths = p.default_size.unwrap_or(30) as u32 * self.scale / 3;
-                c.size = Some(tenths.clamp(5, 60) as u8);
-            }
         }
     }
 
-    /// Geçersiz değerleri düzeltir ve eski sürümden göç ettirir.
+    /// Screen pixels per game pixel. Everything of the general size is drawn with it.
+    pub fn world_scale(&self) -> f32 {
+        self.screen * self.size_pct as f32 / 100.0
+    }
+
+    /// How big something with this size of its own is beside the world.
+    pub fn ratio(&self, own: Option<u16>) -> f32 {
+        own.map_or(1.0, |p| p as f32 / self.size_pct.max(1) as f32)
+    }
+
+    pub fn has_own_sizes(&self) -> bool {
+        self.ball_size_pct.is_some() || self.cats.values().any(|c| c.size_pct.is_some()) || self.objects.iter().any(|o| o.size_pct.is_some())
+    }
+
+    /// Everything follows the general size again.
+    pub fn follow_general_size(&mut self) {
+        self.cats.values_mut().for_each(|c| c.size_pct = None);
+        self.objects.iter_mut().for_each(|o| o.size_pct = None);
+        self.ball_size_pct = None;
+    }
+
+    /// Takes over the sizes of another copy (the settings window has its own).
+    pub fn take_sizes(&mut self, from: &Settings) {
+        self.size_pct = from.size_pct;
+        for (key, c) in self.cats.iter_mut() {
+            c.size_pct = from.cat(key).size_pct;
+        }
+        for o in self.objects.iter_mut() {
+            o.size_pct = from.objects.iter().find(|f| f.id == o.id).and_then(|f| f.size_pct);
+        }
+        self.ball_size_pct = from.ball_size_pct;
+    }
+
+    /// Reads the text of a settings file of any version.
+    pub fn parse(text: &str) -> serde_json::Result<Settings> {
+        let mut raw: serde_json::Value = serde_json::from_str(text)?;
+        upgrade(&mut raw);
+        let mut s: Settings = serde_json::from_value(raw)?;
+        s.sanitize();
+        Ok(s)
+    }
+
+    /// Geçersiz değerleri düzeltir.
     pub fn sanitize(&mut self) {
-        if !(2..=4).contains(&self.scale) {
-            self.scale = 3;
-        }
-        if self.version < 2 {
-            // Sürüm 1: tek genel ölçek vardı. Her karaktere o ölçek kendi boyutu olarak verilir,
-            // böylece görünüm değişmez.
-            let tenths = (self.scale * 10) as u8;
-            for c in self.cats.values_mut() {
-                c.size.get_or_insert(tenths);
-            }
-        }
+        self.size_pct = snap_size(self.size_pct);
         for c in self.cats.values_mut() {
-            if let Some(sz) = c.size {
-                c.size = Some(snap_size(sz as u32));
-            }
+            c.size_pct = c.size_pct.map(snap_size);
         }
         self.opacity = self.opacity.clamp(20, 100);
         self.ground_offset = self.ground_offset.clamp(-60, 60);
@@ -430,11 +483,8 @@ impl Settings {
             }
             Err(e) => return (Settings::default(), Some(format!("ayar dosyası okunamadı: {e}"))),
         };
-        match serde_json::from_str::<Settings>(&text) {
-            Ok(mut s) => {
-                s.sanitize();
-                (s, None)
-            }
+        match Settings::parse(&text) {
+            Ok(s) => (s, None),
             Err(e) => {
                 let _ = std::fs::copy(path, path.with_extension("json.bozuk"));
                 (

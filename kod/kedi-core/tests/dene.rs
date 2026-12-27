@@ -92,6 +92,7 @@ fn sirayla_deneme_secilenleri_dolasir() {
         .collect();
     let mut p = Panel::new(&s, &cats, false);
     p.set_tab(Tab::Karakterler);
+    p.scroll(200);
     let c = p.controls().into_iter().find(|c| c.id == "TestCycle").unwrap();
     p.mouse_down(c.x + 2, c.y + 2);
     let ev = p.mouse_up(c.x + 2, c.y + 2);

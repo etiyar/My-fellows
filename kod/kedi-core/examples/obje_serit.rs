@@ -45,7 +45,7 @@ fn main() {
                     c.update(10, 0.0, 140.0);
                 }
             }
-            let buf = render_scene_with(&[&c], Some(&w), EN, BOY, 3, BOY as i32 - 15, 100, 30);
+            let buf = render_scene_with(&[&c], Some(&w), EN, BOY, 3.0, BOY as i32 - 15, 100, 30);
             for i in 0..(EN * BOY) as usize {
                 let (x, y) = (i as u32 % EN + sutun * EN, i as u32 / EN + satir as u32 * BOY);
                 let a = buf[i * 4 + 3] as u32;

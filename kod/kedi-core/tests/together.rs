@@ -39,7 +39,7 @@ fn every_button_plays_nearly_every_time() {
     assert_eq!(roots().len(), 14, "{:?}", roots());
     let mut bad = Vec::new();
     // Full size on a full HD screen, small pets, and a bigger screen.
-    for (width, size) in [(640.0, 30u8), (640.0, 10), (853.0, 20)] {
+    for (width, size) in [(640.0, 30u8), (640.0, 10), (853.0, 20), (1920.0, 30)] {
         for root in roots() {
             let n = 6;
             let (mut ok, mut longest, mut sum, mut why) = (0, 0.0f32, 0.0, Vec::new());

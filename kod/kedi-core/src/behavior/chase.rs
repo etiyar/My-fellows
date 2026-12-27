@@ -9,6 +9,8 @@ const SLIDE_FROM: f32 = 210.0;
 const SLIDE_MS: i64 = 620;
 /// How far from the other pet the teasing happens, and how long the pet waits for an answer.
 const NOSE_GAP: f32 = 104.0;
+/// The longest run without a rest.
+const MOST_DASH: f32 = 1100.0;
 const DARE_MS: i64 = 14_000;
 const TEASE_CD_MS: i64 = 8 * 60_000;
 /// Less width than this and there is nowhere to run.
@@ -98,7 +100,7 @@ impl Cat {
         let d = if self.x >= o.x { 1.0 } else { -1.0 };
         let at = o.x + d * NOSE_GAP * self.size_ratio.max(1.0);
         let f = if d > 0.0 { Facing::Left } else { Facing::Right };
-        (at >= lo && at <= hi && (self.insist || (o.x - self.x).abs() < 700.0) && self.clear_except(at, &o.name)).then(|| (o.name.clone(), at, f))
+        (at >= lo && at <= hi && (self.insist || (o.x - self.x).abs() < 700.0 * self.roam) && self.clear_except(at, &o.name)).then(|| (o.name.clone(), at, f))
     }
 
     /// Where it stands in front of a nose at `x`.
@@ -190,7 +192,9 @@ impl Cat {
         self.sign(crate::fx::Kind::Exclaim);
         let edge = if dir > 0.0 { hi + self.outside() } else { lo - self.outside() };
         let stop = if dir > 0.0 { lo + (hi - lo) * 0.3 } else { hi - (hi - lo) * 0.3 };
-        let steps = self.dash_steps(stop, Some(edge));
+        // On a wide screen the edge may be too far away: there it only runs a good way.
+        let near = (edge - self.x).abs() < MOST_DASH;
+        let steps = if near { self.dash_steps(stop, Some(edge)) } else { self.dash_steps(self.x + dir * MOST_DASH * 0.7, None) };
         self.queue.extend(steps);
         self.state = State::OneShot { left_ms: 0, hold_left_ms: 0, peak: None };
     }

@@ -43,7 +43,7 @@ fn main() {
             update_all(&mut cats, 11, lo, hi);
             world.air(11, lo, hi, &cats);
         }
-        let buf = render_scene_with(&cats.iter().collect::<Vec<_>>(), Some(&world), w, h, scale, h as i32 - 4, 100, 0);
+        let buf = render_scene_with(&cats.iter().collect::<Vec<_>>(), Some(&world), w, h, scale as f32, h as i32 - 4, 100, 0);
         let mut rgb = vec![0u8; (w * h * 3) as usize];
         for i in 0..(w * h) as usize {
             let alpha = buf[i * 4 + 3] as u32;

@@ -305,9 +305,7 @@ impl App {
         if let Some(w) = warn {
             system::log(&w);
         }
-        if first && px >= 2.0 {
-            settings.scale = 4; // the pixels of these screens are half as big
-        }
+        settings.screen = px as f32; // the pixels of a Retina screen are half as big
         set_english(settings.language.is_english(system_is_turkish()));
         let desk = App::desk(&root, settings, area, px);
         let mut panel = Panel::new(&desk.settings, &desk.infos(), system::starts_at_login());
@@ -406,6 +404,7 @@ impl App {
         self.last = now;
         self.ticks += 1;
         let (area, px) = work_area(self.mtm);
+        self.desk.set_screen_scale(px as f32);
         self.desk.resize((area.size.width * px) as i32, (area.size.height * px) as i32);
         let m = NSEvent::mouseLocation();
         let top = area.origin.y + area.size.height;

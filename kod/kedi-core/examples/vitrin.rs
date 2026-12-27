@@ -96,7 +96,7 @@ fn main() {
                 let (x, y) = el.unwrap();
                 if i == 0 {
                     let mut b = Ball::new(x);
-                    b.set_radius(kedi_core::objeler::ball_radius(150).unwrap());
+                    b.set_radius(kedi_core::objeler::ball_radius(1.5).unwrap());
                     top = Some(b);
                 }
                 let b = top.as_mut().unwrap();
@@ -138,9 +138,9 @@ fn main() {
         }
         let _ = kediler[0].take_object_events();
         let sira: Vec<&Cat> = kediler.iter().collect();
-        let mut kare = render_scene_with(&sira, Some(&dunya), w, h, 1, h as i32 - ZEMIN, 100, 30);
+        let mut kare = render_scene_with(&sira, Some(&dunya), w, h, 1.0, h as i32 - ZEMIN, 100, 30);
         if let Some(b) = &top {
-            if let Some(g) = ball_image(1, 150, BallLook::of(b)) {
+            if let Some(g) = ball_image(1.0, 1.5, BallLook::of(b)) {
                 yumak_bas(&mut kare, w, h, &g, b);
             }
         }

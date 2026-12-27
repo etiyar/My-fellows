@@ -45,7 +45,7 @@ pub struct PetInfo {
     /// Başlangıç karakter profili (kullanıcı sonradan değiştirebilir).
     pub profile: Profile,
     pub icon: IconStyle,
-    /// `kedi.json` içindeki önerilen boyut (onda bir birim, ör. 40 = 4x). Yoksa genel ölçek.
+    /// `size` in `kedi.json`: how big the drawing is shown beside the others (30: as drawn, 25: 25/30 of it).
     pub default_size: Option<u8>,
     /// Yeni kurulumda kapalı gelir; kullanıcı isteyince açar.
     pub baslangicta_kapali: bool,
@@ -70,6 +70,13 @@ struct RawPet {
     baslangicta_kapali: bool,
     #[serde(default)]
     koklama: bool,
+}
+
+impl PetInfo {
+    /// `default_size` as a factor.
+    pub fn proportion(&self) -> f32 {
+        self.default_size.map_or(1.0, |s| s as f32 / 30.0)
+    }
 }
 
 fn rgb(v: &Option<Vec<i64>>) -> Option<Rgb> {
@@ -135,7 +142,7 @@ impl PetInfo {
             name,
             profile,
             icon,
-            default_size: raw_size.map(crate::settings::snap_size),
+            default_size: raw_size.map(|s| s.clamp(5, 60) as u8),
         }
     }
 

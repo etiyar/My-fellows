@@ -3,7 +3,7 @@
 //! kedi davranışı `behavior`, ayar `settings` içindedir. Koordinatlar oyun pikselidir
 //! (kedilerle aynı); `lift` zeminden yüksekliktir (yukarı artı).
 use crate::rng::Rng;
-use crate::settings::Settings;
+use crate::settings::{Settings, MAX_SIZE, MIN_SIZE};
 use serde::Deserialize;
 use std::sync::OnceLock;
 
@@ -67,9 +67,9 @@ pub struct ObjDef {
 
 impl ObjDef {
     /// İçine girilen objenin ön kenar yüksekliği (oyun pikseli).
-    pub fn rim(&self, size_pct: u16) -> Option<f32> {
+    pub fn rim(&self, size: f32) -> Option<f32> {
         self.seat?;
-        Some((self.frame_h - self.front_y?) as f32 * self.scale * size_pct as f32 / 100.0)
+        Some((self.frame_h - self.front_y?) as f32 * self.scale * size)
     }
 
     pub fn pixel(&self, frame: u32, x: u32, y: u32) -> [u8; 4] {
@@ -149,15 +149,15 @@ pub struct ObjectSettings {
     pub x: f32,
     /// Zeminden yükseklik (oyun pikseli). Yerdeki objeler 0.
     pub lift: f32,
-    /// Boyut, yüzde (30 ile 300).
-    pub size_pct: u16,
+    /// A size of its own in percent (100: one pixel of the drawing is one of the screen). None: the general size.
+    pub size_pct: Option<u16>,
     /// Saydamlık, yüzde (20 ile 100).
     pub opacity: u8,
 }
 
 impl Default for ObjectSettings {
     fn default() -> Self {
-        ObjectSettings { id: String::new(), enabled: false, x: 0.5, lift: 0.0, size_pct: 100, opacity: 100 }
+        ObjectSettings { id: String::new(), enabled: false, x: 0.5, lift: 0.0, size_pct: None, opacity: 100 }
     }
 }
 
@@ -174,9 +174,12 @@ impl ObjectSettings {
             Role::Butterfly => (false, 0.5, 60.0, 100),
             Role::Ball => (false, 0.5, 0.0, 100),
         };
-        ObjectSettings { id: d.id.clone(), enabled, x, lift, size_pct: 100, opacity }
+        ObjectSettings { id: d.id.clone(), enabled, x, lift, size_pct: None, opacity }
     }
 }
+
+/// The highest place for an object (game px): the top of a big screen at the smallest size.
+pub const MOST_LIFT: f32 = 2400.0;
 
 impl Settings {
     /// Katalogdaki her yerleştirilebilir tür için ayar yoksa varsayılanıyla ekler; bilinmeyenleri atar.
@@ -191,11 +194,11 @@ impl Settings {
         }
         for o in self.objects.iter_mut() {
             o.x = o.x.clamp(0.0, 1.0);
-            o.lift = o.lift.clamp(0.0, 600.0);
-            o.size_pct = o.size_pct.clamp(30, 300);
+            o.lift = o.lift.clamp(0.0, MOST_LIFT);
+            o.size_pct = o.size_pct.map(|p| p.clamp(MIN_SIZE, MAX_SIZE));
             o.opacity = o.opacity.clamp(20, 100);
         }
-        self.ball_size_pct = self.ball_size_pct.clamp(50, 300);
+        self.ball_size_pct = self.ball_size_pct.map(|p| p.clamp(MIN_SIZE, MAX_SIZE));
     }
 
     pub fn object_mut(&mut self, id: &str) -> Option<&mut ObjectSettings> {
@@ -251,7 +254,8 @@ pub struct Obj {
     def: &'static ObjDef,
     pub x: f32,
     pub lift: f32,
-    pub size_pct: u16,
+    /// How big it is beside the world (1: the general size).
+    pub size: f32,
     pub opacity: u8,
     /// 0 dolu, 1 boş (kaplar).
     pub fill: u8,
@@ -286,8 +290,8 @@ impl Obj {
         self.def
     }
     /// Ekrandaki çizim ölçeği, dünya ölçeğinin katı (kesirli).
-    pub fn draw_scale(&self, world_scale: u32) -> f32 {
-        world_scale.max(1) as f32 * self.def.scale * self.size_pct as f32 / 100.0
+    pub fn draw_scale(&self, world_scale: f32) -> f32 {
+        world_scale * self.def.scale * self.size
     }
     /// Çizilecek piksel: ek kelebeklerde kanat rengi değişir, koyu çizgiler kalır.
     pub fn pixel(&self, frame: u32, x: u32, y: u32) -> [u8; 4] {
@@ -314,12 +318,12 @@ impl Obj {
     }
     /// Oyun pikseli cinsinden çizilen genişlik ve yükseklik.
     pub fn size_game(&self) -> (f32, f32) {
-        let k = self.def.scale * self.size_pct as f32 / 100.0;
+        let k = self.def.scale * self.size;
         (self.def.frame_w as f32 * k, self.def.frame_h as f32 * k)
     }
     pub fn info(&self) -> ObjInfo {
         let (w, h) = self.size_game();
-        let k = self.def.scale * self.size_pct as f32 / 100.0;
+        let k = self.def.scale * self.size;
         let giris = self.def.front_y.zip(self.def.seat).map(|(f, s)| ((self.def.frame_h - f) as f32 * k, s as f32 * k));
         ObjInfo { giris, id: self.id.clone(), role: self.def.role, x: self.x, half_w: w / 2.0, h, lift: self.lift, fill: self.fill, bekle: self.hold_ms > 0 }
     }
@@ -385,7 +389,8 @@ impl Obj {
         let speed = if self.startle_ms > 0 {
             BUTTERFLY_FLEE
         } else if self.called_ms > 0 {
-            BUTTERFLY_FLEE * (dist / 20.0).clamp(0.25, 1.0)
+            // Called from far away on a wide screen it hurries more.
+            BUTTERFLY_FLEE * (dist / 20.0).clamp(0.25, 1.0) * (dist / 400.0).clamp(1.0, 4.0)
         } else if self.pause_ms > 0 {
             3.0
         } else {
@@ -457,7 +462,7 @@ impl World {
                     old.lift = os.lift;
                 }
                 old.friend = None;
-                old.size_pct = os.size_pct;
+                old.size = s.ratio(os.size_pct);
                 old.opacity = os.opacity;
                 next.push(old);
             } else {
@@ -467,7 +472,7 @@ impl World {
                     def: d,
                     x,
                     lift,
-                    size_pct: os.size_pct,
+                    size: s.ratio(os.size_pct),
                     opacity: os.opacity,
                     fill: 0,
                     refill_ms: 0,
@@ -511,6 +516,18 @@ impl World {
     pub fn air(&mut self, dt_ms: u32, min_x: f32, max_x: f32, cats: &[crate::behavior::Cat]) {
         self.ambient.update(dt_ms, min_x, max_x, cats);
         self.festive.update(dt_ms, cats);
+    }
+
+    /// One game pixel is something else on the screen from now on (`k`: old by new). `sync` puts the objects right,
+    /// what flies or lies about stays where it is on the screen.
+    pub fn rescale(&mut self, k: f32) {
+        for o in &mut self.objs {
+            for v in [&mut o.x, &mut o.bx, &mut o.tx] {
+                *v *= k;
+            }
+        }
+        self.ambient.scale_x(k);
+        self.festive.scale_x(k);
     }
 
     /// Zamanı ilerletir: kap dolumu, kelebek uçuşu.
@@ -659,11 +676,11 @@ impl World {
     }
 
     /// Objelerin zeminden en yüksek noktası (ekran pikseli, `scale` dünya ölçeği); pencere yüksekliği için.
-    pub fn top_px(&self, scale: u32) -> i32 {
+    pub fn top_px(&self, scale: f32) -> i32 {
         if !self.visible {
             return 0;
         }
-        let ws = scale.max(1) as f32;
+        let ws = scale;
         self.objs
             .iter()
             .map(|o| {
@@ -687,7 +704,7 @@ impl World {
         if self.visible {
             for o in &self.objs {
                 o.id.hash(&mut h);
-                (o.x.round() as i32, o.lift.round() as i32, o.size_pct, o.opacity, o.frame(), o.left).hash(&mut h);
+                (o.x.round() as i32, o.lift.round() as i32, o.size.to_bits(), o.opacity, o.frame(), o.left).hash(&mut h);
             }
         }
         h.finish()
@@ -713,9 +730,9 @@ const YUMAK_YARICAP: f32 = 15.4;
 /// Bir turda kaç ayrı dönme resmi var (her birinin pikselleri yerine oturur).
 pub const BALL_STEPS: u32 = 24;
 
-/// Çizilen yumağın yarıçapı (oyun pikseli).
-pub fn ball_radius(size_pct: u16) -> Option<f32> {
-    Some(YUMAK_MERKEZ * ball_def()?.scale * size_pct.clamp(50, 300) as f32 / 100.0)
+/// Çizilen yumağın yarıçapı (oyun pikseli). `size`: beside the world.
+pub fn ball_radius(size: f32) -> Option<f32> {
+    Some(YUMAK_MERKEZ * ball_def()?.scale * size)
 }
 
 /// Yumağın bir andaki görünüşü. Aynı değer aynı resimdir (önbellek anahtarı).
@@ -760,6 +777,26 @@ const DISC: [&str; 6] = [
     ".oooooooooooooooooooooooo.",
 ];
 
+/// Less than one screen pixel per pixel of the drawing: painted `n` times as big first, then every `n` by `n` pixels become
+/// one. The picture keeps its lower edge and its middle.
+fn reduced(k: f32, paint: impl Fn(f32) -> BallImage) -> BallImage {
+    if k >= 0.995 {
+        return paint(k);
+    }
+    let n = (1.0 / k.max(0.05)).ceil() as i32;
+    let big = paint(k * n as f32);
+    let (w, h) = ((big.w + n - 1) / n, (big.h + n - 1) / n);
+    let (left, top) = ((w * n - big.w) / 2, h * n - big.h);
+    let mut sum = vec![0u32; (w * h * 4) as usize];
+    for y in 0..big.h {
+        for x in 0..big.w {
+            let (to, from) = (((y + top) / n * w + (x + left) / n) as usize * 4, (y * big.w + x) as usize * 4);
+            (0..4).for_each(|i| sum[to + i] += big.bgra[from + i] as u32);
+        }
+    }
+    BallImage { bgra: sum.into_iter().map(|v| (v / (n * n) as u32) as u8).collect(), w, h }
+}
+
 fn disc_image(k: f32, look: BallLook, lean: i8) -> BallImage {
     // Two rows of room above and below for a leaning disc.
     let (cols, rows) = (DISC[0].len(), DISC.len() + 4);
@@ -795,15 +832,18 @@ fn disc_image(k: f32, look: BallLook, lean: i8) -> BallImage {
     BallImage { bgra, w, h }
 }
 
-/// Yumağın resmi: `scale` dünya ölçeği ve `size_pct` (50 ile 300) ile en yakın komşu büyütülmüş.
+/// Yumağın resmi: `scale` dünya ölçeği, `size` topun dünyaya oranı; en yakın komşu büyütülmüş, 1 altında alan ortalaması.
 /// Gövde döner, ip dönmez: hep yerde ve gidişin arkasındadır. Gövde resmin yatay ortasındadır, ip yer
 /// değiştirince yumak zıplamaz.
-pub fn ball_image(scale: u32, size_pct: u16, look: BallLook) -> Option<BallImage> {
+pub fn ball_image(scale: f32, size: f32, look: BallLook) -> Option<BallImage> {
     let d = ball_def()?;
     if let Some(lean) = look.disc {
-        return Some(disc_image(scale.max(1) as f32 * size_pct.clamp(50, 300) as f32 / 100.0, look, lean));
+        return Some(reduced(scale * size, |k| disc_image(k, look, lean)));
     }
-    let k = scale.max(1) as f32 * d.scale * size_pct.clamp(50, 300) as f32 / 100.0;
+    Some(reduced(scale * d.scale * size, |k| yarn_image(d, k, look)))
+}
+
+fn yarn_image(d: &ObjDef, k: f32, look: BallLook) -> BallImage {
     let half = d.frame_w as f32 - YUMAK_MERKEZ;
     let w = ((2.0 * half * k).round() as i32).max(1);
     let h = ((d.frame_h as f32 * k).round() as i32).max(1);
@@ -844,5 +884,5 @@ pub fn ball_image(scale: u32, size_pct: u16, look: BallLook) -> Option<BallImage
             bgra[o + 3] = a;
         }
     }
-    Some(BallImage { bgra, w, h })
+    BallImage { bgra, w, h }
 }

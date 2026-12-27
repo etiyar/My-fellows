@@ -40,14 +40,14 @@ impl Desk {
     }
 
     fn made(width: f32, size: u8, seed: u64, objects: bool) -> Desk {
-        let mut s = Settings::default();
+        let mut s = Settings { screen: 3.0, ..Settings::default() };
         s.ensure_objects();
         for o in s.objects.iter_mut() {
             o.enabled |= objects;
         }
         let mut r = Rng::new(seed * 7919 + 1);
         for p in PETS {
-            s.cats.insert(p.into(), CatSettings { size: Some(size), ..CatSettings::default() });
+            s.cats.insert(p.into(), CatSettings { size_pct: Some((size as f32 * 10.0 / 3.0).round() as u16), ..CatSettings::default() });
         }
         let mut cats: Vec<Cat> = PETS
             .iter()

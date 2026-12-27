@@ -26,7 +26,7 @@ fn main() {
     let thing = |name: &str| a[4..].chunks(2).find(|c| c[0] == name).map(|c| c[1].parse::<f32>().unwrap());
     let mut ball = thing("ball").map(|x| {
         let mut b = Ball::new(x);
-        b.set_radius(ball_radius(100).unwrap());
+        b.set_radius(ball_radius(1.0).unwrap());
         b
     });
     let mut world = thing("butterfly").map(|_| {
@@ -97,8 +97,8 @@ fn main() {
         if world.is_some() && n % 300 == 299 {
             cats[0].request_action("butterfly");
         }
-        let mut buf = render_scene_with(&cats.iter().collect::<Vec<_>>(), world.as_ref(), W, H, SCALE, H as i32 - 40, 100, 30);
-        if let Some((b, g)) = ball.as_ref().and_then(|b| Some((b, ball_image(SCALE, 100, BallLook::of(b))?))) {
+        let mut buf = render_scene_with(&cats.iter().collect::<Vec<_>>(), world.as_ref(), W, H, SCALE as f32, H as i32 - 40, 100, 30);
+        if let Some((b, g)) = ball.as_ref().and_then(|b| Some((b, ball_image(SCALE as f32, 1.0, BallLook::of(b))?))) {
             let left = (b.x() * SCALE as f32) as i32 - g.w / 2;
             let top = H as i32 - 40 - (b.h() * SCALE as f32) as i32 - g.h;
             for (i, p) in g.bgra.chunks_exact(4).enumerate().filter(|(_, p)| p[3] > 0) {

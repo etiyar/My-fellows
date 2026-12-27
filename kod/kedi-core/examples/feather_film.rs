@@ -31,7 +31,7 @@ fn main() {
         for _ in 0..3 {
             c.update(11, 0.0, hi);
         }
-        let mut buf = render_scene_with(&[&c], None, W, H, SCALE, H as i32 - 40, 100, 30);
+        let mut buf = render_scene_with(&[&c], None, W, H, SCALE as f32, H as i32 - 40, 100, 30);
         let (x0, y0) = ((at * SCALE as f32) as i32 - fw / 2, H as i32 - 40 - (lift * SCALE as f32) as i32 - fh / 2);
         for (i, p) in feather.chunks(4).enumerate().filter(|(_, p)| p[3] > 0) {
             let o = (((y0 + i as i32 / fw) * W as i32 + x0 + i as i32 % fw) * 4) as usize;

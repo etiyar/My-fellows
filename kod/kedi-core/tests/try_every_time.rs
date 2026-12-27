@@ -6,7 +6,7 @@ use kedi_core::panel::CatInfo;
 
 /// Nobody waits longer than this for what they asked for (s): a small pet on a very wide screen has a long way.
 fn slow_from(width: f32) -> f32 {
-    if width > 1000.0 { 30.0 } else { 25.0 }
+    if width > 3000.0 { 40.0 } else if width > 1000.0 { 30.0 } else { 25.0 }
 }
 
 /// Clips that prove it, by their beginning.
@@ -81,6 +81,16 @@ fn full_hd() {
 #[test]
 fn small_pets_on_a_big_screen() {
     all(1280.0, 15, 3);
+}
+
+#[test]
+fn everything_at_100_percent_on_a_full_hd_screen() {
+    all(1920.0, 30, 2);
+}
+
+#[test]
+fn everything_at_100_percent_on_a_4k_screen() {
+    all(3840.0, 30, 1);
 }
 
 #[test]

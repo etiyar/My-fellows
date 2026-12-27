@@ -62,8 +62,8 @@ fn main() {
             eprintln!("{t:6.2} {now:18} pet {:.0} disc {:.0} up {:.0}", cats[0].x, b.x(), b.h());
             last = now;
         }
-        let mut buf = render_scene_with(&cats.iter().collect::<Vec<_>>(), None, W, H, SCALE, ground, 100, 30);
-        let img = ball_image(SCALE, 100, BallLook::of(&b)).unwrap();
+        let mut buf = render_scene_with(&cats.iter().collect::<Vec<_>>(), None, W, H, SCALE as f32, ground, 100, 30);
+        let img = ball_image(SCALE as f32, 1.0, BallLook::of(&b)).unwrap();
         let (x0, y0) = ((b.x() * SCALE as f32) as i32 - img.w / 2, ground - (b.h() * SCALE as f32) as i32 - img.h);
         for y in 0..img.h {
             for x in 0..img.w {

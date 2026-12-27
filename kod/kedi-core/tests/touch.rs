@@ -57,8 +57,8 @@ fn stroking_begins_within_a_second() {
             let mut d = Desk::new(900.0, 30, seed);
             let c = &d.cats[i];
             let clip = c.clip_name().to_string();
-            // Drawings with others, flights and falls end first.
-            if c.is_hidden() || c.is_airborne() || c.is_carried() || c.current_clip().is_none_or(|k| k.scene.is_some()) {
+            // Drawings with others, flights and falls end first, and nobody is stroked beside a fire.
+            if clip.starts_with("shock") || c.is_hidden() || c.is_airborne() || c.is_carried() || c.current_clip().is_none_or(|k| k.scene.is_some()) {
                 continue;
             }
             n += 1;

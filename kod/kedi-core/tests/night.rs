@@ -28,7 +28,7 @@ fn at(cats: &mut [Cat], hour: u8) {
 fn at_night_they_sleep_beside_the_warm_one() {
     let mut together = [0, 0];
     for (k, hour) in [1u8, 12].into_iter().enumerate() {
-        for seed in 0..4 {
+        for seed in 0..12 {
             let mut c = vec![cat("ejderya", 700.0, seed), cat("refik", 300.0, seed + 10), cat("hanim", 1100.0, seed + 20)];
             at(&mut c, hour);
             c[0].request_action("sleep");
@@ -50,7 +50,7 @@ fn at_night_they_sleep_beside_the_warm_one() {
 together[k] += both as u32;
         }
     }
-    assert!(together[0] >= 3, "{together:?}");
+    assert!(together[0] >= 8, "{together:?}");
 }
 
 #[test]
@@ -59,19 +59,19 @@ fn every_show_draws_something_and_ends() {
     for show in Show::ALL {
         let mut w = World::new();
         w.ambient.request(show, 200.0);
-        let blank = render_scene_with(&[], Some(&World::new()), 960, 540, 2, 500, 100, 0);
+        let blank = render_scene_with(&[], Some(&World::new()), 960, 540, 2.0, 500, 100, 0);
         let (mut drawn, mut t) = (false, 0);
         while !w.ambient.is_quiet() {
             update_all(&mut c, 40, 0.0, 480.0);
             w.air(40, 0.0, 480.0, &c);
             t += 40;
             if t % 1000 == 0 {
-                drawn |= render_scene_with(&[], Some(&w), 960, 540, 2, 500, 100, 0) != blank;
+                drawn |= render_scene_with(&[], Some(&w), 960, 540, 2.0, 500, 100, 0) != blank;
             }
             assert!(t < 180_000, "{show:?} never ends");
         }
         assert!(drawn, "{show:?}");
-        assert_eq!(w.top_px(2), 0);
+        assert_eq!(w.top_px(2.0), 0);
     }
 }
 
@@ -79,7 +79,7 @@ fn every_show_draws_something_and_ends() {
 fn a_quiet_sky_costs_no_pictures_and_the_switch_clears_it() {
     let c = vec![cat("refik", 200.0, 1)];
     let mut w = World::new();
-    let key = |w: &World| render_key_scene(&[], Some(w), 960, 540, 2, 500, 100);
+    let key = |w: &World| render_key_scene(&[], Some(w), 960, 540, 2.0, 500, 100);
     let before = key(&w);
     w.air(5000, 0.0, 480.0, &c);
     assert_eq!(before, key(&w));
