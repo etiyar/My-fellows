@@ -311,7 +311,7 @@ pub fn open(hwnd: HWND) {
     }
     unsafe {
         DragAcceptFiles(hwnd, 1);
-        ShowWindow(hwnd, SW_SHOW);
+        ShowWindow(hwnd, if IsIconic(hwnd) != 0 { SW_RESTORE } else { SW_SHOW });
         SetForegroundWindow(hwnd);
         InvalidateRect(hwnd, null(), 0);
     }
