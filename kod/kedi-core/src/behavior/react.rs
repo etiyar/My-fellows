@@ -74,7 +74,29 @@ impl Cat {
     }
 }
 
+/// Something burns: whoever can swim runs to the pool, if it is near enough.
+fn fire_brigade(cats: &mut [Cat]) {
+    for c in cats.iter_mut().filter(|c| c.rescue && !c.objects.iter().any(|o| o.fill >= 2 && o.role == Role::Scratch)) {
+        c.rescue = false;
+    }
+    if cats.iter().any(|c| c.rescue) {
+        return;
+    }
+    for c in cats.iter_mut().filter(|c| c.active && c.free_guest()) {
+        let Some(fire) = c.objects.iter().find(|o| o.role == Role::Scratch && o.fill == 3).map(|o| o.x) else { return };
+        let pool = c.objects.iter().find(|o| o.role == Role::Pool && o.on_ground()).map(|o| o.x);
+        if c.pack.role("swim", side(c.facing)).is_some() && pool.is_some_and(|p| (p - fire).abs() < crate::objeler::DOUSE_FAR) {
+            c.rescue = true;
+            c.sign(Kind::Alarm);
+            c.insist = true;
+            c.request_action("pool");
+            return;
+        }
+    }
+}
+
 pub(super) fn direct(cats: &mut [Cat]) {
+    fire_brigade(cats);
     for i in 0..cats.len() {
         let Some(n) = cats[i].noise.take() else { continue };
         for c in cats.iter_mut().enumerate().filter(|(j, c)| *j != i && c.active).map(|c| c.1) {

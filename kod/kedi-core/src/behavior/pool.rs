@@ -49,6 +49,12 @@ impl Cat {
             return out;
         };
         out.push(Step::Enter);
+        if std::mem::take(&mut self.rescue) {
+            // No time to swim: it beats the water out of the pool with its wings.
+            let beat = play(format!("tail_{s}"), false);
+            out.extend([Step::Douse, beat.clone(), beat, Step::Leave, Step::Splash, play(format!("tail_{s}"), false)]);
+            return out;
+        }
         out.push(play(float.clone(), false));
         let all = self.rng.range_u32(FLOAT_MS.0, FLOAT_MS.1) as i64;
         // It floats, now and then it beats its wings or tidies its feathers, and floats on.
@@ -115,6 +121,63 @@ impl Cat {
     pub(super) fn shake_off(&mut self) {
         self.wet.0 = true;
         self.noise = Some(react::Noise::Splash { x: self.x, reach: WET * self.size_ratio.max(0.3) });
+    }
+}
+
+// ---- Fire and water --------------------------------------------------------------------------------------------------
+
+/// The drawn breath of fire reaches from here to there (px ahead).
+const REACH: (f32, f32) = (34.0, 104.0);
+/// Fire near the post does not always catch it.
+const CATCHES: f32 = 0.34;
+
+impl Cat {
+    /// Where it stands to breathe fire at the post.
+    pub(super) fn scorch_place(&self, lo: f32, hi: f32) -> Option<(f32, Facing)> {
+        let o = self.nearest_obj(Role::Scratch, false)?;
+        let k = self.size_ratio.max(0.1);
+        let near = if o.x >= self.x { [1.0, -1.0] } else { [-1.0, 1.0] };
+        near.into_iter().find_map(|d: f32| {
+            let at = o.x - d * 78.0 * k;
+            let f = if d > 0.0 { Facing::Right } else { Facing::Left };
+            let ahead = (at - self.x) * d;
+            ((lo..=hi).contains(&at) && self.pack.has(&format!("breath_{}", side(f))) && (ahead.abs() < 2.0 || ahead > 0.0)).then_some((at, f))
+        })
+    }
+
+    /// The breath of fire has come as far as the post. Called once per tick.
+    pub(super) fn fire_catches(&mut self) {
+        if !self.clip.starts_with("breath") {
+            self.scorched = false;
+            return;
+        }
+        if self.scorched || self.player.frame() < 3 {
+            return;
+        }
+        self.scorched = true;
+        let d = if self.facing == Facing::Left { -1.0 } else { 1.0 };
+        let k = self.size_ratio.max(0.1);
+        let hit = self.objects.iter().find(|o| o.role == Role::Scratch && o.on_ground() && o.fill == 0 && (REACH.0 * k..=REACH.1 * k).contains(&((o.x - self.x) * d))).map(|o| o.id.clone());
+        let Some(id) = hit else { return };
+        if self.last_action == "scorch" || self.fx_rng.next_f32() < CATCHES {
+            self.obj_events.push(ObjEvent::Ignite(id));
+            self.sign(Kind::Sweat);
+        }
+    }
+
+    /// Water flies in a high curve at what burns.
+    pub(super) fn throw_water(&mut self) {
+        let to = self.objects.iter().filter(|o| o.role == Role::Scratch && o.fill >= 2).min_by(|a, b| (a.x - self.x).abs().total_cmp(&(b.x - self.x).abs())).map(|o| o.x);
+        let Some(to) = to else { return };
+        let k = self.size_ratio.max(0.1);
+        for i in 0..22 {
+            let v = (to - self.x) / k * (0.75 + 0.5 * self.fx_rng.next_f32());
+            let d = if self.facing == Facing::Left { -1.0 } else { 1.0 };
+            let rise = 60.0 + 90.0 * self.fx_rng.next_f32();
+            self.emit(Kind::Drop, 0.0, 34.0 + (i % 5) as f32 * 3.0, (v * d, rise));
+        }
+        self.obj_events.push(ObjEvent::Douse(self.x as i32));
+        self.noise = Some(react::Noise::Splash { x: self.x, reach: WET * k });
     }
 }
 

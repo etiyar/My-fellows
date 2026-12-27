@@ -243,6 +243,9 @@ pub enum ObjEvent {
     Consumed(String),
     /// Karakter kelebeğe hamle etti: (kelebek kimliği, karakterin x'i).
     Startle(String, i32),
+    /// Fire has reached it. Water: the splash comes from `x`.
+    Ignite(String),
+    Douse(i32),
     /// A pet jumps at the butterfly: it flutters up over the paws. (id, x)
     Rise(String, i32),
 }
@@ -284,6 +287,8 @@ pub struct Obj {
     friend: Option<usize>,
     friend_ms: i64,
     pub left: bool,
+    /// It burns, has burnt, or comes anew.
+    pub blaze: Option<crate::blaze::Blaze>,
     /// Renk: 0 asıl, sonrakiler ek kelebekler.
     pub variant: u8,
     rng: Rng,
@@ -316,6 +321,7 @@ impl Obj {
     pub fn frame(&self) -> u32 {
         match self.def.role {
             Role::Food | Role::Water => (self.fill as u32).min(self.def.frame_count - 1),
+            Role::Scratch => self.blaze.as_ref().map_or(0, |b| b.stage() as u32),
             Role::Pool => ((self.anim_ms / self.def.frame_ms as i64) as u32) % self.def.frame_count,
             Role::Butterfly => (((self.anim_ms + self.variant as i64 * 170) / self.def.frame_ms as i64) as u32) % self.def.frame_count,
             _ => 0,
@@ -330,7 +336,9 @@ impl Obj {
         let (w, h) = self.size_game();
         let k = self.def.scale * self.size;
         let giris = self.def.front_y.zip(self.def.seat).map(|(f, s)| ((self.def.frame_h - f) as f32 * k, s as f32 * k));
-        ObjInfo { giris, id: self.id.clone(), role: self.def.role, x: self.x, half_w: w / 2.0, h, lift: self.lift, fill: self.fill, bekle: self.hold_ms > 0 }
+        // A post that burns (2, after a while 3), or that is no use at the moment (1).
+        let fill = self.blaze.as_ref().map_or(self.fill, |b| if !b.burning() { 1 } else if b.age() < 8_000 { 2 } else { 3 });
+        ObjInfo { giris, id: self.id.clone(), role: self.def.role, x: self.x, half_w: w / 2.0, h, lift: self.lift, fill, bekle: self.hold_ms > 0 }
     }
 }
 
@@ -420,6 +428,9 @@ impl Obj {
     }
 }
 
+/// So far water flies out of the pool.
+pub const DOUSE_FAR: f32 = 700.0;
+
 /// Çalışma anındaki objeler. Ayarlardan `sync` ile kurulur; kap doluluğu ve kelebek yolu korunur.
 #[derive(Clone, Debug, Default)]
 pub struct World {
@@ -496,6 +507,7 @@ impl World {
                     friend: None,
                     friend_ms: 0,
                     left: n % 2 == 1,
+                    blaze: None,
                     variant: n,
                     rng: Rng::new(seed),
                 });
@@ -547,7 +559,22 @@ impl World {
                 self.visitor = None;
             }
         }
+        let raining = self.ambient.showing() == Some(crate::ambient::Show::Rain);
         for o in self.objs.iter_mut() {
+            if let Some(b) = &mut o.blaze {
+                let before = b.age();
+                if b.tick(dt) {
+                    o.blaze = None;
+                } else if b.burning() && b.age() > 12_000 {
+                    // Now and then the sky helps.
+                    if before <= 12_000 && self.ambient.is_quiet() && o.rng.next_f32() < 0.35 {
+                        self.ambient.request(crate::ambient::Show::Rain, o.x);
+                    }
+                    if raining && b.age() > 21_000 {
+                        b.douse();
+                    }
+                }
+            }
             o.anim_ms += dt;
             o.hold_ms = (o.hold_ms - dt).max(0);
             if o.fill == 1 {
@@ -629,6 +656,22 @@ impl World {
     }
 
     /// Kedi kabı boşalttı: yeniden dolma sayacı başlar.
+    /// Fire has reached this object. Only a scratching post burns.
+    pub fn ignite(&mut self, id: &str) {
+        if let Some(o) = self.objs.iter_mut().find(|o| o.id == id && o.def.role == Role::Scratch && o.blaze.is_none() && o.lift < 4.0) {
+            o.blaze = Some(crate::blaze::Blaze::default());
+        }
+    }
+
+    /// Somebody splashes water about: what burns within reach goes out.
+    pub fn douse(&mut self, x: f32) {
+        for o in self.objs.iter_mut().filter(|o| (o.x - x).abs() < DOUSE_FAR) {
+            if let Some(b) = &mut o.blaze {
+                b.douse();
+            }
+        }
+    }
+
     pub fn consume(&mut self, id: &str) {
         let sure = self.refill_after_ms;
         if let Some(o) = self.objs.iter_mut().find(|o| o.id == id) {
@@ -691,6 +734,8 @@ impl World {
             .map(|o| {
                 // Kelebek 100'e kadar uçar (+ sallanma): pencere her kare boyut değiştirmesin.
                 let lift = if o.def.role == Role::Butterfly { o.lift.max(110.0) } else { o.lift };
+                // Flames, smoke, and the new post on its way down.
+                let lift = lift + o.blaze.as_ref().map_or(0.0, |b| b.coming.map_or(100.0, |h| h + 60.0));
                 (lift * ws + o.def.frame_h as f32 * o.draw_scale(scale)).ceil() as i32
             })
             .max()
@@ -710,6 +755,7 @@ impl World {
             for o in &self.objs {
                 o.id.hash(&mut h);
                 (o.x.round() as i32, o.lift.round() as i32, o.size.to_bits(), o.opacity, o.frame(), o.left).hash(&mut h);
+                o.blaze.as_ref().map(|b| b.key()).hash(&mut h);
             }
         }
         h.finish()

@@ -82,6 +82,8 @@ fn main() {
                     match (world.as_mut(), e) {
                         (Some(w), ObjEvent::Startle(id, x)) => w.startle(&id, x as f32),
                         (Some(w), ObjEvent::Rise(id, x)) => w.rise(&id, x as f32),
+                        (Some(w), ObjEvent::Ignite(id)) => w.ignite(&id),
+                        (Some(w), ObjEvent::Douse(x)) => w.douse(x as f32),
                         _ => {}
                     }
                 }

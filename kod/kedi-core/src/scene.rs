@@ -276,7 +276,8 @@ fn obj_placement(o: &Obj, world_scale: f32, ground_px: i32) -> (i32, i32, f32) {
     let d = o.def();
     let ws = world_scale;
     let x0 = (o.x * ws - d.frame_w as f32 * s / 2.0).round() as i32;
-    let y0 = ground_px - ((o.lift * ws) + d.frame_h as f32 * s).round() as i32;
+    let lift = o.lift + o.blaze.as_ref().and_then(|b| b.coming).unwrap_or(0.0);
+    let y0 = ground_px - ((lift * ws) + d.frame_h as f32 * s).round() as i32;
     (x0, y0, s)
 }
 
@@ -462,6 +463,16 @@ pub fn render_scene_with(
         // Boş obje bütün hâliyle karakterlerin arkasında kalır; ön kenar yalnız içindekini örter.
         if !dolu(o) {
             draw_obj(&mut out, width, height, o, scale, ground_px, true);
+        }
+    }
+    for o in objs.iter().filter(|o| o.blaze.is_some()) {
+        let (x0, y0, s) = obj_placement(o, scale, ground_px);
+        let (mid, d) = (x0 as f32 + o.def().frame_w as f32 * s / 2.0, o.def());
+        if let Some(b) = &o.blaze {
+            if b.coming.is_some() {
+                crate::props::draw(&mut out, width, height, crate::props::Pic::Canopy, (mid, y0 as f32 + 3.0 * s), s);
+            }
+            b.draw(&mut out, width, height, mid, ground_px as f32 - o.lift * scale, s.max(1.0), d.frame_h as f32 * (s / s.max(1.0)));
         }
     }
     for c in cats.iter().filter(|c| c.is_active() && !c.sky().props.is_empty()) {

@@ -72,3 +72,10 @@ pub fn pixel(pic: Pic, x: u32, y: u32) -> [u8; 4] {
     let i = ((y * w + pic as u32 * CELL + x) * 4) as usize;
     [px[i], px[i + 1], px[i + 2], px[i + 3]]
 }
+
+/// One picture on the screen: `foot` is the middle of its lower edge.
+pub fn draw(out: &mut [u8], w: u32, h: u32, pic: Pic, foot: (f32, f32), s: f32) {
+    let (pw, ph) = dims(pic);
+    let at = ((foot.0 - pw as f32 / 2.0 * s).round() as i32, (foot.1 - ph as f32 * s).round() as i32);
+    crate::scene::blit(out, w, h, at, s, (pw, ph), (0, ph), 100, &|x, y| pixel(pic, x, y));
+}

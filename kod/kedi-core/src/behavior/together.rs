@@ -259,7 +259,7 @@ impl Together {
         let role = match action {
             "eat" => Role::Food,
             "drink" => Role::Water,
-            "scratch" => Role::Scratch,
+            "scratch" | "scorch" => Role::Scratch,
             "bed" => Role::Bed,
             "box" => Role::Box,
             "sun" => Role::Sun,
@@ -633,7 +633,7 @@ impl Cat {
         let starts: &[&str] = match action {
             "sleep" | "bed" | "sun" => &["lie", "sleep"],
             "fly" => &["takeoff", "fly"],
-            "fire" => &["breath"],
+            "fire" | "scorch" => &["breath"],
             "strafe" => &["dive", "strafe"],
             "box" => return self.inside.is_some() || self.clip.starts_with("boxin"),
             "pool" => return self.in_pool() || self.scene_of(&self.clip).is_some_and(|s| s.role.as_deref() == Some("pawdip")),

@@ -34,7 +34,7 @@ pub type Adim = Vec<(usize, &'static str)>;
 
 /// These need a place, an object or somebody else, so the pets do them one after the other, each brought to its place first.
 /// The others are done where the pet is, by all of them at once.
-const STAGED: [&str; 15] = ["pool", "eat", "drink", "scratch", "bed", "sun", "box", "sleep", "warmbed", "butterfly", "fly", "strafe", "scene", "tease", "ride"];
+const STAGED: [&str; 16] = ["pool", "scorch", "eat", "drink", "scratch", "bed", "sun", "box", "sleep", "warmbed", "butterfly", "fly", "strafe", "scene", "tease", "ride"];
 
 /// How long to watch before the next one starts: at least, and at most.
 const WATCH_MS: (i64, i64) = (1_200, 25_000);

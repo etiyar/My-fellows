@@ -27,7 +27,7 @@ pub const ACTION_LIST: [(&str, &str); 6] = [
 pub const ACTION_EXTRA: [(&str, &str); 3] = [("Uçuş", "fly"), ("Kanat çırpma", "flap"), ("Ateş", "fire")];
 
 /// Tepsideki "Eylem başlat" öğeleri: (etiket, eylem adı).
-pub const TRIGGER_LIST: [(&str, &str); 28] = [
+pub const TRIGGER_LIST: [(&str, &str); 29] = [
     ("Yürü", "walk"),
     ("Koş", "run"),
     ("Pati vur", "swat"),
@@ -43,6 +43,7 @@ pub const TRIGGER_LIST: [(&str, &str); 28] = [
     ("Uç", "fly"),
     ("Ateş püskürt", "fire"),
     ("Ateş geçişi", "strafe"),
+    ("Direği tutuştur", "scorch"),
     ("Kanat çırp", "flap"),
     ("Ye", "eat"),
     ("İç", "drink"),
@@ -73,7 +74,7 @@ pub fn can_do(pack: &Pack, action: &str) -> bool {
     match action {
         "sleep" | "bed" | "sun" => can_sleep(),
         "fly" => has("takeoff") && has("fly") && has("land"),
-        "fire" => has("breath"),
+        "fire" | "scorch" => has("breath"),
         "warmbed" => can_sleep() && SIDES.iter().all(|s| ["warmbed", "beddown", "turn", "stand"].iter().all(|c| pack.has(&format!("{c}_{s}")))),
         "strafe" => can_do(pack, "fly") && SIDES.iter().any(|s| crate::gecis::var(pack, s)),
         "box" => pack.has("sit_breath"),
@@ -837,7 +838,7 @@ impl Panel {
         let possible = |a: &str| match a {
             "eat" => has(Role::Food),
             "drink" => has(Role::Water),
-            "scratch" => has(Role::Scratch),
+            "scratch" | "scorch" => has(Role::Scratch),
             "bed" => has(Role::Bed),
             "box" => has(Role::Box),
             "sun" => has(Role::Sun),

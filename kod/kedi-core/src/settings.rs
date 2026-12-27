@@ -110,7 +110,7 @@ impl Actions {
             "sleep" => self.sleep,
             "fly" => self.fly,
             "flap" => self.flap,
-            "fire" => self.fire,
+            "fire" | "scorch" => self.fire,
             "strafe" => self.fire && self.fly,
             "eat" | "drink" | "scratch" | "bed" | "box" | "sun" | "pool" | "butterfly" => self.objects,
             _ => true,

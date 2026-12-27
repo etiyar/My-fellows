@@ -1461,6 +1461,8 @@ pub fn run() {
                     ObjEvent::Consumed(id) => world.consume(&id),
                     ObjEvent::Startle(id, x) => world.startle(&id, x as f32),
                     ObjEvent::Rise(id, x) => world.rise(&id, x as f32),
+                    ObjEvent::Ignite(id) => world.ignite(&id),
+                    ObjEvent::Douse(x) => world.douse(x as f32),
                 }
             }
         }

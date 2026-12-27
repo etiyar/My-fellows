@@ -188,6 +188,8 @@ enum Step {
     Splash,
     /// The box comes off its head.
     Unbox,
+    /// Water flies at what burns.
+    Douse,
     /// Up here from now on (the drawing that comes shows the floor or the seat).
     Lift { up: f32 },
     /// Leaps down from where it sits, so far ahead.
@@ -481,6 +483,9 @@ pub struct Cat {
     /// The parcels it has called for (`behavior/show.rs`), and the box has just come off its head.
     parcels: Option<show::Parcels>,
     unboxed: bool,
+    /// Is on its way to put out a fire, and has answered for the last breath of fire.
+    rescue: bool,
+    scorched: bool,
     noise: Option<react::Noise>,
     calling: bool,
     /// Dripping, and the picture that was on the screen before.
@@ -726,6 +731,8 @@ impl Cat {
             perch: None,
             parcels: None,
             unboxed: false,
+            rescue: false,
+            scorched: false,
             noise: None,
             calling: false,
             wet: (false, 0),
@@ -2085,6 +2092,7 @@ impl Cat {
             }
             "fly" => "fly",
             "fire" => "fire",
+            "scorch" => "scorch",
             "strafe" => "strafe",
 "flap" => "flap",
             "eat" => "eat",
@@ -2511,6 +2519,7 @@ impl Cat {
         self.advance(dt_ms, min_x, max_x);
         self.update_ball();
         self.calls_out();
+        self.fire_catches();
         self.wet_effects();
         self.update_catch(dt_ms, min_x, max_x);
         self.update_frisbee(dt_ms, min_x, max_x);
@@ -3405,6 +3414,7 @@ impl Cat {
                     self.queue.push_front(Step::Play { clip: self.clip_for("stand", side(self.facing)), reverse: false, hold: false });
                     self.queue.push_front(Step::Play { clip: self.clip_for("turn", side(self.facing)), reverse: false, hold: false });
                 }
+                Some(Step::Douse) => self.throw_water(),
                 Some(Step::Unbox) => self.unboxed = true,
                 Some(Step::Leap { x, lift, perch }) => {
                     self.start_leap(x, lift, perch);
@@ -3760,7 +3770,7 @@ impl Cat {
     fn nearest_obj(&self, role: Role, fill0: bool) -> Option<&ObjInfo> {
         self.objects
             .iter()
-            .filter(|o| o.role == role && o.on_ground() && (!fill0 || (o.fill == 0 && !o.bekle)))
+            .filter(|o| o.role == role && o.on_ground() && !(role == Role::Scratch && o.fill != 0) && (!fill0 || (o.fill == 0 && !o.bekle)))
             .min_by(|a, b| (a.x - self.x).abs().total_cmp(&(b.x - self.x).abs()))
     }
 
@@ -3889,6 +3899,9 @@ impl Cat {
             if (!self.buyuk() || self.pack.has("boxpeek")) && o.x >= lo && o.x <= hi && self.pack.has("sit_breath") && self.can_walk_to(o.x - self.x, f) {
                 out.push(("box", wt("box", w_walk * 0.3)));
             }
+        }
+        if forced == Some("scorch") && self.scorch_place(lo, hi).is_some() {
+            out.push(("scorch", 1.0));
         }
         if self.pool_target(lo, hi).is_some() {
             out.push(("pool", wt("pool", w_walk * 0.5)));
@@ -4360,6 +4373,14 @@ impl Cat {
             self.obj_use = Some((chosen, id, x));
             self.obj_retry = None;
         }
+        if chosen == "scorch" {
+            let Some((at, f)) = self.scorch_place(lo, hi) else {
+                self.think_better(was, lo, hi);
+                return;
+            };
+            self.turn_to(f, &mut steps);
+            walk_target = Some(at);
+        }
         let is_bat = chosen == "bat";
         if is_bat {
             // Tüyün bir pati boyu gerisinde dur; her seferinde biraz farklı.
@@ -4633,6 +4654,11 @@ impl Cat {
                 }
                 steps.push(Step::Land);
             }
+            "scorch" => {
+                let (stand, breath) = (self.clip_for("stand", s), self.clip_for("breath", s));
+                self.scorched = false;
+                steps.extend([play(stand.clone(), false, false), Step::WalkTo { target: walk_target.unwrap_or(self.x), run: false }, play(stand, true, false), play(breath, false, false)]);
+            }
             "fire" => {
                 if let Some(melt) = self.melts_snow(s, lo, hi) {
                     let stand = self.clip_for("stand", s);
@@ -4690,6 +4716,7 @@ pub fn update_all(cats: &mut [Cat], dt_ms: u32, min_x: f32, max_x: f32) {
         .iter()
         .filter(|c| c.active)
         .flat_map(|c| c.yangin.yamalar.iter().filter(|y| c.now_ms < y.dogum + y.omur).map(|y| y.x))
+        .chain(cats.iter().find(|c| c.active).into_iter().flat_map(|c| c.objects.iter().filter(|o| o.role == Role::Scratch && o.fill >= 2).map(|o| o.x)))
         .collect();
     for i in 0..cats.len() {
         if !cats[i].active {

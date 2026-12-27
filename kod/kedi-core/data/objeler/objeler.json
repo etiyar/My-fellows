@@ -57,7 +57,7 @@
       "sheet": "direk.png",
       "frame_w": 47,
       "frame_h": 130,
-      "frame_count": 1,
+      "frame_count": 5,
       "frame_ms": 1000,
       "scale": 1.0,
       "front_y": null

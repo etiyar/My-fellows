@@ -382,6 +382,8 @@ impl Engine {
                     ObjEvent::Consumed(id) => self.world.consume(&id),
                     ObjEvent::Startle(id, x) => self.world.startle(&id, x as f32),
                     ObjEvent::Rise(id, x) => self.world.rise(&id, x as f32),
+                    ObjEvent::Ignite(id) => self.world.ignite(&id),
+                    ObjEvent::Douse(x) => self.world.douse(x as f32),
                 }
             }
         }
