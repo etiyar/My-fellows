@@ -259,7 +259,7 @@ pub fn scenes_alone(pack: &Pack) -> Vec<String> {
     let mut v: Vec<String> = pack
         .clips
         .iter()
-        .filter(|(_, c)| c.scene.as_ref().is_some_and(|s| s.weight > 0.0 && s.guests.is_empty() && s.object.is_none() && s.ball.is_empty()))
+        .filter(|(_, c)| c.scene.as_ref().is_some_and(|s| s.weight > 0.0 && s.guests.is_empty() && s.role.as_deref() != Some("balloon") && s.object.is_none() && s.ball.is_empty()))
         .map(|(n, _)| n.trim_end_matches("_right").trim_end_matches("_left").to_string())
         .collect();
     v.sort();

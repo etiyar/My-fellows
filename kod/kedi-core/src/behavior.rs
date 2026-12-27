@@ -29,6 +29,7 @@ mod ride;
 mod settle;
 mod show;
 mod soar;
+mod voyage;
 mod warm_bed;
 mod frisbee;
 pub mod floors;
@@ -72,6 +73,8 @@ enum State {
         /// Girilen objenin kimliği; çıkarken yok.
         into: Option<String>,
     },
+    /// Something carries it: its place and its clip come from there.
+    Aboard,
     /// On the water, in the last picture of the way into it.
     Floating { left_ms: i64 },
     /// A leap from one height to another (`behavior/leap.rs`).
@@ -190,6 +193,8 @@ enum Step {
     Unbox,
     /// Water flies at what burns.
     Douse,
+    /// From here on the front of this thing hides it.
+    Inside(String),
     /// Up here from now on (the drawing that comes shows the floor or the seat).
     Lift { up: f32 },
     /// Leaps down from where it sits, so far ahead.
@@ -483,6 +488,8 @@ pub struct Cat {
     /// The parcels it has called for (`behavior/show.rs`), and the box has just come off its head.
     parcels: Option<show::Parcels>,
     unboxed: bool,
+    /// The voyage in the balloon that it has begun (`behavior/voyage.rs`).
+    voyage: Option<Box<voyage::Voyage>>,
     /// Is on its way to put out a fire, and has answered for the last breath of fire.
     rescue: bool,
     scorched: bool,
@@ -731,6 +738,7 @@ impl Cat {
             perch: None,
             parcels: None,
             unboxed: false,
+            voyage: None,
             rescue: false,
             scorched: false,
             noise: None,
@@ -2106,6 +2114,7 @@ impl Cat {
             "tease" => "tease",
             "rocket" => "rocket",
             "raid" => "raid",
+            "balloon" => "balloon",
             "butterfly" => "butterfly",
             "wake" => {
                 self.pet_seated();
@@ -2830,6 +2839,12 @@ impl Cat {
                     self.state = State::Hop { v, to, into };
                 }
             }
+            State::Aboard => {
+                self.last_moved_ms = self.now_ms;
+                if self.perch.is_none() {
+                    self.next_step(lo, hi);
+                }
+            }
             State::Floating { left_ms } => match left_ms - dt {
                 left if left > 0 && self.in_pool() => self.state = State::Floating { left_ms: left },
                 _ => self.next_step(lo, hi),
@@ -3414,6 +3429,7 @@ impl Cat {
                     self.queue.push_front(Step::Play { clip: self.clip_for("stand", side(self.facing)), reverse: false, hold: false });
                     self.queue.push_front(Step::Play { clip: self.clip_for("turn", side(self.facing)), reverse: false, hold: false });
                 }
+                Some(Step::Inside(what)) => self.inside = Some(what),
                 Some(Step::Douse) => self.throw_water(),
                 Some(Step::Unbox) => self.unboxed = true,
                 Some(Step::Leap { x, lift, perch }) => {
@@ -4097,6 +4113,9 @@ impl Cat {
             options.push(("tease", tease));
         }
         let (rocket, raid) = self.prank_weights(lo, hi);
+        if self.can_voyage(lo, hi) && (self.forced == Some("balloon") || self.prank_cd_ms <= 0 && !self.stage_taken() && self.others.len() >= 2) {
+            options.push(("balloon", if self.forced == Some("balloon") { 1.0 } else { self.params.w_yawn.max(self.params.w_stretch) * 0.2 }));
+        }
         for (name, w) in [("rocket", rocket), ("raid", raid)] {
             if w > 0.0 {
                 options.push((name, w));
@@ -4176,6 +4195,12 @@ impl Cat {
         }
         self.last_action = chosen;
         self.bfly = None;
+        if chosen == "balloon" {
+            self.prank_cd_ms = prank::PRANK_CD_MS;
+            self.start_voyage(lo, hi);
+            self.think_better(was, lo, hi);
+            return;
+        }
         if matches!(chosen, "scene" | "tease" | "rocket" | "raid") {
             self.obj_use = None;
             let ok = if chosen == "rocket" || chosen == "raid" { self.prank_steps(chosen == "rocket", lo, hi, &mut steps) } else if chosen == "tease" { self.tease_steps(lo, hi, &mut steps) } else { self.scene_steps(lo, hi, side_only, &mut steps) };
@@ -4745,7 +4770,7 @@ pub fn update_all(cats: &mut [Cat], dt_ms: u32, min_x: f32, max_x: f32) {
             .iter()
             .enumerate()
             .filter(|(j, c)| *j != i && c.active)
-            .map(|(_, c)| scenes::Other { name: c.name.clone(), x: c.x, free: c.free_guest(), size: c.size_ratio, burns: c.ready_to_burn(), stage: c.on_stage() || c.parcels.is_some(), target: c.is_target(), warm: c.is_warm() })
+            .map(|(_, c)| scenes::Other { name: c.name.clone(), x: c.x, free: c.free_guest(), size: c.size_ratio, burns: c.ready_to_burn(), stage: c.on_stage() || c.parcels.is_some() || c.voyage.is_some(), target: c.is_target(), warm: c.is_warm() })
             .collect();
         cats[i].set_others(others);
         if yawning {
@@ -4773,6 +4798,7 @@ pub fn update_all(cats: &mut [Cat], dt_ms: u32, min_x: f32, max_x: f32) {
     }
     scenes::link(cats);
     react::direct(cats);
+    voyage::direct(cats, dt_ms, min_x.min(max_x), min_x.max(max_x));
     show::direct(cats, dt_ms, min_x.min(max_x), min_x.max(max_x));
     prank::direct(cats, dt_ms, min_x.min(max_x), min_x.max(max_x));
     chase::direct(cats, min_x.min(max_x), min_x.max(max_x));

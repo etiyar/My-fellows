@@ -128,6 +128,9 @@ impl Cat {
                 continue;
             }
             let edge = s.object.as_ref().filter(|o| o.role == "edge");
+            if s.role.as_deref() == Some("balloon") {
+                continue; // `voyage.rs` begins it
+            }
             if (s.weight <= 0.0 && !wished) || s.object.is_some() && edge.is_none() && s.ball.is_empty() || (self.scene_wish.is_some() && !wished) {
                 continue;
             }
@@ -484,7 +487,7 @@ impl Cat {
             || self.prank.is_some()
             || self.arriving.is_some()
             || self.perch.is_some()
-            || matches!(self.state, State::Leap(_) | State::Ride { .. } | State::Chute { .. } | State::Waiting { .. } | State::Hidden { .. } | State::Dash { .. } | State::Slide { .. } | State::Daring { .. })
+            || matches!(self.state, State::Leap(_) | State::Aboard | State::Ride { .. } | State::Chute { .. } | State::Waiting { .. } | State::Hidden { .. } | State::Dash { .. } | State::Slide { .. } | State::Daring { .. })
             || self.scene_of(&self.clip).is_some_and(|s| !s.guests.is_empty())
     }
 

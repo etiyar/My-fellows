@@ -420,6 +420,11 @@ pub fn render_scene_with(
         for o in objs.iter().filter(|o| dolu(o)) {
             draw_obj(out, width, height, o, scale, ground_px, true);
         }
+        for c in cats.iter().filter(|c| c.is_active()) {
+            if let Some(b) = &c.sky().balloon {
+                b.draw_front(out, width, height, scale, draw_scale(c, scale), ground_px);
+            }
+        }
     };
     if shadow_pct > 0 {
         let base = shadow_pct.min(100) as f32 * 0.8 * 255.0 / 100.0 * opacity as f32 / 100.0;
@@ -477,6 +482,11 @@ pub fn render_scene_with(
     }
     for c in cats.iter().filter(|c| c.is_active() && !c.sky().props.is_empty()) {
         crate::sky::draw_props(&mut out, width, height, c.sky(), false, scale, draw_scale(c, scale), ground_px);
+    }
+    for c in cats.iter().filter(|c| c.is_active()) {
+        if let Some(b) = &c.sky().balloon {
+            b.draw_back(&mut out, width, height, c.now_ms(), scale, draw_scale(c, scale), ground_px);
+        }
     }
     // Kelebek kedilerin yüzünü örtmesin diye arkalarında uçar.
     for o in objs.iter().filter(|o| o.def().role == Role::Butterfly) {

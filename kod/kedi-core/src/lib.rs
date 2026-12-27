@@ -33,6 +33,7 @@ pub mod scene;
 pub mod scene_icons;
 pub mod tiles;
 pub mod settings;
+pub mod balloon;
 pub mod blaze;
 pub mod props;
 pub mod sky;

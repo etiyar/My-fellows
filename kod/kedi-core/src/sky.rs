@@ -35,6 +35,7 @@ pub struct Sky {
     pub bangs: Vec<Bang>,
     /// Things of a big scene (`props.rs`).
     pub props: Vec<Prop>,
+    pub balloon: Option<crate::balloon::Balloon>,
     /// How high the jets fly.
     pub ceiling: f32,
 }
@@ -48,11 +49,14 @@ pub const TOP: f32 = 270.0;
 impl Sky {
     /// Room it needs over the floor (game px).
     pub fn top(&self) -> f32 {
+        if let Some(b) = &self.balloon {
+            return b.top(1.0).max(TOP);
+        }
         if self.is_empty() { 0.0 } else if self.jets.is_empty() && self.props.is_empty() { TOP } else { TOP.max(self.ceiling + 30.0) }
     }
 
     pub fn is_empty(&self) -> bool {
-        self.rocket.is_none() && self.jets.is_empty() && self.props.is_empty() && self.bangs.is_empty()
+        self.balloon.is_none() && self.rocket.is_none() && self.jets.is_empty() && self.props.is_empty() && self.bangs.is_empty()
     }
 
     pub fn bang(&mut self, x: f32, h: f32, now: u64) {
@@ -66,6 +70,7 @@ impl Sky {
             j.drops.iter_mut().for_each(|x| *x += d);
         });
         self.props.iter_mut().for_each(|p| p.x += d);
+        self.balloon.iter_mut().for_each(|b| b.x += d);
         self.bangs.iter_mut().for_each(|b| b.x += d);
     }
 
@@ -99,6 +104,9 @@ impl Sky {
         for (x, h) in self.rocket.iter().map(|r| (r.x, r.h)).chain(self.jets.iter().map(|j| (j.x, j.h))) {
             add(p(x));
             add(p(h));
+        }
+        if let Some(b) = &self.balloon {
+            add(b.key(now, world));
         }
         for t in &self.props {
             add(p(t.x));

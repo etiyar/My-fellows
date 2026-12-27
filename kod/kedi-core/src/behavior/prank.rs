@@ -26,7 +26,7 @@ const TOUCH: f32 = 26.0;
 const SOOT_MS: u64 = 12_000;
 /// Jets fly no higher than this over the floor.
 const MOST_UP: f32 = 420.0;
-const PRANK_CD_MS: i64 = 12 * 60_000;
+pub(super) const PRANK_CD_MS: i64 = 12 * 60_000;
 
 #[derive(Clone, Debug, PartialEq)]
 pub(super) enum Prank {

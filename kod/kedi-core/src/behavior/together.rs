@@ -111,6 +111,8 @@ enum Kind {
     /// Fires at somebody far away, or pushes the red button.
     Rocket,
     Raid,
+    /// The balloon.
+    Voyage,
     /// One pet does one thing (an action of the test menu).
     Act(&'static str),
     Tease,
@@ -162,6 +164,7 @@ impl Together {
             Some("snatch") => Kind::Disc,
             Some("rocket") => Kind::Rocket,
             Some("raid") => Kind::Raid,
+            Some("balloon") => Kind::Voyage,
             _ => Kind::Scene,
         };
         let mut cast = vec![host.name.clone()];
@@ -187,7 +190,7 @@ impl Together {
         if !host.feat_scenes {
             return Err(Reason::ScenesOff);
         }
-        if (!scene.guests.is_empty() || matches!(kind, Kind::Rocket | Kind::Raid)) && !host.feat_pair {
+        if (!scene.guests.is_empty() || matches!(kind, Kind::Rocket | Kind::Raid | Kind::Voyage)) && !host.feat_pair {
             return Err(Reason::PairsOff);
         }
         if cats.iter().any(|c| cast.contains(&c.name) && (c.flee || c.force_sleep)) {
@@ -342,6 +345,8 @@ impl Together {
             Kind::Scene => host.scene_plan(&self.root, cats, lo, hi).ok_or(Reason::NoRoom)?,
             Kind::Raid | Kind::Rocket if hi - lo < prank::ROOM => return Err(Reason::NoRoom),
             Kind::Raid => vec![(host.name.clone(), host.x.clamp(lo + 60.0, hi - 60.0))],
+            Kind::Voyage if !host.can_voyage(lo, hi) => return Err(Reason::NoRoom),
+            Kind::Voyage => vec![(host.name.clone(), host.x.clamp(lo, hi))],
             Kind::Rocket => {
                 // As far apart as the screen lets them be, everybody on the side it is on.
                 let name = self.places.last().map(|p| p.0.clone()).ok_or(Reason::Stuck)?;
@@ -432,7 +437,7 @@ impl Together {
                 }
             }
             Phase::Begin | Phase::Fly => match self.kind {
-                Kind::Scene | Kind::Rocket | Kind::Raid => {
+                Kind::Scene | Kind::Rocket | Kind::Raid | Kind::Voyage => {
                     for (name, at) in self.places.iter().skip(1) {
                         // Guests stay seated until they are asked.
                         if let Some(c) = cats.iter_mut().find(|c| c.name == *name) {
@@ -501,6 +506,7 @@ impl Together {
         match self.kind {
             Kind::Act(a) => host.shows(a),
             Kind::Tease => host.scene_of(&host.clip).is_some_and(|s| s.role.as_deref() == Some("tease")),
+            Kind::Voyage => host.voyage.is_some(),
             _ => root_of(&host.clip) == self.root || last_throw && host.has_ball,
         }
     }
@@ -538,6 +544,7 @@ impl Together {
             }
             Kind::Rocket => host.request_action("rocket"),
             Kind::Raid => host.request_action("raid"),
+            Kind::Voyage => host.request_action("balloon"),
             Kind::Butterfly => {
                 world.invite_butterfly(host.x + self.dir * 130.0, GIVE_UP_MS);
             }

@@ -1525,6 +1525,98 @@
           }
         ]
       }
+    },
+    "rim_right": {
+      "sheet": "sheets/rim_right.png",
+      "frame_w": 90,
+      "frame_h": 91,
+      "frame_count": 16,
+      "ground_y": 66,
+      "frame_ms": 85,
+      "loop": true,
+      "facing": "right",
+      "frame_durations": [
+        85,
+        85,
+        85,
+        85,
+        85,
+        85,
+        85,
+        85,
+        85,
+        85,
+        85,
+        85,
+        85,
+        85,
+        85,
+        85
+      ],
+      "order": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        7,
+        6,
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    "rim_left": {
+      "sheet": "sheets/rim_left.png",
+      "frame_w": 90,
+      "frame_h": 91,
+      "frame_count": 16,
+      "ground_y": 66,
+      "frame_ms": 85,
+      "loop": true,
+      "facing": "left",
+      "frame_durations": [
+        85,
+        85,
+        85,
+        85,
+        85,
+        85,
+        85,
+        85,
+        85,
+        85,
+        85,
+        85,
+        85,
+        85,
+        85,
+        85
+      ],
+      "order": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        7,
+        6,
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
     }
   }
 }

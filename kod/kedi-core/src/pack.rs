@@ -53,7 +53,7 @@ pub struct Scene {
     /// `fetch` (picks the ball up and carries it away), `snatch` (catches a flying disc), `catch` (jumps at a butterfly),
     /// `rocket` (fires a toy rocket at a pet with a `sooty` clip), `raid` (pushes the red button), `warm` (warms the floor before sleep),
     /// `melt` (blows fire down at the snow in front of it), `carry` (walks with the guest on its back), `pawdip` (a paw into the
-    /// pool), `boxslide` (slides over the floor in a box).
+    /// pool), `boxslide` (slides over the floor in a box), `balloon` (heats the air of the hot air balloon).
     #[serde(default)]
     pub role: Option<String>,
     /// Glowing blades, for every frame: [px ahead, px up] of the hand, the same of the tip, and 0 or 1 for the colour.
@@ -65,6 +65,9 @@ pub struct Scene {
     /// The whole drawing moves over the floor this fast (px/s, the way it looks).
     #[serde(default)]
     pub speed: f32,
+    /// For every frame where the mouth is while fire goes straight up out of it: (px ahead, px up), or null.
+    #[serde(default)]
+    pub flame: Vec<Option<[f32; 2]>>,
     /// Water splashes up here: (px ahead, px up).
     #[serde(default)]
     pub splash: Option<[f32; 2]>,

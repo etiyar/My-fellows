@@ -78,7 +78,7 @@ impl Cat {
         }
         (self.x, self.lift) = l.to;
         if self.lift <= 0.0 {
-            (self.perch, self.lift_v) = (None, 0.0);
+            (self.perch, self.inside, self.lift_v) = (None, None, 0.0);
         }
         self.next_step(lo, hi);
     }
