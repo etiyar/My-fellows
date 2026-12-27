@@ -52,7 +52,8 @@ pub struct Scene {
     /// `ride` (takes the guest for a flight after it), `welcome` (greets a guest that came down on a parachute),
     /// `fetch` (picks the ball up and carries it away), `snatch` (catches a flying disc), `catch` (jumps at a butterfly),
     /// `rocket` (fires a toy rocket at a pet with a `sooty` clip), `raid` (pushes the red button), `warm` (warms the floor before sleep),
-    /// `melt` (blows fire down at the snow in front of it).
+    /// `melt` (blows fire down at the snow in front of it), `carry` (walks with the guest on its back), `pawdip` (a paw into the
+    /// pool), `boxslide` (slides over the floor in a box).
     #[serde(default)]
     pub role: Option<String>,
     /// Glowing blades, for every frame: [px ahead, px up] of the hand, the same of the tip, and 0 or 1 for the colour.
@@ -61,6 +62,12 @@ pub struct Scene {
     /// Where they meet in this frame: sparks fly.
     #[serde(default)]
     pub clash: Vec<Option<[f32; 2]>>,
+    /// The whole drawing moves over the floor this fast (px/s, the way it looks).
+    #[serde(default)]
+    pub speed: f32,
+    /// Water splashes up here: (px ahead, px up).
+    #[serde(default)]
+    pub splash: Option<[f32; 2]>,
     /// The name of its button in the test menu (Turkish, `en.json` has the English). None: no button.
     #[serde(default)]
     pub label: Option<String>,
@@ -73,6 +80,14 @@ pub struct Guest {
     /// Its place, from the place of the pet that owns the clip (px, in the direction it looks).
     pub dx: f32,
     pub from: (String, u32),
+    /// The pose after the drawing, if it is not the first one, and its place then.
+    #[serde(default)]
+    pub to: Option<(String, u32)>,
+    #[serde(default)]
+    pub to_dx: Option<f32>,
+    /// It leaps up there before the drawing and down again after it: (px ahead of the owner, px up).
+    #[serde(default)]
+    pub perch: Option<[f32; 2]>,
     /// Looks at the owner instead of the same way.
     #[serde(default)]
     pub faces: bool,

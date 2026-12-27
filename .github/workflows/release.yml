@@ -144,14 +144,14 @@ jobs:
           "Calistirmadan sonra: $($sonra -join ', ')"
           $hata = @()
           if ($p.HasExited) { $hata += "Uygulama kapandi (cikis kodu $($p.ExitCode))." }
-          foreach ($k in 'hanim', 'refik', 'bal', 'ejderya') {
+          foreach ($k in 'hanim', 'refik', 'bal', 'ejderya', 'berk') {
             if (-not (Test-Path (Join-Path $dizin "kediler/$k/paketler/temel/runtime.json"))) { $hata += "kediler/$k acilmadi." }
           }
           if (-not (Test-Path (Join-Path $dizin "kediler/.gomulu_surum"))) { $hata += "Surum damgasi yok." }
           if ((Test-Path $log) -and ((Get-Content $log -Raw) -match 'PANIC|bulunamad')) { $hata += "kedi.log hata iceriyor." }
           if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
           if ($hata) { throw ($hata -join ' ') }
-          "Tamam: temiz klasorde acildi, Hanim, Refik, Bal ve Ejderya kuruldu, uygulama 10 sn boyunca calisti."
+          "Tamam: temiz klasorde acildi, Hanim, Refik, Bal, Ejderya ve Berk kuruldu, uygulama 10 sn boyunca calisti."
 
       - name: Update from the last release keeps settings and pets
         shell: pwsh

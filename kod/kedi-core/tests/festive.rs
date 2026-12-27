@@ -9,7 +9,7 @@ use kedi_core::temperament::{Params, Temperament};
 use std::path::PathBuf;
 use std::sync::Arc;
 
-const PETS: [&str; 4] = ["hanim", "refik", "bal", "ejderya"];
+const PETS: [&str; 5] = ["hanim", "refik", "bal", "ejderya", "berk"];
 
 fn pack(name: &str) -> Pack {
     Pack::load(&PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!("../../kediler/{name}/paketler/temel"))).0

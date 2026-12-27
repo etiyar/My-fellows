@@ -20,6 +20,7 @@ mod chase;
 #[path = "behavior/ballgame.rs"]
 mod ballgame;
 use ballgame::STALK_MS;
+mod leap;
 mod night;
 mod prank;
 mod ride;
@@ -68,6 +69,8 @@ enum State {
         /// Girilen objenin kimliği; çıkarken yok.
         into: Option<String>,
     },
+    /// A leap from one height to another (`behavior/leap.rs`).
+    Leap(leap::Leap),
     /// Kıvrılmış uyku: döngü klibi oynar, süre bitince uyanır.
     Sleeping {
         left_ms: i64,
@@ -173,6 +176,8 @@ enum Step {
     Around,
     Slide,
     Ride,
+    /// Leaps to `x`, `lift` px over the floor, and stays there as long as `perch` says on what.
+    Leap { x: f32, lift: f32, perch: Option<String> },
     /// Slapstick (`behavior/prank.rs`): the rocket goes off, the red button is pushed.
     Fire,
     Button,
@@ -456,6 +461,8 @@ pub struct Cat {
     /// As a guest in the air: x, height and speed it falls from when the drawing ends, and the way it looks.
     aloft: Option<(f32, f32, f32, Facing)>,
     invite: Option<scenes::Invite>,
+    /// Up on something that carries it (the back of another pet, a basket): it does not fall down from there.
+    perch: Option<String>,
     /// Coming in from the edge after the start: ms until its turn, 0 = on the way.
     arriving: Option<i64>,
     /// Effects drawn by code: own random numbers, so they never change what the pet does.
@@ -694,6 +701,7 @@ impl Cat {
             welcome_ms: 0,
             aloft: None,
             invite: None,
+            perch: None,
             arriving: None,
             fx: Default::default(),
             fx_rng: Rng::new(0x5EED ^ x.to_bits() as u64),
@@ -1266,7 +1274,7 @@ impl Cat {
         (self.obj_use, self.obj_retry) = (None, None);
         let kalkik = std::mem::take(&mut self.lift) + self.hop();
         (self.nudged_at, self.stroked_ms, self.halt) = (None, 0, None);
-        (self.inside, self.lift_v) = (None, 0.0);
+        (self.inside, self.perch, self.lift_v) = (None, None, 0.0);
         self.fly_v = 0.0;
         self.bob = (0.0, 0.0);
         self.pose = Pose::Side;
@@ -2510,6 +2518,9 @@ impl Cat {
                 ..
             } => *hold_left_ms > 0 && self.player.frame() >= *p,
             State::SideIdle { .. } | State::Hop { .. } => true,
+            State::Leap(_) => !self.clip.starts_with("fly"),
+            // It keeps the pose (eating runs on and on).
+            State::Waiting { .. } => self.clip.starts_with("eat"),
             State::Walk { .. } => self.halt.is_some(),
             _ => false,
         };
@@ -2709,6 +2720,11 @@ impl Cat {
                         }
                     }
                 }
+                if let Some(v) = self.gliding() {
+                    let d = if self.facing == Facing::Left { -v } else { v };
+                    self.x = (self.x + d * self.size_ratio * dt as f32 / 1000.0).clamp(lo, hi);
+                    self.last_moved_ms = self.now_ms;
+                }
                 if self.drift_px_s != 0.0 && (3..=6).contains(&self.player.frame()) {
                     self.x = (self.x + self.drift_px_s * dt as f32 / 1000.0).clamp(lo, hi);
                     self.last_moved_ms = self.now_ms;
@@ -2769,8 +2785,9 @@ impl Cat {
                     self.state = State::Hop { v, to, into };
                 }
             }
+            State::Leap(l) => self.update_leap(l, dt, lo, hi),
             State::Waiting { left_ms } => {
-                self.last_moved_ms = self.now_ms;
+                // Whoever comes to it stands in front of it.
                 self.state = State::Waiting { left_ms: left_ms - dt };
             }
             State::Hidden { host, from, gone } => {
@@ -3139,6 +3156,9 @@ impl Cat {
     }
 
     fn go_sit(&mut self) {
+        if self.round_to_sit() {
+            return;
+        }
         self.alt = 0.0;
         self.pose = Pose::Front;
         let idle = match std::mem::take(&mut self.called) {
@@ -3205,10 +3225,10 @@ impl Cat {
 
     /// Çıkış adımı kalmadan içeride ya da yüksekte kaldıysa (sıra kesildi, obje çekildi) yere düşer.
     fn settle_lift(&mut self, dt_ms: u32) {
-        if self.lift <= 0.0 && self.inside.is_none() {
+        if self.lift <= 0.0 && self.inside.is_none() || self.perch.is_some() {
             return;
         }
-        let duzende = matches!(self.state, State::Hop { .. })
+        let duzende = matches!(self.state, State::Hop { .. } | State::Leap(_))
             || (self.inside.is_some() && self.queue.iter().any(|a| matches!(a, Step::Leave | Step::OnBox(_) | Step::OutOfBox(..))));
         if duzende {
             return;
@@ -3233,6 +3253,7 @@ impl Cat {
             if !matches!(self.queue.front(), None | Some(Step::Play { .. } | Step::Part { .. } | Step::Quick { .. } | Step::Back { .. } | Step::Face(_) | Step::Leave | Step::InBox(_) | Step::OutOfBox(..) | Step::Slide)) {
                 self.hurry = false;
             }
+            self.round_first();
             match self.queue.pop_front() {
                 None => {
                     self.finish_action(lo, hi);
@@ -3329,6 +3350,10 @@ impl Cat {
                 }
                 Some(Step::Dare(name)) => {
                     self.start_daring(name);
+                    return;
+                }
+                Some(Step::Leap { x, lift, perch }) => {
+                    self.start_leap(x, lift, perch);
                     return;
                 }
                 Some(Step::Vanish { host, from }) => {

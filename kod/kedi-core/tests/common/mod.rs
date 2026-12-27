@@ -1,4 +1,4 @@
-//! A desk with all four pets, as a new user has it.
+//! A desk with all pets, as a new user has it.
 #![allow(dead_code)]
 use kedi_core::ball::Ball;
 use kedi_core::behavior::together::{Status, Together};
@@ -12,7 +12,7 @@ use kedi_core::temperament::{Params, Temperament};
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
-pub const PETS: [&str; 4] = ["hanim", "refik", "bal", "ejderya"];
+pub const PETS: [&str; 5] = ["hanim", "refik", "bal", "ejderya", "berk"];
 
 pub fn packs() -> &'static Vec<Arc<Pack>> {
     static P: OnceLock<Vec<Arc<Pack>>> = OnceLock::new();
@@ -29,7 +29,7 @@ pub struct Desk {
 }
 
 impl Desk {
-    /// All four with the settings of a new user, but this size (30 = as big as the world), after some life of their own.
+    /// All with the settings of a new user, but this size (30 = as big as the world), after some life of their own.
     pub fn new(width: f32, size: u8, seed: u64) -> Desk {
         Desk::made(width, size, seed, false)
     }

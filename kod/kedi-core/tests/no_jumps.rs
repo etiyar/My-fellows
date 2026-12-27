@@ -48,6 +48,9 @@ fn plain(pose: &str) -> &str {
 }
 
 fn poses(p: &Pack, clip: &str) -> Option<(String, String)> {
+    if root(clip) == "about" {
+        return Some(("on_oturma".into(), "from the front".into()));
+    }
     if let Some(s) = p.get(clip).and_then(|c| c.scene.as_ref()) {
         let pose = |f: &(String, u32)| match (f.0.as_str(), f.1) {
             ("sit_breath", _) => "on_oturma",
@@ -55,6 +58,7 @@ fn poses(p: &Pack, clip: &str) -> Option<(String, String)> {
             ("stand", 4) => "ayakta",
             ("stand", _) => "yari_kalkik",
             ("lie", _) => "yatma",
+            ("eat", _) => "half way down",
             _ => "uyku_kivrik",
         }.to_string();
         return Some((pose(&s.from), pose(s.to.as_ref().unwrap_or(&s.from))));
@@ -103,7 +107,7 @@ fn pose(p: &Pack, s: &Seen) -> Option<String> {
     let any = LOOPS.contains(&root(&s.clip).split('_').next().unwrap_or(""));
     if first == last && any || s.frame == 0 {
         Some(plain(&first).into())
-    } else if s.frame + 1 >= n {
+    } else if s.frame + if p.get(&s.clip)?.frame_ms < 80 { 2 } else { 1 } >= n {
         Some(plain(&last).into())
     } else {
         None
@@ -120,11 +124,22 @@ fn jump(p: &Pack, a: &Seen, b: &Seen, melts: bool) -> Option<String> {
         return None;
     }
     // In a fright it runs off in the middle of a step.
-    if a.clip.starts_with("walk") && ["run", "panic"].contains(&root(&b.clip)) && side(&a.clip) == side(&b.clip) {
+    if (a.clip.starts_with("walk") || a.clip.starts_with("run")) && ["run", "panic"].contains(&root(&b.clip)) && side(&a.clip) == side(&b.clip) {
         return None;
     }
-    let (from, to) = (pose(p, a), pose(p, b));
-    let turned = side(&a.clip) != side(&b.clip) && from.as_deref() != Some("on_oturma");
+    // Startled in the middle of turning round.
+    if a.clip.starts_with("about") && b.clip.starts_with("shock") {
+        return None;
+    }
+    // A bird rests on its feet: sitting sideways and standing are one picture.
+    let bird = p.get("stand_right").is_some_and(|c| c.frame_count == 2);
+    let feet = |x: Option<String>| x.map(|x| if bird && (x == "yan_oturma" || x == "yari_kalkik") { "ayakta".to_string() } else { x });
+    let (from, to) = (feet(pose(p, a)), feet(pose(p, b)));
+    // A pet that rests sideways shows a side then too: its plain sitting clip looks to the right.
+    let sideways = p.has("about_left");
+    let looks_right = |c: &str| sideways && c.starts_with("sit_") && !c.ends_with("_left");
+    let front = if sideways { "from the front" } else { "on_oturma" };
+    let turned = (side(&a.clip) != side(&b.clip) || looks_right(&a.clip) != looks_right(&b.clip)) && (if looks_right(&a.clip) { "right" } else { side(&a.clip) }) != (if looks_right(&b.clip) { "right" } else { side(&b.clip) }) && from.as_deref() != Some(front);
     if from.is_some() && from == to && !turned || same(p, a, b) >= SAME {
         return None;
     }
@@ -203,7 +218,7 @@ fn a_called_pet_comes_soon() {
             for after in [10, 40, 90, 160, 260, 400] {
                 let mut d = Desk::with_objects(640.0, 30, 2);
                 // Alone, or the fire of the others makes it run off instead.
-                (0..4).filter(|j| *j != i).for_each(|j| d.cats[j].set_active(false));
+                (0..d.cats.len()).filter(|j| *j != i).for_each(|j| d.cats[j].set_active(false));
                 let mut t = Tryout::default();
                 t.ask(&[(i, a)], &mut d.ball);
                 for _ in 0..after {
@@ -213,10 +228,14 @@ fn a_called_pet_comes_soon() {
                     continue;
                 }
                 let doing = d.cats[i].clip_name().to_string();
-                d.cats[i].try_action("yawn");
+                let next = if d.cats[i].pack.has("yawn_right") { "yawn" } else { "ear" };
+                if a == next {
+                    continue;
+                }
+                d.cats[i].try_action(next);
                 let n = (0..400).find(|_| {
                     d.tick(None);
-                    d.cats[i].clip_name().starts_with("yawn") && d.cats[i].frame_index() > 0
+                    d.cats[i].clip_name().starts_with(next) && d.cats[i].frame_index() > 0
                 });
                 let s = n.map_or(99.0, |n| n as f32 * 0.04);
                 let what = format!("{pet} {a} after {after} ticks ({doing}): {s:.1} s");

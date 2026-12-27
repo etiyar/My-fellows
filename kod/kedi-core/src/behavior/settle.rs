@@ -31,8 +31,12 @@ impl Cat {
     /// Leaves what it does and sits down: in front (`None`) or sideways looking to that side. `next` comes after it.
     /// In the air, in the hand and on the way over the edge of the screen it only forgets its plans.
     pub(super) fn settle(&mut self, to: Option<Facing>, next: Vec<Step>) {
-        if self.is_airborne() || self.is_carried() {
+        if self.is_airborne() || self.is_carried() || matches!(self.state, State::Fly { .. }) {
             (self.arriving, self.leaving, self.chase_dir) = (None, false, None);
+            return;
+        }
+        if self.perch.is_some() && !self.is_guest() && self.leave_perch() {
+            self.called = true;
             return;
         }
         if self.called && to.is_none() && next.is_empty() && !matches!(self.state, State::Sit { .. }) {
@@ -106,6 +110,45 @@ impl Cat {
         self.queue.extend(next);
     }
 
+    /// The side a pet at rest shows. The plain sitting clip of a pet that sits sideways looks to the right.
+    fn resting_side(&self) -> Option<Facing> {
+        let sideways = self.clip.starts_with("sit_") && self.pack.has("sit_breath_left");
+        self.drawn_side().or(sideways.then_some(Facing::Right))
+    }
+
+    /// A pet that rests sideways turns round over its front (`about_*`: side to front) before it does anything to the other side.
+    pub(super) fn round_first(&mut self) {
+        let (Some(Step::Play { clip, .. } | Step::Part { clip, .. } | Step::Quick { clip, .. }), Some(now)) = (self.queue.front(), self.resting_side()) else { return };
+        let to = if clip.ends_with("_left") { Facing::Left } else if clip.ends_with("_right") { Facing::Right } else { return };
+        if clip.starts_with("about") || self.clip.starts_with("about") {
+            return;
+        }
+        for s in self.round(now, to).into_iter().rev() {
+            self.queue.push_front(s);
+        }
+    }
+
+    fn round(&self, now: Facing, to: Facing) -> Vec<Step> {
+        let (a, b) = (format!("about_{}", side(now)), format!("about_{}", side(to)));
+        if now == to || self.is_airborne() || self.is_carried() || !self.pack.has(&a) || !self.pack.has(&b) {
+            return Vec::new();
+        }
+        vec![Step::Play { clip: a, reverse: false, hold: false }, Step::Play { clip: b, reverse: true, hold: false }]
+    }
+
+    /// It is about to sit down for a while and looks the other way than its picture: it turns round for that. True: it does.
+    pub(super) fn round_to_sit(&mut self) -> bool {
+        let Some(now) = self.resting_side().filter(|_| !self.clip.starts_with("about") && self.pack.has("sit_breath_left")) else { return false };
+        let steps = self.round(now, self.facing);
+        if steps.is_empty() {
+            return false;
+        }
+        self.queue = steps.into();
+        self.state = State::OneShot { left_ms: 0, hold_left_ms: 0, peak: None };
+        self.pose = Pose::Front;
+        true
+    }
+
     /// One that only sat begins with the steps of `settle` right away.
     pub(super) fn get_going(&mut self) {
         if matches!(self.state, State::Sit { .. } | State::SideIdle { .. } | State::Pet { .. }) && !self.queue.is_empty() {
@@ -156,6 +199,14 @@ impl Cat {
         let halted = self.halt.take().is_some();
         let clip = self.clip.clone();
         let name = root(&clip).to_string();
+        if name == "about" {
+            // Turning round: it goes on over the front to the other side.
+            let rest = self.queue.iter().find(|s| matches!(s, Step::Play { clip, reverse: true, .. } if clip.starts_with("about"))).cloned();
+            let end = if let Some(Step::Play { clip, .. }) = &rest { clip.clone() } else { clip.clone() };
+            self.facing = if end.ends_with("_left") { Facing::Left } else { Facing::Right };
+            self.queue = rest.into_iter().collect();
+            return Now::Side;
+        }
         match &self.state {
             State::Hidden { .. } => {
                 self.reappear();

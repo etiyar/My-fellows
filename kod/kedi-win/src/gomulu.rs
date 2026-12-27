@@ -1,4 +1,4 @@
-//! Exe içine gömülü Hanım, Refik, Bal ve Ejderya (bkz. build.rs). İlk açılışta exe yanındaki `kediler` klasörüne açılır.
+//! Exe içine gömülü Hanım, Refik, Bal, Ejderya ve Berk (bkz. build.rs). İlk açılışta exe yanındaki `kediler` klasörüne açılır.
 //! Bu dosya her platformda derlenir, böylece Linux'ta da tür denetimine girer.
 
 #![cfg_attr(not(windows), allow(dead_code))]
@@ -34,7 +34,7 @@ mod tests {
         let root = d.path().join("kediler");
         let r = kedi_core::gomulu::seed(VARSAYILAN, &root, "test");
         assert!(r.failed.is_empty(), "{:?}", r.failed);
-        assert_eq!(r.installed, vec!["bal", "ejderya", "hanim", "refik"]);
+        assert_eq!(r.installed, vec!["bal", "berk", "ejderya", "hanim", "refik"]);
         let pets = kedi_core::pet::PetInfo::discover(&root);
         assert_eq!(pets.len(), 4);
         // Her klibin sheet'i diskte var mı (runtime.json ile sheets tutarlı)?

@@ -8,7 +8,7 @@ use kedi_core::temperament::{Params, Temperament};
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
-const PETS: [&str; 4] = ["hanim", "refik", "bal", "ejderya"];
+const PETS: [&str; 5] = ["hanim", "refik", "bal", "ejderya", "berk"];
 const LO: f32 = 56.0;
 const HI: f32 = 1864.0;
 /// So many px of the world the mouth may be beside the middle.
@@ -93,7 +93,7 @@ fn the_mouth_is_measured_the_same_on_both_sides() {
 
 #[test]
 fn every_pet_eats_out_of_the_bowl_whatever_the_sizes() {
-    for i in 0..4 {
+    for i in 0..PETS.len() {
         for pet in [0.5, 0.75, 1.0, 1.5, 2.0, 3.0] {
             for size in [0.5, 1.0, 1.5, 3.0] {
                 // From far, from close by, and standing in the middle of the bowl; on both sides.
@@ -109,7 +109,7 @@ fn every_pet_eats_out_of_the_bowl_whatever_the_sizes() {
 
 #[test]
 fn also_where_the_screen_ends() {
-    for i in 0..4 {
+    for i in 0..PETS.len() {
         for pet in [0.5, 1.0, 3.0] {
             for at in [LO, LO + 25.0, HI - 25.0, HI] {
                 for from in [LO, 300.0, HI] {
@@ -124,7 +124,7 @@ fn also_where_the_screen_ends() {
 
 #[test]
 fn a_bowl_that_moves_is_followed() {
-    for i in 0..4 {
+    for i in 0..PETS.len() {
         for (n, to) in [905.0f32, 930.0, 1200.0, 500.0].into_iter().enumerate() {
             // On the way to it.
             let mut t = Table::new(i, 1.0, 300.0, n % 2 == 0, 1.0, 900.0, 5);

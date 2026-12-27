@@ -19,12 +19,13 @@ uretim/promptlar/*/
 !uretim/promptlar/yalama_ve_selam/
 *.exe
 
-# Depoya yalnız Hanım, Refik, Bal ve Ejderya girer (Bal ve Ejderya: yalnız hazır paketleri). Sonradan eklenen her karakter yerelde kalır.
+# Only Hanım, Refik, Bal, Ejderya and Berk belong to the repository (the last three: only their finished packs). Characters added later stay on the computer of their owner.
 kediler/*
 !kediler/hanim/
 !kediler/refik/
 !kediler/bal/
 !kediler/ejderya/
+!kediler/berk/
 uretim/onayli/*
 !uretim/onayli/hanim*
 !uretim/onayli/refik*

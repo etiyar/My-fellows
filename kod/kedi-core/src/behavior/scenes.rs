@@ -155,6 +155,13 @@ impl Cat {
             if !alone && (!self.feat_pair || self.stage_taken() || self.scene_place(&s.guests, reach(s), side, lo, hi).is_none()) {
                 continue;
             }
+            let run = self.scene_run(name) * if side == "left" { -1.0 } else { 1.0 };
+            if run != 0.0 {
+                let from = if alone { Some(self.x) } else { self.scene_place(&s.guests, reach(s), side, lo, hi) };
+                if !from.is_some_and(|x| (lo..=hi).contains(&(x + run))) {
+                    continue;
+                }
+            }
             if s.role.as_deref() == Some("ride") && !self.scene_place(&s.guests, reach(s), side, lo, hi).is_some_and(|x| self.can_ride(side, x, lo, hi)) {
                 continue;
             }
@@ -182,6 +189,19 @@ impl Cat {
             return None;
         }
         ((self.size_ratio - 1.0).abs() <= FIT && (at - self.x).abs() < 600.0 && self.clear_of(at, 60.0) && (there || self.can_walk_to(at - self.x, way))).then_some(at)
+    }
+
+    /// The drawing moves over the floor this fast now. It stands in its first and in its last picture.
+    pub(super) fn gliding(&self) -> Option<f32> {
+        let c = self.pack.get(&self.clip)?;
+        let v = c.scene.as_ref()?.speed;
+        let f = self.player.frame();
+        (v != 0.0 && f > 0 && f + 1 < c.frame_count).then_some(v)
+    }
+
+    /// How far the drawing moves over the floor while it plays.
+    fn scene_run(&self, clip: &str) -> f32 {
+        self.pack.get(clip).map_or(0.0, |c| c.scene.as_ref().map_or(0.0, |s| s.speed) * c.total_ms() as f32 / 1000.0 * self.size_ratio.max(0.1))
     }
 
     /// Where this pet walks for a scene. The first guest stays where it is, the others come to their places. If this pet
@@ -230,6 +250,8 @@ impl Cat {
             if s.role.as_deref() == Some("ride") {
                 if d < 0.0 { from = from.max(lo + self.ride_room(lo, hi)) } else { to = to.min(hi - self.ride_room(lo, hi)) }
             }
+            let run = self.scene_run(&format!("{root}{end}"));
+            if d < 0.0 { from = from.max(lo + run) } else { to = to.min(hi - run) }
             let steps = ((to - from) / 20.0).floor();
             if steps < 0.0 {
                 continue;
@@ -456,7 +478,8 @@ impl Cat {
         self.leaving
             || self.prank.is_some()
             || self.arriving.is_some()
-            || matches!(self.state, State::Ride { .. } | State::Chute { .. } | State::Waiting { .. } | State::Hidden { .. } | State::Dash { .. } | State::Slide { .. } | State::Daring { .. })
+            || self.perch.is_some()
+            || matches!(self.state, State::Leap(_) | State::Ride { .. } | State::Chute { .. } | State::Waiting { .. } | State::Hidden { .. } | State::Dash { .. } | State::Slide { .. } | State::Daring { .. })
             || self.scene_of(&self.clip).is_some_and(|s| !s.guests.is_empty())
     }
 
@@ -466,7 +489,8 @@ impl Cat {
     }
 
     /// The guest gets into the first pose of the scene and then vanishes into the drawing of `host`.
-    pub(super) fn accept(&mut self, host: &str, inv: &Invite, from: &(String, u32)) -> bool {
+    pub(super) fn accept(&mut self, host: &str, inv: &Invite, g: &crate::pack::Guest) -> bool {
+        let from = &g.from;
         let s = side(inv.facing);
         let play = |clip: String, reverse: bool| Step::Play { clip, reverse, hold: false };
         let way = if inv.x > self.x { Facing::Right } else { Facing::Left };
@@ -501,7 +525,14 @@ impl Cat {
         self.pose = if front { Pose::Front } else { Pose::Side };
         let there = self.bridge(from, s, false);
         self.queue.extend(there);
-        self.queue.push_back(Step::Vanish { host: host.to_string(), from: from.clone() });
+        if let Some([ahead, up]) = g.perch {
+            let k = self.size_ratio.max(0.1);
+            let x = inv.x + (ahead - g.dx) * if inv.facing == Facing::Left { -k } else { k };
+            let up = self.leap_steps(inv.facing, x, up * k, Some(host.to_string()));
+            self.queue.extend(up);
+            self.queue.push_back(play(format!("stand_{s}"), true));
+        }
+        self.queue.push_back(Step::Vanish { host: host.to_string(), from: g.to.as_ref().unwrap_or(from).clone() });
         self.state = State::OneShot { left_ms: 0, hold_left_ms: 0, peak: None };
         true
     }
@@ -515,6 +546,18 @@ impl Cat {
             return;
         }
         self.queue.clear();
+        if self.perch.is_some() {
+            // It turns round up there and leaps down behind the one that carried it.
+            let (o, d) = if self.facing == Facing::Left { (Facing::Right, 1.0) } else { (Facing::Left, -1.0) };
+            let play = |clip: &str, f: Facing, reverse: bool| Step::Play { clip: format!("{clip}_{}", side(f)), reverse, hold: false };
+            self.queue.extend([play("turn", self.facing, true), Step::Face(o), play("turn", o, false), play("stand", o, false)]);
+            let down = self.leap_steps(o, self.x + d * 74.0 * self.size_ratio, 0.0, None);
+            self.queue.extend(down);
+            self.queue.push_back(play("stand", o, true));
+            self.pose = Pose::Side;
+            self.state = State::OneShot { left_ms: 0, hold_left_ms: 0, peak: None };
+            return;
+        }
         let back = self.bridge(&from, side(self.facing), true);
         self.queue.extend(back);
         self.pose = if from.0 == "sit_breath" { Pose::Front } else { Pose::Side };
@@ -530,6 +573,13 @@ pub(super) fn link(cats: &mut [Cat]) {
             if let Some(State::Sit { idle_left_ms, .. }) = cats.iter_mut().find(|c| c.name == name).map(|c| &mut c.state) {
                 *idle_left_ms = (*idle_left_ms).max(1500);
             }
+        }
+    }
+    // Whoever still has somebody on its back stands still.
+    for i in (0..cats.len()).filter(|i| cats[*i].active && !cats[*i].is_guest()).collect::<Vec<_>>() {
+        let Some(on) = cats[i].perch.clone() else { continue };
+        if let Some(State::Sit { idle_left_ms, .. }) = cats.iter_mut().find(|c| c.name == on).map(|c| &mut c.state) {
+            *idle_left_ms = (*idle_left_ms).max(800);
         }
     }
     let ready = |cats: &[Cat], host: &str, name: &str| {
@@ -554,12 +604,12 @@ pub(super) fn link(cats: &mut [Cat]) {
             continue;
         };
         let host = cats[i].name.clone();
-        let from = cats[i].queue.iter().find_map(|s| match s {
-            Step::Play { clip, .. } => cats[i].scene_of(clip).and_then(|s| s.guests.iter().find(|g| g.pet == inv.guest)).map(|g| g.from.clone()),
+        let spec = cats[i].queue.iter().find_map(|s| match s {
+            Step::Play { clip, .. } => cats[i].scene_of(clip).and_then(|s| s.guests.iter().find(|g| g.pet == inv.guest)).cloned(),
             _ => None,
         });
         let guest = cats.iter().position(|c| c.active && c.name == inv.guest);
-        let (Some(from), Some(j)) = (from, guest) else {
+        let (Some(spec), Some(j)) = (spec, guest) else {
             cats[i].give_up_waiting();
             continue;
         };
@@ -567,7 +617,7 @@ pub(super) fn link(cats: &mut [Cat]) {
         if ready(cats, &host, &inv.guest) {
             cats[i].invite = None;
             cats[i].state = State::OneShot { left_ms: 0, hold_left_ms: 0, peak: None };
-        } else if left_ms <= 0 || (!coming && !cats[j].accept(&host, &inv, &from)) {
+        } else if left_ms <= 0 || (!coming && !cats[j].accept(&host, &inv, &spec)) {
             cats[i].give_up_waiting();
         }
     }
@@ -581,10 +631,24 @@ pub(super) fn link(cats: &mut [Cat]) {
         // Up in the air the guest is where the drawing shows it, whatever ends the ride.
         if drawn {
             let air = host.and_then(|h| h.aloft().map(|(x, up)| (x, up, h.fly_v, h.facing)));
-            if let Some(a) = air {
-                cats[j].x = a.0;
+            // Where the drawing leaves it.
+            let at = host.and_then(|h| {
+                let g = h.scene_of(&h.clip)?.guests.iter().find(|g| g.pet == me)?;
+                let dx = g.perch.map(|p| p[0]).or(g.to_dx)?;
+                Some(h.x + dx * h.size_ratio.max(0.1) * if h.facing == Facing::Left { -1.0 } else { 1.0 })
+            });
+            if let Some(x) = air.map(|a| a.0).or(at) {
+                cats[j].x = x;
             }
             cats[j].aloft = air;
+            // It comes out of the drawing in the pose that shows it last.
+            let State::Hidden { from, .. } = &cats[j].state else { continue };
+            let pose = format!("{}_{}", from.0, side(cats[j].facing));
+            let last = (from.1.max(1) - 1).min(cats[j].pack.get(&pose).map_or(0, |c| c.frame_count - 1));
+            if from.0 == "stand" && cats[j].perch.is_none() && cats[j].aloft.is_none() && cats[j].clip != pose && cats[j].pack.has(&pose) {
+                cats[j].set_clip(&pose);
+                cats[j].player.seek(last);
+            }
         }
         if let State::Hidden { gone, .. } = &mut cats[j].state {
             *gone = drawn;

@@ -2525,6 +2525,44 @@
         ],
         "weight": 0
       }
+    },
+    "about_right": {
+      "sheet": "sheets/about_right.png",
+      "frame_w": 128,
+      "frame_h": 128,
+      "frame_count": 7,
+      "ground_y": 126,
+      "frame_ms": 90,
+      "loop": false,
+      "facing": "right",
+      "frame_durations": [
+        50,
+        50,
+        60,
+        60,
+        70,
+        70,
+        80
+      ]
+    },
+    "about_left": {
+      "sheet": "sheets/about_left.png",
+      "frame_w": 128,
+      "frame_h": 128,
+      "frame_count": 7,
+      "ground_y": 126,
+      "frame_ms": 90,
+      "loop": false,
+      "facing": "left",
+      "frame_durations": [
+        50,
+        50,
+        60,
+        60,
+        70,
+        70,
+        80
+      ]
     }
   }
 }
