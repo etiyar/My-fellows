@@ -78,6 +78,8 @@ impl Reason {
     /// The sentence for the panel. `name` turns a key into the name the user sees.
     pub fn text(&self, name: impl Fn(&str) -> String) -> String {
         use crate::dil::{t, tf};
+        // Also a thing on the desktop has a name.
+        let name = |k: &str| crate::objeler::def(k).map_or_else(|| name(k), |d| t(&d.label).to_string());
         match self {
             Reason::Absent(a) => tf("{} açık değil.", &[&name(a)]),
             Reason::Sizes(a, b) => tf("{} ve {} aynı boyda olmalı.", &[&name(a), &name(b)]),
@@ -235,6 +237,12 @@ impl Together {
         }
         if host.flee || host.force_sleep {
             return Err(Reason::Mode);
+        }
+        // The only pool there is has another size than the pet.
+        if action == "pool" {
+            if let Some(o) = world.infos().iter().find(|o| o.role == Role::Pool && !host.fits_pool(o.half_w, &o.id)) {
+                return Err(Reason::Sizes(host.name.clone(), o.id.clone()));
+            }
         }
         let kind = match action {
             "ride" => return Together::new(cats, &crate::dene::ride_scene(&host.pack).ok_or(Reason::Stuck)?, Some(key), lo, hi),

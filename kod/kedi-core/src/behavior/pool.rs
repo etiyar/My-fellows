@@ -45,9 +45,8 @@ impl Cat {
         if self.swims(side(f)) {
             return ((lo..=hi).contains(&o.x) && self.can_walk_to(o.x - self.x, f)).then_some((o.x, f));
         }
-        let size = o.half_w * 2.0 / crate::objeler::def(&o.id)?.frame_w as f32;
         let k = self.size_ratio.max(0.1);
-        if !self.feat_scenes || (k / size.max(0.1) - 1.0).abs() > 0.12 {
+        if !self.feat_scenes || !self.fits_pool(o.half_w, &o.id) {
             return None;
         }
         // From the side it is on, or from the other one.
@@ -60,6 +59,12 @@ impl Cat {
             let ahead = (at - self.x) * d;
             ((lo..=hi).contains(&at) && (ahead.abs() < 1.0 || (ahead > 0.0) != back && self.can_walk_to(at - self.x, if back { other(f) } else { f }))).then_some((at, f))
         })
+    }
+
+    /// A drawing with the water in it has the size of the pool. Whoever swims fits always.
+    pub(super) fn fits_pool(&self, half_w: f32, id: &str) -> bool {
+        let Some(def) = crate::objeler::def(id) else { return false };
+        self.swims("left") || (self.size_ratio * def.frame_w as f32 / (half_w * 2.0).max(1.0) - 1.0).abs() <= 0.12
     }
 
     /// The steps at the pool, from sitting sideways.

@@ -63,6 +63,8 @@ fn all(width: f32, size: u8, seeds: u64) {
                     Ok(t) if t > slow_from(width) => bad.push(format!("{width} {size} {pet} {a} seed {seed}: came after {t:.0} s")),
                     Ok(t) if t > slow.0 => slow = (t, format!("{pet} {a}")),
                     Ok(_) => {}
+                    // It bends over the edge of a pool of its own size only, and says so.
+                    Err(Some(Note::Failed(kedi_core::behavior::together::Reason::Sizes(..)))) if a == "pool" && size != 30 => {}
                     // A narrow screen may say so, but it has to say so.
                     Err(Some(Note::Failed(why))) if width < 600.0 && why == kedi_core::behavior::together::Reason::NoRoom => println!("no room: {pet} {a}"),
                     Err(e) => bad.push(format!("{width} {size} {pet} {a} seed {seed}: {e:?}")),

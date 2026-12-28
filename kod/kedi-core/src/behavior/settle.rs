@@ -9,9 +9,9 @@ const SHORT_MS: i64 = 700;
 /// The way back out of a movement never takes longer than this.
 const BACK_MS: i64 = 450;
 
-/// Every picture on the way back is on the screen for at least one tick of the shell.
+/// Every picture on the way back is on the screen for a tick of the shell.
 pub(super) fn back_ms(frames: u32) -> i64 {
-    BACK_MS.max(frames as i64 * 48)
+    BACK_MS.max(frames as i64 * 60)
 }
 /// A drawn scene that is over so soon ends by itself, a longer one melts into its last pose.
 const SCENE_END_MS: i64 = 900;
