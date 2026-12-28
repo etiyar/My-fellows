@@ -81,7 +81,7 @@ fn the_red_button_brings_parcels_that_somebody_opens() {
         let (mut jets, mut parcel, mut gift, mut parachute) = (false, false, false, false);
         play(&mut c, "button", 90, |c| {
             jets |= !c[0].sky().jets.is_empty();
-            let mut seen = |of: &[Pic]| c.iter().any(|c| c.sky().props.iter().any(|p| of.contains(&p.pic)));
+            let seen = |of: &[Pic]| c.iter().any(|c| c.sky().props.iter().any(|p| of.contains(&p.pic)));
             parcel |= seen(&[Pic::Parcel, Pic::Carton]);
             parachute |= seen(&[Pic::Canopy]);
             gift |= seen(&[Pic::Fish, Pic::Mouse, Pic::Bone, Pic::Stick, Pic::Corn, Pic::Chili, Pic::HeadBox, Pic::Carton]);

@@ -19,7 +19,7 @@ pub const STAMP_FILE: &str = ".gomulu_surum";
 /// Bugüne dek gömülü gelmiş karakterler: listede olmayan yeni karakter güncellemede de kurulur.
 const BILINEN_FILE: &str = ".gomulu_bilinen";
 const MAX_FILE: u64 = 8 * 1024 * 1024;
-const MAX_ENTRIES: usize = 400;
+const MAX_ENTRIES: usize = 2000;
 
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct SeedReport {
