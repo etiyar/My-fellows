@@ -3,13 +3,15 @@
 //! flies beside them. On the other side the balloon comes down with a bump, everybody leaps out, and the wind takes it away.
 //! Nobody is needed by name: whoever has a drawing for the rim (`rim`) hangs its paws over it, others just sit in it.
 use super::*;
-use crate::balloon::{Balloon, BASKET, LINES, RIM, SEAT};
+use crate::balloon::{Balloon, BASKET, RIM, SEAT, SIZES};
 use crate::fx::Kind;
 
-/// The least and the greatest height of the envelope (px).
-const ENVELOPE: (f32, f32) = (118.0, 252.0);
+/// A bigger envelope only if they still fly so high; the smallest one may stay lower (px).
+const FLIGHT: (f32, f32) = (80.0, 45.0);
 /// How high they fly at most, over the floor (px).
 const HIGH: f32 = 330.0;
+/// So much higher sits the burner in the air (px).
+const LOOKOUT: f32 = 34.0;
 const COME_MS: f32 = 11_000.0;
 /// Whoever is not in the basket by then stays at home.
 const BOARD_MS: i64 = 42_000;
@@ -79,14 +81,15 @@ impl Cat {
         self.prank_clip("balloon", s)
     }
 
-    /// Room for the balloon: (height of the envelope, height of the flight).
-    fn voyage_size(&self, lo: f32, hi: f32) -> Option<(f32, f32)> {
+    /// The biggest balloon that this screen has room for: (which envelope, height of the flight).
+    fn voyage_size(&self, lo: f32, hi: f32) -> Option<(usize, f32)> {
         let k = self.size_ratio.max(0.1);
         let sky = self.ceiling / k;
-        let free = sky - RIM - LINES - 40.0;
-        let envelope = (free * 0.5).clamp(ENVELOPE.0, ENVELOPE.1);
-        let flight = (free - envelope).min(HIGH);
-        (flight >= 45.0 && hi - lo > (BASKET.0 + 40.0) * k).then_some((envelope, flight))
+        let flight = |n: usize| (sky - Balloon::tall(n) - 6.0).min(HIGH);
+        // Not wider than two fifths of the way, or it would fill the screen of a phone.
+        let fits = |n: &usize| flight(*n) >= FLIGHT.0 && SIZES[*n].0 as f32 * k <= (hi - lo) * 0.4;
+        let n = (0..SIZES.len()).find(fits).unwrap_or(SIZES.len() - 1);
+        (flight(n) >= FLIGHT.1 && hi - lo > (BASKET.0 + 40.0) * k).then_some((n, flight(n)))
     }
 
     pub(super) fn can_voyage(&self, lo: f32, hi: f32) -> bool {
@@ -94,7 +97,7 @@ impl Cat {
     }
 
     pub(super) fn start_voyage(&mut self, lo: f32, hi: f32) {
-        let Some((envelope, flight)) = self.voyage_size(lo, hi) else { return };
+        let Some((size, flight)) = self.voyage_size(lo, hi) else { return };
         let k = self.size_ratio.max(0.1);
         // From the side where it sits to the other one, with the wind.
         let dir = if self.x < (lo + hi) / 2.0 { 1.0 } else { -1.0 };
@@ -115,7 +118,7 @@ impl Cat {
             bump_v: 0.0,
             cruise: to,
             heat_in: 0,
-            b: Balloon { x: start, h: flight * 0.75 * k, lean: 0.0, high: envelope, full: 0.55, glow: 0.0, k },
+            b: Balloon { x: start, h: flight * 0.75 * k, lean: 0.0, size, full: 0.55, glow: 0.0, k },
         }));
     }
 
@@ -367,7 +370,9 @@ fn carry(cats: &mut [Cat], v: &Voyage, host: usize) {
             let sits = c.sitting_clip("sit_breath").unwrap_or("sit_breath".into());
             let burns = v.heat_in < 0;
             c.inside = Some("balloon".into());
-            c.aboard(if burns { &clip } else { &sits }, x, h + SEAT * k);
+            // In the air it stands up on something behind the others and looks out over them.
+            let up = if flies { (v.b.h / (90.0 * k)).clamp(0.0, 1.0) * LOOKOUT } else { 0.0 };
+            c.aboard(if burns { &clip } else { &sits }, x, h + (SEAT + up) * k);
         } else if let Some(rim) = s.rim.as_ref().filter(|_| flies) {
             // Its paws hang over the rim, so it is in front of the basket.
             c.inside = None;
@@ -420,13 +425,18 @@ fn escort(cats: &mut [Cat], v: &Voyage, lo: f32, hi: f32) {
         let level = ((v.b.h + 40.0 * v.k) / k).clamp(50.0, c.max_alt);
         let around = |n: i32| (v.b.x + v.dir * 60.0 * v.k + if n % 2 == 0 { 1.0 } else { -1.0 } * 250.0 * v.k).clamp(lo, hi);
         if c.free_guest() && c.floor.is_none() && v.b.h > 70.0 * v.k {
-            let f = if around(0) >= c.x { Facing::Right } else { Facing::Left };
-            let steps = vec![Step::Takeoff { to_alt: 0.0 }, Step::Cruise { target: around(0), alt: level, land: false }];
+            let to = if (around(0) - c.x).abs() > 60.0 { around(0) } else { around(1) };
+            let f = if to >= c.x { Facing::Right } else { Facing::Left };
+            let steps = vec![Step::Takeoff { to_alt: 0.0 }, Step::Cruise { target: to, alt: level, land: false }];
             c.settle(Some(f), steps);
             c.get_going();
             c.sign(Kind::Note);
-        } else if matches!(c.state, State::Fly { .. }) && c.queue.iter().filter(|s| matches!(s, Step::Cruise { .. })).count() == 0 {
+        } else if c.alt > 40.0 && matches!(c.state, State::Fly { .. }) && c.queue.iter().filter(|s| matches!(s, Step::Cruise { .. })).count() == 0 {
             c.queue.retain(|s| !matches!(s, Step::Land | Step::FlyDown));
+            // It was about to come down: not now. Lower than this it lands first.
+            if let State::Fly { goal, land, .. } = &mut c.state {
+                (*goal, *land) = (level, false);
+            }
             let n = (c.now_ms / 1000) as i32;
             let next = if (c.x - around(0)).abs() < (c.x - around(1)).abs() { 1 } else { 0 };
             let up = if n % 3 == 0 { 0.75 } else { 1.0 };

@@ -1,20 +1,26 @@
 **New in this version**
 - **The box:** everybody walks up to its side and climbs or leaps in over the rim. Nobody sits down in front of it and rises into it any more, and nothing sticks out beside the cardboard.
-- **Naps together:** no more double pictures while they settle down.
-- **The balloon:** Ejderya leaps into the basket like the others, and Berk flies behind it, not in front of the passengers.
+- **Naps together:** no more double pictures. Refik now really climbs: he leaps onto Bal's back and curls up there.
+- **The balloon** is drawn anew: striped cloth that hangs slack until the fire fills it, and a real wicker basket. It comes in five sizes and takes the biggest one your screen has room for. Ejderya leaps in like the others, and Berk flies behind it.
+- **The bazooka:** Refik fetches the tube first. If he misses and Ejderya is far away, he may fire a second rocket. Ejderya no longer lands before he strikes back: he swoops down right behind Refik, and the fire follows Refik's tail. After a hit Refik dances until the white flag is down.
+- **The pool:** let somebody go over it. Splash! Out again, a short run, some grumbling, a good shake and a lick until dry.
+- **The burning post** has drawn smoke.
 - **Rain and snow:** three new clouds, higher up and not so many. It still rains over the whole screen.
 - **Festive mode:** the hat stays on while they walk, run, eat and fly.
-- **Berk** has a softer brown outline and his blue eye in every picture. His buttons say what he does: preen, flap wings, stretch neck.
+- **Berk** runs evenly, without the limp. He has a softer brown outline and his blue eye in every picture. His buttons say what he does: preen, flap wings, stretch neck.
 - Ejderya warms the floor before he sleeps, and no longer the bed.
 - Asking for the scratching post while it is burnt brings the new one at once.
 
 **Bu sürümde yeni**
 - **Kutu:** herkes yanından yaklaşıp kenarın üstünden tırmanıyor ya da atlıyor. Artık kimse önünde oturup havalanmıyor, kutunun yanından da bir şey taşmıyor.
-- **Birlikte uykular:** yerleşirken çift görüntü yok.
-- **Balon:** Ejderya da ötekiler gibi sepete atlıyor. Berk yolcuların önünden değil, balonun arkasından uçuyor.
+- **Birlikte uykular:** çift görüntü yok. Refik artık gerçekten tırmanıyor: Bal'ın sırtına atlayıp orada kıvrılıyor.
+- **Balon** baştan çizildi: ateş doldurana kadar gevşek duran çizgili kumaş ve hasır sepet. Beş boyu var, ekranına sığan en büyüğünü seçiyor. Ejderya da ötekiler gibi sepete atlıyor, Berk balonun arkasından uçuyor.
+- **Bazuka:** Refik önce boruyu getiriyor. Iskalarsa ve Ejderya uzaktaysa ikinci füzeyi ateşleyebiliyor. Ejderya karşılık vermeden önce artık yere inmiyor: Refik'in hemen arkasından dalıyor, ateş Refik'in kuyruğunu izliyor. İsabet olunca Refik beyaz bayrak inene kadar dans ediyor.
+- **Havuz:** birini havuzun üstünde bırak. Cup! Hemen çıkıyor, biraz koşuyor, söyleniyor, silkeleniyor ve yalanarak kuruyor.
+- **Yanan direğin** dumanı artık çizim.
 - **Yağmur ve kar:** üç yeni bulut, daha yukarıda ve daha seyrek. Yağış yine bütün ekrana düşüyor.
 - **Yılbaşı modu:** şapka yürürken, koşarken, yerken ve uçarken de kafada kalıyor.
-- **Berk'in** dış çizgisi yumuşak bir kahve, gözü her karede mavi. Düğmeleri ne yaptığını söylüyor: tüy düzelt, kanat çırp, boyun uzat.
+- **Berk** artık topallamadan koşuyor. Dış çizgisi yumuşak bir kahve, gözü her karede mavi. Düğmeleri ne yaptığını söylüyor: tüy düzelt, kanat çırp, boyun uzat.
 - Ejderya uyumadan önce yatağı değil yeri ısıtıyor.
 - Tırmalama direği yanmışken istenirse yenisi hemen geliyor.
 

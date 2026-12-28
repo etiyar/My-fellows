@@ -127,6 +127,10 @@ fn jump(p: &Pack, a: &Seen, b: &Seen, melts: bool) -> Option<String> {
     if (a.clip.starts_with("walk") || a.clip.starts_with("run")) && ["run", "panic"].contains(&root(&b.clip)) && side(&a.clip) == side(&b.clip) {
         return None;
     }
+    // At the box it lifts its front paws in the middle of a step.
+    if a.clip.starts_with("walk") && b.clip.starts_with("boxin") && b.frame == 1 && side(&a.clip) == side(&b.clip) {
+        return None;
+    }
     // Startled in the middle of turning round.
     if a.clip.starts_with("about") && b.clip.starts_with("shock") {
         return None;
@@ -165,10 +169,10 @@ fn watch(found: &mut BTreeMap<String, (u32, String)>, (width, size, seed): (f32,
             let now = seen(c);
             if let (Some(a), Some(b)) = (&old[i], &now) {
                 let mut why = jump(&c.pack, a, b, c.melting().is_some());
-                // The fastest of all is the panic run. Over the edge of the screen and in on the other side is no jump.
+                // The fastest of all is the panic run, and for the smallest the first step of a leap. Over the edge of the screen and in on the other side is no jump.
                 let far = (a.x - b.x).abs();
                 let outside = |x: f32| x < 0.0 || x > width;
-                if far > 26.0 * c.size_ratio().max(0.3) && a.free && b.free && !(outside(a.x) && outside(b.x)) && !boxed(&c.pack, &a.clip) && !boxed(&c.pack, &b.clip) {
+                if far > 26.0 * c.size_ratio().max(0.4) && a.free && b.free && !(outside(a.x) && outside(b.x)) && !boxed(&c.pack, &a.clip) && !boxed(&c.pack, &b.clip) {
                     why = Some(format!("{} > {} moved", a.clip, b.clip));
                 }
                 if let Some(w) = why {

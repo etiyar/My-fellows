@@ -105,6 +105,100 @@ impl Cat {
         out
     }
 
+    /// Let go over the pool: into the water with a big splash. A bird that swims likes it. Anybody else is out again at once,
+    /// runs a little way, complains, shakes itself and licks itself dry.
+    pub(super) fn plunge(&mut self, lo: f32, hi: f32) -> bool {
+        let k = self.size_ratio.max(0.1);
+        let (h, sinks) = self.tasima.as_ref().map_or((f32::MAX, false), |t| (t.ayak() - self.under, t.vh <= 0.0));
+        let Some((id, x, half, (rim, seat))) = self.objects.iter().filter(|o| o.role == Role::Pool && o.on_ground() && (o.x - self.x).abs() < o.half_w * 0.82).find_map(|o| Some((o.id.clone(), o.x, o.half_w, o.giris?))) else { return false };
+        if !sinks || h > rim {
+            return false;
+        }
+        let s = side(self.facing);
+        self.tasima = None;
+        self.alt = 0.0;
+        self.x = self.x.clamp(x - half * 0.45, x + half * 0.45);
+        self.pose = Pose::Side;
+        self.queue.clear();
+        (self.obj_use, self.inside) = (Some(("pool", id.clone(), x)), Some(id));
+        // A crown of water, high in the middle and wide at the sides.
+        for i in 0..60 {
+            let a = (i as f32 / 59.0 * 2.0 - 1.0) + 0.16 * (self.fx_rng.next_f32() - 0.5);
+            let rise = 230.0 + 170.0 * (1.0 - a.abs()) + 80.0 * self.fx_rng.next_f32();
+            self.emit(Kind::Splat, a * 34.0, 20.0, (a * 190.0, rise));
+        }
+        self.noise = Some(react::Noise::Splash { x, reach: WET * k });
+        let play = |clip: String, reverse: bool| Step::Play { clip, reverse, hold: false };
+        let first = |c: &Cat, names: &[&str], s: &str| names.iter().map(|n| format!("{n}_{s}")).find(|n| c.pack.has(n));
+        if self.swims(s) {
+            self.lift = seat;
+            self.queue.extend([play(format!("tail_{s}"), false), Step::Leave, Step::Splash, play(format!("tail_{s}"), false)]);
+        } else {
+            // It stands on the bottom, with the water up to its belly.
+            self.lift = seat * 0.3;
+            self.drips_until = self.now_ms + 13_000;
+            self.sign(Kind::Exclaim);
+            // On the way it looks, if there is room; no time to think about it.
+            let (ahead, room) = if self.facing == Facing::Right { (1.0, hi - self.x) } else { (-1.0, self.x - lo) };
+            let d = if room > half + 240.0 * k || room > (hi - lo) / 2.0 { ahead } else { -ahead };
+            let f = if d > 0.0 { Facing::Right } else { Facing::Left };
+            let o = side(f);
+            self.queue.extend(first(self, &["shock", "flap", "ear"], s).map(|c| play(c, false)));
+            if f != self.facing {
+                self.queue.extend([play(format!("turn_{s}"), true), Step::Face(f), play(format!("turn_{o}"), false)]);
+            }
+            self.queue.push_back(play(format!("stand_{o}"), false));
+            let out = (x + d * (half + 46.0 * k)).clamp(lo, hi);
+            let leap = self.over_steps(f, out, false);
+            self.queue.extend(leap);
+            let to = (out + d * 190.0 * k).clamp(lo, hi);
+            if self.can_dash(o) {
+                self.queue.extend([Step::Dash { target: to, leave: false }, Step::Slide, Step::Part { clip: format!("stand_{o}"), frames: 2, reverse: true }, play(format!("stand_{o}"), false)]);
+            } else {
+                self.queue.push_back(Step::WalkTo { target: to, run: self.pack.has(&format!("run_{o}")) });
+            }
+            self.queue.extend([Step::Shake { ms: 1300 }, play(format!("stand_{o}"), true)]);
+            let dry = first(self, &["lick", "winglick", "ear"], o);
+            self.queue.extend(dry.iter().chain(dry.iter()).map(|c| play(c.clone(), false)));
+        }
+        self.state = State::OneShot { left_ms: 0, hold_left_ms: 0, peak: None };
+        self.next_step(lo, hi);
+        true
+    }
+
+    /// So far beside its place it is drawn while it shakes itself (px).
+    pub fn shiver(&self) -> f32 {
+        if self.now_ms >= self.shakes_until {
+            return 0.0;
+        }
+        [1.6, 0.0, -1.6, 0.0][(self.now_ms / 40 % 4) as usize] * self.size_ratio
+    }
+
+    /// Water runs off it, and flies in all directions while it shakes itself.
+    fn drip(&mut self) {
+        if self.now_ms >= self.shakes_until.max(self.drips_until) {
+            return;
+        }
+        let up = self.outline().map_or(40.0, |o| o.2) * 0.5;
+        if self.now_ms < self.shakes_until {
+            if self.now_ms / 60 != self.dripped / 60 {
+                for i in 0..4 {
+                    let d = if i % 2 == 0 { 1.0 } else { -1.0 };
+                    let (v, rise) = (d * (70.0 + 150.0 * self.fx_rng.next_f32()), 90.0 + 150.0 * self.fx_rng.next_f32());
+                    self.emit(Kind::Splat, d * 14.0, up, (v, rise));
+                }
+            }
+            if self.dripped + 200 < self.shakes_until && self.now_ms + 200 >= self.shakes_until {
+                self.sign(Kind::Grumble);
+            }
+            self.dripped = self.now_ms;
+        } else if self.now_ms < self.drips_until && self.now_ms >= self.dripped + 260 {
+            self.dripped = self.now_ms;
+            let (a, v) = ((self.fx_rng.next_f32() - 0.5) * 44.0, (self.fx_rng.next_f32() - 0.5) * 10.0);
+            self.emit(Kind::Splat, a, up * 0.6, (v, 4.0));
+        }
+    }
+
     /// Floating: the picture stands still, the water carries it up and down.
     pub(super) fn bob(&self) -> f32 {
         match self.state {
@@ -123,6 +217,7 @@ impl Cat {
 
     /// Water in the drawings and round a pet that swims or shakes itself. Called once per tick.
     pub(super) fn wet_effects(&mut self) {
+        self.drip();
         let frame = self.player.frame();
         let turned = std::mem::replace(&mut self.wet.1, frame) != frame;
         if let Some([ahead, up]) = self.scene_of(&self.clip).and_then(|s| s.splash) {

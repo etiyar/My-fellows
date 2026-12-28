@@ -208,3 +208,53 @@ fn the_red_button_is_pressed_now_and_then() {
     println!("{raids} raids in 16 hours");
     assert!((3..=80).contains(&raids) && rockets > 0, "{raids} raids, {rockets} rockets");
 }
+
+/// After a miss the angry one stays in the air, comes from behind, and never gets beside the one that runs. A hit is danced at
+/// once. Now and then a second rocket follows the first one.
+#[test]
+fn the_chase_comes_from_behind_and_a_hit_is_danced_at_once() {
+    let (mut chases, mut dances, mut second) = (0, 0, 0);
+    for seed in 1..=40 {
+        for hi in [584.0, 1344.0] {
+            let mut c = cats(seed, 1.0);
+            let mut w = World::new();
+            let mut show = Together::new(&mut c, "aim", None, 56.0, hi).unwrap();
+            let (mut melted, mut dived, mut hit, mut danced, mut shots, mut was, mut away) = (false, false, None, None, 0, false, false);
+            for t in 0..2200 {
+                show.tick(&mut c, &mut w, &mut None, 20, 56.0, hi);
+                update_all(&mut c, 20, 56.0, hi);
+                let (runs, hunts) = (c[0].clip_name().starts_with("panic"), c[2].ates_akisi().is_some());
+                let rocket = c[0].sky().rocket.is_some();
+                shots += (rocket && !was) as u32;
+                melted |= was && !rocket && !c[2].clip_name().starts_with("soot");
+                was = rocket;
+                if c[2].clip_name().starts_with("sootfall") {
+                    hit.get_or_insert(t);
+                }
+                if hit.is_some() && c[0].clip_name().starts_with("cheer") {
+                    danced.get_or_insert(t);
+                }
+                if melted && !dived && hit.is_none() {
+                    dived = c[2].clip_name().starts_with("dive");
+                    assert!(dived || c[2].is_airborne(), "seed {seed} {hi}: it lands before it attacks");
+                }
+                away |= !(56.0..=hi).contains(&c[0].x);
+                // Both are on the screen: the fire is behind the one that runs.
+                if hunts && runs && !away {
+                    let d = if c[0].clip_name().ends_with("right") { 1.0 } else { -1.0 };
+                    let gap = (c[0].x - c[2].x) * d;
+                    assert!(gap > 60.0, "seed {seed} {hi}: {gap:.0} px behind it");
+                    chases += 1;
+                }
+            }
+            second += (shots > 1) as u32;
+            if let Some(h) = hit {
+                // It may still lie there from the recoil.
+                assert!(danced.is_some_and(|t| t - h <= 90), "seed {seed} {hi}: hit {h}, danced {danced:?}");
+                dances += 1;
+            }
+        }
+    }
+    println!("{chases} ticks of chase, {dances} dances, {second} second rockets");
+    assert!(chases > 300 && dances > 10 && second > 5, "{chases} {dances} {second}");
+}

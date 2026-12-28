@@ -4,7 +4,7 @@ use super::*;
 use crate::pack::Scene;
 
 /// How long the pet that invites waits for the other one to get into the pose.
-const WAIT_MS: i64 = 12_000;
+const WAIT_MS: i64 = 22_000;
 /// A drawn object only fits when pet and object have about the same size setting.
 const FIT: f32 = 0.12;
 /// A scene for two starts when the guest is closer than this.
@@ -58,6 +58,24 @@ pub(super) struct Other {
     pub warm: bool,
 }
 
+/// Two pictures cover nearly the same place, so that one can melt into the other. Any other pair would show the pet twice.
+pub(super) fn alike((a, i): (&crate::pack::Clip, u32), (b, j): (&crate::pack::Clip, u32), least: f32) -> bool {
+    let on = |c: &crate::pack::Clip, f: u32, x: i32, up: i32| {
+        let (x, y) = (x + c.frame_w as i32 / 2, c.ground_y as i32 - up);
+        x >= 0 && y >= 0 && x < c.frame_w as i32 && y < c.frame_h as i32 && c.pixel(f, x as u32, y as u32)[3] > 30
+    };
+    let (half, high) = (a.frame_w.max(b.frame_w) as i32 / 2, a.ground_y.max(b.ground_y) as i32);
+    let (mut both, mut any) = (0u32, 0u32);
+    for up in (-3..=high).step_by(4) {
+        for x in (-half..=half).step_by(4) {
+            let (p, q) = (on(a, i, x, up), on(b, j, x, up));
+            both += (p && q) as u32;
+            any += (p || q) as u32;
+        }
+    }
+    both as f32 >= any as f32 * least
+}
+
 impl Cat {
     /// Scenes on or off (settings).
     pub fn set_scenes(&mut self, on: bool) {
@@ -97,7 +115,8 @@ impl Cat {
     pub fn fade(&self) -> Option<(u32, f32)> {
         let fade = self.scene_of(&self.clip)?.fade.max(1);
         let (frame, since) = self.player.frame_since();
-        (frame > 0 && since < fade as u64).then(|| (frame - 1, since as f32 / fade as f32))
+        let c = self.current_clip()?;
+        (frame > 0 && since < fade as u64 && alike((c, frame - 1), (c, frame), ALIKE)).then(|| (frame - 1, since as f32 / fade as f32))
     }
 
     /// The bridge into the first frame of a scene and back.
@@ -437,10 +456,16 @@ impl Cat {
         let s = side(f);
         let (stand, turn) = (self.clip_for("stand", s), self.clip_for("turn", s));
         let play = |clip: &str, reverse: bool| Step::Play { clip: clip.to_string(), reverse, hold: false };
-        let mut out = vec![play(&stand, false), Step::WalkTo { target: at, run: self.is_far(at) }];
         let drawn = self.drawn_reach("boxin", o, f).is_some_and(|r| ((at - o.x).abs() - r.abs()).abs() < 1.0);
+        // It walks on until its nose is at the rim: there the drawing goes on with its hind feet, without a jump.
+        let near = if drawn { NOSE_IN * self.size_ratio * if f == Facing::Left { -1.0 } else { 1.0 } } else { 0.0 };
+        let mut out = vec![play(&stand, false)];
+        if self.is_far(at) || !drawn {
+            out.push(Step::WalkTo { target: at, run: self.is_far(at) });
+        }
         if drawn {
-            out.extend([play(&self.clip_for("boxin", s), false), Step::InBox(o.id.clone())]);
+            out.push(Step::WalkTo { target: at + near, run: false });
+            out.extend([Step::From { clip: self.clip_for("boxin", s), frame: 1, x: at }, Step::InBox(o.id.clone())]);
         } else {
             out.extend(self.over_steps(f, o.x, true));
             out.extend([play(&stand, true), play(&turn, true)]);
@@ -467,7 +492,7 @@ impl Cat {
     }
 
     /// `leap_steps` over the rim of the thing it uses.
-    fn over_steps(&self, f: Facing, x: f32, into: bool) -> Vec<Step> {
+    pub(super) fn over_steps(&self, f: Facing, x: f32, into: bool) -> Vec<Step> {
         let mut out = self.leap_steps(f, x, 0.0, None);
         for s in out.iter_mut().filter(|s| matches!(s, Step::Leap { .. })) {
             *s = Step::Over { x, into };
@@ -620,6 +645,11 @@ impl Cat {
             let up = self.leap_steps(inv.facing, x, up * k, Some(host.to_string()));
             self.queue.extend(up);
             self.queue.push_back(play(format!("stand_{s}"), true));
+            // Up there it curls up, if that is how the drawing begins.
+            if let Some(to) = g.to.as_ref().filter(|t| t.0 == "sleep") {
+                let curl = self.bridge(to, s, false);
+                self.queue.extend(curl);
+            }
         }
         self.queue.push_back(Step::Vanish { host: host.to_string(), from: g.to.as_ref().unwrap_or(from).clone() });
         self.state = State::OneShot { left_ms: 0, hold_left_ms: 0, peak: None };
@@ -636,14 +666,18 @@ impl Cat {
         }
         self.queue.clear();
         if self.perch.is_some() {
+            if from.0 == "sleep" {
+                let up = self.bridge(&from, side(self.facing), true);
+                self.queue.extend(up);
+            }
             // It turns round up there and leaps down behind the one that carried it.
             let (o, d) = if self.facing == Facing::Left { (Facing::Right, 1.0) } else { (Facing::Left, -1.0) };
             let play = |clip: &str, f: Facing, reverse: bool| Step::Play { clip: format!("{clip}_{}", side(f)), reverse, hold: false };
             self.queue.extend([play("turn", self.facing, true), Step::Face(o), play("turn", o, false), play("stand", o, false)]);
             let down = self.leap_steps(o, self.x + d * 74.0 * self.size_ratio, 0.0, None);
             self.queue.extend(down);
-            self.queue.push_back(play("stand", o, true));
-            self.pose = Pose::Side;
+            self.queue.extend([play("stand", o, true), play("turn", o, true)]);
+            self.pose = Pose::Front;
             self.state = State::OneShot { left_ms: 0, hold_left_ms: 0, peak: None };
             return;
         }
@@ -792,8 +826,14 @@ impl Cat {
 }
 
 /// How far outside the screen a pet starts at least, and the pause between two arrivals.
+/// The first picture of the climb into the box stands so much farther ahead than the walk (px).
+const NOSE_IN: f32 = 34.0;
 const OUTSIDE: f32 = 140.0;
 /// The bounds end this far inside the screen.
+/// Pictures inside one drawing melt into each other only if they cover so much of the same place; a pose of its own that goes
+/// over into another one on the spot may differ more.
+const ALIKE: f32 = 0.8;
+pub(super) const ALIKE_POSE: f32 = 0.05;
 const INSIDE: f32 = 56.0;
 const ARRIVAL_GAP_MS: i64 = 1100;
 
@@ -822,7 +862,8 @@ impl Cat {
         if wait > 0 {
             self.arriving = Some((wait - dt).max(0));
             if wait > dt {
-                return (lo, hi);
+                // Outside already (`Step::WaitOut`), it stays there.
+                return if (lo..=hi).contains(&self.x) { (lo, hi) } else { (lo - out, hi + out) };
             }
             let home = self.x.clamp(lo, hi);
             // Nothing to come in with (a pack may hold a single sitting clip): it is simply there.

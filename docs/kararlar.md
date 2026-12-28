@@ -350,3 +350,9 @@ Her hayvanın ayar panelinde "Masaüstünde" şalteri var (`CatSettings.enabled`
 - The hat of the festive mode has a place in every picture in which a pet is alone and not upside down. It hangs to the back, so clips that look to the right are in `mirror`.
 - The goose has a brown outline (#524B4A) as the white cat has, and blue in every open eye. `"kind": "bird"` in the card gives three movements the names that fit a bird.
 - When somebody asks for the scratching post while it is burnt, the new one comes at once.
+- **Two pictures melt into each other only where they cover each other** (`scenes::alike`): 0.8 inside a drawing. Everything else is a clean cut. The pile and the back nap begin with a real leap onto the host (`perch` with `to` `sleep`), and every cell of a nap has the host in the same place.
+- **The balloon is a picture in five sizes** (`balloon::SIZES`), cut one by one from the big drawing and never scaled. `voyage_size` takes the biggest one that leaves 80 px of flight and is not wider than two fifths of the way. Between slack and full the rows of the drawing are stretched.
+- **A chase is one movement of two** (`prank::begin_chase`): the hunter's place comes from the one that runs (`Hunt`), 205 px behind it. It never lands before it, it stops when the other one is over the edge, and flies on while the floor burns. The dare uses the same chase. Whoever sits in the way runs too.
+- The one that ran comes in again where nothing burns, or waits outside (`Step::WaitOut`).
+- The toy tube comes up out of the floor and stands beside the pet while the clip does not show it (`Sky::tube`).
+- Let go over the pool, a pet falls into it (`Cat::plunge`).

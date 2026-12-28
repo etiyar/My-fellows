@@ -137,27 +137,22 @@ impl Blaze {
                 }
             }
         }
-        // Smoke: puffs that rise, grow and thin out. More of it when the water hits.
-        let left = self.out.map_or(1.0, |o| 1.0 - o as f32 / SMOKE_MS as f32);
+        // The drawn smoke stands on the flames and sways; it is thin at first, and white when the water hits.
+        let left = self.out.map_or(1.0, |o| 1.0 - o as f32 / SMOKE_MS as f32).min(self.ms as f32 / 2_500.0).min(1.0);
         if left <= 0.0 {
             return;
         }
-        for i in 0..9i64 {
-            let trip = 34 + (noise(i, 1) * 16.0) as i64;
-            let at = t + (noise(i, 2) * trip as f32) as i64;
-            let q = (at % trip) as f32 / trip as f32;
-            let r = 2.5 + 7.0 * q;
-            let cx = 8.0 * (noise(i, at / trip) - 0.5) + 9.0 * (q * 5.0 + i as f32).sin() * q;
-            let up = top + 6.0 + 84.0 * q;
-            let a = (120.0 * (1.0 - q) * left.min(1.0)) as u32;
-            let shade = if self.out.is_some_and(|o| o < 2500) { (226, 230, 236) } else { (92, 90, 98) };
-            for dy in -(r as i32)..=r as i32 {
-                for dx in -(r as i32)..=r as i32 {
-                    if ((dx * dx + dy * dy) as f32) <= r * r {
-                        block(out, w, h, x + (cx.round() + dx as f32) * s, ground - (up.round() + dy as f32) * s, s, shade, a);
-                    }
-                }
-            }
-        }
+        static P: std::sync::OnceLock<image::RgbaImage> = std::sync::OnceLock::new();
+        let pic = P.get_or_init(|| image::load_from_memory(include_bytes!("../data/efektler/smoke.png")).expect("our own picture").to_rgba8());
+        let (fw, fh) = (pic.width() / 6, pic.height());
+        let frame = (t / 2 % 6) as u32;
+        let steam = if self.out.is_some_and(|o| o < 2500) { 60 } else { 0 };
+        let shown = ((fh as f32 * (0.3 + 0.7 * left)) as u32).max(1);
+        let at = ((x - fw as f32 / 2.0 * s).round() as i32, (ground - (top - 2.0 + shown as f32) * s).round() as i32);
+        crate::scene::blit(out, w, h, at, s, (fw, shown), (0, shown), (35.0 + 45.0 * left) as u32, &|px, py| {
+            let c = pic.get_pixel(frame * fw + px, py).0;
+            let light = |v: u8| (v as u32 + (255 - v as u32) * steam / 100) as u8;
+            [light(c[0]), light(c[1]), light(c[2]), c[3]]
+        });
     }
 }

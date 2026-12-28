@@ -170,6 +170,8 @@ enum Step {
         frames: u32,
         reverse: bool,
     },
+    /// A clip from this frame on, drawn from this place.
+    From { clip: String, frame: u32, x: f32 },
     /// Quickly back from this frame to the beginning of a movement that was broken off.
     Back { clip: String, frames: u32 },
     /// Drawn scenes (`behavior/scenes.rs`): ask the guest, vanish into the drawing of the host.
@@ -201,6 +203,12 @@ enum Step {
     Out { ahead: f32 },
     /// Slapstick (`behavior/prank.rs`): the rocket goes off, the red button is pushed.
     Fire,
+    /// Stays outside for a while, then comes in. `home`: where it waits, outside.
+    WaitOut { home: f32, ms: i64 },
+    /// The toy tube comes up beside it.
+    Tube,
+    /// Stands and shakes the water off.
+    Shake { ms: i64 },
     Button,
     /// Over the end of a window edge.
     LeapOff,
@@ -501,6 +509,10 @@ pub struct Cat {
     calling: bool,
     /// Dripping, and the picture that was on the screen before.
     wet: (bool, u32),
+    /// It fell into the pool: it drips until then, and shakes itself until then (ms).
+    drips_until: u64,
+    dripped: u64,
+    shakes_until: u64,
     /// Coming in from the edge after the start: ms until its turn, 0 = on the way.
     arriving: Option<i64>,
     /// Effects drawn by code: own random numbers, so they never change what the pet does.
@@ -595,6 +607,10 @@ pub struct Cat {
     prank_cd_ms: i64,
     /// Whom it has taken aim at.
     prank_to: Option<String>,
+    /// How many rockets it has fired at that one.
+    shots: u32,
+    /// Its fire pass follows somebody.
+    hunt: Option<prank::Hunt>,
     sky: crate::sky::Sky,
     soot_until: u64,
     /// The window edge it stands on, the one it has just left, how long it stays, and the height of what is below it.
@@ -748,6 +764,9 @@ impl Cat {
             noise: None,
             calling: false,
             wet: (false, 0),
+            drips_until: 0,
+            dripped: 0,
+            shakes_until: 0,
             arriving: None,
             fx: Default::default(),
             fx_rng: Rng::new(0x5EED ^ x.to_bits() as u64),
@@ -808,6 +827,8 @@ impl Cat {
             prank: None,
             prank_cd_ms: 5 * 60_000,
             prank_to: None,
+            shots: 0,
+            hunt: None,
             sky: Default::default(),
             soot_until: 0,
             floor: None,
@@ -844,8 +865,9 @@ impl Cat {
         let melts = |c: &str| self.scene_of(c).is_some_and(|s| s.role.as_deref() != Some("tease")) && !IN_MOTION.iter().any(|m| c.starts_with(m));
         if self.clip != name && self.alt == 0.0 && !self.is_carried() && !self.is_hidden() && (melts(&self.clip) || melts(name)) && !IN_MOTION.iter().any(|m| name.starts_with(m)) {
             let frame = self.player.frame();
-            let shown = self.pack.get(&self.clip).map(|c| c.frame_count);
-            self.melt = shown.map(|n| (self.clip.clone(), frame.min(n.max(1) - 1), self.now_ms, self.shown));
+            let old = self.pack.get(&self.clip).map(|c| (c, frame.min(c.frame_count.max(1) - 1)));
+            let fits = old.zip(self.pack.get(name)).filter(|(o, n)| scenes::alike(*o, (n, 0), scenes::ALIKE_POSE));
+            self.melt = fits.map(|((_, f), _)| (self.clip.clone(), f, self.now_ms, self.shown));
         } else if self.clip != name {
             self.melt = None;
         }
@@ -1060,7 +1082,11 @@ impl Cat {
         if self.pending_pet {
             return; // zaten okşanmak için oturuyor
         }
-        if self.is_guest() || matches!(self.state, State::Waiting { .. } | State::Dash { .. } | State::Slide { .. }) {
+        if matches!(self.state, State::Waiting { .. }) {
+            self.stroked_ms = 2500; // it lies there and waits for somebody: it likes it and stays
+            return;
+        }
+        if self.is_guest() || matches!(self.state, State::Dash { .. } | State::Slide { .. }) {
             return;
         }
         if matches!(self.state, State::Sit { .. }) {
@@ -1480,6 +1506,9 @@ impl Cat {
                 let vx = t.vx;
                 self.place_carried();
                 self.state = State::Dropped { ms, kanat };
+                if self.plunge(lo, hi) {
+                    return;
+                }
                 if let Some(v) = carpma {
                     self.touch_down(v, vx);
                 }
@@ -2969,12 +2998,13 @@ impl Cat {
                     self.klip_degistir(&format!("strafe_{yon}"));
                     dalis + duz + gecis::YUKSELIS_DX * along * u
                 };
-                self.x = (x0 + dir * yol).clamp(lo, hi.max(lo));
+                self.x = if let Some(h) = &mut self.hunt { h.fly(self.x, dir, t < gecis::DALIS_MS + pass, r, dt) } else { x0 + dir * yol }.clamp(lo, hi.max(lo));
                 self.last_moved_ms = self.now_ms;
                 if (gecis::DALIS_MS..gecis::DALIS_MS + pass).contains(&t) {
                     yama -= dt;
                     if yama <= 0 {
-                        yama += gecis::YAMA_MS;
+                        // As dense behind a quick one as behind a slow one.
+                        yama += self.hunt.as_ref().map_or(gecis::YAMA_MS, |h| (20_000.0 * r / h.v.max(1.0)).clamp(80.0, 240.0) as i64);
                         let agiz = self.current_clip().and_then(|c| c.mouth.first().copied()).unwrap_or([0.0, 0.0]);
                         // Akış ağızdan ileri doğru yere iner; alev ucunun değdiği yerde tutuşur.
                         let ileri = 120.0 * boy + (self.rng.next_f32() - 0.5) * 14.0;
@@ -2987,7 +3017,9 @@ impl Cat {
                     self.next_step(lo, hi);
                     self.fly_v = dir * gecis::HIZ * along;
                 } else if t >= gecis::DALIS_MS + pass + gecis::YUKSELIS_MS {
+                    let v = self.hunt.take().map(|h| h.v);
                     self.next_step(lo, hi);
+                    self.fly_v = v.map_or(self.fly_v, |v| v * dir);
                 } else {
                     self.state = State::Strafe { t, pass, x0, dir, high, low, boy, yama };
                 }
@@ -3384,6 +3416,15 @@ impl Cat {
                     }
                     return;
                 }
+                Some(Step::From { clip, frame, x }) => {
+                    let Some(c) = self.pack.get(&clip) else { continue };
+                    let left_ms = c.total_ms().saturating_sub(c.first_ms(frame)) as i64;
+                    self.state = State::OneShot { left_ms, hold_left_ms: 0, peak: None };
+                    self.x = x;
+                    self.set_clip(&clip);
+                    self.player.seek(frame);
+                    return;
+                }
                 Some(Step::Back { clip, frames }) => {
                     let Some(c) = self.pack.get(&clip) else { continue };
                     let frames = frames.clamp(1, c.frame_count);
@@ -3418,6 +3459,20 @@ impl Cat {
                     return;
                 }
                 Some(Step::Fire) => self.fire_rocket(),
+                Some(Step::WaitOut { home, ms }) => {
+                    (self.x, self.leaving, self.arriving) = (home, false, Some(ms));
+                    self.queue.clear();
+                    self.pose = Pose::Front;
+                    self.state = State::Sit { idle_left_ms: ms, blink_in_ms: 3000, blinking: false };
+                    self.set_clip("sit_breath");
+                    return;
+                }
+                Some(Step::Shake { ms }) => {
+                    self.shakes_until = self.now_ms + ms as u64;
+                    self.noise = Some(react::Noise::Splash { x: self.x, reach: 90.0 * self.size_ratio.max(0.3) });
+                    self.queue.push_front(Step::Ready { ms });
+                }
+                Some(Step::Tube) => self.bring_tube(),
                 Some(Step::Button) => self.push_button(lo, hi),
                 Some(Step::LeapOff) => {
                     self.leap_off();
@@ -4748,6 +4803,8 @@ pub fn update_all(cats: &mut [Cat], dt_ms: u32, min_x: f32, max_x: f32) {
         .iter()
         .filter(|c| c.active)
         .flat_map(|c| c.yangin.yamalar.iter().filter(|y| c.now_ms < y.dogum + y.omur).map(|y| y.x))
+        // A fast one with fire in its mouth is heard from afar.
+        .chain(cats.iter().filter(|c| c.active).filter_map(|c| c.fire_ahead()))
         .chain(cats.iter().find(|c| c.active).into_iter().flat_map(|c| c.objects.iter().filter(|o| o.role == Role::Scratch && o.fill >= 2).map(|o| o.x)))
         .collect();
     for i in 0..cats.len() {

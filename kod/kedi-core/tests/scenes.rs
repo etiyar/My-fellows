@@ -439,7 +439,10 @@ fn every_shared_scene_plays_with_its_guests() {
         // The host walks the way it looks in the scene.
         let mut c = vec![cat(&host, if left { 800.0 } else { 200.0 }, 1)];
         for (i, g) in guests.iter().enumerate() {
-            c.push(cat(g, 500.0 + 70.0 * i as f32, 2 + i as u64));
+            // Whoever climbs up from behind is behind already.
+            let dx = c[0].pack.get(&clip).and_then(|k| k.scene.as_ref()).map_or(0.0, |s| s.guests[i].dx);
+            let x = if i == 0 && dx < 0.0 { if left { 960.0 } else { 40.0 } } else { 500.0 + 70.0 * i as f32 };
+            c.push(cat(g, x, 2 + i as u64));
         }
         c[0].request_scene(&root);
         let (mut played, mut done) = (0, false);

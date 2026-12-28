@@ -22,7 +22,7 @@ fn placement(c: &Cat, world_scale: f32, ground_px: i32) -> Option<(i32, i32, f32
 
 fn place_of(c: &Cat, clip: &crate::pack::Clip, world_scale: f32, ground_px: i32) -> Option<(i32, i32, f32)> {
     let s = draw_scale(c, world_scale);
-    let x0 = (c.x * world_scale - clip.frame_w as f32 * s / 2.0).round() as i32;
+    let x0 = ((c.x + c.shiver()) * world_scale - clip.frame_w as f32 * s / 2.0).round() as i32;
     let y0 = ground_px - ((clip.ground_y as f32 + c.alt()) * s + c.shown_lift() * world_scale).round() as i32;
     Some((x0, y0, s))
 }
@@ -482,6 +482,9 @@ pub fn render_scene_with(
     }
     for c in cats.iter().filter(|c| c.is_active() && !c.sky().props.is_empty()) {
         crate::sky::draw_props(&mut out, width, height, c.sky(), false, scale, draw_scale(c, scale), ground_px);
+    }
+    for c in cats.iter().filter(|c| c.is_active()) {
+        crate::sky::draw_tube(&mut out, width, height, c.sky(), scale, draw_scale(c, scale), ground_px);
     }
     let balloons = |out: &mut [u8]| {
         for c in cats.iter().filter(|c| c.is_active()) {

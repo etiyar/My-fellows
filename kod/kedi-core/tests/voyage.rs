@@ -108,3 +108,27 @@ fn a_bird_flies_behind_the_basket() {
     }
     assert!(met > 50, "the bird never came near: {met}");
 }
+
+/// The balloon has the size the screen has room for, and stays on it.
+#[test]
+fn the_balloon_fits_on_every_screen() {
+    use kedi_core::balloon::{Balloon, SIZES};
+    let mut seen = std::collections::BTreeSet::new();
+    for ceiling in [300.0, 330.0, 380.0, 440.0, 520.0, 700.0, 1000.0] {
+        for width in [420.0, 700.0, 1900.0] {
+            let mut d = Desk::new(width, 20, 3);
+            d.cats.iter_mut().for_each(|c| c.set_ceiling(ceiling));
+            let Ok(mut show) = Together::new(&mut d.cats, "heat", None, 56.0, d.hi) else { continue };
+            for _ in 0..3600 {
+                d.tick(Some(&mut show));
+                let Some(b) = d.cats.iter().find_map(|c| c.sky().balloon.clone()) else { continue };
+                seen.insert(b.size);
+                // The wind takes it away over the top in the end.
+                if d.cats.iter().any(|c| c.lift() > 30.0) {
+                    assert!(b.top() <= ceiling * b.k.max(1.0) + 12.0, "ceiling {ceiling}, width {width}: size {}, top {}", b.size, b.top());
+                }
+            }
+        }
+    }
+    assert!(seen.len() >= 4, "{seen:?} of {}, smallest {}", SIZES.len(), Balloon::tall(SIZES.len() - 1));
+}

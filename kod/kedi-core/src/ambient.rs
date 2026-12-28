@@ -347,7 +347,7 @@ impl Ambient {
             Show::Rain => {
                 let wide = w as f32 / s;
                 let high = cloud_up(g / s) + 6.0;
-                for i in 0..((wide / 11.0) as u32).clamp(24, 210) {
+                for i in 0..((wide / 6.0) as u32).clamp(40, 360) {
                     let trip = 700 + (noise(r.seed, i) * 200.0) as u64;
                     let at = t + (noise(r.seed, i + 50) * trip as f32) as u64;
                     let n = (at / trip) as u32;

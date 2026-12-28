@@ -95,7 +95,7 @@ impl Cat {
         let up = |h: f32| (2.0 * (top - h) / YERCEKIMI).sqrt();
         let mut total = (up(self.lift) + up(lift)) * 1000.0;
         // Nobody shoots sideways like an arrow.
-        total = total.max((x - self.x).abs() / (0.42 * k.min(1.0)));
+        total = total.max((x - self.x).abs() / (0.28 * k.min(1.0)));
         if let Some((clip, first, _)) = self.leap_clip(side(self.facing)) {
             if clip.starts_with("fly") {
                 total *= WINGS;

@@ -4,7 +4,7 @@
 use crate::rng::Rng;
 
 pub const STEP_MS: u64 = 70;
-const MOST: usize = 48;
+const MOST: usize = 96;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Kind {
@@ -23,6 +23,8 @@ pub enum Kind {
     /// Bits that fall: of food, water, or the scratching post.
     Crumb,
     Drop,
+    /// A big drop that flies in a high curve.
+    Splat,
     Chip,
     /// A clean spot sparkles.
     Shine,
@@ -63,6 +65,7 @@ impl Kind {
             Kind::Ember => 1300,
             Kind::Ash => 1900,
             Kind::Ring => 1700,
+            Kind::Splat => 1150,
             Kind::Crumb | Kind::Drop | Kind::Chip => 420,
             Kind::Shine => 560,
             Kind::Exclaim | Kind::Question => 1000,
@@ -188,7 +191,7 @@ fn colours(kind: Kind) -> (Rgb, Rgb, Rgb) {
     match kind {
         Kind::Dust => ((226, 216, 202), (176, 160, 142), (246, 240, 230)),
         Kind::Crumb => ((150, 96, 54), (118, 72, 40), (188, 130, 80)),
-        Kind::Drop => ((120, 176, 226), (96, 150, 206), (206, 232, 250)),
+        Kind::Drop | Kind::Splat => ((120, 176, 226), (96, 150, 206), (206, 232, 250)),
         Kind::Chip => ((206, 178, 136), (160, 130, 92), (230, 208, 172)),
         Kind::Shine => ((255, 255, 255), (170, 206, 240), (255, 255, 255)),
         Kind::Ring => ((176, 174, 184), (128, 126, 138), (200, 198, 206)),
@@ -270,6 +273,27 @@ pub fn draw(out: &mut [u8], w: u32, h: u32, fx: &Fx, now: u64, world: f32, s: f3
                 let drop = 0.5 * 300.0 * sec * sec * s;
                 let (fill, line, light) = colours(p.kind);
                 block(out, w, h, x, (y + drop).min(ground as f32 - s), s, [fill, line, light][p.seed as usize % 3], 255);
+            }
+            Kind::Splat => {
+                let foot = ground as f32 - 2.0 * s;
+                let y = y + 0.5 * 900.0 * sec * sec * s;
+                let (fill, line, light) = colours(p.kind);
+                if y >= foot {
+                    // It has burst on the floor: two small spots, gone at once.
+                    if y < foot + 34.0 * s {
+                        block(out, w, h, x - 2.0 * s, foot, s, light, 220);
+                        block(out, w, h, x + 2.0 * s, foot, s, light, 220);
+                    }
+                    continue;
+                }
+                let big = p.seed % 3 != 0;
+                for j in 0..(3 + big as i32) {
+                    block(out, w, h, x, y + j as f32 * s, s, if j == 0 { light } else { fill }, 255);
+                    if big && j > 0 {
+                        block(out, w, h, x - s, y + j as f32 * s, s, fill, 255);
+                        block(out, w, h, x + s, y + j as f32 * s, s, if j == 3 { line } else { fill }, 255);
+                    }
+                }
             }
             Kind::Shine => {
                 let arm = if (0.25..0.75).contains(&left) { 2 } else { 1 };
