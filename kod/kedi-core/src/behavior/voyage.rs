@@ -57,6 +57,16 @@ pub(super) struct Voyage {
     b: Balloon,
 }
 
+impl Voyage {
+    pub(super) fn carries(&self, name: &str) -> bool {
+        self.seats.iter().any(|s| s.name == name)
+    }
+
+    pub(super) fn shift_x(&mut self, d: f32) {
+        (self.from.0, self.to, self.cruise, self.b.x) = (self.from.0 + d, self.to + d, self.cruise + d, self.b.x + d);
+    }
+}
+
 /// Between the wind of the start and the wind of the end: slow, quick, slow.
 fn ease(p: f32) -> f32 {
     let p = p.clamp(0.0, 1.0);
@@ -105,7 +115,7 @@ impl Cat {
             bump_v: 0.0,
             cruise: to,
             heat_in: 0,
-            b: Balloon { x: start, h: flight * 0.75 * k, lean: 0.0, high: envelope, full: 0.55, glow: 0.0 },
+            b: Balloon { x: start, h: flight * 0.75 * k, lean: 0.0, high: envelope, full: 0.55, glow: 0.0, k },
         }));
     }
 
@@ -137,9 +147,14 @@ pub(super) fn direct(cats: &mut [Cat], dt: u32, lo: f32, hi: f32) {
 }
 
 fn thrown_out(cats: &mut [Cat], name: &str) {
-    if let Some(c) = cats.iter_mut().find(|c| c.name == name && c.perch.is_some()) {
+    let Some(c) = cats.iter_mut().find(|c| c.name == name && c.active) else { return };
+    if c.perch.as_deref() == Some("balloon") {
         c.state = State::OneShot { left_ms: 0, hold_left_ms: 0, peak: None };
         c.leave_perch();
+    } else if c.queue.iter().any(|s| matches!(s, Step::Leap { perch: Some(p), .. } if p == "balloon")) {
+        // Still on its way to a basket that does not wait for it.
+        c.inside = None;
+        c.stop_and_wait();
     }
 }
 
@@ -176,6 +191,7 @@ fn tick(cats: &mut [Cat], i: usize, v: &mut Voyage, dt: u32, lo: f32, hi: f32) -
             let waiting = v.seats.iter().any(|s| !s.aboard);
             if !waiting && t > 1500.0 || v.ms > BOARD_MS {
                 let empty = !v.seats.iter().any(|s| s.aboard && s.name == cats[i].name);
+                v.seats.iter().filter(|s| !s.aboard).for_each(|s| thrown_out(cats, &s.name));
                 v.seats.retain(|s| s.aboard);
                 v.heat_in = 0;
                 enter(v, if empty { Phase::Leaving } else { Phase::Rising });
@@ -398,7 +414,7 @@ fn escort(cats: &mut [Cat], v: &Voyage, lo: f32, hi: f32) {
     if !matches!(v.phase, Phase::Rising | Phase::Cruise) {
         return;
     }
-    for c in cats.iter_mut().filter(|c| c.active && !v.seats.iter().any(|s| s.name == c.name) && c.max_alt >= 60.0 && c.can_fly_side("left") && c.can_fly_side("right")) {
+    for c in cats.iter_mut().filter(|c| c.active && !c.summoned && !c.called && !c.force_sleep && !c.flee && !v.seats.iter().any(|s| s.name == c.name) && c.max_alt >= 60.0 && c.can_fly_side("left") && c.can_fly_side("right")) {
         let k = c.size_ratio.max(0.1);
         let level = ((v.b.h + 40.0 * v.k) / k).clamp(50.0, c.max_alt);
         let around = |n: i32| (v.b.x + v.dir * 60.0 * v.k + if n % 2 == 0 { 1.0 } else { -1.0 } * 250.0 * v.k).clamp(lo, hi);

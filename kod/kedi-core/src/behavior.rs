@@ -1112,6 +1112,7 @@ impl Cat {
         self.old_chutes.clear();
         (self.floor, self.skip) = (None, None);
         (self.prank, self.sky, self.soot_until) = (None, Default::default(), 0);
+        (self.perch, self.inside, self.lift, self.lift_v) = (None, None, 0.0, 0.0);
         self.limit_alt();
         if on {
             self.queue.clear();
@@ -3011,6 +3012,10 @@ impl Cat {
 
     /// Fareden uzaklaş: koşar, uçabiliyorsa çoğunlukla uçar.
     fn start_flee(&mut self, dx: f32, lo: f32, hi: f32) {
+        if self.perch.is_some() {
+            self.leave_perch(); // down first, then it runs
+            return;
+        }
         self.flee_cd_ms = FLEE_CD_MS;
         let mut dir = if dx > 0.0 {
             -1.0
@@ -3166,12 +3171,16 @@ impl Cat {
         match &mut self.state {
             State::Walk { target, .. } | State::Fly { target, .. } | State::Dash { target } => *target += d,
             State::Strafe { x0, .. } => *x0 += d,
+            State::Leap(l) => l.shift_x(d),
             _ => {}
         }
+        self.parcels.iter_mut().for_each(|p| p.shift_x(d));
+        self.voyage.iter_mut().for_each(|v| v.shift_x(d));
         for step in self.queue.iter_mut() {
             match step {
                 Step::Stalk { target } | Step::Walk { target, .. } | Step::WalkTo { target, .. } | Step::Cruise { target, .. } | Step::Dash { target, .. } => *target += d,
                 Step::OutOfBox(_, x) => *x += d,
+                Step::Leap { x, .. } => *x += d,
                 Step::Invite(inv) => inv.x += d,
                 _ => {}
             }
@@ -4802,6 +4811,7 @@ pub fn update_all(cats: &mut [Cat], dt_ms: u32, min_x: f32, max_x: f32) {
     }
     scenes::link(cats);
     react::direct(cats);
+    leap::nobody_hangs(cats);
     voyage::direct(cats, dt_ms, min_x.min(max_x), min_x.max(max_x));
     show::direct(cats, dt_ms, min_x.min(max_x), min_x.max(max_x));
     prank::direct(cats, dt_ms, min_x.min(max_x), min_x.max(max_x));

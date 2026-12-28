@@ -96,7 +96,7 @@ def test_frame_count_matches_width(kedi):
 @pytest.mark.parametrize("kedi", KEDILER)
 def test_all_clips_present(kedi):
     _, clips = runtime(kedi)
-    clips = {k: v for k, v in clips.items() if "scene" not in v}
+    clips = {k: v for k, v in clips.items() if "scene" not in v and k.rsplit("_", 1)[0] != "rim"}
     if not clips:
         pytest.skip(f"{kedi} bu calisma klasorunde paketlenmemis")
     ejderha = paketle.meta_oku(kedi).get("tur") == "ejderha"

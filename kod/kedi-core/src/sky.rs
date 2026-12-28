@@ -50,7 +50,7 @@ impl Sky {
     /// Room it needs over the floor (game px).
     pub fn top(&self) -> f32 {
         if let Some(b) = &self.balloon {
-            return b.top(1.0).max(TOP);
+            return b.top().max(TOP);
         }
         if self.is_empty() { 0.0 } else if self.jets.is_empty() && self.props.is_empty() { TOP } else { TOP.max(self.ceiling + 30.0) }
     }

@@ -17,6 +17,10 @@ pub(super) struct Leap {
 }
 
 impl Leap {
+    pub(super) fn shift_x(&mut self, d: f32) {
+        (self.from.0, self.to.0) = (self.from.0 + d, self.to.0 + d);
+    }
+
     /// How far it is, 0 to 1, and the place.
     fn at(&self) -> (f32, f32, f32) {
         let p = (self.t / self.total).clamp(0.0, 1.0);
@@ -24,6 +28,23 @@ impl Leap {
         let (a, b) = ((self.top - self.from.1).max(0.1).sqrt(), (self.top - self.to.1).max(0.1).sqrt());
         let q = p * (a + b) - a;
         (p, self.from.0 + (self.to.0 - self.from.0) * p, self.top - q * q)
+    }
+}
+
+/// What somebody sits on may be gone: the balloon left, the box was put away, the one that carried it was switched off.
+pub(super) fn nobody_hangs(cats: &mut [Cat]) {
+    for i in 0..cats.len() {
+        let c = &cats[i];
+        let Some(on) = c.perch.as_deref().filter(|_| matches!(c.state, State::Sit { .. } | State::Walk { .. } | State::SideIdle { .. } | State::Sleeping { .. } | State::Aboard)) else { continue };
+        let holds = match on {
+            "balloon" => cats.iter().any(|o| o.voyage.as_ref().is_some_and(|v| v.carries(&c.name))),
+            "carton" => cats.iter().any(|o| o.parcels.is_some()),
+            other => cats.iter().any(|o| o.active && o.name == other && (o.x - c.x).abs() < 90.0 * o.size_ratio.max(0.3)),
+        };
+        if !holds {
+            cats[i].state = State::OneShot { left_ms: 0, hold_left_ms: 0, peak: None };
+            cats[i].leave_perch();
+        }
     }
 }
 

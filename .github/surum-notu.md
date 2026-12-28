@@ -8,10 +8,11 @@
 - Rain, snow and leaves now come over the whole width of the screen, with clouds, puddles and little heaps of snow.
 - Bal and Ejderya turn round over the front instead of flipping over.
 - New buttons for all of it in the settings.
+- On Android the balloon voyage needs more height than the wallpaper strip has, so it does not play there yet.
 - Not in this version: pets that steal the mouse cursor, and packs of other people that bring their own scenes.
 
 **Bu sürümde yeni**
-- **Kaz Berk** geldi ve açık geliyor. Tıslar, mısır çalar, yüzer, uçar, kuyruk çeker, kutuya girip yalnız boynunu çıkarır. Hanım'la arası iyi: onu sırtında taşır, kanadının altında uyutur.
+- **Kaz Berk** geldi ve açık geliyor. Tiz tiz öter, mısır çalar, yüzer, uçar, kuyruk çeker, kutuya girip yalnız boynunu çıkarır. Hanım'la arası iyi: onu sırtında taşır, kanadının altında uyutur.
 - **Balon yolculuğu:** bir sıcak hava balonu iner, herkes sepete atlar, ateşi ejderha yakar ve ekranı baştan başa geçerler. Berk yanlarında uçar.
 - **Kırmızı düğme** geri döndü: uçaklar paraşütle paket atar. Herkese bir hediye var; arada bir hırsız, kurmalı fare ya da kafaya düşen bir kutu da çıkar.
 - Yeni obje **şişme havuz**. Berk içinde yüzer, Refik yalnız patisini sokar.
@@ -20,6 +21,7 @@
 - Yağmur, kar ve yapraklar artık bütün ekrana yağar: bulutlar, su birikintileri ve küçük kar yığınlarıyla.
 - Bal ve Ejderya ters dönerken aynalanmaz, önden dönerek döner.
 - Hepsinin düğmesi ayarlarda.
+- Android'de balon yolculuğu için duvar kâğıdı şeridi alçak kalıyor, o yüzden orada henüz oynamaz.
 - Bu sürümde yok: fare imlecini çalma ve başkalarının paketlerinin kendi sahnelerini getirmesi.
 
 **Updating from KediMasaustu:** close the old app, copy `MyFellows.exe` into your old folder, start it and delete `KediMasaustu.exe`. Your settings and characters stay.

@@ -265,6 +265,10 @@ impl Engine {
         let mut tallest = Ambient::default();
         tallest.request(Show::Rain, 0.0);
         let h = calm_h.max((tallest.top().max(Festive::tallest()).max(kedi_core::sky::TOP) * scale as f32).ceil() as i32 + 8).min(screen_h);
+        // Nothing flies higher than the strip shows.
+        for c in cats.iter_mut() {
+            c.set_ceiling(h as f32 / scale as f32);
+        }
         Ok(Engine {
             shadow_pct,
             cats,
@@ -582,6 +586,7 @@ impl Engine {
                     kedi_core::objeler::Role::Sun => "sun",
                     kedi_core::objeler::Role::Butterfly => "butterfly",
                     kedi_core::objeler::Role::Ball => "ball",
+                    kedi_core::objeler::Role::Pool => "pool",
                 };
                 let en_yakin = self
                     .cats

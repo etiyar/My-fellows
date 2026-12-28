@@ -104,6 +104,12 @@ pub(super) struct Parcels {
     pub over: bool,
 }
 
+impl Parcels {
+    pub(super) fn shift_x(&mut self, d: f32) {
+        self.things.iter_mut().for_each(|t| t.x += d);
+    }
+}
+
 impl Cat {
     fn likes(&self, g: Gift) -> bool {
         self.pack.card.likes.iter().any(|l| l == g.word())

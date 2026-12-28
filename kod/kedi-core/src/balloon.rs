@@ -23,6 +23,8 @@ pub struct Balloon {
     pub full: f32,
     /// The flame lights it up from below, 0 to 1.
     pub glow: f32,
+    /// The size of the pet that began it.
+    pub k: f32,
 }
 
 type Picture = (Vec<u8>, u32, u32);
@@ -70,8 +72,8 @@ const INK: (u8, u8, u8) = (52, 28, 40);
 
 impl Balloon {
     /// The top of the pennant over the floor (px).
-    pub fn top(&self, k: f32) -> f32 {
-        self.h + (RIM + LINES + self.high + 34.0) * k
+    pub fn top(&self) -> f32 {
+        self.h + (RIM + LINES + self.high + 34.0) * self.k
     }
 
     /// Lines and envelope, behind everybody. `s`: screen px per px of the picture.
@@ -99,9 +101,9 @@ impl Balloon {
         };
         for j in 0..rows {
             let v = (j as f32 + 0.5) / rows as f32;
-            let r = half(j);
+            let (r, over, under) = (half(j), half((j + 1).min(rows - 1)), half((j - 1).max(0)));
             for i in -r..=r {
-                let edge = i == -r || i == r || j == 0 || j == rows - 1 || i.abs() > half((j + 1).min(rows - 1)) && v > 0.44 || i.abs() > half((j - 1).max(0)) && v < 0.44;
+                let edge = i == -r || i == r || j == 0 || j == rows - 1 || i.abs() > over && v > 0.44 || i.abs() > under && v < 0.44;
                 let u = (i as f32 + 0.5) / (r as f32 + 0.5);
                 let turn = u.clamp(-1.0, 1.0).asin() / std::f32::consts::PI + 0.5;
                 let gore = turn * 8.0;
