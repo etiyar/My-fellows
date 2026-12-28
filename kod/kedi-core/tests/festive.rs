@@ -295,14 +295,15 @@ fn the_snow_melts_where_and_when_the_fire_touches_it() {
 fn the_hat_has_a_place_in_every_movement() {
     // Upside down, a hat falls off. In a drawing with two pets there is no place for it.
     let off = ["roll", "bellyroll", "tumble", "rideroll", "rollout", "tailchase", "drop"];
-    let common = ["walk", "run", "turn", "stand", "lie", "sleepin", "sleep", "eat", "drink", "yawn", "stretch", "lick", "tail", "ear", "fly", "takeoff", "land", "held", "lift", "about", "breath", "swat", "pounce", "stalk"];
+    // Pictures of fire without a pet, a box on the head, and the dragon on its back.
+    let none = ["stream", "smoke", "blaze", "boxhead", "sootfall"];
     for pet in ["hanim", "refik", "bal", "ejderya", "berk"] {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../kediler/{pet}/paketler/temel"));
         let p = kedi_core::pack::Pack::load(&dir).0;
         let hat = p.hat.as_ref().unwrap();
         for (name, clip) in &p.clips {
             let root = name.trim_end_matches("_right").trim_end_matches("_left");
-            if off.contains(&root) || !common.contains(&root) {
+            if off.contains(&root) || none.contains(&root) || clip.scene.as_ref().is_some_and(|s| !s.guests.is_empty()) {
                 continue;
             }
             let at = hat.clips.get(name).unwrap_or_else(|| panic!("{pet} {name}: no hat"));

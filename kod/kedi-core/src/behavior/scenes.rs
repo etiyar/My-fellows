@@ -486,7 +486,16 @@ impl Cat {
         let play = |c: &str, f: Facing, reverse: bool| Step::Play { clip: format!("{c}_{}", side(f)), reverse, hold: false };
         let mut steps = Vec::new();
         if f != self.facing {
+            let (old, new) = (format!("_{}", side(self.facing)), format!("_{}", side(f)));
             steps.extend([play("turn", self.facing, true), Step::Face(f), play("turn", f, false)]);
+            // What it does after that begins on the new side.
+            for s in self.queue.iter_mut().take_while(|s| !matches!(s, Step::Face(_))) {
+                if let Step::Play { clip, .. } | Step::Part { clip, .. } = s {
+                    if let Some(root) = clip.strip_suffix(&old) {
+                        *clip = format!("{root}{new}");
+                    }
+                }
+            }
         }
         steps.push(play("stand", f, false));
         steps.extend(self.over_steps(f, x, false));
