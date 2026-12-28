@@ -158,6 +158,66 @@ fn the_way_into_the_box_and_out_is_drawn_from_both_sides() {
     }
 }
 
+/// Nobody sits down in front of the box and rises into it: beside it on a free side, then over the rim or by the drawing.
+#[test]
+fn everybody_goes_into_the_box_from_its_side() {
+    for pet in ["hanim", "refik", "ejderya", "berk"] {
+        for x in [60.0, 380.0, 470.0, 530.0, 620.0, 940.0] {
+            let (mut c, w) = with_box(pet, x);
+            let mut last = (c.x, c.lift());
+            let mut came = false;
+            for _ in 0..3000 {
+                c.feed_objects(&w.infos());
+                c.update(20, 0.0, 1000.0);
+                if c.inside().is_some() || c.lift() > 0.0 {
+                    came = true;
+                    break;
+                }
+                last = (c.x, c.lift());
+            }
+            assert!(came, "{pet} from {x} never got into the box");
+            assert!((last.0 - 500.0).abs() > 70.0, "{pet} from {x}: rises in front of the box at {}", last.0);
+            // What it did beside the box does not melt away in another place.
+            assert!(c.melting().is_none(), "{pet} from {x}: a ghost beside the box");
+            // It comes out on the floor beside the box.
+            for _ in 0..4000 {
+                c.feed_objects(&w.infos());
+                c.update(20, 0.0, 1000.0);
+                if c.inside().is_none() && c.lift() <= 0.0 && !c.clip_name().starts_with("boxpeek") {
+                    break;
+                }
+            }
+            assert!(c.inside().is_none() && (c.x - 500.0).abs() > 70.0, "{pet} from {x} comes out at {}", c.x);
+        }
+    }
+}
+
+/// A foot or a wing of somebody in the box does not show beside the cardboard.
+#[test]
+fn nothing_hangs_out_beside_the_box() {
+    use kedi_core::scene::render_scene;
+    for pet in ["hanim", "refik", "ejderya", "berk"] {
+        let (mut c, w) = with_box(pet, 200.0);
+        c.set_effects(false, false);
+        let mut looked = 0;
+        for _ in 0..4000 {
+            c.feed_objects(&w.infos());
+            c.update(20, 0.0, 1000.0);
+            if c.inside().is_none() {
+                continue;
+            }
+            let o = w.objs.iter().find(|o| o.id == "kutu").unwrap();
+            let rim = o.info().giris.unwrap().0 as i32;
+            let full = render_scene(&[&c], Some(&w), 1000, 300, 1.0, 290, 100);
+            let bare = render_scene(&[], Some(&w), 1000, 300, 1.0, 290, 100);
+            let from = (290 - rim + 1) as usize * 4000;
+            assert!(full[from..] == bare[from..], "{pet} {}.{} shows under the rim", c.clip_name(), c.frame_index());
+            looked += 1;
+        }
+        assert!(looked > 50, "{pet} never sat in the box");
+    }
+}
+
 #[test]
 fn a_box_pulled_away_in_the_middle_leaves_the_pet_on_the_floor() {
     for stop in ["boxin", "sit_", "boxpeek", "boxout"] {

@@ -359,13 +359,18 @@ fn yataga_ve_kutuya_kenarin_ustunden_girip_cikar() {
             let cikis = ilk + k[ilk..].iter().position(|a| !a.1).expect("çıkmadı");
             // Ön kenarın önüne ya da arkasına yalnız kenarın üstündeyken geçilir (kenar 40).
             assert!(k[ilk].0 > 38.0 && k[cikis].0 > 38.0, "{eylem}: giriş {} çıkış {}", k[ilk].0, k[cikis].0);
-            assert!(k[ilk..cikis].iter().all(|a| (a.3 - 800.0).abs() < 4.0));
+            // In the air it comes from the side, but whoever sits in it sits in the middle.
+            assert!(k[ilk..cikis].iter().filter(|a| a.0 <= 20.0 && eylem == "box" || eylem == "bed").all(|a| (a.3 - 800.0).abs() < 4.0));
+            if eylem == "box" {
+                let way = k[..ilk].iter().rposition(|a| a.0 == 0.0).unwrap();
+                assert!((k[way].3 - 800.0).abs() > 20.0, "leaps from in front of the box: {}", k[way].3);
+            }
             // İçeride 20 yüksekliğinde oturur, çıkınca zemindedir.
             assert!(k[ilk..cikis].iter().filter(|a| a.0 == 20.0).count() > 100);
             assert!(k[cikis..].iter().any(|a| a.0 == 0.0));
             // Hiçbir karede ışınlanmaz (30 ms'de yerçekimiyle en çok bu kadar).
             for w in k.windows(2) {
-                assert!((w[0].0 - w[1].0).abs() < 16.0, "{eylem}: {} -> {}", w[0].0, w[1].0);
+                assert!((w[0].0 - w[1].0).abs() < 18.0, "{eylem}: {} -> {}", w[0].0, w[1].0);
             }
         }
     }

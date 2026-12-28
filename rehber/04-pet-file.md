@@ -41,8 +41,8 @@ A clip in `runtime.json` may have `grip_px`: `[x, height]`, the point where the 
 
 A finished character may have a `card` in its `kedi.json`. The engine asks it for meanings and knows no pet by name. Without a card everything works as before.
 
-`"card": {"roles": {"angry": ["honk"], "swim": ["lie"]}, "likes": ["corn"], "avoids": [], "fond": ["hanim"]}`
+`"card": {"roles": {"angry": ["honk"], "swim": ["lie"]}, "likes": ["corn"], "avoids": [], "fond": ["hanim"], "kind": "bird"}`
 
-`roles` says which of its clips (without `_right` and `_left`) stand for a meaning: `angry`, `greet`, `swim`, `peck`. `likes` are the gifts it wants out of a parcel: `fish`, `mouse`, `bone`, `stick`, `corn`, `chili`. `avoids` are actions that it never does by itself. `fond` are the pets that it is friendly with.
+`roles` says which of its clips (without `_right` and `_left`) stand for a meaning: `angry`, `greet`, `swim`, `peck`. `likes` are the gifts it wants out of a parcel: `fish`, `mouse`, `bone`, `stick`, `corn`, `chili`. `avoids` are actions that it never does by itself. `fond` are the pets that it is friendly with. `"kind": "bird"` changes three names in the menu: a bird preens, beats its wings and stretches its neck.
 
 A pet that rests sideways turns round over the front if it has the clips `about_right` and `about_left`: from that side to the viewer, in a few frames. The engine plays one forwards and the other one backwards.

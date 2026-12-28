@@ -1660,14 +1660,14 @@
           1
         ],
         "weight": 0.8,
-        "fade": 450,
+        "fade": 60,
         "guests": [
           {
             "pet": "refik",
             "dx": 116,
             "from": [
-              "sleep",
-              1
+              "stand",
+              4
             ]
           }
         ]
@@ -1755,14 +1755,14 @@
           1
         ],
         "weight": 0.8,
-        "fade": 450,
+        "fade": 60,
         "guests": [
           {
             "pet": "refik",
             "dx": 116,
             "from": [
-              "sleep",
-              1
+              "stand",
+              4
             ]
           }
         ]

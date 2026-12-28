@@ -671,7 +671,7 @@
           1
         ],
         "weight": 1.0,
-        "fade": 450,
+        "fade": 60,
         "repeat": [
           1,
           1
@@ -1071,7 +1071,7 @@
           1
         ],
         "weight": 0.6,
-        "fade": 320,
+        "fade": 60,
         "guests": [
           {
             "pet": "refik",
@@ -1128,7 +1128,7 @@
           1
         ],
         "weight": 0.7,
-        "fade": 450,
+        "fade": 60,
         "guests": [
           {
             "pet": "refik",
@@ -1679,7 +1679,7 @@
           1
         ],
         "weight": 0.6,
-        "fade": 500,
+        "fade": 60,
         "guests": [
           {
             "pet": "hanim",
@@ -2500,14 +2500,14 @@
           1
         ],
         "weight": 0.8,
-        "fade": 450,
+        "fade": 60,
         "guests": [
           {
             "pet": "refik",
             "dx": 116,
             "from": [
-              "sleep",
-              1
+              "stand",
+              4
             ]
           }
         ],

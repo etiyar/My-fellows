@@ -9,6 +9,8 @@ const CATCH_MS: i64 = 1_800;
 /// Smoke after the fire is out, and the new post comes after so long.
 const SMOKE_MS: i64 = 22_000;
 const NEW_MS: (i64, i64) = (100_000, 150_000);
+/// From here it comes when somebody waits for it (px).
+const NEAR: f32 = 320.0;
 /// The new one hangs on its parachute (px/s).
 const SINK: f32 = 70.0;
 
@@ -38,6 +40,11 @@ impl Blaze {
             self.out = Some(0);
         }
         burns
+    }
+
+    /// The new post does not wait its time, and comes from not so high.
+    pub fn renew(&mut self) {
+        self.coming = Some(self.coming.map_or(NEAR, |h| h.min(NEAR)));
     }
 
     /// How long it has burnt.

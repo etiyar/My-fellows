@@ -283,17 +283,28 @@ impl Together {
             // It needs room on both sides for its flames.
             "warmbed" => {
                 let room = (150.0 * k - 56.0).max(0.0) + 2.0 * NEAR;
-                return if hi - lo < 2.0 * room { Err(Reason::NoRoom) } else { Ok((host.x.clamp(lo + room, hi - room), host.x.clamp(lo + room, hi - room))) };
+                if hi - lo < 2.0 * room {
+                    return Err(Reason::NoRoom);
+                }
+                // The nearest place where the flames touch no bed, or the one where they touch the least.
+                let (from, to) = (lo + room, hi - room);
+                let places = std::iter::once(host.x.clamp(from, to)).chain((0..=((to - from) / 10.0) as i32).map(|i| from + 10.0 * i as f32));
+                let cost = |x: f32| 100.0 * host.fire_overlap(objs, x) + (x - host.x).abs();
+                let x = places.min_by(|a, b| cost(*a).total_cmp(&cost(*b))).unwrap_or(from);
+                return Ok((x, x));
             }
             _ => return Ok((host.x.clamp(lo, hi), host.x.clamp(lo, hi))),
         };
         let near = |a: &&ObjInfo, b: &&ObjInfo| (a.x - host.x).abs().total_cmp(&(b.x - host.x).abs());
         let o = objs.iter().filter(|o| o.role == role && o.on_ground()).min_by(near).ok_or(Reason::NoObject)?;
+        if role == Role::Box && !host.box_has_room(o, lo, hi) {
+            return Err(Reason::NoRoom);
+        }
         let away = if matches!(role, Role::Scratch | Role::Pool) { 170.0 } else { 80.0 } * k.max(0.5) + o.half_w;
         // From the side it is on, or from the other one when there is no room.
         let d = if host.x < o.x { -1.0 } else { 1.0 };
         let at = [d, -d].into_iter().map(|d| o.x + d * away).find(|x| (lo..=hi).contains(x)).unwrap_or(host.x.clamp(lo, hi));
-        let already = (host.x - o.x).abs() <= away && !matches!(role, Role::Scratch | Role::Pool) && (lo..=hi).contains(&host.x);
+        let already = (host.x - o.x).abs() <= away && !matches!(role, Role::Scratch | Role::Pool | Role::Box) && (lo..=hi).contains(&host.x);
         Ok((if already { host.x } else { at }, o.x))
     }
 
@@ -443,6 +454,9 @@ impl Together {
                 for (name, at) in self.places.iter().chain(aside) {
                     let Some(c) = cats.iter_mut().find(|c| c.name == *name) else { continue };
                     there &= c.wait_at(*at);
+                }
+                if matches!(self.kind, Kind::Act("scratch" | "scorch")) {
+                    there &= world.fresh_post();
                 }
                 if there {
                     self.begin(&mut cats[h], world, ball);

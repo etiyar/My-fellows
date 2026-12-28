@@ -698,6 +698,16 @@ impl World {
     }
 
     /// Bütün kapları doldurur (test modu).
+    /// Somebody wants the post now: a burnt one is replaced at once. True: it stands there and can be used.
+    pub fn fresh_post(&mut self) -> bool {
+        let mut ready = true;
+        for b in self.objs.iter_mut().filter_map(|o| o.blaze.as_mut()) {
+            b.renew();
+            ready = false;
+        }
+        ready
+    }
+
     pub fn fill_all(&mut self) {
         for o in self.objs.iter_mut() {
             o.fill = 0;

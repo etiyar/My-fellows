@@ -581,7 +581,7 @@
           1
         ],
         "weight": 0.7,
-        "fade": 450,
+        "fade": 60,
         "guests": [
           {
             "pet": "refik",
@@ -678,7 +678,7 @@
           1
         ],
         "weight": 0.7,
-        "fade": 450,
+        "fade": 60,
         "guests": [
           {
             "pet": "refik",
@@ -1317,7 +1317,7 @@
           1
         ],
         "weight": 0.6,
-        "fade": 500,
+        "fade": 60,
         "guests": [
           {
             "pet": "hanim",

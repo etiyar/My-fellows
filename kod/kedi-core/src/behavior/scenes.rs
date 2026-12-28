@@ -18,6 +18,14 @@ pub(super) fn same_size(a: f32, b: f32) -> bool {
     (a / b.max(0.1) - 1.0).abs() <= FIT_PETS
 }
 
+/// Beside a box (`Cat::box_way`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct BoxWay {
+    pub at: f32,
+    pub facing: Facing,
+    pub drawn: bool,
+}
+
 /// Something a pet asks of another one. `update_all` delivers it.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Invite {
@@ -387,47 +395,104 @@ impl Cat {
 
     // ---- The box -------------------------------------------------------------------------------------------------
 
-    /// The drawn way into and out of an object: the clip, and where the pet stands for it.
-    pub(super) fn drawn_way(&self, root: &str, o: &ObjInfo, lo: f32, hi: f32) -> Option<(String, f32)> {
-        let name = self.clip_for(root, side(self.facing));
-        let own = self.scene_of(&name)?.object.as_ref()?;
-        let size = o.half_w * 2.0 / crate::objeler::def(&o.id)?.frame_w as f32;
-        let dir = if self.facing == Facing::Left { -1.0 } else { 1.0 };
-        let place = o.x - dir * own.dx * size;
-        (self.feat_scenes && own.role == "box" && (self.size_ratio / size.max(0.1) - 1.0).abs() <= FIT && place >= lo && place <= hi)
-            .then_some((name, place))
+    /// How the pet gets into a box: where it stands beside it, the way it looks, and whether the climb is drawn. It goes to a
+    /// free side, over the rim, and never sits down in front of the box first. None: no room on either side.
+    pub(super) fn box_way(&self, o: &ObjInfo, lo: f32, hi: f32) -> Option<BoxWay> {
+        self.box_side(o, lo, hi, &|at| self.clear_of(at, STACK_GAP)).filter(|_| self.clear_of(o.x, STACK_GAP))
     }
 
-    /// Steps for an object the pet can climb into with drawn clips. Empty: the pet hops, as before.
-    pub(super) fn box_steps(&mut self, o: &ObjInfo, lo: f32, hi: f32) -> Vec<Step> {
-        let s = side(self.facing);
+    /// The screen has room for that, whoever sits there now.
+    pub(super) fn box_has_room(&self, o: &ObjInfo, lo: f32, hi: f32) -> bool {
+        self.box_side(o, lo, hi, &|_| true).is_some()
+    }
+
+    fn box_side(&self, o: &ObjInfo, lo: f32, hi: f32, clear: &dyn Fn(f32) -> bool) -> Option<BoxWay> {
+        let near = if o.x >= self.x { [1.0f32, -1.0] } else { [-1.0, 1.0] };
+        let free = |at: f32| (lo..=hi).contains(&at) && clear(at);
+        let walks = |at: f32| self.can_walk_to(at - self.x, if at >= self.x { Facing::Right } else { Facing::Left });
+        let look = |d: f32| if d < 0.0 { Facing::Left } else { Facing::Right };
+        let drawn = near.into_iter().filter_map(|d| {
+            let at = o.x - d * self.drawn_reach("boxin", o, look(d))?;
+            Some(BoxWay { at, facing: look(d), drawn: true })
+        });
+        let leaps = near.into_iter().filter(|d| self.can_leap(look(*d))).map(|d| BoxWay { at: o.x - d * self.beside(o), facing: look(d), drawn: false });
+        drawn.chain(leaps).find(|w| free(w.at) && walks(w.at))
+    }
+
+    /// How far from the middle of a box it stands to leap over the rim.
+    fn beside(&self, o: &ObjInfo) -> f32 {
+        o.half_w + self.sit_w() as f32 * 0.45 * self.size_ratio.max(0.1)
+    }
+
+    /// From the place of the pet to the middle of the box in the drawing. None: no such drawing, or it does not fit this box.
+    fn drawn_reach(&self, root: &str, o: &ObjInfo, f: Facing) -> Option<f32> {
+        let own = self.scene_of(&self.clip_for(root, side(f)))?.object.as_ref()?;
+        let size = o.half_w * 2.0 / crate::objeler::def(&o.id)?.frame_w as f32;
+        (self.feat_scenes && own.role == "box" && (self.size_ratio / size.max(0.1) - 1.0).abs() <= FIT).then_some(own.dx * size)
+    }
+
+    /// Steps into a box, from sitting sideways at any distance, and out of it again. `at`: from `box_way`.
+    pub(super) fn box_steps(&mut self, o: &ObjInfo, at: f32, lo: f32, hi: f32) -> Vec<Step> {
+        let f = self.facing;
+        let s = side(f);
         let (stand, turn) = (self.clip_for("stand", s), self.clip_for("turn", s));
-        let Some((climb, place)) = self.drawn_way("boxin", o, lo, hi) else { return Vec::new() };
-        let way = if place > self.x { Facing::Right } else { Facing::Left };
-        if (place - self.x).abs() > 3.0 && (way != self.facing || !self.can_walk_to(place - self.x, way)) {
-            return Vec::new();
-        }
         let play = |clip: &str, reverse: bool| Step::Play { clip: clip.to_string(), reverse, hold: false };
-        let mut out = vec![play(&stand, false), Step::WalkTo { target: place, run: self.is_far(place) }, play(&climb, false), Step::InBox(o.id.clone())];
-        out.push(Step::Sleep { clip: "sit_breath".into(), ms: self.rng.range_u32(BOX_SIT_MS.0, BOX_SIT_MS.1) as i64 / 2 });
-        if self.scene_of("boxpeek").is_some() && self.rng.next_f32() < 0.8 {
-            out.push(Step::OnBox(o.id.clone()));
-            out.push(play("boxpeek", false));
-            out.push(Step::InBox(o.id.clone()));
-            out.push(Step::Sleep { clip: "sit_breath".into(), ms: self.rng.range_u32(BOX_SIT_MS.0, BOX_SIT_MS.1) as i64 / 3 });
+        let mut out = vec![play(&stand, false), Step::WalkTo { target: at, run: self.is_far(at) }];
+        let drawn = self.drawn_reach("boxin", o, f).is_some_and(|r| ((at - o.x).abs() - r.abs()).abs() < 1.0);
+        if drawn {
+            out.extend([play(&self.clip_for("boxin", s), false), Step::InBox(o.id.clone())]);
+        } else {
+            out.extend(self.over_steps(f, o.x, true));
+            out.extend([play(&stand, true), play(&turn, true)]);
         }
-        match self.drawn_way("boxout", o, lo, hi) {
-            Some((leave, at)) => {
-                out.push(Step::OutOfBox(o.id.clone(), at));
-                out.push(play(&leave, false));
-                out.push(play(&stand, true));
-            }
-            None => {
-                out.push(play(&turn, false));
-                out.push(Step::Leave);
-            }
+        let ms = self.rng.range_u32(BOX_SIT_MS.0, BOX_SIT_MS.1) as i64;
+        let peeks = self.feat_scenes && self.scene_of("boxpeek").is_some();
+        out.push(Step::Sleep { clip: "sit_breath".into(), ms: if peeks || drawn { ms / 2 } else { ms } });
+        // The drawing in the box begins with a look to the right.
+        let mut s = s;
+        if peeks && !drawn && s == "left" && self.pack.has("about_left") && self.pack.has("about_right") {
+            s = "right";
+            out.extend([play("about_left", false), Step::Face(Facing::Right), play("about_right", true)]);
+        }
+        if peeks && (!drawn || self.rng.next_f32() < 0.8) {
+            out.extend([Step::OnBox(o.id.clone()), play("boxpeek", false), Step::InBox(o.id.clone())]);
+            out.push(Step::Sleep { clip: "sit_breath".into(), ms: ms / 3 });
+        }
+        let leave = self.drawn_reach("boxout", o, f).map(|r| o.x - r * if f == Facing::Left { -1.0 } else { 1.0 });
+        match leave.filter(|at| drawn && (lo..=hi).contains(at)) {
+            Some(at) => out.extend([Step::OutOfBox(o.id.clone(), at), play(&self.clip_for("boxout", s), false), play(&stand, true)]),
+            None => out.extend([play(&self.clip_for("turn", s), false), Step::Leave]),
         }
         out
+    }
+
+    /// `leap_steps` over the rim of the thing it uses.
+    fn over_steps(&self, f: Facing, x: f32, into: bool) -> Vec<Step> {
+        let mut out = self.leap_steps(f, x, 0.0, None);
+        for s in out.iter_mut().filter(|s| matches!(s, Step::Leap { .. })) {
+            *s = Step::Over { x, into };
+        }
+        out
+    }
+
+    /// `Step::Leave` in a box: it leaps out over the side with room, ahead of it if it can. False: it hops as before.
+    pub(super) fn way_out(&mut self, lo: f32, hi: f32) -> bool {
+        let Some(o) = self.inside.as_ref().and_then(|id| self.objects.iter().find(|o| o.id == *id && o.role == Role::Box)).cloned() else { return false };
+        let ahead = if self.facing == Facing::Left { -1.0f32 } else { 1.0 };
+        let look = |d: f32| if d < 0.0 { Facing::Left } else { Facing::Right };
+        let ways: Vec<(f32, f32)> = [ahead, -ahead].into_iter().filter(|d| self.can_leap(look(*d))).map(|d| (d, o.x + d * self.beside(&o))).filter(|w| (lo..=hi).contains(&w.1)).collect();
+        let Some(&(d, x)) = ways.iter().find(|w| self.clear_of(w.1, STACK_GAP)).or(ways.first()) else { return false };
+        let f = look(d);
+        let play = |c: &str, f: Facing, reverse: bool| Step::Play { clip: format!("{c}_{}", side(f)), reverse, hold: false };
+        let mut steps = Vec::new();
+        if f != self.facing {
+            steps.extend([play("turn", self.facing, true), Step::Face(f), play("turn", f, false)]);
+        }
+        steps.push(play("stand", f, false));
+        steps.extend(self.over_steps(f, x, false));
+        steps.push(play("stand", f, true));
+        steps.into_iter().rev().for_each(|s| self.queue.push_front(s));
+        true
     }
 
     /// Sits in the box (`Some`) or is drawn in front of it on the floor (`None`).

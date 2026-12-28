@@ -133,6 +133,7 @@ impl Cat {
 }
 
 pub(super) fn direct(cats: &mut [Cat], dt: u32, lo: f32, hi: f32) {
+    cats.iter_mut().for_each(|c| c.behind &= c.is_airborne());
     for i in 0..cats.len() {
         let Some(mut v) = cats[i].voyage.take() else { continue };
         if !cats[i].active {
@@ -340,13 +341,11 @@ impl Cat {
         let play = |c: &str, f: Facing, reverse: bool| Step::Play { clip: format!("{c}_{}", side(f)), reverse, hold: false };
         let mut steps = vec![play("stand", way, false)];
         if (from - self.x).abs() >= 4.0 {
-            steps.push(Step::WalkTo { target: from, run: (from - self.x).abs() > 110.0 && self.pack.has(&format!("run_{}", side(way))) });
+            steps.push(Step::WalkTo { target: from, run: (from - self.x).abs() > 110.0 && self.pack.has(&format!("run_{}", side(way))) && self.pack.has(&format!("pounce_{}", side(f))) });
         }
         if way != f {
             steps.extend([play("stand", way, true), play("turn", way, true), Step::Face(f), play("turn", f, false), play("stand", f, false)]);
         }
-        // Over the rim, not through it.
-        steps.push(Step::Inside("balloon".into()));
         steps.extend(self.leap_steps(f, seat, up, Some("balloon".into())));
         steps.extend([play("stand", f, true), play("turn", f, true)]);
         self.settle(Some(way), steps);
@@ -416,6 +415,8 @@ fn escort(cats: &mut [Cat], v: &Voyage, lo: f32, hi: f32) {
     }
     for c in cats.iter_mut().filter(|c| c.active && !c.summoned && !c.called && !c.force_sleep && !c.flee && !v.seats.iter().any(|s| s.name == c.name) && c.max_alt >= 60.0 && c.can_fly_side("left") && c.can_fly_side("right")) {
         let k = c.size_ratio.max(0.1);
+        // It passes behind basket and envelope, never in front of the passengers.
+        c.behind = c.is_airborne();
         let level = ((v.b.h + 40.0 * v.k) / k).clamp(50.0, c.max_alt);
         let around = |n: i32| (v.b.x + v.dir * 60.0 * v.k + if n % 2 == 0 { 1.0 } else { -1.0 } * 250.0 * v.k).clamp(lo, hi);
         if c.free_guest() && c.floor.is_none() && v.b.h > 70.0 * v.k {

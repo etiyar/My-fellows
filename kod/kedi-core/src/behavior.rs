@@ -186,6 +186,8 @@ enum Step {
     Ride,
     /// Leaps to `x`, `lift` px over the floor, and stays there as long as `perch` says on what.
     Leap { x: f32, lift: f32, perch: Option<String> },
+    /// Leaps over the rim of the thing it uses: into it (`into`), or out of it to the floor.
+    Over { x: f32, into: bool },
     /// Floats in the pool for so long, and shakes the water off.
     Float { ms: i64 },
     Splash,
@@ -193,8 +195,6 @@ enum Step {
     Unbox,
     /// Water flies at what burns.
     Douse,
-    /// From here on the front of this thing hides it.
-    Inside(String),
     /// Up here from now on (the drawing that comes shows the floor or the seat).
     Lift { up: f32 },
     /// Leaps down from where it sits, so far ahead.
@@ -477,6 +477,10 @@ pub struct Cat {
     /// The pose that melts away over the first frames of a drawn scene, or over what follows it: clip, frame, since.
     /// and the place (x, lift) it was drawn at.
     melt: Option<(String, u32, u64, (f32, f32))>,
+    /// Flies behind the balloon.
+    behind: bool,
+    /// The place (x, lift) of the picture that is on the screen: a pose that melts away melts there.
+    shown: (f32, f32),
     /// Has come down on a parachute a moment ago.
     welcome_ms: i64,
     /// As a guest in the air: x, height and speed it falls from when the drawing ends, and the way it looks.
@@ -821,6 +825,8 @@ impl Cat {
             obj_retry: None,
             obj_events: Vec::new(),
             walk_exact: false,
+            behind: false,
+            shown: (x, 0.0),
         };
         c.set_clip("sit_breath");
         if c.buyuk() {
@@ -839,7 +845,7 @@ impl Cat {
         if self.clip != name && self.alt == 0.0 && !self.is_carried() && !self.is_hidden() && (melts(&self.clip) || melts(name)) && !IN_MOTION.iter().any(|m| name.starts_with(m)) {
             let frame = self.player.frame();
             let shown = self.pack.get(&self.clip).map(|c| c.frame_count);
-            self.melt = shown.map(|n| (self.clip.clone(), frame.min(n.max(1) - 1), self.now_ms, (self.x, self.lift)));
+            self.melt = shown.map(|n| (self.clip.clone(), frame.min(n.max(1) - 1), self.now_ms, self.shown));
         } else if self.clip != name {
             self.melt = None;
         }
@@ -1222,6 +1228,10 @@ impl Cat {
     }
 
     /// Karakterin içinde olduğu obje (yatak, kutu). Yalnız onun ön kenarı karakteri örter.
+    pub fn is_behind(&self) -> bool {
+        self.behind
+    }
+
     pub fn inside(&self) -> Option<&str> {
         self.inside.as_deref()
     }
@@ -1840,8 +1850,8 @@ impl Cat {
         self.obj_use = None;
         // İçindeki obje çekildi: `settle_lift` onu yere indirir.
         self.inside = None;
-        self.queue.retain(|a| !matches!(a, Step::Enter | Step::Leave));
-        if matches!(self.state, State::Hop { .. }) {
+        self.queue.retain(|a| !matches!(a, Step::Enter | Step::Leave | Step::Over { .. }));
+        if matches!(self.state, State::Hop { .. }) || self.leaps_over() {
             self.state = State::OneShot { left_ms: 0, hold_left_ms: 0, peak: None };
         }
         let yolda = self.queue.iter().any(|a| matches!(a, Step::WalkTo { .. }));
@@ -2525,6 +2535,7 @@ impl Cat {
 
     pub fn update(&mut self, dt_ms: u32, min_x: f32, max_x: f32) {
         self.roam = ((max_x - min_x).abs() / FULL_HD).clamp(1.0, 3.0);
+        self.shown = (self.x, self.lift);
         let (min_x, max_x) = self.arrival(dt_ms as i64, min_x.min(max_x), min_x.max(max_x));
         self.advance(dt_ms, min_x, max_x);
         self.update_ball();
@@ -3180,7 +3191,7 @@ impl Cat {
             match step {
                 Step::Stalk { target } | Step::Walk { target, .. } | Step::WalkTo { target, .. } | Step::Cruise { target, .. } | Step::Dash { target, .. } => *target += d,
                 Step::OutOfBox(_, x) => *x += d,
-                Step::Leap { x, .. } => *x += d,
+                Step::Leap { x, .. } | Step::Over { x, .. } => *x += d,
                 Step::Invite(inv) => inv.x += d,
                 _ => {}
             }
@@ -3302,7 +3313,7 @@ impl Cat {
             return;
         }
         let duzende = matches!(self.state, State::Hop { .. } | State::Leap(_))
-            || (self.inside.is_some() && self.queue.iter().any(|a| matches!(a, Step::Leave | Step::OnBox(_) | Step::OutOfBox(..))));
+            || (self.inside.is_some() && self.queue.iter().any(|a| matches!(a, Step::Leave | Step::Over { into: false, .. } | Step::OnBox(_) | Step::OutOfBox(..))));
         if duzende {
             return;
         }
@@ -3323,7 +3334,7 @@ impl Cat {
             self.kick_armed = false;
         }
         loop {
-            if !matches!(self.queue.front(), None | Some(Step::Play { .. } | Step::Part { .. } | Step::Quick { .. } | Step::Back { .. } | Step::Face(_) | Step::Leave | Step::InBox(_) | Step::OutOfBox(..) | Step::Slide)) {
+            if !matches!(self.queue.front(), None | Some(Step::Play { .. } | Step::Part { .. } | Step::Quick { .. } | Step::Back { .. } | Step::Face(_) | Step::Leave | Step::Over { .. } | Step::InBox(_) | Step::OutOfBox(..) | Step::Slide)) {
                 self.hurry = false;
             }
             self.round_first();
@@ -3438,11 +3449,16 @@ impl Cat {
                     self.queue.push_front(Step::Play { clip: self.clip_for("stand", side(self.facing)), reverse: false, hold: false });
                     self.queue.push_front(Step::Play { clip: self.clip_for("turn", side(self.facing)), reverse: false, hold: false });
                 }
-                Some(Step::Inside(what)) => self.inside = Some(what),
                 Some(Step::Douse) => self.throw_water(),
                 Some(Step::Unbox) => self.unboxed = true,
                 Some(Step::Leap { x, lift, perch }) => {
                     self.start_leap(x, lift, perch);
+                    return;
+                }
+                Some(Step::Over { x, into }) => {
+                    if !self.start_over(x, into) {
+                        continue;
+                    }
                     return;
                 }
                 Some(Step::Vanish { host, from }) => {
@@ -3576,6 +3592,7 @@ impl Cat {
                     self.walk_exact = true;
                     return;
                 }
+                Some(Step::Leave) if self.way_out(lo, hi) => {}
                 Some(gec @ (Step::Enter | Step::Leave)) => {
                     let giris = self
                         .obj_use
@@ -3922,8 +3939,7 @@ impl Cat {
             }
         }
         if let Some(o) = self.nearest_obj(Role::Box, false) {
-            let f = self.obj_face(o.x);
-            if (!self.buyuk() || self.pack.has("boxpeek")) && o.x >= lo && o.x <= hi && self.pack.has("sit_breath") && self.can_walk_to(o.x - self.x, f) {
+            if (!self.buyuk() || self.pack.has("boxpeek")) && self.pack.has("sit_breath") && self.box_way(o, lo, hi).is_some() {
                 out.push(("box", wt("box", w_walk * 0.3)));
             }
         }
@@ -4379,6 +4395,7 @@ impl Cat {
             };
             let found = self.nearest_obj(role, fill0).cloned();
             let plan = found.as_ref().and_then(|o| match chosen {
+                "box" => self.box_way(o, lo, hi).map(|w| (w.at, w.facing)),
                 "eat" | "drink" | "scratch" => if chosen == "scratch" { self.scratch_target(o, lo, hi) } else { self.bowl_target(chosen, o, lo, hi) }.map(|(t, f, ready)| {
                     step_back = !ready;
                     (t, f)
@@ -4392,6 +4409,9 @@ impl Cat {
                 self.think_better(was, lo, hi);
                 return;
             };
+            if chosen == "box" {
+                self.back_up(t, f, &mut steps);
+            }
             self.turn_to(f, &mut steps);
             walk_target = Some(t);
             self.obj_use = Some((chosen, o.id.clone(), o.x));
@@ -4436,7 +4456,7 @@ impl Cat {
         }
         let s = side(self.facing);
         let drawn = match (chosen, &obj_id) {
-            ("box", Some(id)) => self.objects.iter().find(|o| o.id == *id).cloned().map(|o| self.box_steps(&o, lo, hi)).unwrap_or_default(),
+            ("box", Some(id)) => self.objects.iter().find(|o| o.id == *id).cloned().map(|o| self.box_steps(&o, walk_target.unwrap_or(self.x), lo, hi)).unwrap_or_default(),
             _ => Vec::new(),
         };
         // Önden oturuştan yan oturuşa dön.
@@ -4588,33 +4608,7 @@ impl Cat {
                 let more = self.pool_steps(walk_target.unwrap_or(self.x));
                 steps.extend(more);
             }
-            "box" if !drawn.is_empty() => steps.extend(drawn),
-            "box" => {
-                let stand = self.clip_for("stand", s);
-                steps.push(play(stand.clone(), false, false));
-                steps.push(Step::WalkTo { target: walk_target.unwrap_or(self.x), run: self.is_far(walk_target.unwrap_or(self.x)) });
-                steps.push(play(stand, true, false));
-                steps.push(Step::Enter);
-                // Kutuda önden oturur (uyku bayrağı yok: yalnız nefes döngüsü oynar), çıkarken yine yana döner.
-                let turn = self.clip_for("turn", s);
-                steps.push(play(turn.clone(), true, false));
-                let ms = self.rng.range_u32(BOX_SIT_MS.0, BOX_SIT_MS.1) as i64;
-                let peeks = self.feat_scenes && self.scene_of("boxpeek").is_some();
-                steps.push(Step::Sleep { clip: "sit_breath".to_string(), ms: if peeks { ms / 2 } else { ms } });
-                // The drawing in the box begins with a look to the right.
-                let mut s = s;
-                if peeks && s == "left" && self.pack.has("about_left") && self.pack.has("about_right") {
-                    s = "right";
-                    steps.extend([play("about_left".into(), false, false), Step::Face(Facing::Right), play("about_right".into(), true, false)]);
-                }
-                let turn = self.clip_for("turn", s);
-                if let Some(id) = self.obj_use.as_ref().map(|u| u.1.clone()).filter(|_| peeks) {
-                    steps.extend([Step::OnBox(id.clone()), play("boxpeek".into(), false, false), Step::InBox(id)]);
-                    steps.push(Step::Sleep { clip: "sit_breath".to_string(), ms: ms / 3 });
-                }
-                steps.push(play(turn, false, false));
-                steps.push(Step::Leave);
-            }
+            "box" => steps.extend(drawn),
             "hunt" => {
                 let stand = self.clip_for("stand", s);
                 steps.push(play(stand.clone(), false, false));
