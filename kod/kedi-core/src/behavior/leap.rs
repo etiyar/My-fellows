@@ -38,6 +38,12 @@ impl Cat {
     pub(super) fn leap_steps(&self, way: Facing, x: f32, lift: f32, perch: Option<String>) -> Vec<Step> {
         let s = side(way);
         let mut out = Vec::new();
+        let play = |clip: &str, reverse: bool| Step::Play { clip: format!("{clip}_{s}"), reverse, hold: false };
+        let all = |n: &[&str]| n.iter().all(|c| self.pack.has(&format!("{c}_{s}")));
+        if !all(&["pounce"]) && all(&["fly", "takeoff", "land", "stand"]) {
+            // It takes off sitting, and it lands so.
+            return vec![play("stand", true), play("takeoff", false), Step::Leap { x, lift, perch }, play("land", false), play("stand", false)];
+        }
         let crouch = format!("pounce_{s}");
         if self.pack.has(&crouch) {
             out.push(Step::Part { clip: crouch, frames: 3, reverse: false });
@@ -47,11 +53,15 @@ impl Cat {
     }
 
     pub(super) fn start_leap(&mut self, x: f32, lift: f32, perch: Option<String>) {
-        let top = self.lift.max(lift) + OVER * self.size_ratio.max(0.4);
+        let k = self.size_ratio.max(0.1);
+        let mut top = self.lift.max(lift) + OVER * k.max(0.4);
+        if [&perch, &self.perch].into_iter().flatten().any(|p| p == "balloon") {
+            top = top.max((crate::balloon::RIM + 8.0) * k); // over the rim, not through it
+        }
         let up = |h: f32| (2.0 * (top - h) / YERCEKIMI).sqrt();
         let mut total = (up(self.lift) + up(lift)) * 1000.0;
         // Nobody shoots sideways like an arrow.
-        total = total.max((x - self.x).abs() / 0.42);
+        total = total.max((x - self.x).abs() / (0.42 * k.min(1.0)));
         if let Some((clip, first, _)) = self.leap_clip(side(self.facing)) {
             if clip.starts_with("fly") {
                 total *= WINGS;

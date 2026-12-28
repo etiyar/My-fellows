@@ -212,6 +212,11 @@ impl Together {
     /// Everybody it needs stops what it does.
     fn call(&self, cats: &mut [Cat]) {
         let mine = |n: &str| self.places.iter().chain(&self.aside).any(|p| p.0 == n);
+        // Whoever is in the drawing of somebody else comes out of it: that drawing ends.
+        let hosts: Vec<String> = cats.iter().filter(|c| mine(&c.name)).filter_map(|c| c.host().map(str::to_string)).collect();
+        for c in cats.iter_mut().filter(|c| hosts.contains(&c.name) && !mine(&c.name)) {
+            c.stop_and_wait();
+        }
         for c in cats.iter_mut().filter(|c| mine(&c.name)) {
             if c.aloft.is_some() {
                 c.reappear(); // on somebody's back: it falls off with its parachute
@@ -412,7 +417,7 @@ impl Together {
         }
         if self.phase == Phase::After {
             // The toy stays until it has been brought back.
-            let busy = self.kind == Kind::Disc && self.ms < STAY_MS;
+            let busy = self.kind == Kind::Disc && self.ms < STAY_MS || self.kind == Kind::Voyage && cats[h].voyage.is_some();
             return if busy { Status::Playing } else { self.end(Status::Over, ball) };
         }
         if self.begun(&cats[h]) {
@@ -542,9 +547,14 @@ impl Together {
                 host.insist = true;
                 host.request_action("tease");
             }
-            Kind::Rocket => host.request_action("rocket"),
-            Kind::Raid => host.request_action("raid"),
-            Kind::Voyage => host.request_action("balloon"),
+            Kind::Rocket | Kind::Raid | Kind::Voyage => {
+                host.insist = true;
+                host.request_action(match self.kind {
+                    Kind::Rocket => "rocket",
+                    Kind::Raid => "raid",
+                    _ => "balloon",
+                });
+            }
             Kind::Butterfly => {
                 world.invite_butterfly(host.x + self.dir * 130.0, GIVE_UP_MS);
             }

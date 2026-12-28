@@ -7,7 +7,12 @@ pub(super) const HURRY: f32 = 2.0;
 /// What is left of a movement is played to its end when it is no longer than this, else it goes back.
 const SHORT_MS: i64 = 700;
 /// The way back out of a movement never takes longer than this.
-pub(super) const BACK_MS: i64 = 450;
+const BACK_MS: i64 = 450;
+
+/// Every picture on the way back is on the screen for at least one tick of the shell.
+pub(super) fn back_ms(frames: u32) -> i64 {
+    BACK_MS.max(frames as i64 * 48)
+}
 /// A drawn scene that is over so soon ends by itself, a longer one melts into its last pose.
 const SCENE_END_MS: i64 = 900;
 
@@ -346,7 +351,7 @@ impl Cat {
             .iter()
             .map(|s| match s {
                 Step::Play { clip, .. } => self.pack.get(clip).map_or(0, |c| c.total_ms() as i64),
-                Step::Back { clip, frames } => self.pack.get(clip).map_or(0, |c| c.first_ms((*frames).min(c.frame_count)) as i64).min(BACK_MS),
+                Step::Back { clip, frames } => self.pack.get(clip).map_or(0, |c| c.first_ms((*frames).min(c.frame_count)) as i64).min(back_ms(*frames)),
                 Step::Part { clip, frames, .. } => self.pack.get(clip).map_or(0, |c| c.first_ms((*frames).min(c.frame_count)) as i64),
                 _ => 0,
             })

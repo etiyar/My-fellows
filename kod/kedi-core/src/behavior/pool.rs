@@ -9,12 +9,36 @@ const BOB: f32 = 1.6;
 /// Splashes reach this far: whoever sits there gets wet.
 const WET: f32 = 150.0;
 
+fn other(f: Facing) -> Facing {
+    if f == Facing::Left { Facing::Right } else { Facing::Left }
+}
+
 impl Cat {
+    /// The place is behind it: it goes there first and then turns to look this way.
+    pub(super) fn back_up(&mut self, at: f32, f: Facing, steps: &mut Vec<Step>) {
+        let d = if f == Facing::Left { -1.0 } else { 1.0 };
+        if (at - self.x) * d > -2.0 {
+            return;
+        }
+        let way = other(f);
+        self.turn_to(way, steps);
+        let play = |c: &str, reverse: bool| Step::Play { clip: format!("{c}_{}", side(way)), reverse, hold: false };
+        steps.push(Step::Face(way));
+        if self.pose != Pose::Side {
+            steps.push(play("turn", false));
+        }
+        steps.extend([play("stand", false), Step::WalkTo { target: at, run: self.is_far(at) }, play("stand", true), play("turn", true), Step::Face(f)]);
+        self.pose = Pose::Front;
+        self.facing = f;
+    }
+
     fn swims(&self, s: &str) -> bool {
         self.pack.role("swim", s).is_some() && self.pack.has(&format!("stand_{s}"))
     }
 
     /// Where it goes for the pool, and the way it looks.
+    ///
+    /// It may stand too close: then it walks back first (`back_up`).
     pub(super) fn pool_target(&self, lo: f32, hi: f32) -> Option<(f32, Facing)> {
         let o = self.nearest_obj(Role::Pool, false)?;
         let f = self.obj_face(o.x);
@@ -28,13 +52,13 @@ impl Cat {
         }
         // From the side it is on, or from the other one.
         let near = if o.x >= self.x { [1.0, -1.0] } else { [-1.0, 1.0] };
-        near.into_iter().find_map(|d: f32| {
+        near.into_iter().flat_map(|d| [(d, false), (d, true)]).find_map(|(d, back): (f32, bool)| {
             let f = if d > 0.0 { Facing::Right } else { Facing::Left };
             let clip = self.prank_clip("pawdip", side(f))?;
             let dx = self.scene_of(&clip)?.object.as_ref()?.dx;
             let at = o.x - d * (dx + (crate::objeler::def(&o.id)?.frame_w as f32 - POOL_DRAWN) / 2.0) * k;
             let ahead = (at - self.x) * d;
-            ((lo..=hi).contains(&at) && (ahead.abs() < 1.0 || ahead > 0.0 && self.can_walk_to(at - self.x, f))).then_some((at, f))
+            ((lo..=hi).contains(&at) && (ahead.abs() < 1.0 || (ahead > 0.0) != back && self.can_walk_to(at - self.x, if back { other(f) } else { f }))).then_some((at, f))
         })
     }
 
@@ -137,11 +161,11 @@ impl Cat {
         let o = self.nearest_obj(Role::Scratch, false)?;
         let k = self.size_ratio.max(0.1);
         let near = if o.x >= self.x { [1.0, -1.0] } else { [-1.0, 1.0] };
-        near.into_iter().find_map(|d: f32| {
+        near.into_iter().flat_map(|d| [(d, false), (d, true)]).find_map(|(d, back): (f32, bool)| {
             let at = o.x - d * 78.0 * k;
             let f = if d > 0.0 { Facing::Right } else { Facing::Left };
             let ahead = (at - self.x) * d;
-            ((lo..=hi).contains(&at) && self.pack.has(&format!("breath_{}", side(f))) && (ahead.abs() < 2.0 || ahead > 0.0)).then_some((at, f))
+            ((lo..=hi).contains(&at) && self.pack.has(&format!("breath_{}", side(f))) && (ahead.abs() < 2.0 || (ahead > 0.0) != back)).then_some((at, f))
         })
     }
 

@@ -67,6 +67,10 @@ impl Cat {
     }
 
     /// Hidden because the drawing of the partner shows this pet too.
+    pub(super) fn host(&self) -> Option<&str> {
+        if let State::Hidden { host, .. } = &self.state { Some(host) } else { None }
+    }
+
     pub fn is_hidden(&self) -> bool {
         matches!(self.state, State::Hidden { gone: true, .. })
     }
@@ -221,20 +225,22 @@ impl Cat {
         let n = self.others.iter().find(|n| n.name == first.pet)?;
         // It has to come the way it looks in the drawing.
         let comes = |p: f32| (p - self.x).abs() <= 3.0 || (p - self.x) * d > 0.0 && self.can_walk_to(p - self.x, if d > 0.0 { Facing::Right } else { Facing::Left });
+        // Both have come to rest a few pixels beside their places.
+        let (from, to) = (lo - 3.0, hi + 3.0);
         let fits = |p: f32| {
-            p >= lo
-                && p <= hi
+            p >= from
+                && p <= to
                 && guests.iter().all(|g| {
                     let at = p + g.dx * d;
                     // One drawing has one scale.
                     self.others.iter().any(|n| {
-                        n.name == g.pet && n.free && same_size(n.size, k) && (n.x - self.x).abs() <= far * self.roam && (n.x - at).abs() <= GUEST_FAR * self.roam && at >= lo && at <= hi
+                        n.name == g.pet && n.free && same_size(n.size, k) && (n.x - self.x).abs() <= far * self.roam && (n.x - at).abs() <= GUEST_FAR * self.roam && at >= from && at <= to
                     })
                 })
         };
         let there = n.x - first.dx * d;
         if comes(there) {
-            return fits(there).then_some(there);
+            return fits(there).then_some(there.clamp(lo, hi));
         }
         let on_that_side = (n.x - self.x) * first.dx * d > 0.0;
         (on_that_side && fits(self.x)).then_some(self.x)
@@ -493,7 +499,8 @@ impl Cat {
 
     /// One big scene at a time.
     pub(super) fn stage_taken(&self) -> bool {
-        self.others.iter().any(|o| o.stage)
+        // Whoever is asked by hand does not wait for the show of others.
+        !self.insist && self.others.iter().any(|o| o.stage)
     }
 
     /// The guest gets into the first pose of the scene and then vanishes into the drawing of `host`.

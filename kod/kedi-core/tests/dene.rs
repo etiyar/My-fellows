@@ -31,6 +31,7 @@ fn beklenen(a: &str) -> &'static [&'static str] {
         "scratch" => &["scratch"],
         "bed" | "sun" => &["sleep", "lie"],
         "box" => &["sit_breath", "walk"],
+        "scorch" => &["breath"],
         "pool" => &["pawdip", "lie"],
         "butterfly" => &["turn", "stalk", "gaze", "walk"],
         _ => &[],
@@ -46,7 +47,7 @@ fn gorunen_her_hareket_oynar() {
         o.enabled = true;
     }
     let mut hata = Vec::new();
-    for ad in ["hanim", "refik", "bal", "ejderya"] {
+    for ad in common::PETS {
         let paket = std::sync::Arc::new(Pack::load(&kok.join(ad).join("paketler/temel")).0);
         s.cat_mut(ad).enabled = true;
         let panel = Panel::new(&s, &[CatInfo::from_pack(ad, ad, &paket)], false);

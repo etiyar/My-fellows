@@ -74,16 +74,19 @@ fn the_rocket_is_blown_up_or_hits_and_both_go_on_as_they_should() {
 }
 
 #[test]
-fn the_red_button_brings_jets_and_the_pet_gets_its_own_bomb() {
+fn the_red_button_brings_parcels_that_somebody_opens() {
+    use kedi_core::props::Pic;
     for seed in 1..=10 {
         let mut c = cats(seed, 1.0);
-        let (mut jets, mut bangs, mut black) = (false, 0, false);
-        play(&mut c, "button", 40, |c| {
+        let (mut jets, mut parcel, mut gift, mut parachute) = (false, false, false, false);
+        play(&mut c, "button", 90, |c| {
             jets |= !c[0].sky().jets.is_empty();
-            bangs = bangs.max(c[0].sky().bangs.len());
-            black |= c[0].soot() == 100;
+            let mut seen = |of: &[Pic]| c.iter().any(|c| c.sky().props.iter().any(|p| of.contains(&p.pic)));
+            parcel |= seen(&[Pic::Parcel, Pic::Carton]);
+            parachute |= seen(&[Pic::Canopy]);
+            gift |= seen(&[Pic::Fish, Pic::Mouse, Pic::Bone, Pic::Stick, Pic::Corn, Pic::Chili, Pic::HeadBox, Pic::Carton]);
         });
-        assert!(jets && bangs > 0 && black, "seed {seed}: jets {jets}, bangs {bangs}, soot {black}");
+        assert!(jets && parcel && parachute && gift, "seed {seed}: jets {jets}, parcel {parcel}, parachute {parachute}, gift {gift}");
         assert!(c[0].sky().is_empty() && c.iter().all(|c| c.soot() == 0), "seed {seed}");
     }
 }
@@ -189,17 +192,19 @@ fn a_scene_asked_for_in_the_middle_of_a_ride_leaves_nobody_stuck() {
 }
 
 #[test]
-fn the_red_button_rests() {
-    let mut rockets = 0;
+fn the_red_button_is_pressed_now_and_then() {
+    let (mut raids, mut rockets, mut was) = (0, 0, false);
     for seed in 1..=4 {
         let mut c = cats(seed, 1.0);
-        assert!(c.iter().all(|c| kedi_core::behavior::together::offers(&c.pack).iter().all(|o| o.root != "button")));
         // Four hours without anybody asking for anything.
         for _ in 0..4 * 3600 * 10 {
             update_all(&mut c, 100, 56.0, 584.0);
-            assert!(c.iter().all(|c| c.sky().jets.is_empty() && c.sky().bombs.is_empty()), "seed {seed}");
+            let now = c.iter().any(|c| !c.sky().jets.is_empty());
+            raids += (now && !was) as u32;
+            was = now;
             rockets += c[0].clip_name().starts_with("aim") as u32;
         }
     }
-    assert!(rockets > 0, "the other prank goes on");
+    println!("{raids} raids in 16 hours");
+    assert!((3..=80).contains(&raids) && rockets > 0, "{raids} raids, {rockets} rockets");
 }

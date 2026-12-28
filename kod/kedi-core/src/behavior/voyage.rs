@@ -73,9 +73,10 @@ impl Cat {
     fn voyage_size(&self, lo: f32, hi: f32) -> Option<(f32, f32)> {
         let k = self.size_ratio.max(0.1);
         let sky = self.ceiling / k;
-        let envelope = (sky * 0.5 - 20.0).clamp(0.0, ENVELOPE.1);
-        let flight = (sky - envelope - RIM - LINES - 40.0).min(HIGH);
-        (envelope >= ENVELOPE.0 && flight >= 45.0 && hi - lo > (BASKET.0 + 40.0) * k).then_some((envelope, flight))
+        let free = sky - RIM - LINES - 40.0;
+        let envelope = (free * 0.5).clamp(ENVELOPE.0, ENVELOPE.1);
+        let flight = (free - envelope).min(HIGH);
+        (flight >= 45.0 && hi - lo > (BASKET.0 + 40.0) * k).then_some((envelope, flight))
     }
 
     pub(super) fn can_voyage(&self, lo: f32, hi: f32) -> bool {

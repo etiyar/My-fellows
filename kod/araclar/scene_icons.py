@@ -366,12 +366,31 @@ def wingnap():
     return o
 
 
+def balloon():
+    i, d = new()
+    for y in range(1, 20):
+        r = math.sqrt(max(0, 1 - ((y - 9) / 9) ** 2)) * 10 if y < 9 else 10 - 7 * ((y - 9) / 10) ** 1.6
+        for x in range(math.ceil(16 - r - 0.5), math.floor(16 + r + 0.5)):
+            u = (x + 0.5 - 16) / max(r, 1)
+            g = int((math.asin(max(-1, min(1, u))) / math.pi + 0.5) * 6)
+            c = [(222, 70, 58), (244, 178, 66)][g % 2] if abs(y - 9.5) > 1.6 else (248, 240, 222)
+            f = 1.12 if u < -0.45 else 0.76 if u > 0.55 else 1
+            d.point((x, y), (*[min(255, int(v * f)) for v in c], 255))
+    for a, b in (((13, 20), (11, 24)), ((18, 20), (20, 24))):
+        d.line([a, b], (150, 108, 70, 255))
+    d.rectangle((10, 24, 21, 25), (166, 40, 58, 255))
+    for y in range(26, 30):
+        for x in range(11, 21):
+            d.point((x, y), (206, 142, 84, 255) if (x + y // 2 * 2) % 4 < 2 else (172, 108, 62, 255))
+    return outline(i)
+
+
 ICONS = {
+    "heat": balloon,
     "honk": honk,
     "carry": carry,
     "tailpull": tailpull,
     "wingnap": wingnap,
-
     "aim": bazooka,
     "button": case,
     "catch": butterfly,

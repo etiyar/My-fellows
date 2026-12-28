@@ -3367,7 +3367,7 @@ impl Cat {
                 Some(Step::Back { clip, frames }) => {
                     let Some(c) = self.pack.get(&clip) else { continue };
                     let frames = frames.clamp(1, c.frame_count);
-                    let slow = (c.first_ms(frames) as f32 / settle::BACK_MS as f32).max(1.0);
+                    let slow = (c.first_ms(frames) as f32 / settle::back_ms(frames) as f32).max(1.0);
                     let times: Vec<u32> = (0..c.frame_count).map(|f| ((c.first_ms(f + 1) - c.first_ms(f)) as f32 / slow).max(1.0) as u32).collect();
                     let count = c.frame_count;
                     self.set_clip_dir(&clip, true);
@@ -3858,7 +3858,9 @@ impl Cat {
             return true;
         }
         let swat = self.clip_for("swat", side(self.facing));
-        if !self.bfly_swatted && toward == self.facing && dx.abs() < SWAT_DX + 20.0 && lift < 55.0 && self.pack.has(&swat) {
+        // Small paws reach less far.
+        let reach = self.size_ratio.clamp(0.1, 1.0);
+        if !self.bfly_swatted && toward == self.facing && dx.abs() < (SWAT_DX + 20.0) * reach && lift < 55.0 * reach && self.pack.has(&swat) {
             self.bfly_swatted = true;
             self.obj_events.push(ObjEvent::Startle(id, self.x as i32));
             self.queue.push_front(Step::Watch { ms: 3000 });
@@ -4393,6 +4395,7 @@ impl Cat {
                 self.think_better(was, lo, hi);
                 return;
             };
+            self.back_up(at, f, &mut steps);
             self.turn_to(f, &mut steps);
             walk_target = Some(at);
             self.obj_use = Some((chosen, id, x));
@@ -4403,6 +4406,7 @@ impl Cat {
                 self.think_better(was, lo, hi);
                 return;
             };
+            self.back_up(at, f, &mut steps);
             self.turn_to(f, &mut steps);
             walk_target = Some(at);
         }
