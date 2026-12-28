@@ -6,6 +6,9 @@ It also type checks the Windows app on Linux. It shows only the error lines.
 It installs missing Python packages, the Windows target and the C compiler by itself (Linux).
 The full run also lists the slowest test files and warns about those over SLOW_FILE_SECONDS.
 
+It does not run on for nothing: the speed of the engine is measured first, and a slow engine ends the run at once. Every
+step says when it begins and is stopped when it takes longer than its limit (LIMIT_SECONDS).
+
 `--quick` is for while you work, not for a push. It runs only what the changed files can break (compared
 with origin/main, uncommitted and new files included), straight in the working tree, without a clean copy:
 
@@ -29,6 +32,7 @@ import argparse
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -39,6 +43,9 @@ HEDEF = "x86_64-pc-windows-gnu"
 # The copy is always in the same place: tests embed the folder path at build time, so a moved copy would make an old binary look in the wrong place.
 KOPYA = Path.home() / ".cache/myfellows-kopya"
 SLOW_FILE_SECONDS = 60  # the full run warns about a test file that takes longer
+GATE = "Engine speed"  # red: nothing else runs, every other test would be slow too
+LIMIT_SECONDS = {"Rust tests": 900}  # building included
+OTHER_LIMIT_SECONDS = 420
 PACKAGES = ("kedi-core", "kedi-win", "kedi-android")
 ALWAYS = ("kod/araclar/test_tutarlilik.py", "kod/araclar/test_sayfa.py")
 PAKETLER = {"PIL": "pillow", "numpy": "numpy", "scipy": "scipy", "pytest": "pytest",
@@ -130,6 +137,8 @@ def plan(files):
 def steps(r, root):
     """[(name, command, folder)] for a plan."""
     py, kod, out = sys.executable, root / "kod", []
+    if "kedi-core" in r["packages"]:
+        out.append((GATE, ["cargo", "test", "-p", "kedi-core", "--test", "speed"], kod))
     if r["packages"]:
         flags = [x for p in PACKAGES if p in r["packages"] for x in ("-p", p)]
         out.append(("Rust tests", ["cargo", "test", *flags], kod))
@@ -195,6 +204,20 @@ def ozet(cikti):
     return "\n".join(onemli[:40] or satirlar[-30:])
 
 
+def limited(command, seconds, **k):
+    """Runs a command with everything it starts, and stops all of it when the time is up."""
+    p = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace",
+                         start_new_session=True, **k)
+    try:
+        out, _ = p.communicate(timeout=seconds)
+        return subprocess.CompletedProcess(command, p.returncode, out)
+    except subprocess.TimeoutExpired:
+        os.killpg(p.pid, signal.SIGKILL)
+        out, _ = p.communicate()
+        last = (out.strip().splitlines() or ["nothing"])[-1]
+        return subprocess.CompletedProcess(command, 1, f"{out}\nerror: stopped after {seconds} s. The last line was: {last}")
+
+
 def run(todo, env, root):
     """Runs the steps and prints one line for each. Returns the number of red ones and the slow file report."""
     red, report = 0, []
@@ -202,12 +225,16 @@ def run(todo, env, root):
     for name, command, folder in todo:
         start = time.time()
         # One pipe for both, so cargo's "Running <file>" line stays in front of that file's result.
-        s = subprocess.run(command, cwd=folder, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                           text=True, errors="replace")
+        limit = LIMIT_SECONDS.get(name, OTHER_LIMIT_SECONDS)
+        print(f"{'...':8} {name}, at most {limit} s", flush=True)
+        s = limited(command, limit, cwd=folder, env=env)
         red += bool(s.returncode)
         print(f"{'RED' if s.returncode else 'green':8} {name} ({time.time() - start:.0f} s)", flush=True)
         if s.returncode:
             print(ozet(s.stdout))
+            if name == GATE:
+                print("The engine is slow or does not build. Nothing else was run.")
+                break
         if name.startswith("Rust"):
             report += slow_report("Rust", rust_times(s.stdout))
         if name == "Python tests":

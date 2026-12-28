@@ -1,4 +1,5 @@
 """The choices of gonder_oncesi.py. Nothing is built or run here."""
+import time
 import subprocess
 import sys
 from pathlib import Path
@@ -33,7 +34,7 @@ def test_one_rust_test_file_runs_alone():
 def test_engine_code_runs_all_rust_tests_and_the_windows_check():
     r = g.plan(["kod/kedi-core/src/ball.rs", "kod/kedi-core/tests/ball.rs"])
     assert r["packages"] == set(g.PACKAGES) and r["windows"] and r["python"] == set(g.ALWAYS)
-    assert [name for name, _, _ in g.steps(r, g.KOK)] == ["Rust tests", "Windows type check", "Python tests"]
+    assert [name for name, _, _ in g.steps(r, g.KOK)] == ["Engine speed", "Rust tests", "Windows type check", "Python tests"]
     assert g.plan(["kod/kedi-core/data/dil/en.json"])["python"] is None
 
 
@@ -88,3 +89,16 @@ test result: ok. 0 passed; 0 failed; finished in 9.00s
     report = g.slow_report("Python", py)
     assert report[1].endswith("test_a.py") and [x for x in report if x.startswith("WARNING")] == [
         "WARNING: test_a.py takes 2 s, over the limit of 1 s"]
+
+
+def test_a_step_that_hangs_is_stopped_with_everything_it_started():
+    start = time.time()
+    s = g.limited([sys.executable, "-c", "import subprocess, sys; print('busy', flush=True); subprocess.run(['sleep', '60'])"], 2)
+    assert s.returncode == 1 and "stopped after 2 s" in s.stdout and "busy" in s.stdout
+    assert time.time() - start < 10
+
+
+def test_a_slow_engine_ends_the_run(capsys):
+    todo = [(g.GATE, [sys.executable, "-c", "raise SystemExit(1)"], g.KOK), ("Later", [sys.executable, "-c", "print(1)"], g.KOK)]
+    red, _ = g.run(todo, None, g.KOK)
+    assert red == 1 and "Later" not in capsys.readouterr().out

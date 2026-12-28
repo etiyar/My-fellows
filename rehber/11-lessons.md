@@ -109,4 +109,4 @@ Do this at the end of every release or stage. Ask: what took us two rounds? Then
 - **A chase needs one clock.** The dragon flew its own course and the cat ran its own, so the fire burned where nobody was. The place of the hunter now comes from the one that runs.
 - **A wing on every second step is a limp.** Give both steps the same body (`even_run.py`), the legs were right all the time.
 - **Before you ask for an in-between drawing, look at what the pet can do already.** Nobody had to draw how the cat gets onto the dog: it can leap, turn and lie down.
-- **When the tests get slow, the app got slow.** Drops of water looked at every pixel of the cat on every tick, dry or wet, and the engine needed six times as long. Every test was green. Compare the time of one test file with the last release before you blame the machine.
+- **When the tests get slow, the app got slow.** Drops of water looked at every pixel of the cat on every tick, dry or wet, and the engine needed six times as long. Every test was green. The speed is now measured before everything else (`tests/speed.rs`), and a slow engine ends the check after seconds, not after an hour.
