@@ -1,5 +1,5 @@
 //! Films the whole desktop: all pets, the objects and one press in the test menu. Raw RGB frames (25 per second) on stdout.
-//! cargo run --release -p kedi-core --example desk_film -- WIDTH HEIGHT SECONDS SEED together:SCENE|PET:ACTION|rain|snow|wait [pets,off] [objects,on] | ffmpeg ...
+//! cargo run --release -p kedi-core --example desk_film -- WIDTH HEIGHT SECONDS SEED together:SCENE|PET:ACTION|rain|snow|ball|wait [pets,off] [objects,on] | ffmpeg ...
 use kedi_core::desk::{Desk, Input, Picture};
 use kedi_core::panel::PanelEvent;
 use kedi_core::pet::PetInfo;
@@ -22,6 +22,9 @@ fn main() {
     }
     for o in s.objects.iter_mut() {
         o.enabled |= on.contains(&o.id);
+    }
+    if a[4] == "ball" {
+        s.ball_play = kedi_core::settings::Frequency::Often;
     }
     let mut d = Desk::new(&root, s, w, h, seed);
     let input = Input { cursor: (w / 2, 10), minute: 720, date: (2026, 6, 1), ..Input::default() };
