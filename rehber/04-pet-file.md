@@ -31,7 +31,7 @@ A finished character may have a `hat` entry in its `kedi.json`. Without it the c
 
 `"hat": {"size": 1, "clips": {"sit_breath": [[16, 64], [16, 65]]}, "mirror": []}`
 
-`clips` holds one point for every frame of a sitting or sleeping clip: pixels to the right of the middle of the frame, and pixels over the ground, of the bottom middle of the hat. `size` is 1 for a head as wide as that of a cat drawn 80 pixels tall. `mirror` lists the clips where the point of the hat has to fall to the other side.
+`clips` holds one point for every frame of a clip: pixels to the right of the middle of the frame, and pixels over the ground, of the bottom middle of the hat. `size` is 1 for a head as wide as that of a cat drawn 80 pixels tall. `mirror` lists the clips where the point of the hat has to fall to the other side: it falls to the back, so that is every clip that looks to the right. A height below 0 means that the head is out of sight in that frame. A clip without points (upside down, or two pets in one drawing) is played without the hat.
 
 ## Where a carried pet hangs
 

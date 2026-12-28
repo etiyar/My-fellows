@@ -338,3 +338,15 @@ Her hayvanın ayar panelinde "Masaüstünde" şalteri var (`CatSettings.enabled`
 - Fire: the post burns in steps (`blaze.rs`), always ends by itself, and a new one comes after about two minutes. Nothing on the desktop can be lost.
 - The key of the ball in the settings is still `yumak`, so nobody loses a setting.
 - For later: a game with the mouse cursor (stealing it only when switched on), contagious yawns, reactions to rain, a walk in a row, packs of others with scenes of their own.
+
+## 0.21.0
+- **Pictures of one drawing change, they do not melt.** Without a drawing in between, half a second of cross-fade shows everybody twice. `fade` is 60 ms in the shared naps. The guest of `underwing` begins on its feet, because the first picture shows it walking.
+- **A box is entered from its side** (`Cat::box_way`): the drawn climb where there is one, else a leap over the rim (`Step::Over`), on the side that is free. No room on either side: it is left alone, and the button says so. Leaving works the same way (`way_out`). Whoever leaps into something is in front of it until the highest point and behind its rim from there on; the balloon uses the same rule.
+- In a box nothing of a pet is drawn under the rim. A wing or a foot that is wider than the box used to show beside it.
+- The old pose melts away where it was drawn (`Cat::shown`), not where the pet has been put since.
+- Whoever flies beside the balloon flies behind it (`Cat::is_behind`), also behind envelope and passengers.
+- Rain and snow bring three drawn clouds (`data/efektler/clouds.png`, five colours, biggest first), whatever the width of the screen. They hang 284 px up, or as high as they fit. Snow clouds are the same picture made lighter. Rain still falls over the whole width.
+- The dragon warms the floor, never the bed: it looks for a place where its flames touch no bed, box or post. By itself it does not begin where they would.
+- The hat of the festive mode has a place in every picture in which a pet is alone and not upside down. It hangs to the back, so clips that look to the right are in `mirror`.
+- The goose has a brown outline (#524B4A) as the white cat has, and blue in every open eye. `"kind": "bird"` in the card gives three movements the names that fit a bird.
+- When somebody asks for the scratching post while it is burnt, the new one comes at once.

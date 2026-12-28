@@ -531,9 +531,18 @@ impl Festive {
         let k = s * c.pack.hat.as_ref().map_or(1.0, |h| h.size);
         let x = x0 as f32 + (clip.frame_w as f32 / 2.0 + dx) * s;
         let y = y0 as f32 + (clip.ground_y as f32 - up) * s - HAT_DROP[step] * k;
-        let asleep = clip.name.starts_with("sleep");
+        if up < 0.0 {
+            return; // its head is out of sight
+        }
+        let asleep = curled(c, clip);
         cell(out, w, h, if asleep { HAT_SLEEP } else { HAT_SIT }, x, y, k, mirror, if step == 0 { 70 } else { 100 });
     }
+}
+
+/// The head lies down: the hat for sleepers. While it lies down that is the second half of the clip.
+fn curled(c: &Cat, clip: &crate::pack::Clip) -> bool {
+    let n = &clip.name;
+    !n.contains("_head") && (n.starts_with("sleep_") || n.starts_with("sleepin") && c.frame_index() * 2 >= clip.frame_count)
 }
 
 /// Where the hat sits in the frame that is on the screen: (px right of the middle, px over the ground, mirrored).
@@ -544,6 +553,8 @@ fn wears(c: &Cat) -> Option<(f32, f32, bool)> {
     let (hat, clip) = (c.pack.hat.as_ref()?, c.current_clip()?);
     let at = hat.clips.get(&clip.name)?;
     let [dx, up] = *at.get(c.frame_index() as usize).or(at.last())?;
-    let mirror = hat.mirror.contains(&clip.name) || (clip.facing == Facing::Left && clip.name.starts_with("sleep"));
+    let asleep = curled(c, clip);
+    let name = if asleep { clip.name.replacen("sleepin", "sleep", 1) } else { clip.name.clone() };
+    let mirror = hat.mirror.contains(&name) || (clip.facing == Facing::Left && asleep);
     Some((dx, up, mirror))
 }
