@@ -105,9 +105,13 @@ pub fn relabel_sniff(tests: &mut [(&'static str, &'static str)]) {
     }
 }
 
+/// A bird preens, beats its wings and stretches its neck where a cat licks a paw, wags its tail and moves an ear.
+pub const BIRD_WORDS: [(&str, &str); 3] = [("Tüy düzelt", "lick"), ("Kanat çırp", "tail"), ("Boyun uzat", "ear")];
+
 /// Bir karakterin tepsiden başlatılabilecek eylemleri.
 pub fn triggers_for(pack: &Pack) -> Vec<(&'static str, &'static str)> {
-    TRIGGER_LIST.iter().copied().filter(|(_, a)| can_do(pack, a)).collect()
+    let word = |t: (&'static str, &'static str)| BIRD_WORDS.into_iter().find(|w| pack.card.kind == "bird" && w.1 == t.1).unwrap_or(t);
+    TRIGGER_LIST.iter().copied().filter(|(_, a)| can_do(pack, a)).map(word).collect()
 }
 
 const FREQ_LIST: [(&str, Frequency); 4] = [

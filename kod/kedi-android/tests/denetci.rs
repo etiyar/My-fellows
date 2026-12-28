@@ -87,7 +87,7 @@ fn kos(tohum_sayisi: u32, saat: u32) -> Rapor {
                     let (pc, px) = &onceki[k];
                     // The drawn way in ends and the way out starts 122 px from the box, in the drawing itself: the pet does not
                     // move on the screen, only the point it is drawn from changes, and by exactly this much.
-                    let climb = pc.starts_with("boxin") && c.starts_with("sit") || c.starts_with("boxout") && !pc.starts_with("walk");
+                    let climb = pc.starts_with("boxin") && (c.starts_with("sit") || c.starts_with("turn")) || c.starts_with("boxout") && !pc.starts_with("walk");
                     let jump = (x - px).abs() - if climb { 122.0 } else { 0.0 };
                     if jump.abs() > if climb { 3.0 } else { 45.0 } && !c.starts_with("fly") && !pc.starts_with("fly") { bayrak("isinlanma", format!("{pc}->{c} {px:.0}->{x:.0}")); }
                     // Yürüme klibi oynarken yerinde saymak ve yüzüne ters yöne kaymak.

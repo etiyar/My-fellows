@@ -227,6 +227,9 @@ pub(super) fn direct(cats: &mut [Cat], lo: f32, hi: f32) {
             continue;
         }
         let State::Daring { name, left_ms } = &cats[i].state else { continue };
+        if matches!(cats[i].prank, Some(prank::Prank::Chase { .. })) {
+            continue;
+        }
         let (name, left, x) = (name.clone(), *left_ms, cats[i].x);
         let Some(j) = cats.iter().position(|c| c.active && c.name == name) else {
             cats[i].state = State::OneShot { left_ms: 0, hold_left_ms: 0, peak: None };
@@ -237,6 +240,10 @@ pub(super) fn direct(cats: &mut [Cat], lo: f32, hi: f32) {
             State::Sit { .. } if left == DARE_MS || cats[j].chase_dir.is_none() => {
                 if !cats[j].ready_to_burn() {
                     cats[i].state = State::OneShot { left_ms: 0, hold_left_ms: 0, peak: None };
+                    continue;
+                }
+                if cats[j].passes(lo, hi) && prank::begin_chase(cats, i, j, lo, hi) {
+                    cats[i].heard();
                     continue;
                 }
                 cats[j].chase_dir = Some(dir);

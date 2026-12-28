@@ -5,6 +5,8 @@ use super::*;
 /// How often it does that when it goes to sleep, and the room it needs on both sides (px at size 1).
 const CHANCE: f32 = 0.34;
 const ROOM: f32 = 150.0;
+/// The fire on the floor reaches this far on both sides.
+const FLAMES: f32 = 104.0;
 const FLAME_MS: u64 = 210;
 
 #[derive(Clone, Debug, Default)]
@@ -49,11 +51,18 @@ impl Cat {
         self.bed.warm && self.active
     }
 
+    /// The flames warm the floor, not the things on it. So far they would reach into beds, boxes and posts from here (px).
+    pub(super) fn fire_overlap(&self, objs: &[ObjInfo], x: f32) -> f32 {
+        let far = FLAMES * self.size_ratio.max(0.1);
+        let burns = |o: &&ObjInfo| o.on_ground() && matches!(o.role, Role::Bed | Role::Box | Role::Scratch);
+        objs.iter().filter(burns).map(|o| (far + o.half_w - (o.x - x).abs()).max(0.0)).sum()
+    }
+
     pub(super) fn warms_bed(&mut self, lo: f32, hi: f32) -> bool {
         let wish = std::mem::take(&mut self.bed.wish);
         let room = ROOM * self.size_ratio.max(0.1);
         let fits = self.feat_scenes && !self.force_sleep && self.x - room >= lo - 56.0 && self.x + room <= hi + 56.0;
-        if !fits || !crate::panel::can_do(&self.pack, "warmbed") || !wish && !self.clear_of(self.x, room) {
+        if !fits || !wish && self.fire_overlap(&self.objects, self.x) > 0.0 || !crate::panel::can_do(&self.pack, "warmbed") || !wish && !self.clear_of(self.x, room) {
             return false;
         }
         wish || self.bed.snow && self.rng.next_f32() < CHANCE

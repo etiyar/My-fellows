@@ -96,7 +96,7 @@ fn turning_it_on_shows_something_at_once_and_midnight_only_once() {
 }
 
 #[test]
-fn every_pet_wears_the_hat_sitting_and_asleep_and_no_moving_pet_does() {
+fn every_pet_wears_the_hat_sitting_asleep_and_on_its_way() {
     for name in PETS {
         let p = pack(name);
         let hat = p.hat.as_ref().unwrap_or_else(|| panic!("{name} has no hat"));
@@ -106,7 +106,7 @@ fn every_pet_wears_the_hat_sitting_and_asleep_and_no_moving_pet_does() {
         for (clip, at) in &hat.clips {
             let c = p.get(clip).unwrap_or_else(|| panic!("{name}: no clip {clip}"));
             assert_eq!(at.len(), c.frame_count as usize, "{name}: {clip}");
-            for (i, [dx, up]) in at.iter().enumerate() {
+            for (i, [dx, up]) in at.iter().enumerate().filter(|a| a.1[1] >= 0.0) {
                 // The hat covers a part of the head: its lower half lies over drawn pixels.
                 let (x, y) = (c.frame_w as f32 / 2.0 + dx, c.ground_y as f32 - up);
                 let (half, high) = (18.0 * hat.size, 14.0 * hat.size);
@@ -117,7 +117,7 @@ fn every_pet_wears_the_hat_sitting_and_asleep_and_no_moving_pet_does() {
                 assert!(on > 0.3 * 2.0 * half * high, "{name}: the hat of {clip} {i} hangs in the air");
             }
         }
-        // On the screen: it drops on after a moment and is gone in the next step.
+        // On the screen: it drops on after a moment and stays on when the pet walks off.
         let mut w = room(true);
         let mut c = vec![cat(name, 300.0, 2)];
         let red = |c: &[Cat], w: &World| {
@@ -138,11 +138,12 @@ fn every_pet_wears_the_hat_sitting_and_asleep_and_no_moving_pet_does() {
         for _ in 0..3000 {
             update_all(&mut c, 20, 56.0, 700.0);
             w.air(20, 56.0, 700.0, &c);
-            if c[0].clip_name().starts_with("walk") {
+            assert!(red(&c, &w) > 60, "{name}: no hat in {} {}", c[0].clip_name(), c[0].frame_index());
+            if c[0].clip_name().starts_with("walk") && c[0].frame_index() > 3 {
                 break;
             }
         }
-        assert!(c[0].clip_name().starts_with("walk") && red(&c, &w) == 0, "{name}");
+        assert!(c[0].clip_name().starts_with("walk"), "{name}");
     }
 }
 
@@ -287,4 +288,27 @@ fn the_snow_melts_where_and_when_the_fire_touches_it() {
         update_all(&mut c, 20, 56.0, 700.0);
         c[0].clip_name().starts_with("breath")
     }));
+}
+
+/// The hat stays on the head: whoever has a place for it when it sits has one in everything it does alone, picture by picture.
+#[test]
+fn the_hat_has_a_place_in_every_movement() {
+    // Upside down, a hat falls off. In a drawing with two pets there is no place for it.
+    let off = ["roll", "bellyroll", "tumble", "rideroll", "rollout", "tailchase", "drop"];
+    // Pictures of fire without a pet, a box on the head, and the dragon on its back.
+    let none = ["stream", "smoke", "blaze", "boxhead", "sootfall"];
+    for pet in ["hanim", "refik", "bal", "ejderya", "berk"] {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../kediler/{pet}/paketler/temel"));
+        let p = kedi_core::pack::Pack::load(&dir).0;
+        let hat = p.hat.as_ref().unwrap();
+        for (name, clip) in &p.clips {
+            let root = name.trim_end_matches("_right").trim_end_matches("_left");
+            if off.contains(&root) || none.contains(&root) || clip.scene.as_ref().is_some_and(|s| !s.guests.is_empty()) {
+                continue;
+            }
+            let at = hat.clips.get(name).unwrap_or_else(|| panic!("{pet} {name}: no hat"));
+            let drawn = clip.frame_count as usize;
+            assert!(at.len() == drawn || at.len() == 1 || name.starts_with("sleep"), "{pet} {name}: {} places for {drawn} pictures", at.len());
+        }
+    }
 }

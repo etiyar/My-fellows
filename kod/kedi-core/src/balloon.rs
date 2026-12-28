@@ -1,15 +1,19 @@
-//! The hot air balloon. The envelope is computed, so that it can swell and sag; basket and pennant are drawn pictures
-//! (data/efektler). Who rides in it is in `behavior/voyage.rs`.
+//! The hot air balloon. Everything is a drawn picture (data/efektler); the envelope swells from the half full drawing to the
+//! full one row by row. It exists in five sizes, cut one by one, so that it fits on every screen without being scaled. Who
+//! rides in it is in `behavior/voyage.rs`.
 use crate::fx::block;
 use std::sync::OnceLock;
 
-/// The drawn basket: size, height of the rim over its lower edge, where the feet of a passenger are, where the lines begin.
-pub const BASKET: (f32, f32) = (228.0, 69.0);
-pub const RIM: f32 = 59.0;
+/// The drawn basket: size, height of the rim over its lower edge, where the feet of a passenger are.
+pub const BASKET: (f32, f32) = (182.0, 79.0);
+pub const RIM: f32 = 60.0;
 pub const SEAT: f32 = 12.0;
-const RINGS: f32 = 101.0;
-/// From the rim to the mouth of the envelope.
-pub const LINES: f32 = 66.0;
+/// The pennant over the envelope.
+pub const PENNANT: f32 = 26.0;
+/// The envelopes in the picture, the widest first: width of the cell, height, length of the ropes below it.
+pub const SIZES: [(u32, u32, f32); 5] = [(254, 258, 66.0), (222, 225, 62.0), (190, 191, 58.0), (162, 162, 54.0), (124, 123, 50.0)];
+/// Where the ropes begin: (px from the middle, over the lower edge of the basket).
+const ROPES: [(f32, f32, f32); 4] = [(-86.0, 75.0, -1.0), (-66.0, 71.0, -0.45), (66.0, 71.0, 0.45), (86.0, 75.0, 1.0)];
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Balloon {
@@ -18,8 +22,8 @@ pub struct Balloon {
     pub h: f32,
     /// Leans against the wind (tangent of the angle).
     pub lean: f32,
-    /// Height of the envelope (px of the pet that began it), and how full it is, 0 to 1.
-    pub high: f32,
+    /// Which of the envelopes (`SIZES`), and how full it is, 0 to 1.
+    pub size: usize,
     pub full: f32,
     /// The flame lights it up from below, 0 to 1.
     pub glow: f32,
@@ -30,114 +34,128 @@ pub struct Balloon {
 type Picture = (Vec<u8>, u32, u32);
 
 fn picture(which: usize) -> &'static Picture {
-    static P: OnceLock<[Picture; 2]> = OnceLock::new();
+    static P: OnceLock<[Picture; 3]> = OnceLock::new();
     &P.get_or_init(|| {
         let read = |b: &[u8]| {
             let i = image::load_from_memory(b).expect("our own picture").to_rgba8();
             let (w, h) = i.dimensions();
             (i.into_raw(), w, h)
         };
-        [read(include_bytes!("../data/efektler/basket.png")), read(include_bytes!("../data/efektler/pennant.png"))]
+        [read(include_bytes!("../data/efektler/basket.png")), read(include_bytes!("../data/efektler/pennant.png")), read(include_bytes!("../data/efektler/envelope.png"))]
     })[which]
 }
 
-fn blit(out: &mut [u8], w: u32, h: u32, which: usize, foot: (f32, f32), s: f32, shift: &dyn Fn(u32) -> i32) {
-    let (px, pw, ph) = picture(which);
-    let at = ((foot.0 - *pw as f32 / 2.0 * s).round() as i32, (foot.1 - *ph as f32 * s).round() as i32);
-    crate::scene::blit(out, w, h, at, s, (*pw, *ph), (0, *ph), 100, &|x, y| {
-        let y = y as i32 - shift(x);
-        if y < 0 || y >= *ph as i32 {
-            return [0; 4];
-        }
-        let i = ((y as u32 * pw + x) * 4) as usize;
-        [px[i], px[i + 1], px[i + 2], px[i + 3]]
-    });
+fn pixel(which: usize, x: u32, y: u32) -> [u8; 4] {
+    let (px, pw, _) = picture(which);
+    let i = ((y * pw + x) * 4) as usize;
+    [px[i], px[i + 1], px[i + 2], px[i + 3]]
 }
 
-/// Half the width of the envelope at `v` (0 the mouth, 1 the top), 1 where it is widest.
-fn profile(v: f32) -> f32 {
-    if v > 0.44 {
-        let q = (v - 0.44) / 0.56;
-        (1.0 - q * q).max(0.0).sqrt()
-    } else {
-        1.0 - 0.8 * ((0.44 - v) / 0.44).powf(1.75)
-    }
+/// For each envelope, half full and full: first and last drawn px of every row.
+fn edges(size: usize, full: bool) -> &'static [(f32, f32)] {
+    static E: OnceLock<Vec<Vec<(f32, f32)>>> = OnceLock::new();
+    &E.get_or_init(|| {
+        (0..SIZES.len() * 2)
+            .map(|n| {
+                let ((w, h, _), x0) = (SIZES[n / 2], cell(n / 2, n % 2 == 1));
+                let top = picture(2).2 - h;
+                let row = |y: u32| {
+                    let mut on = (0..w).filter(|x| pixel(2, x0 + x, top + y)[3] > 0);
+                    on.next().map_or((1.0, 0.0), |a| (a as f32, on.next_back().unwrap_or(a) as f32))
+                };
+                (0..h).map(row).collect()
+            })
+            .collect()
+    })[size * 2 + full as usize]
 }
 
-const RED: (u32, u32, u32) = (222, 70, 58);
-const CREAM: (u32, u32, u32) = (248, 240, 222);
-const GOLD: (u32, u32, u32) = (244, 178, 66);
-const TEAL: (u32, u32, u32) = (58, 146, 144);
-const INK: (u8, u8, u8) = (52, 28, 40);
+/// Where its cell begins in the picture: all the full ones, then all the half full ones.
+fn cell(size: usize, full: bool) -> u32 {
+    let before = |n: usize| SIZES[..n].iter().map(|s| s.0).sum::<u32>();
+    before(size) + if full { 0 } else { before(SIZES.len()) }
+}
 
 impl Balloon {
-    /// The top of the pennant over the floor (px).
-    pub fn top(&self) -> f32 {
-        self.h + (RIM + LINES + self.high + 34.0) * self.k
+    /// From the ground to the top of the pennant (px of the pet).
+    pub fn tall(size: usize) -> f32 {
+        RIM + SIZES[size].2 + SIZES[size].1 as f32 + PENNANT
     }
 
-    /// Lines and envelope, behind everybody. `s`: screen px per px of the picture.
+    /// The top of the pennant over the floor (px).
+    pub fn top(&self) -> f32 {
+        self.h + Self::tall(self.size) * self.k
+    }
+
+    /// Ropes, envelope and the inside of the basket, behind everybody. `s`: screen px per px of the picture.
     #[allow(clippy::too_many_arguments)]
     pub fn draw_back(&self, out: &mut [u8], w: u32, h: u32, now: u64, world: f32, s: f32, ground: i32) {
         let foot = (self.x * world, ground as f32 - self.h * world);
-        let mouth_up = RIM + LINES;
+        let (wide, high, ropes) = SIZES[self.size];
+        let mouth = RIM + ropes;
         // Everything over the basket leans, in whole pixels.
         let lean = |up: f32| (self.lean * (up - RIM).max(0.0)).round();
-        let put = |out: &mut [u8], x: f32, up: f32, c: (u8, u8, u8), a: u32| block(out, w, h, foot.0 + (x + lean(up)) * s, foot.1 - (up + 1.0) * s, s, c, a);
-        let wide = self.high * 0.43 * (0.9 + 0.1 * self.full);
-        let mouth = wide * profile(0.0);
-        for (from, to) in [(-RINGS, -mouth), (-RINGS + 4.0, -mouth * 0.4), (RINGS - 4.0, mouth * 0.4), (RINGS, mouth)] {
-            for i in 0..=LINES as i32 {
-                let p = i as f32 / LINES;
-                put(out, (from + (to - from) * p).round(), RIM + i as f32, if i % 6 < 4 { (150, 108, 70) } else { (110, 74, 52) }, 255);
+        for (x, up, to) in ROPES {
+            let to = to * (wide as f32 * 0.09).round();
+            let long = (mouth - up) as i32;
+            for i in 0..=long {
+                let at = up + i as f32;
+                let x = (x + (to - x) * i as f32 / long as f32).round() + lean(at);
+                block(out, w, h, foot.0 + x * s, foot.1 - (at + 1.0) * s, s, if i % 6 < 4 { (150, 108, 70) } else { (110, 74, 52) }, 255);
             }
         }
-        let rows = self.high.round() as i32;
-        let half = |j: i32| {
-            let v = (j as f32 + 0.5) / rows as f32;
-            // Half empty it is wrinkled below.
-            let sag = (1.0 - self.full) * (0.5 - v).max(0.0) * 0.22 * (1.0 + (v * 40.0 + now as f32 / 500.0).sin());
-            (wide * profile(v) * (1.0 - sag)).round() as i32
-        };
-        for j in 0..rows {
-            let v = (j as f32 + 0.5) / rows as f32;
-            let (r, over, under) = (half(j), half((j + 1).min(rows - 1)), half((j - 1).max(0)));
-            for i in -r..=r {
-                let edge = i == -r || i == r || j == 0 || j == rows - 1 || i.abs() > over && v > 0.44 || i.abs() > under && v < 0.44;
-                let u = (i as f32 + 0.5) / (r as f32 + 0.5);
-                let turn = u.clamp(-1.0, 1.0).asin() / std::f32::consts::PI + 0.5;
-                let gore = turn * 8.0;
-                let seam = (gore - gore.round()).abs() * r as f32 * 0.39 * (1.0 - u * u).sqrt() < 0.5 && r > 8;
-                // A belt round the widest place with triangles over and under it.
-                let belt = (v - 0.47).abs();
-                let zig = 0.035 + 0.055 * (1.0 - ((gore * 1.0).fract() - 0.5).abs() * 2.0);
-                let base = if belt < zig {
-                    if belt < 0.02 { TEAL } else { CREAM }
-                } else {
-                    [RED, GOLD][gore as usize % 2]
-                };
-                let light = -0.62 * u + 0.55 * (v - 0.45) + 0.05;
-                let warm = self.glow * (1.0 - v * 1.7).max(0.0);
-                let f = if light > 0.42 { 116 } else if light > -0.12 { 100 } else if light > -0.42 { 84 } else { 68 } + (warm * 34.0) as u32;
-                let f = if seam { f * 84 / 100 } else { f };
-                let c = if edge { INK } else { ((base.0 * f / 100).min(255) as u8, (base.1 * f / 100).min(255) as u8, (base.2 * f / 100).min(255) as u8) };
-                put(out, i as f32, mouth_up + j as f32, c, 255);
+        // Slack cloth breathes in the wind; full it stands still.
+        let slack = ((1.0 - self.full) / 0.45).clamp(0.0, 1.0);
+        let p = 1.0 - slack * (0.88 + 0.12 * (now as f32 / 620.0).sin());
+        let (x0, top) = (cell(self.size, p >= 0.5), picture(2).2 - high);
+        let (from, to, own) = (edges(self.size, false), edges(self.size, true), edges(self.size, p >= 0.5));
+        let side = (self.lean.abs() * (mouth + high as f32)).ceil() as u32 + 1;
+        let warm = (self.glow * 3.0).round() / 3.0;
+        let size = (wide + 2 * side, high);
+        let at = ((foot.0 - size.0 as f32 / 2.0 * s).round() as i32, (foot.1 - (mouth + high as f32) * s).round() as i32);
+        crate::scene::blit(out, w, h, at, s, size, (0, high), 100, &|x, y| {
+            let row = y as usize;
+            let ((mut a, mut b), (l, r)) = ((from[row], to[row]), own[row]);
+            // The half full one is a little lower: over it there is nothing to swell from.
+            (a, b) = if a.0 > a.1 { (b, b) } else if b.0 > b.1 { (a, a) } else { (a, b) };
+            let (a, b) = ((a.0 + (b.0 - a.0) * p).round(), (a.1 + (b.1 - a.1) * p).round());
+            let x = x as f32 - side as f32 - lean(mouth + (high - y) as f32);
+            if l > r || a > b || x < a || x > b {
+                return [0; 4];
             }
-        }
+            let c = pixel(2, x0 + (l + (x - a) * (r - l) / (b - a).max(1.0)).round() as u32, top + y);
+            // The flame shines through the cloth from below, in steps.
+            let light = 100 + (warm * (1.0 - ((high - y) as f32 / high as f32 * 10.0).floor() * 0.17).max(0.0) * 26.0) as u32;
+            let lit = |v: u8| (v as u32 * light / 100).min(255) as u8;
+            [lit(c[0]), lit(c[1]), lit(c[2]), c[3]]
+        });
         // The pennant on the top flutters in the wind of the way.
-        let top = mouth_up + rows as f32 - 1.0;
-        let wave = |x: u32| if x < 4 { 0 } else { ((now as f32 / 130.0 - x as f32 / 5.0).sin() * (x as f32 / 14.0).min(1.6)).round() as i32 };
-        blit(out, w, h, 1, (foot.0 + (14.0 + lean(top)) * s, foot.1 - top * s), s, &wave);
+        let (pw, ph) = (picture(1).1, picture(1).2);
+        let tip = mouth + high as f32 - 3.0 - slack * 3.0;
+        let at = ((foot.0 + (14.0 + lean(tip) - pw as f32 / 2.0) * s).round() as i32, (foot.1 - (tip + ph as f32) * s).round() as i32);
+        crate::scene::blit(out, w, h, at, s, (pw, ph), (0, ph), 100, &|x, y| {
+            let wave = if x < 4 { 0 } else { ((now as f32 / 130.0 - x as f32 / 5.0).sin() * (x as f32 / 14.0).min(1.6)).round() as i32 };
+            let y = y as i32 - wave;
+            if y < 0 || y >= ph as i32 { [0; 4] } else { pixel(1, x, y as u32) }
+        });
+        self.basket(out, w, h, world, s, ground, 0);
     }
 
     /// The front of the basket: it hides whoever sits in it up to the rim.
     #[allow(clippy::too_many_arguments)]
     pub fn draw_front(&self, out: &mut [u8], w: u32, h: u32, world: f32, s: f32, ground: i32) {
-        blit(out, w, h, 0, (self.x * world, ground as f32 - self.h * world), s, &|_| 0);
+        self.basket(out, w, h, world, s, ground, 1);
+    }
+
+    /// The picture holds the whole basket and, beside it, its front alone.
+    #[allow(clippy::too_many_arguments)]
+    fn basket(&self, out: &mut [u8], w: u32, h: u32, world: f32, s: f32, ground: i32, half: u32) {
+        let (bw, bh) = (BASKET.0 as u32, BASKET.1 as u32);
+        let at = ((self.x * world - BASKET.0 / 2.0 * s).round() as i32, (ground as f32 - self.h * world - BASKET.1 * s).round() as i32);
+        crate::scene::blit(out, w, h, at, s, (bw, bh), (0, bh), 100, &|x, y| pixel(0, x + half * bw, y));
     }
 
     pub fn key(&self, now: u64, world: f32) -> u64 {
         let p = |v: f32| (v * world).round() as i64 as u64;
-        p(self.x) ^ p(self.h) << 20 ^ ((self.lean * 200.0) as i64 as u64) << 40 ^ ((self.glow * 8.0) as u64) << 52 ^ now / 130
+        p(self.x) ^ p(self.h) << 20 ^ ((self.lean * 200.0) as i64 as u64) << 40 ^ ((self.glow * 8.0) as u64) << 52 ^ now / 130 ^ ((self.full * 40.0) as u64) << 58
     }
 }

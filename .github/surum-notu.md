@@ -1,28 +1,28 @@
 **New in this version**
-- **Berk the goose** is here, and he is switched on. He honks, steals corn, swims, flies, pulls tails and hides in the box with only his neck out. He is on good terms with Hanım: she rides on his back and sleeps under his wing.
-- **Balloon voyage:** a hot air balloon lands, everybody leaps into the basket, the dragon heats the air, and they cross the screen. Berk flies beside them.
-- **The red button** is back: planes drop parcels by parachute. There is a gift for everyone, and now and then a thief, a wind-up mouse or a box that lands on a head.
-- **A paddling pool** as a new object. Berk swims in it, Refik only dips a paw.
-- **The scratching post can catch fire** when the dragon breathes at it. Berk puts it out with water from the pool, rain helps, and a new post comes down by parachute.
-- **A ball that bounces** takes the place of the yarn.
-- Rain, snow and leaves now come over the whole width of the screen, with clouds, puddles and little heaps of snow.
-- Bal and Ejderya turn round over the front instead of flipping over.
-- New buttons for all of it in the settings.
-- On Android the balloon voyage needs more height than the wallpaper strip has, so it does not play there yet.
-- Not in this version: pets that steal the mouse cursor, and packs of other people that bring their own scenes.
+- **The box:** everybody walks up to its side and climbs or leaps in over the rim. Nobody sits down in front of it and rises into it any more, and nothing sticks out beside the cardboard.
+- **Naps together:** no more double pictures. Refik now really climbs: he leaps onto Bal's back and curls up there.
+- **The balloon** is drawn anew: striped cloth that hangs slack until the fire fills it, and a real wicker basket. It comes in five sizes and takes the biggest one your screen has room for. Ejderya leaps in like the others, and Berk flies behind it.
+- **The bazooka:** Refik fetches the tube first. If he misses and Ejderya is far away, he may fire a second rocket. Ejderya no longer lands before he strikes back: he swoops down right behind Refik, and the fire follows Refik's tail. After a hit Refik dances until the white flag is down.
+- **The pool:** let somebody go over it. Splash! Out again, a short run, some grumbling, a good shake and a lick until dry.
+- **The burning post** has drawn smoke.
+- **Rain and snow:** three new clouds, higher up and not so many. It still rains over the whole screen.
+- **Festive mode:** the hat stays on while they walk, run, eat and fly.
+- **Berk** runs evenly, without the limp. He has a softer brown outline and his blue eye in every picture. His buttons say what he does: preen, flap wings, stretch neck.
+- Ejderya warms the floor before he sleeps, and no longer the bed.
+- Asking for the scratching post while it is burnt brings the new one at once.
 
 **Bu sürümde yeni**
-- **Kaz Berk** geldi ve açık geliyor. Tiz tiz öter, mısır çalar, yüzer, uçar, kuyruk çeker, kutuya girip yalnız boynunu çıkarır. Hanım'la arası iyi: onu sırtında taşır, kanadının altında uyutur.
-- **Balon yolculuğu:** bir sıcak hava balonu iner, herkes sepete atlar, ateşi ejderha yakar ve ekranı baştan başa geçerler. Berk yanlarında uçar.
-- **Kırmızı düğme** geri döndü: uçaklar paraşütle paket atar. Herkese bir hediye var; arada bir hırsız, kurmalı fare ya da kafaya düşen bir kutu da çıkar.
-- Yeni obje **şişme havuz**. Berk içinde yüzer, Refik yalnız patisini sokar.
-- **Tırmalama direği tutuşabilir**, ejderha ona ateş püskürtürse. Berk havuzdan su atıp söndürür, yağmur yardım eder, yeni direk paraşütle iner.
-- Yumağın yerine **seken bir top** geldi.
-- Yağmur, kar ve yapraklar artık bütün ekrana yağar: bulutlar, su birikintileri ve küçük kar yığınlarıyla.
-- Bal ve Ejderya ters dönerken aynalanmaz, önden dönerek döner.
-- Hepsinin düğmesi ayarlarda.
-- Android'de balon yolculuğu için duvar kâğıdı şeridi alçak kalıyor, o yüzden orada henüz oynamaz.
-- Bu sürümde yok: fare imlecini çalma ve başkalarının paketlerinin kendi sahnelerini getirmesi.
+- **Kutu:** herkes yanından yaklaşıp kenarın üstünden tırmanıyor ya da atlıyor. Artık kimse önünde oturup havalanmıyor, kutunun yanından da bir şey taşmıyor.
+- **Birlikte uykular:** çift görüntü yok. Refik artık gerçekten tırmanıyor: Bal'ın sırtına atlayıp orada kıvrılıyor.
+- **Balon** baştan çizildi: ateş doldurana kadar gevşek duran çizgili kumaş ve hasır sepet. Beş boyu var, ekranına sığan en büyüğünü seçiyor. Ejderya da ötekiler gibi sepete atlıyor, Berk balonun arkasından uçuyor.
+- **Bazuka:** Refik önce boruyu getiriyor. Iskalarsa ve Ejderya uzaktaysa ikinci füzeyi ateşleyebiliyor. Ejderya karşılık vermeden önce artık yere inmiyor: Refik'in hemen arkasından dalıyor, ateş Refik'in kuyruğunu izliyor. İsabet olunca Refik beyaz bayrak inene kadar dans ediyor.
+- **Havuz:** birini havuzun üstünde bırak. Cup! Hemen çıkıyor, biraz koşuyor, söyleniyor, silkeleniyor ve yalanarak kuruyor.
+- **Yanan direğin** dumanı artık çizim.
+- **Yağmur ve kar:** üç yeni bulut, daha yukarıda ve daha seyrek. Yağış yine bütün ekrana düşüyor.
+- **Yılbaşı modu:** şapka yürürken, koşarken, yerken ve uçarken de kafada kalıyor.
+- **Berk** artık topallamadan koşuyor. Dış çizgisi yumuşak bir kahve, gözü her karede mavi. Düğmeleri ne yaptığını söylüyor: tüy düzelt, kanat çırp, boyun uzat.
+- Ejderya uyumadan önce yatağı değil yeri ısıtıyor.
+- Tırmalama direği yanmışken istenirse yenisi hemen geliyor.
 
 **Updating from KediMasaustu:** close the old app, copy `MyFellows.exe` into your old folder, start it and delete `KediMasaustu.exe`. Your settings and characters stay.
 **KediMasaustu'dan güncelleme:** eski uygulamayı kapat, `MyFellows.exe` dosyasını eski klasörüne kopyala, onu başlat ve `KediMasaustu.exe` dosyasını sil. Ayarların ve karakterlerin kalır.

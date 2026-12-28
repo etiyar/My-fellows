@@ -28,6 +28,19 @@ pub struct Bang {
     pub born: u64,
 }
 
+/// It comes up through the floor and goes down there again.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Tube {
+    pub x: f32,
+    /// 0 under the floor, 1 all of it over the floor.
+    pub up: f32,
+    pub wanted: bool,
+    /// The pet has it in its paws: the clip shows it.
+    pub held: bool,
+}
+
+const TUBE_MS: f32 = 420.0;
+
 #[derive(Clone, Debug, Default)]
 pub struct Sky {
     pub rocket: Option<Rocket>,
@@ -36,6 +49,8 @@ pub struct Sky {
     /// Things of a big scene (`props.rs`).
     pub props: Vec<Prop>,
     pub balloon: Option<crate::balloon::Balloon>,
+    /// The toy tube that stands beside the pet while it has no use for it.
+    pub tube: Option<Tube>,
     /// How high the jets fly.
     pub ceiling: f32,
 }
@@ -56,7 +71,7 @@ impl Sky {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.balloon.is_none() && self.rocket.is_none() && self.jets.is_empty() && self.props.is_empty() && self.bangs.is_empty()
+        self.balloon.is_none() && self.tube.is_none() && self.rocket.is_none() && self.jets.is_empty() && self.props.is_empty() && self.bangs.is_empty()
     }
 
     pub fn bang(&mut self, x: f32, h: f32, now: u64) {
@@ -71,6 +86,7 @@ impl Sky {
         });
         self.props.iter_mut().for_each(|p| p.x += d);
         self.balloon.iter_mut().for_each(|b| b.x += d);
+        self.tube.iter_mut().for_each(|t| t.x += d);
         self.bangs.iter_mut().for_each(|b| b.x += d);
     }
 
@@ -92,6 +108,10 @@ impl Sky {
                 gone.push((*x, j.h - 60.0));
             }
         }
+        if let Some(t) = &mut self.tube {
+            t.up = if t.held { 1.0 } else { (t.up + if t.wanted { 1.0 } else { -1.0 } * dt as f32 / TUBE_MS).min(1.0) };
+        }
+        self.tube = self.tube.take().filter(|t| t.up > 0.0);
         self.jets.retain(|j| if j.dir > 0.0 { j.x < hi + 160.0 } else { j.x > lo - 160.0 });
         gone
     }
@@ -107,6 +127,10 @@ impl Sky {
         }
         if let Some(b) = &self.balloon {
             add(b.key(now, world));
+        }
+        if let Some(t) = self.tube.as_ref().filter(|t| !t.held) {
+            add(p(t.x));
+            add((t.up * 80.0) as u64);
         }
         for t in &self.props {
             add(p(t.x));
@@ -188,6 +212,21 @@ fn sprite(out: &mut [u8], w: u32, h: u32, rows: &[&str], (cx, cy): (f32, f32), s
                 block(out, w, h, cx + x * s, cy + y * s, s, c, 255);
             }
         }
+    }
+}
+
+/// The tube stands behind the pets, so it hides nobody's face.
+#[allow(clippy::too_many_arguments)]
+pub fn draw_tube(out: &mut [u8], w: u32, h: u32, sky: &Sky, world: f32, s: f32, ground: i32) {
+    let s = s.max(1.0);
+    if let Some(t) = sky.tube.as_ref().filter(|t| !t.held) {
+        static P: std::sync::OnceLock<image::RgbaImage> = std::sync::OnceLock::new();
+        let pic = P.get_or_init(|| image::load_from_memory(include_bytes!("../data/efektler/tube.png")).expect("our own picture").to_rgba8());
+        let (tw, th) = pic.dimensions();
+        let shown = (th as f32 * t.up).round() as u32;
+        let foot = (t.x * world, ground as f32);
+        let from = ((foot.0 - tw as f32 / 2.0 * s).round() as i32, (foot.1 - (shown as f32 - 1.0) * s).round() as i32);
+        crate::scene::blit(out, w, h, from, s, (tw, shown), (0, shown), 100, &|x, y| pic.get_pixel(x, y).0);
     }
 }
 

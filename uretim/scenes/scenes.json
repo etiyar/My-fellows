@@ -671,17 +671,13 @@
           1
         ],
         "weight": 1.0,
-        "fade": 450,
+        "fade": 60,
         "repeat": [
           1,
           1
         ],
-        "origin": -58,
+        "origin": -37,
         "frames": [
-          [
-            1,
-            500
-          ],
           [
             2,
             1100
@@ -813,16 +809,13 @@
           [
             3,
             1100
-          ],
-          [
-            1,
-            500
           ]
         ],
         "guests": [
           {
             "pet": "refik",
-            "dx": 116,
+            "dx": 75,
+            "faces": true,
             "from": [
               "sleep",
               1
@@ -1071,7 +1064,7 @@
           1
         ],
         "weight": 0.6,
-        "fade": 320,
+        "fade": 60,
         "guests": [
           {
             "pet": "refik",
@@ -1128,22 +1121,26 @@
           1
         ],
         "weight": 0.7,
-        "fade": 450,
+        "fade": 60,
         "guests": [
           {
             "pet": "refik",
-            "dx": 155,
+            "dx": -160,
             "from": [
+              "stand",
+              4
+            ],
+            "to": [
               "sleep",
               1
+            ],
+            "perch": [
+              -58,
+              40
             ]
           }
         ],
         "frames": [
-          [
-            1,
-            500
-          ],
           [
             2,
             1300
@@ -1263,10 +1260,6 @@
           [
             2,
             900
-          ],
-          [
-            1,
-            500
           ]
         ]
       }
@@ -1670,7 +1663,7 @@
   "trio_sleep": {
     "cells": 4,
     "pet": "bal",
-    "origin": -56,
+    "origin": 6,
     "clips": {
       "pile": {
         "label": "Üçlü uyku",
@@ -1679,11 +1672,11 @@
           1
         ],
         "weight": 0.6,
-        "fade": 500,
+        "fade": 60,
         "guests": [
           {
             "pet": "hanim",
-            "dx": 92,
+            "dx": 64,
             "from": [
               "sleep",
               1
@@ -1691,18 +1684,22 @@
           },
           {
             "pet": "refik",
-            "dx": 186,
+            "dx": -160,
             "from": [
+              "stand",
+              4
+            ],
+            "to": [
               "sleep",
               1
+            ],
+            "perch": [
+              -54,
+              46
             ]
           }
         ],
         "frames": [
-          [
-            1,
-            600
-          ],
           [
             2,
             1100
@@ -1834,10 +1831,6 @@
           [
             3,
             1100
-          ],
-          [
-            1,
-            600
           ]
         ]
       }
@@ -2500,14 +2493,14 @@
           1
         ],
         "weight": 0.8,
-        "fade": 450,
+        "fade": 60,
         "guests": [
           {
             "pet": "refik",
             "dx": 116,
             "from": [
-              "sleep",
-              1
+              "stand",
+              4
             ]
           }
         ],

@@ -243,6 +243,8 @@ pub struct Card {
     pub likes: Vec<String>,
     /// Beside these pets it is quiet.
     pub fond: Vec<String>,
+    /// `bird`: the menu names some movements for what a bird does in them (`panel::BIRD_WORDS`).
+    pub kind: String,
 }
 
 impl Card {
@@ -256,6 +258,7 @@ impl Card {
             roles: card.get("roles").and_then(|r| r.as_object()).map(|r| r.iter().map(|(k, v)| (k.clone(), words(v))).collect()).unwrap_or_default(),
             avoids: card.get("avoids").map(words).unwrap_or_default(),
             likes: card.get("likes").map(words).unwrap_or_default(),
+            kind: card.get("kind").and_then(|k| k.as_str()).unwrap_or_default().to_string(),
             fond: card.get("fond").map(words).unwrap_or_default(),
         }
     }

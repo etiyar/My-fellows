@@ -179,10 +179,10 @@ impl Cat {
 
     /// In the box, or on the way in or out: it goes on with the way out it had planned, and does nothing else in there.
     fn climbs_out(&mut self) -> bool {
-        let out = |s: &Step| matches!(s, Step::OutOfBox(..)) || matches!(s, Step::Play { clip, .. } if clip.starts_with("boxout"));
+        let out = |s: &Step| matches!(s, Step::OutOfBox(..) | Step::Over { into: false, .. }) || matches!(s, Step::Play { clip, .. } if clip.starts_with("boxout"));
         let drawn = self.clip.starts_with("box") || self.inside.is_some() && self.queue.iter().any(out);
         let sits = self.inside.is_some() && self.queue.iter().any(|s| matches!(s, Step::Leave)) && (self.clip.starts_with("sit_") || self.clip.starts_with("turn_"));
-        if !drawn && !sits {
+        if !drawn && !sits && !self.leaps_over() {
             return false;
         }
         let boxes = |c: &str| c.starts_with("boxpeek");
@@ -190,7 +190,7 @@ impl Cat {
         // Only the last way in counts: after `boxin` it is in the box once.
         let keep = self.clip.starts_with("boxin");
         self.queue.retain(|s| keep || !matches!(s, Step::InBox(_)));
-        if !matches!(self.state, State::OneShot { .. } | State::Hop { .. }) || boxes(&self.clip) {
+        if !matches!(self.state, State::OneShot { .. } | State::Hop { .. } | State::Leap(_)) || boxes(&self.clip) {
             self.state = State::OneShot { left_ms: 0, hold_left_ms: 0, peak: None };
         }
         self.pose = Pose::Side;
@@ -269,7 +269,7 @@ impl Cat {
             self.leave_scene();
             return if self.pose == Pose::Front { Now::Front } else { Now::Side };
         }
-        let leaps = self.queue.iter().any(|s| matches!(s, Step::Leap { .. }));
+        let leaps = self.queue.iter().any(|s| matches!(s, Step::Leap { .. } | Step::Over { .. }));
         self.queue.clear();
         if leaps && name == "pounce" {
             // Crouched for a leap that does not come.

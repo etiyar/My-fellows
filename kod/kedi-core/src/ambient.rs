@@ -10,12 +10,15 @@ const STEP_MS: u64 = 70;
 /// Minutes until the first show and between two of them.
 const FIRST_MIN: (f32, f32) = (4.0, 9.0);
 const GAP_MIN: (f32, f32) = (12.0, 28.0);
-/// Lower edge of the cloud over the floor (game px), and the room everything needs.
-const CLOUD_UP: f32 = 190.0;
+/// Lower edge of the lowest cloud over the floor (game px). On a low screen they hang as high as they fit.
+const CLOUD_UP: f32 = 284.0;
+/// Three clouds, whatever the width: (place on the screen from 0 to 1, over the lowest one in px). The biggest comes first.
+const CLOUDS: [(f32, f32); 3] = [(0.23, 0.0), (0.84, 14.0), (0.56, 36.0)];
+/// The room rain and snow need, and everything else.
+const CLOUD_ROOM: f32 = 96.0;
 const TOP: f32 = 250.0;
-/// The clouds take this long to cross the screen when they come and when they go, and hang this far apart (px).
+/// The clouds take this long to cross the screen when they come and when they go (px).
 const DRIFT_MS: f32 = 6_500.0;
-const CLOUD_GAP: f32 = 62.0;
 /// Puddles and heaps of snow are this far apart.
 const PATCH_GAP: (f32, f32) = (230.0, 118.0);
 const DRY_MS: u64 = 45_000;
@@ -165,6 +168,7 @@ impl Ambient {
         match self.showing() {
             None => 0.0,
             Some(Show::Fireflies) => 120.0,
+            Some(Show::Rain | Show::Snow) => CLOUD_UP + CLOUD_ROOM,
             Some(_) => TOP,
         }
     }
@@ -318,19 +322,14 @@ impl Ambient {
         match r.show {
             Show::Rain | Show::Snow => {
                 let wide = w as f32 / s;
-                let n = (wide / CLOUD_GAP).ceil() as i32 + 1;
                 let shift = drift(t as f32, len as f32, wide, r.right);
-                // Two rows, the far one higher and paler.
-                for (row, a) in [(1, 165), (0, 235)] {
-                    for i in 0..n {
-                        let k = (i * 2 + row) as u32;
-                        let x = (i as f32 + 0.5 * row as f32) * CLOUD_GAP + 26.0 * (noise(r.seed, 300 + k) - 0.5) + shift;
-                        if x < -60.0 || x > wide + 60.0 {
-                            continue;
-                        }
-                        let up = CLOUD_UP + 17.0 * row as f32 + (10.0 * noise(r.seed, 500 + k)).round() + ((t as f32 / 2600.0 + k as f32).sin() * 1.4).round();
-                        cloud(out, w, h, x.round() * s, g - up * s, s, r.show == Show::Rain, a);
-                    }
+                for (k, (at, over)) in CLOUDS.into_iter().enumerate() {
+                    let seed = k as u32;
+                    // Mirrored in half of the shows, so that it is not always the same sky.
+                    let at = if r.seed % 2 == 0 { at } else { 1.0 - at };
+                    let x = (at + 0.05 * (noise(r.seed, 300 + seed) - 0.5)) * wide + shift;
+                    let up = cloud_up(g / s) + over + (8.0 * noise(r.seed, 500 + seed)).round() + ((t as f32 / 2600.0 + k as f32 * 2.0).sin() * 1.4).round();
+                    cloud(out, w, h, k, x.round() * s, g - up * s, s, r.show == Show::Rain);
                 }
             }
             Show::Star => star(out, w, h, r, t, s, g),
@@ -347,8 +346,9 @@ impl Ambient {
         match r.show {
             Show::Rain => {
                 let wide = w as f32 / s;
-                for i in 0..((wide / 15.0) as u32).clamp(20, 150) {
-                    let trip = 560 + (noise(r.seed, i) * 160.0) as u64;
+                let high = cloud_up(g / s) + 6.0;
+                for i in 0..((wide / 6.0) as u32).clamp(40, 360) {
+                    let trip = 700 + (noise(r.seed, i) * 200.0) as u64;
                     let at = t + (noise(r.seed, i + 50) * trip as f32) as u64;
                     let n = (at / trip) as u32;
                     let began = t.saturating_sub(at % trip);
@@ -360,7 +360,7 @@ impl Ambient {
                     // The wind that brought the clouds pushes the drops.
                     let x = (from + p * if r.right { 14.0 } else { -14.0 }).round() * s;
                     if p < 0.9 {
-                        let up = CLOUD_UP * (1.0 - (p / 0.9).powf(1.3));
+                        let up = high * (1.0 - (p / 0.9).powf(1.3));
                         for (k, col) in [(1.0, (206, 232, 250)), (2.0, (120, 172, 222)), (3.0, (104, 156, 212)), (4.0, (120, 172, 222)), (5.0, (156, 200, 238))] {
                             block(out, w, h, x, g - (up + k) * s, s, col, 235);
                         }
@@ -373,8 +373,9 @@ impl Ambient {
             }
             Show::Snow => {
                 let wide = w as f32 / s;
-                for i in 0..((wide / 13.0) as u32).clamp(20, 170) {
-                    let trip = 5200 + (noise(r.seed, i) * 2600.0) as u64;
+                let high = cloud_up(g / s) + 6.0;
+                for i in 0..((wide / 9.0) as u32).clamp(24, 240) {
+                    let trip = 7600 + (noise(r.seed, i) * 3600.0) as u64;
                     let at = t + (noise(r.seed, i + 50) * trip as f32) as u64;
                     let n = (at / trip) as u32;
                     let began = t.saturating_sub(at % trip);
@@ -385,7 +386,7 @@ impl Ambient {
                     let p = (at % trip) as f32 / trip as f32;
                     let sway = ((at as f32 / 700.0) + i as f32).sin() * 5.0;
                     let x = (from + sway).round() * s;
-                    let y = g - (CLOUD_UP * (1.0 - p)).round().max(1.0) * s;
+                    let y = g - (high * (1.0 - p)).round().max(1.0) * s;
                     block(out, w, h, x, y, s, (250, 252, 255), 240);
                     if i % 3 == 0 {
                         for (dx, dy) in [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)] {
@@ -443,12 +444,17 @@ fn drift(t: f32, len: f32, wide: f32, right: bool) -> f32 {
         let q = 1.0 - p.clamp(0.0, 1.0);
         q * q
     };
-    let far = wide + 120.0;
+    let far = wide + 200.0;
     let d = if t < len / 2.0 { -far * ease(t / DRIFT_MS) } else { far * ease((len - t) / DRIFT_MS) };
     if right { d } else { -d }
 }
 
-/// Is there a cloud over this place now?
+/// How high the lowest cloud hangs when the picture is `room` px high.
+fn cloud_up(room: f32) -> f32 {
+    CLOUD_UP.min(room - CLOUD_ROOM).max(60.0)
+}
+
+/// Has the weather come to this place, and is it still there?
 fn covered(t: f32, len: f32, x: f32, wide: f32, right: bool) -> bool {
     let d = drift(t, len, wide, right);
     x >= d + 20.0 && x <= wide + d - 20.0 || d.abs() < 21.0
@@ -458,23 +464,38 @@ fn half(p: &Patch) -> f32 {
     if p.snow { 12.0 + 38.0 * p.full } else { 6.0 + 30.0 * p.full }
 }
 
-/// The cloud: five balls with a flat bottom, one light from above.
-#[allow(clippy::too_many_arguments)]
-fn cloud(out: &mut [u8], w: u32, h: u32, cx: f32, bottom: f32, s: f32, dark: bool, a: u32) {
-    const BALLS: [(f32, f32, f32); 5] = [(-22.0, 7.0, 8.0), (-10.0, 12.0, 11.0), (4.0, 15.0, 13.0), (17.0, 10.0, 10.0), (27.0, 6.0, 7.0)];
-    let inside = |x: f32, y: f32| y >= 0.0 && BALLS.iter().any(|(bx, by, r)| (x - bx).powi(2) + (y - by).powi(2) <= r * r);
-    let (line, body, light) = if dark { ((86, 96, 122), (142, 152, 176), (182, 190, 210)) } else { ((150, 166, 194), (218, 226, 240), (246, 249, 254)) };
-    for y in 0..30 {
-        for x in -32..=36 {
-            let (fx, fy) = (x as f32, y as f32);
-            if !inside(fx, fy) {
-                continue;
+type Picture = (Vec<u8>, u32, u32);
+
+/// The drawn clouds (data/efektler/clouds.png), one beside the other with an empty column between them, the biggest first.
+fn pictures() -> &'static Vec<Picture> {
+    static P: std::sync::OnceLock<Vec<Picture>> = std::sync::OnceLock::new();
+    P.get_or_init(|| {
+        let i = image::load_from_memory(include_bytes!("../data/efektler/clouds.png")).expect("our own picture").to_rgba8();
+        let empty = |x: u32| (0..i.height()).all(|y| i.get_pixel(x, y)[3] == 0);
+        let (mut out, mut from) = (Vec::new(), 0);
+        for x in 0..=i.width() {
+            if x == i.width() || empty(x) {
+                let w = x - from;
+                if w > 0 {
+                    out.push((image::imageops::crop_imm(&i, from, 0, w, i.height()).to_image().into_raw(), w, i.height()));
+                }
+                from = x + 1;
             }
-            let edge = !inside(fx - 1.0, fy) || !inside(fx + 1.0, fy) || !inside(fx, fy + 1.0) || !inside(fx, fy - 1.0);
-            let col = if edge { line } else if inside(fx - 2.0, fy + 5.0) && fy < 14.0 || fy < 4.0 { body } else { light };
-            block(out, w, h, cx + fx * s, bottom - (fy + 1.0) * s, s, col, a);
         }
-    }
+        out
+    })
+}
+
+/// One of the clouds, `bottom` is its lower edge on the screen. A snow cloud is the same drawing, much lighter.
+#[allow(clippy::too_many_arguments)]
+fn cloud(out: &mut [u8], w: u32, h: u32, which: usize, cx: f32, bottom: f32, s: f32, dark: bool) {
+    let Some((px, pw, ph)) = pictures().get(which) else { return };
+    let at = ((cx - *pw as f32 / 2.0 * s).round() as i32, (bottom - *ph as f32 * s).round() as i32);
+    let light = |v: u8| if dark { v } else { (255 - (255 - v as u32) * 9 / 20) as u8 };
+    crate::scene::blit(out, w, h, at, s, (*pw, *ph), (0, *ph), 96, &|x, y| {
+        let i = ((y * pw + x) * 4) as usize;
+        [light(px[i]), light(px[i + 1]), light(px[i + 2]), px[i + 3]]
+    });
 }
 
 const LEAF: [&[&str]; 4] = [

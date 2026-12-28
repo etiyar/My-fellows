@@ -102,6 +102,9 @@ impl Cat {
 
     /// Dust at the feet: `n` puffs that fly apart.
     pub(super) fn dust(&mut self, n: u32, ahead: f32) {
+        if self.inside.is_some() && self.perch.is_none() {
+            return; // there is no floor under its feet
+        }
         for i in 0..n {
             let side = if i % 2 == 0 { 1.0 } else { -1.0 };
             let v = side * (14.0 + self.fx_rng.next_f32() * 22.0);

@@ -170,6 +170,8 @@ enum Step {
         frames: u32,
         reverse: bool,
     },
+    /// A clip from this frame on, drawn from this place.
+    From { clip: String, frame: u32, x: f32 },
     /// Quickly back from this frame to the beginning of a movement that was broken off.
     Back { clip: String, frames: u32 },
     /// Drawn scenes (`behavior/scenes.rs`): ask the guest, vanish into the drawing of the host.
@@ -186,6 +188,8 @@ enum Step {
     Ride,
     /// Leaps to `x`, `lift` px over the floor, and stays there as long as `perch` says on what.
     Leap { x: f32, lift: f32, perch: Option<String> },
+    /// Leaps over the rim of the thing it uses: into it (`into`), or out of it to the floor.
+    Over { x: f32, into: bool },
     /// Floats in the pool for so long, and shakes the water off.
     Float { ms: i64 },
     Splash,
@@ -193,14 +197,18 @@ enum Step {
     Unbox,
     /// Water flies at what burns.
     Douse,
-    /// From here on the front of this thing hides it.
-    Inside(String),
     /// Up here from now on (the drawing that comes shows the floor or the seat).
     Lift { up: f32 },
     /// Leaps down from where it sits, so far ahead.
     Out { ahead: f32 },
     /// Slapstick (`behavior/prank.rs`): the rocket goes off, the red button is pushed.
     Fire,
+    /// Stays outside for a while, then comes in. `home`: where it waits, outside.
+    WaitOut { home: f32, ms: i64 },
+    /// The toy tube comes up beside it.
+    Tube,
+    /// Stands and shakes the water off.
+    Shake { ms: i64 },
     Button,
     /// Over the end of a window edge.
     LeapOff,
@@ -477,6 +485,10 @@ pub struct Cat {
     /// The pose that melts away over the first frames of a drawn scene, or over what follows it: clip, frame, since.
     /// and the place (x, lift) it was drawn at.
     melt: Option<(String, u32, u64, (f32, f32))>,
+    /// Flies behind the balloon.
+    behind: bool,
+    /// The place (x, lift) of the picture that is on the screen: a pose that melts away melts there.
+    shown: (f32, f32),
     /// Has come down on a parachute a moment ago.
     welcome_ms: i64,
     /// As a guest in the air: x, height and speed it falls from when the drawing ends, and the way it looks.
@@ -497,6 +509,10 @@ pub struct Cat {
     calling: bool,
     /// Dripping, and the picture that was on the screen before.
     wet: (bool, u32),
+    /// It fell into the pool: it drips until then, and shakes itself until then (ms).
+    drips_until: u64,
+    dripped: u64,
+    shakes_until: u64,
     /// Coming in from the edge after the start: ms until its turn, 0 = on the way.
     arriving: Option<i64>,
     /// Effects drawn by code: own random numbers, so they never change what the pet does.
@@ -591,6 +607,10 @@ pub struct Cat {
     prank_cd_ms: i64,
     /// Whom it has taken aim at.
     prank_to: Option<String>,
+    /// How many rockets it has fired at that one.
+    shots: u32,
+    /// Its fire pass follows somebody.
+    hunt: Option<prank::Hunt>,
     sky: crate::sky::Sky,
     soot_until: u64,
     /// The window edge it stands on, the one it has just left, how long it stays, and the height of what is below it.
@@ -744,6 +764,9 @@ impl Cat {
             noise: None,
             calling: false,
             wet: (false, 0),
+            drips_until: 0,
+            dripped: 0,
+            shakes_until: 0,
             arriving: None,
             fx: Default::default(),
             fx_rng: Rng::new(0x5EED ^ x.to_bits() as u64),
@@ -804,6 +827,8 @@ impl Cat {
             prank: None,
             prank_cd_ms: 5 * 60_000,
             prank_to: None,
+            shots: 0,
+            hunt: None,
             sky: Default::default(),
             soot_until: 0,
             floor: None,
@@ -821,6 +846,8 @@ impl Cat {
             obj_retry: None,
             obj_events: Vec::new(),
             walk_exact: false,
+            behind: false,
+            shown: (x, 0.0),
         };
         c.set_clip("sit_breath");
         if c.buyuk() {
@@ -838,8 +865,9 @@ impl Cat {
         let melts = |c: &str| self.scene_of(c).is_some_and(|s| s.role.as_deref() != Some("tease")) && !IN_MOTION.iter().any(|m| c.starts_with(m));
         if self.clip != name && self.alt == 0.0 && !self.is_carried() && !self.is_hidden() && (melts(&self.clip) || melts(name)) && !IN_MOTION.iter().any(|m| name.starts_with(m)) {
             let frame = self.player.frame();
-            let shown = self.pack.get(&self.clip).map(|c| c.frame_count);
-            self.melt = shown.map(|n| (self.clip.clone(), frame.min(n.max(1) - 1), self.now_ms, (self.x, self.lift)));
+            let old = self.pack.get(&self.clip).map(|c| (c, frame.min(c.frame_count.max(1) - 1)));
+            let fits = old.zip(self.pack.get(name)).filter(|(o, n)| scenes::alike(*o, (n, 0), scenes::ALIKE_POSE));
+            self.melt = fits.map(|((_, f), _)| (self.clip.clone(), f, self.now_ms, self.shown));
         } else if self.clip != name {
             self.melt = None;
         }
@@ -1054,7 +1082,11 @@ impl Cat {
         if self.pending_pet {
             return; // zaten okşanmak için oturuyor
         }
-        if self.is_guest() || matches!(self.state, State::Waiting { .. } | State::Dash { .. } | State::Slide { .. }) {
+        if matches!(self.state, State::Waiting { .. }) {
+            self.stroked_ms = 2500; // it lies there and waits for somebody: it likes it and stays
+            return;
+        }
+        if self.is_guest() || matches!(self.state, State::Dash { .. } | State::Slide { .. }) {
             return;
         }
         if matches!(self.state, State::Sit { .. }) {
@@ -1222,6 +1254,10 @@ impl Cat {
     }
 
     /// Karakterin içinde olduğu obje (yatak, kutu). Yalnız onun ön kenarı karakteri örter.
+    pub fn is_behind(&self) -> bool {
+        self.behind
+    }
+
     pub fn inside(&self) -> Option<&str> {
         self.inside.as_deref()
     }
@@ -1470,6 +1506,9 @@ impl Cat {
                 let vx = t.vx;
                 self.place_carried();
                 self.state = State::Dropped { ms, kanat };
+                if self.plunge(lo, hi) {
+                    return;
+                }
                 if let Some(v) = carpma {
                     self.touch_down(v, vx);
                 }
@@ -1840,8 +1879,8 @@ impl Cat {
         self.obj_use = None;
         // İçindeki obje çekildi: `settle_lift` onu yere indirir.
         self.inside = None;
-        self.queue.retain(|a| !matches!(a, Step::Enter | Step::Leave));
-        if matches!(self.state, State::Hop { .. }) {
+        self.queue.retain(|a| !matches!(a, Step::Enter | Step::Leave | Step::Over { .. }));
+        if matches!(self.state, State::Hop { .. }) || self.leaps_over() {
             self.state = State::OneShot { left_ms: 0, hold_left_ms: 0, peak: None };
         }
         let yolda = self.queue.iter().any(|a| matches!(a, Step::WalkTo { .. }));
@@ -2525,6 +2564,7 @@ impl Cat {
 
     pub fn update(&mut self, dt_ms: u32, min_x: f32, max_x: f32) {
         self.roam = ((max_x - min_x).abs() / FULL_HD).clamp(1.0, 3.0);
+        self.shown = (self.x, self.lift);
         let (min_x, max_x) = self.arrival(dt_ms as i64, min_x.min(max_x), min_x.max(max_x));
         self.advance(dt_ms, min_x, max_x);
         self.update_ball();
@@ -2958,12 +2998,13 @@ impl Cat {
                     self.klip_degistir(&format!("strafe_{yon}"));
                     dalis + duz + gecis::YUKSELIS_DX * along * u
                 };
-                self.x = (x0 + dir * yol).clamp(lo, hi.max(lo));
+                self.x = if let Some(h) = &mut self.hunt { h.fly(self.x, dir, t < gecis::DALIS_MS + pass, r, dt) } else { x0 + dir * yol }.clamp(lo, hi.max(lo));
                 self.last_moved_ms = self.now_ms;
                 if (gecis::DALIS_MS..gecis::DALIS_MS + pass).contains(&t) {
                     yama -= dt;
                     if yama <= 0 {
-                        yama += gecis::YAMA_MS;
+                        // As dense behind a quick one as behind a slow one.
+                        yama += self.hunt.as_ref().map_or(gecis::YAMA_MS, |h| (20_000.0 * r / h.v.max(1.0)).clamp(80.0, 240.0) as i64);
                         let agiz = self.current_clip().and_then(|c| c.mouth.first().copied()).unwrap_or([0.0, 0.0]);
                         // Akış ağızdan ileri doğru yere iner; alev ucunun değdiği yerde tutuşur.
                         let ileri = 120.0 * boy + (self.rng.next_f32() - 0.5) * 14.0;
@@ -2976,7 +3017,9 @@ impl Cat {
                     self.next_step(lo, hi);
                     self.fly_v = dir * gecis::HIZ * along;
                 } else if t >= gecis::DALIS_MS + pass + gecis::YUKSELIS_MS {
+                    let v = self.hunt.take().map(|h| h.v);
                     self.next_step(lo, hi);
+                    self.fly_v = v.map_or(self.fly_v, |v| v * dir);
                 } else {
                     self.state = State::Strafe { t, pass, x0, dir, high, low, boy, yama };
                 }
@@ -3180,7 +3223,7 @@ impl Cat {
             match step {
                 Step::Stalk { target } | Step::Walk { target, .. } | Step::WalkTo { target, .. } | Step::Cruise { target, .. } | Step::Dash { target, .. } => *target += d,
                 Step::OutOfBox(_, x) => *x += d,
-                Step::Leap { x, .. } => *x += d,
+                Step::Leap { x, .. } | Step::Over { x, .. } => *x += d,
                 Step::Invite(inv) => inv.x += d,
                 _ => {}
             }
@@ -3302,7 +3345,7 @@ impl Cat {
             return;
         }
         let duzende = matches!(self.state, State::Hop { .. } | State::Leap(_))
-            || (self.inside.is_some() && self.queue.iter().any(|a| matches!(a, Step::Leave | Step::OnBox(_) | Step::OutOfBox(..))));
+            || (self.inside.is_some() && self.queue.iter().any(|a| matches!(a, Step::Leave | Step::Over { into: false, .. } | Step::OnBox(_) | Step::OutOfBox(..))));
         if duzende {
             return;
         }
@@ -3323,7 +3366,7 @@ impl Cat {
             self.kick_armed = false;
         }
         loop {
-            if !matches!(self.queue.front(), None | Some(Step::Play { .. } | Step::Part { .. } | Step::Quick { .. } | Step::Back { .. } | Step::Face(_) | Step::Leave | Step::InBox(_) | Step::OutOfBox(..) | Step::Slide)) {
+            if !matches!(self.queue.front(), None | Some(Step::Play { .. } | Step::Part { .. } | Step::Quick { .. } | Step::Back { .. } | Step::Face(_) | Step::Leave | Step::Over { .. } | Step::InBox(_) | Step::OutOfBox(..) | Step::Slide)) {
                 self.hurry = false;
             }
             self.round_first();
@@ -3373,6 +3416,15 @@ impl Cat {
                     }
                     return;
                 }
+                Some(Step::From { clip, frame, x }) => {
+                    let Some(c) = self.pack.get(&clip) else { continue };
+                    let left_ms = c.total_ms().saturating_sub(c.first_ms(frame)) as i64;
+                    self.state = State::OneShot { left_ms, hold_left_ms: 0, peak: None };
+                    self.x = x;
+                    self.set_clip(&clip);
+                    self.player.seek(frame);
+                    return;
+                }
                 Some(Step::Back { clip, frames }) => {
                     let Some(c) = self.pack.get(&clip) else { continue };
                     let frames = frames.clamp(1, c.frame_count);
@@ -3407,6 +3459,20 @@ impl Cat {
                     return;
                 }
                 Some(Step::Fire) => self.fire_rocket(),
+                Some(Step::WaitOut { home, ms }) => {
+                    (self.x, self.leaving, self.arriving) = (home, false, Some(ms));
+                    self.queue.clear();
+                    self.pose = Pose::Front;
+                    self.state = State::Sit { idle_left_ms: ms, blink_in_ms: 3000, blinking: false };
+                    self.set_clip("sit_breath");
+                    return;
+                }
+                Some(Step::Shake { ms }) => {
+                    self.shakes_until = self.now_ms + ms as u64;
+                    self.noise = Some(react::Noise::Splash { x: self.x, reach: 90.0 * self.size_ratio.max(0.3) });
+                    self.queue.push_front(Step::Ready { ms });
+                }
+                Some(Step::Tube) => self.bring_tube(),
                 Some(Step::Button) => self.push_button(lo, hi),
                 Some(Step::LeapOff) => {
                     self.leap_off();
@@ -3438,11 +3504,16 @@ impl Cat {
                     self.queue.push_front(Step::Play { clip: self.clip_for("stand", side(self.facing)), reverse: false, hold: false });
                     self.queue.push_front(Step::Play { clip: self.clip_for("turn", side(self.facing)), reverse: false, hold: false });
                 }
-                Some(Step::Inside(what)) => self.inside = Some(what),
                 Some(Step::Douse) => self.throw_water(),
                 Some(Step::Unbox) => self.unboxed = true,
                 Some(Step::Leap { x, lift, perch }) => {
                     self.start_leap(x, lift, perch);
+                    return;
+                }
+                Some(Step::Over { x, into }) => {
+                    if !self.start_over(x, into) {
+                        continue;
+                    }
                     return;
                 }
                 Some(Step::Vanish { host, from }) => {
@@ -3576,6 +3647,7 @@ impl Cat {
                     self.walk_exact = true;
                     return;
                 }
+                Some(Step::Leave) if self.way_out(lo, hi) => {}
                 Some(gec @ (Step::Enter | Step::Leave)) => {
                     let giris = self
                         .obj_use
@@ -3922,8 +3994,7 @@ impl Cat {
             }
         }
         if let Some(o) = self.nearest_obj(Role::Box, false) {
-            let f = self.obj_face(o.x);
-            if (!self.buyuk() || self.pack.has("boxpeek")) && o.x >= lo && o.x <= hi && self.pack.has("sit_breath") && self.can_walk_to(o.x - self.x, f) {
+            if (!self.buyuk() || self.pack.has("boxpeek")) && self.pack.has("sit_breath") && self.box_way(o, lo, hi).is_some() {
                 out.push(("box", wt("box", w_walk * 0.3)));
             }
         }
@@ -4379,6 +4450,7 @@ impl Cat {
             };
             let found = self.nearest_obj(role, fill0).cloned();
             let plan = found.as_ref().and_then(|o| match chosen {
+                "box" => self.box_way(o, lo, hi).map(|w| (w.at, w.facing)),
                 "eat" | "drink" | "scratch" => if chosen == "scratch" { self.scratch_target(o, lo, hi) } else { self.bowl_target(chosen, o, lo, hi) }.map(|(t, f, ready)| {
                     step_back = !ready;
                     (t, f)
@@ -4392,6 +4464,9 @@ impl Cat {
                 self.think_better(was, lo, hi);
                 return;
             };
+            if chosen == "box" {
+                self.back_up(t, f, &mut steps);
+            }
             self.turn_to(f, &mut steps);
             walk_target = Some(t);
             self.obj_use = Some((chosen, o.id.clone(), o.x));
@@ -4436,7 +4511,7 @@ impl Cat {
         }
         let s = side(self.facing);
         let drawn = match (chosen, &obj_id) {
-            ("box", Some(id)) => self.objects.iter().find(|o| o.id == *id).cloned().map(|o| self.box_steps(&o, lo, hi)).unwrap_or_default(),
+            ("box", Some(id)) => self.objects.iter().find(|o| o.id == *id).cloned().map(|o| self.box_steps(&o, walk_target.unwrap_or(self.x), lo, hi)).unwrap_or_default(),
             _ => Vec::new(),
         };
         // Önden oturuştan yan oturuşa dön.
@@ -4588,33 +4663,7 @@ impl Cat {
                 let more = self.pool_steps(walk_target.unwrap_or(self.x));
                 steps.extend(more);
             }
-            "box" if !drawn.is_empty() => steps.extend(drawn),
-            "box" => {
-                let stand = self.clip_for("stand", s);
-                steps.push(play(stand.clone(), false, false));
-                steps.push(Step::WalkTo { target: walk_target.unwrap_or(self.x), run: self.is_far(walk_target.unwrap_or(self.x)) });
-                steps.push(play(stand, true, false));
-                steps.push(Step::Enter);
-                // Kutuda önden oturur (uyku bayrağı yok: yalnız nefes döngüsü oynar), çıkarken yine yana döner.
-                let turn = self.clip_for("turn", s);
-                steps.push(play(turn.clone(), true, false));
-                let ms = self.rng.range_u32(BOX_SIT_MS.0, BOX_SIT_MS.1) as i64;
-                let peeks = self.feat_scenes && self.scene_of("boxpeek").is_some();
-                steps.push(Step::Sleep { clip: "sit_breath".to_string(), ms: if peeks { ms / 2 } else { ms } });
-                // The drawing in the box begins with a look to the right.
-                let mut s = s;
-                if peeks && s == "left" && self.pack.has("about_left") && self.pack.has("about_right") {
-                    s = "right";
-                    steps.extend([play("about_left".into(), false, false), Step::Face(Facing::Right), play("about_right".into(), true, false)]);
-                }
-                let turn = self.clip_for("turn", s);
-                if let Some(id) = self.obj_use.as_ref().map(|u| u.1.clone()).filter(|_| peeks) {
-                    steps.extend([Step::OnBox(id.clone()), play("boxpeek".into(), false, false), Step::InBox(id)]);
-                    steps.push(Step::Sleep { clip: "sit_breath".to_string(), ms: ms / 3 });
-                }
-                steps.push(play(turn, false, false));
-                steps.push(Step::Leave);
-            }
+            "box" => steps.extend(drawn),
             "hunt" => {
                 let stand = self.clip_for("stand", s);
                 steps.push(play(stand.clone(), false, false));
@@ -4754,6 +4803,8 @@ pub fn update_all(cats: &mut [Cat], dt_ms: u32, min_x: f32, max_x: f32) {
         .iter()
         .filter(|c| c.active)
         .flat_map(|c| c.yangin.yamalar.iter().filter(|y| c.now_ms < y.dogum + y.omur).map(|y| y.x))
+        // A fast one with fire in its mouth is heard from afar.
+        .chain(cats.iter().filter(|c| c.active).filter_map(|c| c.fire_ahead()))
         .chain(cats.iter().find(|c| c.active).into_iter().flat_map(|c| c.objects.iter().filter(|o| o.role == Role::Scratch && o.fill >= 2).map(|o| o.x)))
         .collect();
     for i in 0..cats.len() {

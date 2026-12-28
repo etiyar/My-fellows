@@ -1238,15 +1238,14 @@
     },
     "yinyang_right": {
       "sheet": "sheets/yinyang_right.png",
-      "frame_w": 332,
+      "frame_w": 238,
       "frame_h": 68,
-      "frame_count": 35,
+      "frame_count": 33,
       "ground_y": 66,
-      "frame_ms": 500,
+      "frame_ms": 1100,
       "loop": false,
       "facing": "right",
       "frame_durations": [
-        500,
         1100,
         1100,
         1100,
@@ -1279,45 +1278,42 @@
         1100,
         1100,
         1100,
-        1100,
-        500
+        1100
       ],
       "order": [
         0,
         1,
-        2,
+        0,
+        1,
+        0,
+        1,
+        0,
+        1,
+        0,
+        1,
+        0,
+        1,
+        0,
+        1,
+        0,
         1,
         2,
+        0,
         1,
-        2,
+        0,
         1,
-        2,
+        0,
         1,
-        2,
+        0,
         1,
-        2,
+        0,
         1,
-        2,
+        0,
         1,
-        2,
-        3,
+        0,
         1,
-        2,
-        1,
-        2,
-        1,
-        2,
-        1,
-        2,
-        1,
-        2,
-        1,
-        2,
-        1,
-        2,
-        1,
-        2,
-        0
+        0,
+        1
       ],
       "scene": {
         "label": "Yin yang uykusu",
@@ -1326,7 +1322,7 @@
           1
         ],
         "weight": 1.0,
-        "fade": 450,
+        "fade": 60,
         "repeat": [
           1,
           1
@@ -1334,7 +1330,8 @@
         "guests": [
           {
             "pet": "refik",
-            "dx": 116,
+            "dx": 75,
+            "faces": true,
             "from": [
               "sleep",
               1
@@ -1451,7 +1448,7 @@
           1
         ],
         "weight": 0.6,
-        "fade": 320,
+        "fade": 60,
         "guests": [
           {
             "pet": "refik",

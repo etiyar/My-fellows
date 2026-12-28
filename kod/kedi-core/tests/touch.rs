@@ -58,7 +58,7 @@ fn stroking_begins_within_a_second() {
             let c = &d.cats[i];
             let clip = c.clip_name().to_string();
             // Drawings with others, flights and falls end first, and nobody is stroked beside a fire.
-            if d.cats.iter().any(|o| o.yangin().yaniyor()) || c.is_hidden() || c.is_airborne() || c.is_carried() || c.current_clip().is_none_or(|k| k.scene.is_some()) {
+            if d.cats.iter().any(|o| o.yangin().yaniyor()) || c.is_hidden() || c.is_airborne() || c.is_carried() || clip.starts_with("pounce") || c.current_clip().is_none_or(|k| k.scene.is_some()) {
                 continue;
             }
             n += 1;

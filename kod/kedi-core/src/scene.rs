@@ -5,7 +5,7 @@ use crate::objeler::{Obj, World};
 fn draw_order(cats: &[&Cat]) -> Vec<usize> {
     let mut idx: Vec<usize> = (0..cats.len()).filter(|&i| cats[i].is_active()).collect();
     // Whoever plays a scene stands in front of whoever only watches.
-    idx.sort_by_key(|&i| (cats[i].inside().is_none(), cats[i].performs(), cats[i].last_moved_ms));
+    idx.sort_by_key(|&i| (!cats[i].is_behind(), cats[i].inside().is_none(), cats[i].performs(), cats[i].last_moved_ms));
     idx
 }
 
@@ -22,7 +22,7 @@ fn placement(c: &Cat, world_scale: f32, ground_px: i32) -> Option<(i32, i32, f32
 
 fn place_of(c: &Cat, clip: &crate::pack::Clip, world_scale: f32, ground_px: i32) -> Option<(i32, i32, f32)> {
     let s = draw_scale(c, world_scale);
-    let x0 = (c.x * world_scale - clip.frame_w as f32 * s / 2.0).round() as i32;
+    let x0 = ((c.x + c.shiver()) * world_scale - clip.frame_w as f32 * s / 2.0).round() as i32;
     let y0 = ground_px - ((clip.ground_y as f32 + c.alt()) * s + c.shown_lift() * world_scale).round() as i32;
     Some((x0, y0, s))
 }
@@ -484,9 +484,19 @@ pub fn render_scene_with(
         crate::sky::draw_props(&mut out, width, height, c.sky(), false, scale, draw_scale(c, scale), ground_px);
     }
     for c in cats.iter().filter(|c| c.is_active()) {
-        if let Some(b) = &c.sky().balloon {
-            b.draw_back(&mut out, width, height, c.now_ms(), scale, draw_scale(c, scale), ground_px);
+        crate::sky::draw_tube(&mut out, width, height, c.sky(), scale, draw_scale(c, scale), ground_px);
+    }
+    let balloons = |out: &mut [u8]| {
+        for c in cats.iter().filter(|c| c.is_active()) {
+            if let Some(b) = &c.sky().balloon {
+                b.draw_back(out, width, height, c.now_ms(), scale, draw_scale(c, scale), ground_px);
+            }
         }
+    };
+    // Whoever flies behind the balloon is drawn before it.
+    let behind = cats.iter().filter(|c| c.is_active() && c.is_behind()).count();
+    if behind == 0 {
+        balloons(&mut out);
     }
     // Kelebek kedilerin yüzünü örtmesin diye arkalarında uçar.
     for o in objs.iter().filter(|o| o.def().role == Role::Butterfly) {
@@ -508,8 +518,11 @@ pub fn render_scene_with(
         }
     }
     let sira = draw_order(cats);
-    let icerde = sira.iter().filter(|&&i| cats[i].inside().is_some()).count();
+    let icerde = behind + sira.iter().filter(|&&i| cats[i].inside().is_some() && !cats[i].is_behind()).count();
     for (n, i) in sira.iter().copied().enumerate() {
+        if n == behind && behind > 0 {
+            balloons(&mut out);
+        }
         if n == icerde {
             on_kenarlar(&mut out);
         }
@@ -522,6 +535,12 @@ pub fn render_scene_with(
             blit_tilted(&mut out, width, height, c, clip, frame, scale, ground_px, aci, gogus);
             continue;
         }
+        // In a box nothing of the pet shows beside or under the rim.
+        let rim = objs.iter().filter(|o| o.def().role == Role::Box && c.inside() == Some(o.id.as_str())).find_map(|o| {
+            let (_, y, k) = obj_placement(o, scale, ground_px);
+            Some(y as f32 + o.def().front_y? as f32 * k)
+        });
+        let rows = rim.map_or(clip.frame_h, |y| (((y - y0 as f32) / s).ceil().max(0.0) as u32).min(clip.frame_h));
         // A drawn scene may melt from one frame into the next instead of jumping.
         let layers = match c.fade() {
             Some((before, p)) => [(before, ((1.0 - p * p) * 100.0) as u32), (frame, ((1.0 - (1.0 - p) * (1.0 - p)) * 100.0) as u32)],
@@ -535,7 +554,7 @@ pub fn render_scene_with(
                 (x0, y0),
                 s,
                 (clip.frame_w, clip.frame_h),
-                (0, clip.frame_h),
+                (0, rows),
                 percent,
                 &|x, y| blacken(clip.pixel(frame, x, y), x, y, c.soot()),
             );
@@ -557,6 +576,9 @@ pub fn render_scene_with(
             }
         }
         draw_stream(&mut out, width, height, c, scale, ground_px);
+    }
+    if behind > 0 && behind == sira.len() {
+        balloons(&mut out);
     }
     if icerde == sira.len() {
         on_kenarlar(&mut out);

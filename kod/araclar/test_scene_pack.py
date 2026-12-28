@@ -47,9 +47,8 @@ def test_a_scene_starts_and_ends_in_its_pose(pet, name, c):
     if root in IN_MOTION:
         assert c["scene"]["weight"] == 0, "never a scene of its own"
         return
-    # A long fade hides that a wing opens over the sleeping body.
-    least = {0: 0.8 if c["scene"].get("fade", 0) >= 400 else 0.9}
-    least[-1] = least[0]
+    # A wing opens over the sleeping body: the body stays in place.
+    least = {0: 0.8, -1: 0.8} if root == "underwing" else {0: 0.9, -1: 0.9}
     if root == "mount":
         least[0] = 0.85  # the guest is in its jump already, and flies off with the carrier afterwards
     if root == "tailchase":
