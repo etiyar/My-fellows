@@ -10,7 +10,7 @@ fn defaults_keep_current_characters() {
         PetInfo { key: "refik".into(), name: "Refik".into(), profile: Profile::EnerjikDeli, icon: IconStyle::default(), default_size: None, baslangicta_kapali: false, sniffs: false },
     ];
     s.ensure_pets(&pets);
-    assert_eq!(s.scale, 3);
+    assert_eq!((s.size_pct, s.world_scale()), (100, 1.0));
     assert_eq!(s.cat("hanim").profile, Profile::SakinNazli);
     assert_eq!(s.cat("refik").profile, Profile::EnerjikDeli);
     assert_eq!(
@@ -27,7 +27,7 @@ fn save_then_load_roundtrips() {
     let path = dir.path().join("kedi_ayarlar.json");
     let mut s = Settings::default();
     s.ensure_objects(); // yükleme de varsayılan objeleri ekler
-    s.scale = 4;
+    s.size_pct = 200;
     s.cat_mut("refik").set_profile(Profile::Tembel);
     s.cat_mut("hanim").actions.set("sleep", false);
     s.save(&path).unwrap();
@@ -73,24 +73,24 @@ fn partial_file_fills_missing_fields_and_ignores_unknown_ones() {
     let path = dir.path().join("a.json");
     std::fs::write(
         &path,
-        r#"{"scale":4,"yeni_alan":1,"cats":{"refik":{"actions":{"roll":false}}}}"#,
+        r#"{"version":3,"size_pct":400,"yeni_alan":1,"cats":{"refik":{"actions":{"roll":false}}}}"#,
     )
     .unwrap();
     let (s, warn) = Settings::load(&path);
     assert!(warn.is_none());
-    assert_eq!(s.scale, 4);
+    assert_eq!(s.size_pct, 400);
     assert!(!s.cat("refik").actions.roll);
     assert!(s.cat("refik").actions.walk);
     assert_eq!(s.cat("hanim"), Settings::default().cat("hanim"));
 }
 
 #[test]
-fn out_of_range_scale_is_reset() {
+fn a_size_between_the_steps_goes_to_the_next_one() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("a.json");
-    for bad in [0, 1, 5, 99] {
-        std::fs::write(&path, format!(r#"{{"scale":{bad}}}"#)).unwrap();
-        assert_eq!(Settings::load(&path).0.scale, 3);
+    for (is, will) in [(0, 50), (90, 100), (1000, 600)] {
+        std::fs::write(&path, format!(r#"{{"version":3,"size_pct":{is}}}"#)).unwrap();
+        assert_eq!(Settings::load(&path).0.size_pct, will);
     }
 }
 
@@ -188,7 +188,6 @@ fn ball_play_defaults_to_off_and_old_files_still_load() {
     let (loaded, _) = Settings::load(&path);
     let _ = std::fs::remove_file(&path);
     assert_eq!(loaded.ball_play, Frequency::Off);
-    assert_eq!(loaded.scale, 3);
 }
 
 #[test]
@@ -245,4 +244,58 @@ fn old_settings_file_gets_scenes_and_effects_on() {
     s.save(&path).unwrap();
     let (s, _) = kedi_core::settings::Settings::load(&path);
     assert!(!s.scenes && !s.effects && !s.mood_signs);
+}
+
+/// What 0.19 has written: a pet, objects and the ball with sizes of their own.
+const OLD_FILE: &str = r#"{"version":2,"scale":3,"opacity":80,"ground_offset":-10,"mode":"Uyku","ball_play":"often","toy":"disc","ball_size_pct":200,
+    "butterflies":3,"festive":true,"language":"en",
+    "cats":{"bal":{"profile":"tembel","enabled":true,"size":25,"area":"half"},"hanim":{"profile":"ozel","enabled":false,"size":60}},
+    "objects":[{"id":"yatak","enabled":true,"x":0.4,"lift":0.0,"size_pct":150,"opacity":70},{"id":"kelebek","enabled":true,"x":0.2,"lift":50.0,"size_pct":50,"opacity":100}]}"#;
+
+#[test]
+fn the_update_to_percent_resets_every_size_once_and_nothing_else() {
+    let d = tempfile::tempdir().unwrap();
+    let path = d.path().join("a.json");
+    std::fs::write(&path, OLD_FILE).unwrap();
+    let (s, warn) = Settings::load(&path);
+    assert!(warn.is_none(), "{warn:?}");
+    assert_eq!((s.version, s.size_pct, s.ball_size_pct, s.has_own_sizes()), (3, 100, None, false));
+    // Everything else is as it was.
+    assert_eq!((s.opacity, s.ground_offset, s.mode.as_deref(), s.butterflies, s.festive), (80, -10, Some("Uyku"), 3, true));
+    assert_eq!((s.ball_play, s.toy, s.language), (Frequency::Often, kedi_core::settings::Toy::Disc, kedi_core::dil::Language::En));
+    let (bal, hanim) = (s.cat("bal"), s.cat("hanim"));
+    assert_eq!((bal.profile, bal.enabled, bal.area), (Profile::Tembel, true, kedi_core::settings::FlightArea::Half));
+    assert_eq!((hanim.profile, hanim.enabled), (Profile::Ozel, false));
+    let obj = |s: &Settings, id: &str| s.objects.iter().find(|o| o.id == id).unwrap().clone();
+    let bed = obj(&s, "yatak");
+    assert_eq!((bed.enabled, bed.x, bed.opacity), (true, 0.4, 70));
+    assert_eq!(obj(&s, "kelebek").lift, 150.0, "as high on the screen as before");
+
+    // The second start changes nothing, and what the user picks from now on stays.
+    s.save(&path).unwrap();
+    let written = std::fs::read_to_string(&path).unwrap();
+    assert!(!written.contains("\"scale\"") && !written.contains("\"screen\""));
+    let (mut again, _) = Settings::load(&path);
+    assert_eq!(again, s);
+    again.save(&path).unwrap();
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), written);
+    again.size_pct = 150;
+    again.cat_mut("bal").size_pct = Some(300);
+    again.object_mut("yatak").unwrap().size_pct = Some(200);
+    again.ball_size_pct = Some(50);
+    again.save(&path).unwrap();
+    assert_eq!(Settings::load(&path).0, again);
+    again.follow_general_size();
+    assert!(!again.has_own_sizes() && again.size_pct == 150);
+}
+
+#[test]
+fn an_own_size_does_not_change_with_the_general_one() {
+    let mut s = Settings { screen: 1.5, size_pct: 200, ..Settings::default() };
+    assert_eq!(s.world_scale(), 3.0);
+    for general in [50, 100, 600] {
+        s.size_pct = general;
+        assert!((s.world_scale() * s.ratio(Some(300)) - 4.5).abs() < 1e-4);
+        assert_eq!(s.ratio(None), 1.0);
+    }
 }

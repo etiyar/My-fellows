@@ -3,7 +3,7 @@
 //! kedi davranışı `behavior`, ayar `settings` içindedir. Koordinatlar oyun pikselidir
 //! (kedilerle aynı); `lift` zeminden yüksekliktir (yukarı artı).
 use crate::rng::Rng;
-use crate::settings::Settings;
+use crate::settings::{Settings, MAX_SIZE, MIN_SIZE};
 use serde::Deserialize;
 use std::sync::OnceLock;
 
@@ -22,6 +22,8 @@ pub enum Role {
     Sun,
     /// Havada dolaşır; kediler izler, bazen atlar.
     Butterfly,
+    /// Water to swim in; what stands in it is hidden up to the rim.
+    Pool,
     /// Oyun topunun görünüşü (yerleştirilemez; top ayrı çalışır).
     Ball,
 }
@@ -67,9 +69,9 @@ pub struct ObjDef {
 
 impl ObjDef {
     /// İçine girilen objenin ön kenar yüksekliği (oyun pikseli).
-    pub fn rim(&self, size_pct: u16) -> Option<f32> {
+    pub fn rim(&self, size: f32) -> Option<f32> {
         self.seat?;
-        Some((self.frame_h - self.front_y?) as f32 * self.scale * size_pct as f32 / 100.0)
+        Some((self.frame_h - self.front_y?) as f32 * self.scale * size)
     }
 
     pub fn pixel(&self, frame: u32, x: u32, y: u32) -> [u8; 4] {
@@ -94,7 +96,7 @@ static CATALOG: OnceLock<Vec<ObjDef>> = OnceLock::new();
 /// Tüm obje türleri (gömülü). Bozuk gömülü veri derleme sınamalarında yakalanır.
 pub fn catalog() -> &'static [ObjDef] {
     CATALOG.get_or_init(|| {
-        let sheets: [(&str, &[u8]); 8] = [
+        let sheets: [(&str, &[u8]); 9] = [
             sheet!("yatak"),
             sheet!("kutu"),
             sheet!("mama"),
@@ -103,6 +105,7 @@ pub fn catalog() -> &'static [ObjDef] {
             sheet!("gunes"),
             sheet!("kelebek"),
             sheet!("yumak"),
+            sheet!("havuz"),
         ];
         let raw: RawList = serde_json::from_str(include_str!("../data/objeler/objeler.json")).expect("objeler.json");
         let mut out = Vec::new();
@@ -149,15 +152,15 @@ pub struct ObjectSettings {
     pub x: f32,
     /// Zeminden yükseklik (oyun pikseli). Yerdeki objeler 0.
     pub lift: f32,
-    /// Boyut, yüzde (30 ile 300).
-    pub size_pct: u16,
+    /// A size of its own in percent (100: one pixel of the drawing is one of the screen). None: the general size.
+    pub size_pct: Option<u16>,
     /// Saydamlık, yüzde (20 ile 100).
     pub opacity: u8,
 }
 
 impl Default for ObjectSettings {
     fn default() -> Self {
-        ObjectSettings { id: String::new(), enabled: false, x: 0.5, lift: 0.0, size_pct: 100, opacity: 100 }
+        ObjectSettings { id: String::new(), enabled: false, x: 0.5, lift: 0.0, size_pct: None, opacity: 100 }
     }
 }
 
@@ -170,13 +173,17 @@ impl ObjectSettings {
             Role::Water => (true, 0.94, 0.0, 100),
             Role::Box => (false, 0.30, 0.0, 100),
             Role::Scratch => (false, 0.72, 0.0, 100),
+            Role::Pool => (true, 0.42, 0.0, 100),
             Role::Sun => (false, 0.50, 0.0, 60),
             Role::Butterfly => (false, 0.5, 60.0, 100),
             Role::Ball => (false, 0.5, 0.0, 100),
         };
-        ObjectSettings { id: d.id.clone(), enabled, x, lift, size_pct: 100, opacity }
+        ObjectSettings { id: d.id.clone(), enabled, x, lift, size_pct: None, opacity }
     }
 }
+
+/// The highest place for an object (game px): the top of a big screen at the smallest size.
+pub const MOST_LIFT: f32 = 2400.0;
 
 impl Settings {
     /// Katalogdaki her yerleştirilebilir tür için ayar yoksa varsayılanıyla ekler; bilinmeyenleri atar.
@@ -191,11 +198,11 @@ impl Settings {
         }
         for o in self.objects.iter_mut() {
             o.x = o.x.clamp(0.0, 1.0);
-            o.lift = o.lift.clamp(0.0, 600.0);
-            o.size_pct = o.size_pct.clamp(30, 300);
+            o.lift = o.lift.clamp(0.0, MOST_LIFT);
+            o.size_pct = o.size_pct.map(|p| p.clamp(MIN_SIZE, MAX_SIZE));
             o.opacity = o.opacity.clamp(20, 100);
         }
-        self.ball_size_pct = self.ball_size_pct.clamp(50, 300);
+        self.ball_size_pct = self.ball_size_pct.map(|p| p.clamp(MIN_SIZE, MAX_SIZE));
     }
 
     pub fn object_mut(&mut self, id: &str) -> Option<&mut ObjectSettings> {
@@ -236,6 +243,9 @@ pub enum ObjEvent {
     Consumed(String),
     /// Karakter kelebeğe hamle etti: (kelebek kimliği, karakterin x'i).
     Startle(String, i32),
+    /// Fire has reached it. Water: the splash comes from `x`.
+    Ignite(String),
+    Douse(i32),
     /// A pet jumps at the butterfly: it flutters up over the paws. (id, x)
     Rise(String, i32),
 }
@@ -251,7 +261,8 @@ pub struct Obj {
     def: &'static ObjDef,
     pub x: f32,
     pub lift: f32,
-    pub size_pct: u16,
+    /// How big it is beside the world (1: the general size).
+    pub size: f32,
     pub opacity: u8,
     /// 0 dolu, 1 boş (kaplar).
     pub fill: u8,
@@ -276,6 +287,8 @@ pub struct Obj {
     friend: Option<usize>,
     friend_ms: i64,
     pub left: bool,
+    /// It burns, has burnt, or comes anew.
+    pub blaze: Option<crate::blaze::Blaze>,
     /// Renk: 0 asıl, sonrakiler ek kelebekler.
     pub variant: u8,
     rng: Rng,
@@ -286,8 +299,8 @@ impl Obj {
         self.def
     }
     /// Ekrandaki çizim ölçeği, dünya ölçeğinin katı (kesirli).
-    pub fn draw_scale(&self, world_scale: u32) -> f32 {
-        world_scale.max(1) as f32 * self.def.scale * self.size_pct as f32 / 100.0
+    pub fn draw_scale(&self, world_scale: f32) -> f32 {
+        world_scale * self.def.scale * self.size
     }
     /// Çizilecek piksel: ek kelebeklerde kanat rengi değişir, koyu çizgiler kalır.
     pub fn pixel(&self, frame: u32, x: u32, y: u32) -> [u8; 4] {
@@ -308,20 +321,24 @@ impl Obj {
     pub fn frame(&self) -> u32 {
         match self.def.role {
             Role::Food | Role::Water => (self.fill as u32).min(self.def.frame_count - 1),
+            Role::Scratch => self.blaze.as_ref().map_or(0, |b| b.stage() as u32),
+            Role::Pool => ((self.anim_ms / self.def.frame_ms as i64) as u32) % self.def.frame_count,
             Role::Butterfly => (((self.anim_ms + self.variant as i64 * 170) / self.def.frame_ms as i64) as u32) % self.def.frame_count,
             _ => 0,
         }
     }
     /// Oyun pikseli cinsinden çizilen genişlik ve yükseklik.
     pub fn size_game(&self) -> (f32, f32) {
-        let k = self.def.scale * self.size_pct as f32 / 100.0;
+        let k = self.def.scale * self.size;
         (self.def.frame_w as f32 * k, self.def.frame_h as f32 * k)
     }
     pub fn info(&self) -> ObjInfo {
         let (w, h) = self.size_game();
-        let k = self.def.scale * self.size_pct as f32 / 100.0;
+        let k = self.def.scale * self.size;
         let giris = self.def.front_y.zip(self.def.seat).map(|(f, s)| ((self.def.frame_h - f) as f32 * k, s as f32 * k));
-        ObjInfo { giris, id: self.id.clone(), role: self.def.role, x: self.x, half_w: w / 2.0, h, lift: self.lift, fill: self.fill, bekle: self.hold_ms > 0 }
+        // A post that burns (2, after a while 3), or that is no use at the moment (1).
+        let fill = self.blaze.as_ref().map_or(self.fill, |b| if !b.burning() { 1 } else if b.age() < 8_000 { 2 } else { 3 });
+        ObjInfo { giris, id: self.id.clone(), role: self.def.role, x: self.x, half_w: w / 2.0, h, lift: self.lift, fill, bekle: self.hold_ms > 0 }
     }
 }
 
@@ -385,7 +402,8 @@ impl Obj {
         let speed = if self.startle_ms > 0 {
             BUTTERFLY_FLEE
         } else if self.called_ms > 0 {
-            BUTTERFLY_FLEE * (dist / 20.0).clamp(0.25, 1.0)
+            // Called from far away on a wide screen it hurries more.
+            BUTTERFLY_FLEE * (dist / 20.0).clamp(0.25, 1.0) * (dist / 400.0).clamp(1.0, 4.0)
         } else if self.pause_ms > 0 {
             3.0
         } else {
@@ -409,6 +427,9 @@ impl Obj {
         self.lift = self.by + (self.anim_ms as f32 / 240.0 + me as f32 * 1.7).sin() * 2.0;
     }
 }
+
+/// So far water flies out of the pool.
+pub const DOUSE_FAR: f32 = 700.0;
 
 /// Çalışma anındaki objeler. Ayarlardan `sync` ile kurulur; kap doluluğu ve kelebek yolu korunur.
 #[derive(Clone, Debug, Default)]
@@ -457,7 +478,7 @@ impl World {
                     old.lift = os.lift;
                 }
                 old.friend = None;
-                old.size_pct = os.size_pct;
+                old.size = s.ratio(os.size_pct);
                 old.opacity = os.opacity;
                 next.push(old);
             } else {
@@ -467,7 +488,7 @@ impl World {
                     def: d,
                     x,
                     lift,
-                    size_pct: os.size_pct,
+                    size: s.ratio(os.size_pct),
                     opacity: os.opacity,
                     fill: 0,
                     refill_ms: 0,
@@ -486,6 +507,7 @@ impl World {
                     friend: None,
                     friend_ms: 0,
                     left: n % 2 == 1,
+                    blaze: None,
                     variant: n,
                     rng: Rng::new(seed),
                 });
@@ -513,6 +535,18 @@ impl World {
         self.festive.update(dt_ms, cats);
     }
 
+    /// One game pixel is something else on the screen from now on (`k`: old by new). `sync` puts the objects right,
+    /// what flies or lies about stays where it is on the screen.
+    pub fn rescale(&mut self, k: f32) {
+        for o in &mut self.objs {
+            for v in [&mut o.x, &mut o.bx, &mut o.tx] {
+                *v *= k;
+            }
+        }
+        self.ambient.scale_x(k);
+        self.festive.scale_x(k);
+    }
+
     /// Zamanı ilerletir: kap dolumu, kelebek uçuşu.
     pub fn update(&mut self, dt_ms: u32, min_x: f32, max_x: f32) {
         let dt = dt_ms as i64;
@@ -525,7 +559,22 @@ impl World {
                 self.visitor = None;
             }
         }
+        let raining = self.ambient.showing() == Some(crate::ambient::Show::Rain);
         for o in self.objs.iter_mut() {
+            if let Some(b) = &mut o.blaze {
+                let before = b.age();
+                if b.tick(dt) {
+                    o.blaze = None;
+                } else if b.burning() && b.age() > 12_000 {
+                    // Now and then the sky helps.
+                    if before <= 12_000 && self.ambient.is_quiet() && o.rng.next_f32() < 0.35 {
+                        self.ambient.request(crate::ambient::Show::Rain, o.x);
+                    }
+                    if raining && b.age() > 21_000 {
+                        b.douse();
+                    }
+                }
+            }
             o.anim_ms += dt;
             o.hold_ms = (o.hold_ms - dt).max(0);
             if o.fill == 1 {
@@ -607,6 +656,22 @@ impl World {
     }
 
     /// Kedi kabı boşalttı: yeniden dolma sayacı başlar.
+    /// Fire has reached this object. Only a scratching post burns.
+    pub fn ignite(&mut self, id: &str) {
+        if let Some(o) = self.objs.iter_mut().find(|o| o.id == id && o.def.role == Role::Scratch && o.blaze.is_none() && o.lift < 4.0) {
+            o.blaze = Some(crate::blaze::Blaze::default());
+        }
+    }
+
+    /// Somebody splashes water about: what burns within reach goes out.
+    pub fn douse(&mut self, x: f32) {
+        for o in self.objs.iter_mut().filter(|o| (o.x - x).abs() < DOUSE_FAR) {
+            if let Some(b) = &mut o.blaze {
+                b.douse();
+            }
+        }
+    }
+
     pub fn consume(&mut self, id: &str) {
         let sure = self.refill_after_ms;
         if let Some(o) = self.objs.iter_mut().find(|o| o.id == id) {
@@ -659,16 +724,18 @@ impl World {
     }
 
     /// Objelerin zeminden en yüksek noktası (ekran pikseli, `scale` dünya ölçeği); pencere yüksekliği için.
-    pub fn top_px(&self, scale: u32) -> i32 {
+    pub fn top_px(&self, scale: f32) -> i32 {
         if !self.visible {
             return 0;
         }
-        let ws = scale.max(1) as f32;
+        let ws = scale;
         self.objs
             .iter()
             .map(|o| {
                 // Kelebek 100'e kadar uçar (+ sallanma): pencere her kare boyut değiştirmesin.
                 let lift = if o.def.role == Role::Butterfly { o.lift.max(110.0) } else { o.lift };
+                // Flames, smoke, and the new post on its way down.
+                let lift = lift + o.blaze.as_ref().map_or(0.0, |b| b.coming.map_or(100.0, |h| h + 60.0));
                 (lift * ws + o.def.frame_h as f32 * o.draw_scale(scale)).ceil() as i32
             })
             .max()
@@ -687,7 +754,8 @@ impl World {
         if self.visible {
             for o in &self.objs {
                 o.id.hash(&mut h);
-                (o.x.round() as i32, o.lift.round() as i32, o.size_pct, o.opacity, o.frame(), o.left).hash(&mut h);
+                (o.x.round() as i32, o.lift.round() as i32, o.size.to_bits(), o.opacity, o.frame(), o.left).hash(&mut h);
+                o.blaze.as_ref().map(|b| b.key()).hash(&mut h);
             }
         }
         h.finish()
@@ -708,14 +776,14 @@ pub struct BallImage {
 }
 
 /// Yumağın gövdesi kare içinde bu dairedir; dışında kalan her şey iptir.
-const YUMAK_MERKEZ: f32 = 15.0;
-const YUMAK_YARICAP: f32 = 15.4;
+const YUMAK_MERKEZ: f32 = 10.5;
+const YUMAK_YARICAP: f32 = 11.1;
 /// Bir turda kaç ayrı dönme resmi var (her birinin pikselleri yerine oturur).
 pub const BALL_STEPS: u32 = 24;
 
-/// Çizilen yumağın yarıçapı (oyun pikseli).
-pub fn ball_radius(size_pct: u16) -> Option<f32> {
-    Some(YUMAK_MERKEZ * ball_def()?.scale * size_pct.clamp(50, 300) as f32 / 100.0)
+/// Çizilen yumağın yarıçapı (oyun pikseli). `size`: beside the world.
+pub fn ball_radius(size: f32) -> Option<f32> {
+    Some(YUMAK_MERKEZ * ball_def()?.scale * size)
 }
 
 /// Yumağın bir andaki görünüşü. Aynı değer aynı resimdir (önbellek anahtarı).
@@ -760,6 +828,26 @@ const DISC: [&str; 6] = [
     ".oooooooooooooooooooooooo.",
 ];
 
+/// Less than one screen pixel per pixel of the drawing: painted `n` times as big first, then every `n` by `n` pixels become
+/// one. The picture keeps its lower edge and its middle.
+fn reduced(k: f32, paint: impl Fn(f32) -> BallImage) -> BallImage {
+    if k >= 0.995 {
+        return paint(k);
+    }
+    let n = (1.0 / k.max(0.05)).ceil() as i32;
+    let big = paint(k * n as f32);
+    let (w, h) = ((big.w + n - 1) / n, (big.h + n - 1) / n);
+    let (left, top) = ((w * n - big.w) / 2, h * n - big.h);
+    let mut sum = vec![0u32; (w * h * 4) as usize];
+    for y in 0..big.h {
+        for x in 0..big.w {
+            let (to, from) = (((y + top) / n * w + (x + left) / n) as usize * 4, (y * big.w + x) as usize * 4);
+            (0..4).for_each(|i| sum[to + i] += big.bgra[from + i] as u32);
+        }
+    }
+    BallImage { bgra: sum.into_iter().map(|v| (v / (n * n) as u32) as u8).collect(), w, h }
+}
+
 fn disc_image(k: f32, look: BallLook, lean: i8) -> BallImage {
     // Two rows of room above and below for a leaning disc.
     let (cols, rows) = (DISC[0].len(), DISC.len() + 4);
@@ -795,15 +883,18 @@ fn disc_image(k: f32, look: BallLook, lean: i8) -> BallImage {
     BallImage { bgra, w, h }
 }
 
-/// Yumağın resmi: `scale` dünya ölçeği ve `size_pct` (50 ile 300) ile en yakın komşu büyütülmüş.
+/// Yumağın resmi: `scale` dünya ölçeği, `size` topun dünyaya oranı; en yakın komşu büyütülmüş, 1 altında alan ortalaması.
 /// Gövde döner, ip dönmez: hep yerde ve gidişin arkasındadır. Gövde resmin yatay ortasındadır, ip yer
 /// değiştirince yumak zıplamaz.
-pub fn ball_image(scale: u32, size_pct: u16, look: BallLook) -> Option<BallImage> {
+pub fn ball_image(scale: f32, size: f32, look: BallLook) -> Option<BallImage> {
     let d = ball_def()?;
     if let Some(lean) = look.disc {
-        return Some(disc_image(scale.max(1) as f32 * size_pct.clamp(50, 300) as f32 / 100.0, look, lean));
+        return Some(reduced(scale * size, |k| disc_image(k, look, lean)));
     }
-    let k = scale.max(1) as f32 * d.scale * size_pct.clamp(50, 300) as f32 / 100.0;
+    Some(reduced(scale * d.scale * size, |k| toy_image(d, k, look)))
+}
+
+fn toy_image(d: &ObjDef, k: f32, look: BallLook) -> BallImage {
     let half = d.frame_w as f32 - YUMAK_MERKEZ;
     let w = ((2.0 * half * k).round() as i32).max(1);
     let h = ((d.frame_h as f32 * k).round() as i32).max(1);
@@ -844,5 +935,5 @@ pub fn ball_image(scale: u32, size_pct: u16, look: BallLook) -> Option<BallImage
             bgra[o + 3] = a;
         }
     }
-    Some(BallImage { bgra, w, h })
+    BallImage { bgra, w, h }
 }

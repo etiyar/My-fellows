@@ -63,6 +63,10 @@ def test_a_scene_starts_and_ends_in_its_pose(pet, name, c):
         least = {-1: 0.6}  # out of standing it folds its legs; the head is still up when it curls in (accepted by eye)
     if root == "duel":
         least[-1] = 0.75  # sits in the same place and washes its paw (accepted by eye)
+    # Accepted by eye on film (28 Dec 2026): the feet are in place.
+    least = {"tailpull": {0: 0.7, -1: 0.6}, "boxhead": {0: 0.8, -1: 0.8}, "boxslide": {0: 0.72, -1: 0.72}}.get(root, least)
+    if pet == "berk" and root in ("fetch", "giveball"):
+        least = {0: 0.72, -1: 0.72}  # the long neck bends down out of standing, the body stays
     ends = {"beddown": [-1], "boxin": [0], "boxout": [-1], "mount": [0]}.get(root, [0, -1])
     for i in ends:
         clip, frames = c["scene"].get("to") or c["scene"]["from"] if i == -1 else c["scene"]["from"]

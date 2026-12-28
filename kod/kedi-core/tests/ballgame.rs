@@ -143,6 +143,8 @@ fn a_butterfly_in_reach_is_worth_a_jump_and_gets_away() {
                             w.startle(&id, x as f32);
                         }
                         ObjEvent::Rise(id, x) => w.rise(&id, x as f32),
+                        ObjEvent::Ignite(id) => w.ignite(&id),
+                        ObjEvent::Douse(x) => w.douse(x as f32),
                         _ => {}
                     }
                 }
@@ -197,6 +199,8 @@ fn a_creeping_pet_never_goes_backwards() {
                     match e {
                         ObjEvent::Startle(id, x) => w.startle(&id, x as f32),
                         ObjEvent::Rise(id, x) => w.rise(&id, x as f32),
+                        ObjEvent::Ignite(id) => w.ignite(&id),
+                        ObjEvent::Douse(x) => w.douse(x as f32),
                         _ => {}
                     }
                 }
@@ -297,6 +301,8 @@ fn a_jump_at_the_butterfly_does_not_land_on_somebody() {
                     match e {
                         ObjEvent::Startle(id, x) => w.startle(&id, x as f32),
                         ObjEvent::Rise(id, x) => w.rise(&id, x as f32),
+                        ObjEvent::Ignite(id) => w.ignite(&id),
+                        ObjEvent::Douse(x) => w.douse(x as f32),
                         _ => {}
                     }
                 }

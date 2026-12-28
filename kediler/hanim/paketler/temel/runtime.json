@@ -2311,6 +2311,44 @@
           null
         ]
       }
+    },
+    "rim": {
+      "sheet": "sheets/rim.png",
+      "frame_w": 58,
+      "frame_h": 66,
+      "frame_count": 12,
+      "ground_y": 51,
+      "frame_ms": 2600,
+      "loop": true,
+      "facing": "none",
+      "frame_durations": [
+        2600,
+        220,
+        240,
+        240,
+        1100,
+        1200,
+        1100,
+        1200,
+        900,
+        240,
+        260,
+        240
+      ],
+      "order": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        4,
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
     }
   }
 }

@@ -397,6 +397,10 @@ def paketle(kedi, rapor, klip_silinsin=False):
     for alan in ("profile", "icon", "baslangicta_kapali", "size", "koklama"):
         if alan in meta:
             bilgi[alan] = meta[alan]
+    # What was measured or decided for the finished pet stays: the place of the hat and the card.
+    old = KEDILER / kedi / "kedi.json"
+    if old.exists():
+        bilgi.update({k: v for k, v in json.loads(old.read_text(encoding="utf-8")).items() if k in ("hat", "card")})
     if meta.get("asymmetric"):
         import dogrula  # same folder
         kc = {a: dogrula.kareleri_oku(hedef / k["sheet"], k["frame_w"], k["frame_count"]) for a, k in clips.items()}

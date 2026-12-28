@@ -217,7 +217,8 @@ fn colours(kind: Kind) -> (Rgb, Rgb, Rgb) {
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn block(out: &mut [u8], w: u32, h: u32, x: f32, y: f32, size: f32, (r, g, b): Rgb, a: u32) {
     let (x0, y0) = (x.round() as i32, y.round() as i32);
-    let (x1, y1) = ((x + size).round() as i32, (y + size).round() as i32);
+    // Smaller than a pixel of the screen it still is one: small things do not flicker.
+    let (x1, y1) = (((x + size).round() as i32).max(x0 + 1), ((y + size).round() as i32).max(y0 + 1));
     for py in y0.max(0)..y1.min(h as i32) {
         for px in x0.max(0)..x1.min(w as i32) {
             let o = ((py as u32 * w + px as u32) * 4) as usize;

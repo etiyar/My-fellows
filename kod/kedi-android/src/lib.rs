@@ -195,7 +195,8 @@ impl Engine {
             return Err("kediler klasöründe karakter yok".into());
         }
         let mut settings = Settings::default();
-        settings.scale = scale;
+        // Everything keeps the general size, and the phone says how much it is enlarged.
+        settings.screen = scale as f32;
         settings.ball_play = Frequency::Off;
         settings.mouse_play = Frequency::Rare;
         settings.ground_offset = 0;
@@ -224,7 +225,7 @@ impl Engine {
             }
             // Telefon şeridi dar: iri objeler biraz küçük başlar.
             if o.id == "direk" { // the box stays at 100: the drawn way in fits only a box of the size of the cats
-                o.size_pct = 80;
+                o.size_pct = Some(80);
             }
             // Yumak (top) telefonda kapalı: top oyunu yok.
             let sec = secim.iter().find(|s| s.0 == o.id);
@@ -235,9 +236,6 @@ impl Engine {
         }
         for pet in &pets {
             let cs = settings.cat_mut(&pet.key);
-            // Paketin kendi boyutu (ör. kediden büyük bir karakter) 3x tabanına oranla korunur.
-            let oran = pet.default_size.unwrap_or(30) as u32;
-            cs.size = Some((scale * 10 * oran / 30).clamp(10, 60) as u8);
             // Telefonda uçuş yok: şerit alçak kalır.
             cs.area = FlightArea::Ground;
             // There is no switch per character here: whoever is installed is on the screen.
@@ -246,6 +244,11 @@ impl Engine {
         let ctx = Context { minute: 12 * 60, weekday: 1, app: None };
         let eff = settings.effective(&ctx);
         let mut cats: Vec<Cat> = pets.iter().enumerate().map(|(i, p)| build_cat(&root, p, &settings, i)).collect();
+        for (c, pet) in cats.iter_mut().zip(&pets) {
+            // Drawn in steps of a tenth of a pixel, as ever.
+            let tenths = (scale * 10 * pet.default_size.unwrap_or(30) as u32 / 30).clamp(10, 60);
+            c.proportion = tenths as f32 / (10 * scale) as f32;
+        }
         uygula::apply(&mut cats, &settings, &eff, screen_h);
         let game_w = screen_w as f32 / scale as f32;
         let (mn, mx) = Self::range(game_w);
@@ -255,13 +258,17 @@ impl Engine {
         let mut world = World::new();
         world.sync(&settings, eff.objects, mn, mx);
         let base = uygula::overlay_h(&cats, &settings, &eff, screen_h);
-        let top = world.top_px(scale);
+        let top = world.top_px(scale as f32);
         let need = if top > 0 { (top + 8 + 15) / 16 * 16 } else { 0 };
         let calm_h = base.max(need).min(screen_h);
         // The strip is made once, so it always has room for the tallest weather and for jets.
         let mut tallest = Ambient::default();
         tallest.request(Show::Rain, 0.0);
         let h = calm_h.max((tallest.top().max(Festive::tallest()).max(kedi_core::sky::TOP) * scale as f32).ceil() as i32 + 8).min(screen_h);
+        // Nothing flies higher than the strip shows.
+        for c in cats.iter_mut() {
+            c.set_ceiling(h as f32 / scale as f32);
+        }
         Ok(Engine {
             shadow_pct,
             cats,
@@ -379,6 +386,8 @@ impl Engine {
                     ObjEvent::Consumed(id) => self.world.consume(&id),
                     ObjEvent::Startle(id, x) => self.world.startle(&id, x as f32),
                     ObjEvent::Rise(id, x) => self.world.rise(&id, x as f32),
+                    ObjEvent::Ignite(id) => self.world.ignite(&id),
+                    ObjEvent::Douse(x) => self.world.douse(x as f32),
                 }
             }
         }
@@ -528,13 +537,13 @@ impl Engine {
             return false;
         }
         let refs: Vec<&Cat> = self.cats.iter().collect();
-        let key = render_key_scene(&refs, Some(&self.world), self.w as u32, self.h as u32, self.scale, self.ground(), self.eff.opacity);
+        let key = render_key_scene(&refs, Some(&self.world), self.w as u32, self.h as u32, self.scale as f32, self.ground(), self.eff.opacity);
         let dim = self.dim_pct();
         let key = key ^ (dim as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15);
         if self.shock_ms == 0 && self.last_key == Some(key) {
             return false;
         }
-        let bgra = render_scene_with(&refs, Some(&self.world), self.w as u32, self.h as u32, self.scale, self.ground(), self.eff.opacity, self.shadow_pct);
+        let bgra = render_scene_with(&refs, Some(&self.world), self.w as u32, self.h as u32, self.scale as f32, self.ground(), self.eff.opacity, self.shadow_pct);
         for (o, p) in out[..need].chunks_exact_mut(4).zip(bgra.chunks_exact(4)) {
             o[0] = (p[2] as u32 * dim / 100) as u8;
             o[1] = (p[1] as u32 * dim / 100) as u8;
@@ -543,7 +552,7 @@ impl Engine {
         }
         if self.shock_ms > 0 {
             let xs: Vec<f32> = self.cats.iter().map(|c| c.x).collect();
-            efekt::sparks(&mut out[..need], self.w, self.h, self.scale, self.ground(), &xs, self.frames, self.shock_ms, false);
+            efekt::sparks(&mut out[..need], self.w, self.h, self.scale as f32, self.ground(), &xs, self.frames, self.shock_ms, false);
         }
         self.last_key = Some(key);
         true
@@ -554,7 +563,7 @@ impl Engine {
     pub fn touch(&mut self, x: f32, y: f32) -> bool {
         let (px, py) = (x as i32, y as i32 - self.strip_top);
         let refs: Vec<&Cat> = self.cats.iter().collect();
-        if let Some(i) = hit_test(&refs, self.scale, self.ground(), px, py) {
+        if let Some(i) = hit_test(&refs, self.scale as f32, self.ground(), px, py) {
             let g = if self.feat_gestures { self.taps.tap(self.clock_ms) } else { Gesture::Pet };
             self.cats[i].nudge();
             etkilesim::apply(&mut self.cats[i], g);
@@ -577,6 +586,7 @@ impl Engine {
                     kedi_core::objeler::Role::Sun => "sun",
                     kedi_core::objeler::Role::Butterfly => "butterfly",
                     kedi_core::objeler::Role::Ball => "ball",
+                    kedi_core::objeler::Role::Pool => "pool",
                 };
                 let en_yakin = self
                     .cats

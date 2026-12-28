@@ -104,8 +104,8 @@ pub fn welcome(cats: &mut [Cat]) {
             let (fi, fj) = if d > 0.0 { (Facing::Right, Facing::Left) } else { (Facing::Left, Facing::Right) };
             let a = cats[i].start_pair("pair_greet", fi);
             let b = cats[j].start_pair("pair_greet", fj);
-            greeted[i] = a;
-            greeted[j] = b;
+            greeted[i] = a.is_some();
+            greeted[j] = b.is_some();
             break 'outer;
         }
     }

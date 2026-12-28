@@ -315,3 +315,26 @@ Her hayvanın ayar panelinde "Masaüstünde" şalteri var (`CatSettings.enabled`
 - The loop runs at 16 ms only while the mouse moves near a pet, not while it rests there.
 - Character files: `ek/` (PNG and JSON) is for later versions. It is kept and exported again but not used. No package may carry it before the adaptation system, because versions up to 0.18 refuse such a file.
 - A clip that cannot be read is dropped alone. Before, one wrong entry in `runtime.json` emptied the whole pet although the app said "installed".
+
+## 0.19.1
+- One measure for size: 100 % is one pixel of the drawing on one pixel of a screen at 100 %, times what the system enlarges (`Settings::screen`, told by the shell, never saved). The general size is also the scale of the world (`world_scale`), so pets, objects, toy, weather and effects always fit together. A size of its own is a ratio to it.
+- This replaces the scale 3 (Mac 4) of the world and the tenths of the pets. `size` in `kedi.json` is only a proportion now (25: 25/30 of the drawing), shown as 100 %.
+- With the first start of settings version 3 every size goes back to the general 100 %, once (`settings::upgrade`). Later versions do not touch sizes.
+- Below 1 a drawing is reduced to the mean of the area. Leaving out rows and columns tore holes into the outlines. From 1 on it stays nearest neighbour, on Android too.
+- The world of a small pet is wide (1920 game px on full HD). `Cat::roam` lets it look and stroll farther there, and a long way is run. Speeds stay, because they belong to the legs.
+- A winged pet that is let go flies down by forces only (`behavior/soar.rs`): two beats from low up, a glide to one side from the middle, a wide curve with at most one turn of its own from high up or when thrown. Place and speed never jump, `tests/soar.rs` measures it on four screens. `size_png` and `soar_png` (examples of `kedi-core`) draw what to look at.
+- Food and water: the mouth is over the middle of the bowl. Before, every pet stood 38 px away, whatever its drawing and size, and one that sat closer ate from where it was. Now the mouth is measured in the drawing when the pack is loaded (`Clip::bite`), and a pet that is too close first steps back, as at the scratching post (`exact_place`). When the bowl moves it takes no other bite there. `tests/bowls.rs` holds it for all pets, sides, sizes and the ends of the screen.
+- Windows tray icon: a left click opens the settings, a right click the small menu. A double click opens the settings once. On the Mac a click still opens the menu, as every icon there does.
+- For later: look over how long the scenes last, and talk about pets spreading out over several screens the more of them there are (with a setting).
+
+## 0.20.0
+- **What a pet is like stands in its pack, not in the engine.** `kedi.json` has a `card`: `roles` (which clip means "angry", "swim", "peck"), `likes`, `avoids`, `fond`. The engine asks for a meaning (`Pack::role`) and never for a name. A pack without a card works as before.
+- A pet that rests sideways (goose, dog, dragon) turns round over the front (`about_left/right`, `settle.rs`), never by mirroring.
+- A leap from one height to another is one state (`leap.rs`). `Cat.perch` says on what it sits up there, and `leave_perch` is the only way down when somebody calls.
+- The big scenes for all (parcels in `show.rs`, balloon in `voyage.rs`) are directors: they tell free pets what to do through the normal steps and let go of them again. Only `State::Aboard` is moved by the director itself. Their pictures belong to the core (`props.rs`, `balloon.rs`), so every shell shows them through `Cat::sky`.
+- The envelope of the balloon is computed: it swells, sags and glows. Basket and pennant are drawn. Its height follows the room over the pets; under about 330 game px there is no voyage, and the button says so.
+- Whoever is asked by hand (`insist`) does not wait until the show of others is over, and a guest that is called away ends the drawing it is in.
+- The pool is an object with the role `pool`. Swimming fits every size; a drawing with water in it only fits a pool of its own size, and the button says so.
+- Fire: the post burns in steps (`blaze.rs`), always ends by itself, and a new one comes after about two minutes. Nothing on the desktop can be lost.
+- The key of the ball in the settings is still `yumak`, so nobody loses a setting.
+- For later: a game with the mouse cursor (stealing it only when switched on), contagious yawns, reactions to rain, a walk in a row, packs of others with scenes of their own.

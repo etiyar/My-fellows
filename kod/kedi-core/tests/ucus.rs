@@ -22,6 +22,7 @@ fn clip(name: &str, w: u32, h: u32, count: u32, ms: u32, looped: bool, facing: F
         frame_durations: Vec::new(),
         mouth: Vec::new(),
         contact: None,
+        bite: None,
         order: Vec::new(),
         scene: None,
         rgba: vec![255; (w * count * h * 4) as usize],
@@ -307,14 +308,14 @@ fn kesirli_olcek_beklenen_alani_cizer() {
     // Dünya ölçeği 2, oran 0,75: çizim ölçeği 1,5. 4x4 kare 6x6 piksel olur.
     let c = solid_cat(0.75, 50.0);
     let refs = [&c];
-    let buf = render(&refs, 200, 100, 2, 90);
+    let buf = render(&refs, 200, 100, 2.0, 90);
     assert_eq!(opaque_count(&buf), 36);
 }
 
 #[test]
 fn tam_sayi_olcek_eskisiyle_ayni_alani_cizer() {
     let c = solid_cat(1.0, 50.0);
-    let buf = render(&[&c], 200, 100, 3, 90);
+    let buf = render(&[&c], 200, 100, 3.0, 90);
     assert_eq!(opaque_count(&buf), 12 * 12);
 }
 
@@ -322,7 +323,7 @@ fn tam_sayi_olcek_eskisiyle_ayni_alani_cizer() {
 fn farkli_boyutlu_karakterler_ayni_zemine_basar() {
     let small = solid_cat(0.5, 40.0);
     let big = solid_cat(2.0, 120.0);
-    let buf = render(&[&small, &big], 300, 100, 2, 90);
+    let buf = render(&[&small, &big], 300, 100, 2.0, 90);
     // En alttaki opak satır iki karakter için de ground_y = 2 satır üstü (ground_y = h - 2 = 2 sprite pikseli).
     let bottom = |x0: usize, x1: usize| {
         (0..100usize)
@@ -339,7 +340,7 @@ fn farkli_boyutlu_karakterler_ayni_zemine_basar() {
 fn yukseklik_cizimi_yukari_kaydirir_ve_hit_test_takip_eder() {
     let mut c = dragon(2);
     let ground = 200;
-    let before = hit_test(&[&c], 2, ground, (c.x * 2.0) as i32, ground - 4);
+    let before = hit_test(&[&c], 2.0, ground, (c.x * 2.0) as i32, ground - 4);
     assert_eq!(before, Some(0));
     c.request_action("fly");
     let mut moved_up = false;
@@ -348,9 +349,9 @@ fn yukseklik_cizimi_yukari_kaydirir_ve_hit_test_takip_eder() {
         if c.alt() > 40.0 {
             let x = (c.x * 2.0) as i32;
             // Yerdeki noktada artık karakter yok, havadaki noktada var.
-            assert_eq!(hit_test(&[&c], 2, ground, x, ground - 4), None);
+            assert_eq!(hit_test(&[&c], 2.0, ground, x, ground - 4), None);
             let top = ground - ((14.0 + c.alt()) * 2.0) as i32 + 4;
-            assert_eq!(hit_test(&[&c], 2, ground, x, top), Some(0));
+            assert_eq!(hit_test(&[&c], 2.0, ground, x, top), Some(0));
             moved_up = true;
             break;
         }
@@ -361,8 +362,8 @@ fn yukseklik_cizimi_yukari_kaydirir_ve_hit_test_takip_eder() {
 #[test]
 fn saydamlik_pikselleri_orantili_azaltir() {
     let c = solid_cat(1.0, 50.0);
-    let full = render_opts(&[&c], 200, 100, 2, 90, 100);
-    let half = render_opts(&[&c], 200, 100, 2, 90, 50);
+    let full = render_opts(&[&c], 200, 100, 2.0, 90, 100);
+    let half = render_opts(&[&c], 200, 100, 2.0, 90, 50);
     let a_full = full.chunks(4).map(|p| p[3] as u32).max().unwrap();
     let a_half = half.chunks(4).map(|p| p[3] as u32).max().unwrap();
     assert_eq!(a_full, 255);

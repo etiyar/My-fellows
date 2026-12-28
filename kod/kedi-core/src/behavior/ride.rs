@@ -221,7 +221,7 @@ impl Cat {
         }
         let Some(name) = self.role_clip("welcome", "right").or(self.role_clip("welcome", "left")).cloned() else { return false };
         let guests = self.pack.get(&name).and_then(|c| c.scene.as_ref()).map(|s| s.guests.clone()).unwrap_or_default();
-        if landed.iter().any(|(n, x)| (x - self.x).abs() < WELCOME_FAR && guests.iter().any(|g| g.pet == *n)) {
+        if landed.iter().any(|(n, x)| (x - self.x).abs() < WELCOME_FAR * self.roam && guests.iter().any(|g| g.pet == *n)) {
             let root = name.trim_end_matches("_right").trim_end_matches("_left").to_string();
             self.request_scene(&root);
             return true;

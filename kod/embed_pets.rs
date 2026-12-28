@@ -1,7 +1,7 @@
 // Packs the characters that come with the program into one zip. Included by the build scripts of the
 // desktop shells (Windows, macOS).
 /// Only these characters go into the program, whatever else lies in `kediler`.
-const GOMULU: &[&str] = &["hanim", "refik", "bal", "ejderya"];
+const GOMULU: &[&str] = &["hanim", "refik", "bal", "ejderya", "berk"];
 
 fn temel_dosyalar(dir: &Path, rel: &str, out: &mut Vec<(String, PathBuf)>) {
     // Yalnız kedi.json, runtime.json ve sheets/*.png. Fotoğraf, taslak, not gibi hiçbir şey girmez.

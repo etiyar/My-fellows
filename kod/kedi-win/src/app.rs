@@ -149,7 +149,7 @@ struct Layout {
     y: i32,
     w: i32,
     h: i32,
-    scale: u32,
+    scale: f32,
     game_w: f32,
     strip: Strip,
 }
@@ -163,23 +163,23 @@ impl Layout {
     /// A place on the main screen, as a fraction of its width (game pixels).
     fn home(&self, frac: f32) -> f32 {
         let m = self.strip.main();
-        ((m.l - self.x) as f32 + (m.r - m.l) as f32 * frac) / self.scale.max(1) as f32
+        ((m.l - self.x) as f32 + (m.r - m.l) as f32 * frac) / self.scale
     }
 
     /// Objects stay on the main screen, so their saved places keep their meaning.
     fn object_range(&self) -> (f32, f32) {
         let m = self.strip.main();
-        let s = self.scale.max(1) as f32;
+        let s = self.scale;
         let (from, to) = walk_range((m.r - m.l) as f32 / s);
         let off = (m.l - self.x) as f32 / s;
         (off + from, off + to)
     }
 }
 
-fn compute_layout(scale: u32, h: i32, all_screens: bool) -> Layout {
+fn compute_layout(scale: f32, h: i32, all_screens: bool) -> Layout {
     let strip = layout::strip(&window::monitors(), all_screens);
     let (x, w) = (strip.left(), strip.right() - strip.left());
-    Layout { x, y: strip.main().b - h, w, h, scale, game_w: w as f32 / scale.max(1) as f32, strip }
+    Layout { x, y: strip.main().b - h, w, h, scale, game_w: w as f32 / scale, strip }
 }
 
 /// Shows the window of every screen that is not covered by a full screen program.
@@ -211,14 +211,14 @@ fn sky_top(cats: &[Cat]) -> f32 {
 }
 
 /// Üst pencere yüksekliği: kediler ve görünür objeler (16 pikselin katına yuvarlanır, sık boyut değişmesin).
-fn ov_h(cats: &[Cat], settings: &Settings, eff: &Effective, world: &World, scale: u32) -> i32 {
+fn ov_h(cats: &[Cat], settings: &Settings, eff: &Effective, world: &World, scale: f32) -> i32 {
     // Elde ya da düşerken karakter ekranın her yerinde olabilir.
     if cats.iter().any(|c| c.is_active() && c.ledge().is_none() && c.needs_full_height()) {
         let tallest = window::monitors().iter().map(|m| m.work.b - m.work.t).max().unwrap_or(0);
         return work_height().max(tallest).max(64);
     }
     let base = uygula::overlay_h(cats, settings, eff, work_height());
-    let top = world.top_px(scale).max((sky_top(cats) * scale as f32) as i32);
+    let top = world.top_px(scale).max((sky_top(cats) * scale) as i32);
     let need = if top > 0 { (top + 8 + (-settings.ground_offset).max(0) + 15) / 16 * 16 } else { 0 };
     base.max(need).min(work_height().max(64))
 }
@@ -226,7 +226,7 @@ fn ov_h(cats: &[Cat], settings: &Settings, eff: &Effective, world: &World, scale
 /// The window edges somebody could stand on, front to back.
 fn ledges(lay: &Layout, covered: &[Rect], pad: i32) -> Vec<Ledge> {
     let wins = watch::windows();
-    let sc = lay.scale.max(1) as f32;
+    let sc = lay.scale;
     layout::visible_tops(&wins, &lay.strip.screens, (floors::MIN_WIDTH * sc) as i32)
         .into_iter()
         .filter(|e| !covers(covered, &lay.strip.screens[e.3]))
@@ -247,12 +247,12 @@ fn ledges(lay: &Layout, covered: &[Rect], pad: i32) -> Vec<Ledge> {
 }
 
 /// Topun ekran resmi: yumak sprite'ı; bulunamazsa eski çizgi topu büyütür. (BGRA, genişlik, yükseklik)
-fn ball_picture(scale: u32, pct: u16, look: objeler::BallLook) -> (Vec<u8>, i32, i32) {
-    if let Some(b) = objeler::ball_image(scale, pct, look) {
+fn ball_picture(scale: f32, size: f32, look: objeler::BallLook) -> (Vec<u8>, i32, i32) {
+    if let Some(b) = objeler::ball_image(scale, size, look) {
         return (b.bgra, b.w, b.h);
     }
     let (px, n) = ball::sprite();
-    let s = scale.max(1) as usize;
+    let s = scale.round().max(1.0) as usize;
     let mut big = vec![0u8; n * s * n * s * 4];
     for y in 0..n * s {
         for x in 0..n * s {
@@ -336,7 +336,7 @@ fn build_cat(root: &Path, pet: &PetInfo, settings: &Settings, i: usize) -> Built
         0.0 + frac * 1000.0,
     );
     cat.apply_settings(&cs);
-    cat.sniffs = pet.sniffs;
+    (cat.sniffs, cat.proportion) = (pet.sniffs, pet.proportion());
     Built { cat, thumb, tray }
 }
 
@@ -434,7 +434,8 @@ pub fn run() {
         cats.push(b.cat);
     }
 
-    let scale = settings.scale;
+    settings.screen = window::main_scale();
+    let mut scale = settings.world_scale();
     let mut eff: Effective = settings.effective(&Context { minute: watch::local_clock().0, weekday: watch::local_clock().1, app: None });
     uygula::apply(&mut cats, &settings, &eff, work_height());
     let mut world = World::new();
@@ -469,7 +470,7 @@ pub fn run() {
     // Oyun topu: kendi küçük penceresi var, ekranın her yüksekliğinde olabilir.
     let ball_hwnd = window::create_overlay(1, 1, 0, 0);
     let mut ball: Option<Ball> = None;
-    let mut ball_img: (u32, u16, Vec<u8>, i32, i32) = (0, 0, Vec::new(), 0, 0);
+    let mut ball_img: (f32, f32, Vec<u8>, i32, i32) = (0.0, 0.0, Vec::new(), 0, 0);
     let mut ball_look = objeler::BallLook::DURGUN;
     // Fareyle taşıma: basılan karakter, basış yeri ve süresi; tutulan karakter.
     let mut press: Option<(usize, i32, i32, u32)> = None;
@@ -670,12 +671,10 @@ pub fn run() {
         let mut new_keys: Vec<String> = Vec::new();
         while let Some(ev) = settings_win::poll() {
             match ev {
-                SettingsEvent::Size(i, v) => {
-                    if let Some(c) = cats.get(i) {
-                        settings.cat_mut(&c.name.clone()).size = Some(v);
-                        save_settings(&settings, &settings_path);
-                        eff_dirty = true;
-                    }
+                SettingsEvent::GeneralSize(_) | SettingsEvent::FollowSize | SettingsEvent::Size(..) | SettingsEvent::ObjectSize(..) | SettingsEvent::BallSize(_) => {
+                    settings_win::with_panel(settings_hwnd, |p| settings.take_sizes(p.settings()));
+                    save_settings(&settings, &settings_path);
+                    eff_dirty = true;
                 }
                 SettingsEvent::Area(i, a) => {
                     if let Some(c) = cats.get(i) {
@@ -764,16 +763,13 @@ pub fn run() {
                     save_settings(&settings, &settings_path);
                 }
                 SettingsEvent::ObjectEnabled(..)
-                | SettingsEvent::ObjectSize(..)
                 | SettingsEvent::ObjectOpacity(..)
                 | SettingsEvent::ObjectReset(_)
-                | SettingsEvent::BallSize(_)
                 | SettingsEvent::Butterflies(_) => {
                     let mut snap: Option<Settings> = None;
                     settings_win::with_panel(settings_hwnd, |p| snap = Some(p.settings().clone()));
                     if let Some(sn) = snap {
                         settings.objects = sn.objects;
-                        settings.ball_size_pct = sn.ball_size_pct;
                         settings.butterflies = sn.butterflies;
                         save_settings(&settings, &settings_path);
                         world_dirty = true;
@@ -1023,6 +1019,9 @@ pub fn run() {
             if eff_dirty || e != eff {
                 eff = e;
                 eff_dirty = false;
+                if (settings.world_scale() - scale).abs() > 0.001 {
+                    window::LAYOUT_DIRTY.store(true, Ordering::Relaxed); // everything gets another size there
+                }
                 uygula::apply(&mut cats, &settings, &eff, lay.strip.shortest());
                 world_dirty = true;
                 show_overlays(&overlays, &lay.strip, &covered, !hidden && !suspended_hidden && !eff.hidden);
@@ -1041,12 +1040,20 @@ pub fn run() {
             last_key = None;
         }
         if window::LAYOUT_DIRTY.swap(false, Ordering::Relaxed) {
+            settings.screen = window::main_scale();
+            let k = scale / settings.world_scale();
+            if (k - 1.0).abs() > 0.001 {
+                scale = settings.world_scale();
+                cats.iter_mut().for_each(|c| c.rescale(k));
+                world.rescale(k);
+                ball = None; // comes back in the middle
+            }
             let shortest = layout::strip(&window::monitors(), settings.side_screens).shortest();
             uygula::apply(&mut cats, &settings, &eff, shortest);
             let next = compute_layout(scale, ov_h(&cats, &settings, &eff, &world, scale), settings.side_screens);
             if next.x != lay.x {
                 // A screen on the left came or went: keep everyone where they are on the desktop.
-                let shift = (lay.x - next.x) as f32 / scale.max(1) as f32;
+                let shift = (lay.x - next.x) as f32 / scale;
                 for c in cats.iter_mut() {
                     c.shift_x(shift);
                 }
@@ -1259,7 +1266,7 @@ pub fn run() {
             move_t = 0;
         }
         let moved = cursor_moving;
-        let sc = scale.max(1) as f32;
+        let sc = scale;
         // Zemin çizgisi: eksi ofset yukarı çıkarır.
         let pad = BOTTOM_PAD - settings.ground_offset;
         let info = CursorInfo {
@@ -1304,14 +1311,15 @@ pub fn run() {
         } else if !ball_on {
             ball = None;
         }
-        if let (Some(b), Some(r)) = (ball.as_mut(), objeler::ball_radius(settings.ball_size_pct)) {
+        let ball_size = settings.ratio(settings.ball_size_pct);
+        if let (Some(b), Some(r)) = (ball.as_mut(), objeler::ball_radius(ball_size)) {
             b.set_radius(r);
         }
         let look = ball.as_ref().map_or(objeler::BallLook::DURGUN, objeler::BallLook::of);
-        if ball_img.0 != scale || ball_img.1 != settings.ball_size_pct || ball_look != look {
+        if ball_img.0 != scale || ball_img.1 != ball_size || ball_look != look {
             ball_look = look;
-            let (px, w, h) = ball_picture(scale, settings.ball_size_pct, look);
-            ball_img = (scale, settings.ball_size_pct, px, w, h);
+            let (px, w, h) = ball_picture(scale, ball_size, look);
+            ball_img = (scale, ball_size, px, w, h);
         }
         let (bw, bh) = (ball_img.3, ball_img.4);
         for (down, at) in window::take_button_messages() {
@@ -1453,6 +1461,8 @@ pub fn run() {
                     ObjEvent::Consumed(id) => world.consume(&id),
                     ObjEvent::Startle(id, x) => world.startle(&id, x as f32),
                     ObjEvent::Rise(id, x) => world.rise(&id, x as f32),
+                    ObjEvent::Ignite(id) => world.ignite(&id),
+                    ObjEvent::Douse(x) => world.douse(x as f32),
                 }
             }
         }
@@ -1506,9 +1516,9 @@ pub fn run() {
             let floor = floor_y(lay.x + ((l.l + l.r) / 2.0 * sc) as i32) - (l.h * sc).round() as i32;
             let some: Vec<&Cat> = who.iter().map(|i| &cats[*i]).collect();
             // As high as they need, but not over the top of the screen.
-            let need = some.iter().map(|c| ((c.canvas_h() as f32 + c.max_alt_px()) * c.size_ratio() * sc) as i32).max().unwrap_or(0) + 60 * scale as i32;
+            let need = some.iter().map(|c| ((c.canvas_h() as f32 + c.max_alt_px()) * c.size_ratio() * sc) as i32).max().unwrap_or(0) + (60.0 * scale) as i32;
             let above = need.min((l.room * sc) as i32).max(1);
-            let h = above + 8 * scale as i32;
+            let h = above + (8.0 * scale).ceil() as i32;
             if hit.is_none() && !world.edit && !unseen {
                 if let Some(i) = hit_test(&some, scale, above, cx - lay.x, cy - (floor - above)) {
                     (hit, perch_hit) = (Some(who[i]), Some(k));
@@ -1516,7 +1526,7 @@ pub fn run() {
             }
             // Only the columns around them: a wide window would cost as much as the whole floor.
             let reach = some.iter().map(|c| (c.x * sc) as i32).fold((i32::MAX, i32::MIN), |r, x| (r.0.min(x), r.1.max(x)));
-            let side = 260 * scale as i32;
+            let side = (260.0 * scale) as i32;
             let (from, to) = (((reach.0 - side).max(0)) / 64 * 64, (reach.1 + side).min(lay.w));
             let key = render_key_scene(&some, None, lay.w as u32, h as u32, scale, above, eff.opacity) ^ ((floor as u64) << 32 | from as u64) ^ ((to as u64) << 16);
             let p = &mut perches[k];
@@ -1562,7 +1572,7 @@ pub fn run() {
                 let gx = (cx - lay.x) as f32 / sc;
                 let gl = (floor_y(cx) - cy) as f32 / sc;
                 let h_game = world.get(&id).map(|o| o.size_game().1).unwrap_or(0.0);
-                let top_lim = ((lay.h - pad) as f32 / sc - h_game - 2.0).clamp(0.0, 600.0);
+                let top_lim = ((lay.h - pad) as f32 / sc - h_game - 2.0).clamp(0.0, objeler::MOST_LIFT);
                 world.move_to(&id, (gx + dx).clamp(wmin, wmax), (gl + dl).clamp(0.0, top_lim));
                 last_key = None;
             } else {
@@ -1571,7 +1581,7 @@ pub fn run() {
                     let (ox, ol) = (o.x, o.lift);
                     if let Some(os) = settings.object_mut(&id) {
                         os.x = ((ox - wmin) / (wmax - wmin).max(1.0)).clamp(0.0, 1.0);
-                        os.lift = ol.clamp(0.0, 600.0);
+                        os.lift = ol.clamp(0.0, objeler::MOST_LIFT);
                     }
                     save_settings(&settings, &settings_path);
                     let snap = settings.clone();
@@ -1658,7 +1668,7 @@ pub fn run() {
         let answer = pressed_at.take().map(|at| at.elapsed());
         if test_mode {
             if let Some(line) = meter.turn(now.elapsed(), answer) {
-                log_test(&format!("{line} screen {}% scale {scale}", window::screen_percent(overlays[0])));
+                log_test(&format!("{line} screen {}% scale {scale:.2}", window::screen_percent(overlays[0])));
             }
         }
         // Elde sallanırken ve düşerken akıcı, öbür zamanlarda pil ve işlemci dostu.

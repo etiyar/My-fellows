@@ -52,7 +52,8 @@ pub struct Scene {
     /// `ride` (takes the guest for a flight after it), `welcome` (greets a guest that came down on a parachute),
     /// `fetch` (picks the ball up and carries it away), `snatch` (catches a flying disc), `catch` (jumps at a butterfly),
     /// `rocket` (fires a toy rocket at a pet with a `sooty` clip), `raid` (pushes the red button), `warm` (warms the floor before sleep),
-    /// `melt` (blows fire down at the snow in front of it).
+    /// `melt` (blows fire down at the snow in front of it), `carry` (walks with the guest on its back), `pawdip` (a paw into the
+    /// pool), `boxslide` (slides over the floor in a box), `balloon` (heats the air of the hot air balloon).
     #[serde(default)]
     pub role: Option<String>,
     /// Glowing blades, for every frame: [px ahead, px up] of the hand, the same of the tip, and 0 or 1 for the colour.
@@ -61,6 +62,15 @@ pub struct Scene {
     /// Where they meet in this frame: sparks fly.
     #[serde(default)]
     pub clash: Vec<Option<[f32; 2]>>,
+    /// The whole drawing moves over the floor this fast (px/s, the way it looks).
+    #[serde(default)]
+    pub speed: f32,
+    /// For every frame where the mouth is while fire goes straight up out of it: (px ahead, px up), or null.
+    #[serde(default)]
+    pub flame: Vec<Option<[f32; 2]>>,
+    /// Water splashes up here: (px ahead, px up).
+    #[serde(default)]
+    pub splash: Option<[f32; 2]>,
     /// The name of its button in the test menu (Turkish, `en.json` has the English). None: no button.
     #[serde(default)]
     pub label: Option<String>,
@@ -73,6 +83,14 @@ pub struct Guest {
     /// Its place, from the place of the pet that owns the clip (px, in the direction it looks).
     pub dx: f32,
     pub from: (String, u32),
+    /// The pose after the drawing, if it is not the first one, and its place then.
+    #[serde(default)]
+    pub to: Option<(String, u32)>,
+    #[serde(default)]
+    pub to_dx: Option<f32>,
+    /// It leaps up there before the drawing and down again after it: (px ahead of the owner, px up).
+    #[serde(default)]
+    pub perch: Option<[f32; 2]>,
     /// Looks at the owner instead of the same way.
     #[serde(default)]
     pub faces: bool,
@@ -106,6 +124,8 @@ pub struct Clip {
     pub grip: Option<[f32; 2]>,
     /// Kare başına ağız (ya da akışın ağza bağlanan ucu): karenin ortasından sağa uzaklık ve `ground_y` üstü yükseklik.
     pub mouth: Vec<[f32; 2]>,
+    /// Eating and drinking: where the mouth is when the head is lowest, like `mouth`. Measured in the drawing (`find_bite`).
+    pub bite: Option<[f32; 2]>,
     /// Clips that touch an object: distance from the middle of the frame to the edge the paws press on.
     pub contact: Option<f32>,
     /// Kare başına süre (ms). Boşsa her kare `frame_ms` sürer. Doluysa uzunluğu `frame_count` kadardır.
@@ -157,6 +177,34 @@ impl Clip {
         Some((first, on.next_back().unwrap_or(first)))
     }
 
+    /// The lowest point of the muzzle over all frames. Seen from the nose backwards the lower edge of the drawing goes down
+    /// to the mouth, or to the tongue, and up again to the throat: the front paws come only after that.
+    fn find_bite(&self) -> Option<[f32; 2]> {
+        let left = self.facing == Facing::Left;
+        // Thin hairs are not the nose.
+        let lower_edge = |frame: u32, x: u32| {
+            let on = |y: u32| self.pixel(frame, x, y)[3] > 30;
+            let (first, last) = ((0..self.frame_h).find(|y| on(*y))?, (0..self.frame_h).rev().find(|y| on(*y))?);
+            (last >= first + 3).then_some(last)
+        };
+        let rise = (self.frame_h / 30).max(3);
+        let mut best: Option<(u32, f32)> = None;
+        for frame in 0..self.frame_count {
+            let edge: Vec<(u32, u32)> = (0..self.frame_w).map(|i| if left { i } else { self.frame_w - 1 - i }).filter_map(|x| Some((x, lower_edge(frame, x)?))).collect();
+            let mut low = edge.first()?.1;
+            let Some(end) = edge.iter().position(|(_, y)| {
+                low = low.max(*y);
+                y + rise <= low
+            }) else { continue };
+            let at: Vec<u32> = edge[..end].iter().filter(|e| e.1 + 1 >= low).map(|e| e.0).collect();
+            let middle = at.iter().sum::<u32>() as f32 / at.len().max(1) as f32 + 0.5;
+            if best.is_none_or(|b| low > b.0) {
+                best = Some((low, middle));
+            }
+        }
+        best.map(|(y, x)| [x - self.frame_w as f32 / 2.0, self.ground_y as f32 - y as f32])
+    }
+
     /// Kare `i` içindeki (x, y) pikselinin RGBA değeri.
     pub fn pixel(&self, frame: u32, x: u32, y: u32) -> [u8; 4] {
         let (stride, picture) = if self.order.is_empty() {
@@ -179,6 +227,42 @@ pub struct Pack {
     pub clips: HashMap<String, Clip>,
     /// Where a hat sits (`hat` in `kedi.json`). None: this pet wears none.
     pub hat: Option<Hat>,
+    pub card: Card,
+}
+
+/// What a pet says about itself (`card` in `kedi.json`), so that a new kind of pet fits in without new code.
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct Card {
+    /// What a movement is for: meaning to clips (without their side), the first one that exists counts. Meanings: `angry`,
+    /// `greet`, `swim` (the way into the floating pose), `peck`, `flinch`.
+    pub roles: HashMap<String, Vec<String>>,
+    /// Actions it never does.
+    pub avoids: Vec<String>,
+    /// What it wants most of what comes out of a parcel: `fish`, `mouse`, `bone`, `stick`, `corn`, `chili`.
+    pub likes: Vec<String>,
+    /// Beside these pets it is quiet.
+    pub fond: Vec<String>,
+}
+
+impl Card {
+    /// Read line by line: what cannot be read is left out, the pet comes all the same.
+    fn load(dir: &Path) -> Card {
+        let text = dir.parent().and_then(Path::parent).and_then(|d| std::fs::read_to_string(d.join("kedi.json")).ok());
+        let raw: Option<serde_json::Value> = text.and_then(|t| serde_json::from_str(&t).ok());
+        let Some(card) = raw.as_ref().and_then(|v| v.get("card")) else { return Card::default() };
+        let words = |v: &serde_json::Value| v.as_array().map(|a| a.iter().filter_map(|w| w.as_str().map(str::to_string)).collect::<Vec<_>>()).unwrap_or_default();
+        Card {
+            roles: card.get("roles").and_then(|r| r.as_object()).map(|r| r.iter().map(|(k, v)| (k.clone(), words(v))).collect()).unwrap_or_default(),
+            avoids: card.get("avoids").map(words).unwrap_or_default(),
+            likes: card.get("likes").map(words).unwrap_or_default(),
+            fond: card.get("fond").map(words).unwrap_or_default(),
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        *self == Card::default()
+    }
 }
 
 /// The place of a hat on the head, for the clips in which the pet wears it.
@@ -226,6 +310,9 @@ struct RawClip {
     ground_speed: Option<f32>,
     #[serde(default, rename = "grip_px")]
     grip: Option<[f32; 2]>,
+    /// Where the mouth is over the bowl, for a pet whose mouth is no muzzle (a bill).
+    #[serde(default, rename = "bite_px")]
+    bite: Option<[f32; 2]>,
     #[serde(default, rename = "mouth_px")]
     mouth: Vec<[f32; 2]>,
     #[serde(default, rename = "contact_px")]
@@ -307,9 +394,14 @@ pub(crate) fn check<'a>(runtime: &[u8], sheet: impl Fn(&str) -> Option<&'a [u8]>
 
 impl Pack {
     /// Paketi okur. Bozuk ya da eksik klipler atlanır, uyarı listesine yazılır. Asla çökmez.
+    /// The clip that has this meaning for the pet, on this side (`Card::roles`).
+    pub fn role(&self, meaning: &str, side: &str) -> Option<String> {
+        self.card.roles.get(meaning)?.iter().map(|c| format!("{c}_{side}")).find(|c| self.has(c))
+    }
+
     pub fn load(dir: &Path) -> (Pack, Vec<String>) {
         let mut warnings = Vec::new();
-        let mut pack = Pack { hat: Hat::load(dir), ..Pack::default() };
+        let mut pack = Pack { hat: Hat::load(dir), card: Card::load(dir), ..Pack::default() };
         let text = match std::fs::read_to_string(dir.join("runtime.json")) {
             Ok(t) => t,
             Err(e) => {
@@ -340,7 +432,7 @@ impl Pack {
             .map_err(|e| format!("{}: {e}", rc.sheet))?
             .to_rgba8();
         rc.fits(img.dimensions())?;
-        Ok(Clip {
+        let mut clip = Clip {
             name: name.to_string(),
             frame_w: rc.frame_w,
             frame_h: rc.frame_h,
@@ -356,8 +448,15 @@ impl Pack {
             scene: rc.scene.clone(),
             mouth: rc.mouth.clone(),
             contact: rc.contact.filter(|c| *c > 0.0 && *c < rc.frame_w as f32 / 2.0),
+            bite: None,
             rgba: img.into_raw(),
-        })
+        };
+        if name.starts_with("eat_") || name.starts_with("drink_") {
+            // What the pack says about the mouth comes first.
+            let lowest = clip.mouth.iter().copied().min_by(|a, b| a[1].total_cmp(&b[1]));
+            clip.bite = rc.bite.or(lowest).or_else(|| clip.find_bite());
+        }
+        Ok(clip)
     }
 
     pub fn has(&self, name: &str) -> bool {

@@ -1,10 +1,14 @@
-//! Sistem tepsisi simgesi. Tek tık koyu menüyü açar (tray_menu.rs); ayarlar ayrı bir pencerede.
+//! The icon in the system tray. A left click opens the settings window, a right click the small dark menu (tray_menu.rs).
 use crate::tray_menu;
 use kedi_core::menu::Row;
 use kedi_core::dil::t;
 use kedi_core::pet::Thumb;
 use std::cell::{Cell, RefCell};
+use std::time::{Duration, Instant};
 use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
+
+/// The second half of a double click opens nothing again.
+const SAME_CLICK: Duration = Duration::from_millis(700);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TrayCmd {
@@ -26,6 +30,8 @@ pub enum TrayCmd {
 
 pub struct Tray {
     _icon: TrayIcon,
+    /// The last left click.
+    clicked: Cell<Option<Instant>>,
     paused: Cell<bool>,
     hidden: Cell<bool>,
     edit: Cell<bool>,
@@ -50,6 +56,7 @@ impl Tray {
             .map_err(|e| e.to_string())?;
         Ok(Tray {
             _icon: tray,
+            clicked: Cell::new(None),
             paused: Cell::new(false),
             hidden: Cell::new(false),
             edit: Cell::new(false),
@@ -123,8 +130,14 @@ impl Tray {
 
     pub fn poll(&self) -> Option<TrayCmd> {
         while let Ok(e) = TrayIconEvent::receiver().try_recv() {
-            if let TrayIconEvent::Click { button: MouseButton::Left | MouseButton::Right, button_state: MouseButtonState::Up, .. } = e {
-                self.menu_ac();
+            match e {
+                TrayIconEvent::Click { button: MouseButton::Right, button_state: MouseButtonState::Up, .. } => self.menu_ac(),
+                TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } => {
+                    if self.clicked.replace(Some(Instant::now())).is_none_or(|t| t.elapsed() > SAME_CLICK) {
+                        return Some(TrayCmd::OpenSettings);
+                    }
+                }
+                _ => {}
             }
         }
         let (i, j) = tray_menu::poll()?;

@@ -11,7 +11,7 @@ SKILL.md and sprite pipeline are organised. They are written independently, in o
 for our own pipeline. Thank you to the DeskLoaf author, freakme83, for showing the way.
 
 The sprite sheets of the built-in characters were generated with Google Gemini. Hanım and Refik are
-drawn after the author's own cats. Bal is a generic golden retriever. Ejderya is an original dragon.
+drawn after the author's own cats. Bal is a generic golden retriever. Ejderya is an original dragon. Berk is a generic white farm goose.
 
 The ring, fireworks and flower effects are from PVFX Foundry by Studio Deimos (CC0, see `LICENSE-ART.md`).
 

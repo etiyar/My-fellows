@@ -3,7 +3,7 @@
 //!
 //! Etkin ayar şöyle bulunur: elle seçilmiş mod varsa o; yoksa kurallar sırayla bakılır ve
 //! ilk eşleşenin modu; hiçbiri eşleşmezse "Normal".
-use crate::settings::{snap_size, Frequency, Settings};
+use crate::settings::{Frequency, Settings};
 use serde::{Deserialize, Serialize};
 
 pub const NORMAL: &str = "Normal";
@@ -24,7 +24,7 @@ pub struct Mode {
     pub flee: bool,
     /// Genel opaklığın yerine geçen opaklık (yüzde).
     pub opacity: Option<u8>,
-    /// Her karakterin boyutu bu yüzdeyle çarpılır ve en yakın geçerli boyuta yuvarlanır (100: değişmez).
+    /// The size of every pet is multiplied by this (percent, 100: as it is).
     pub size_pct: u8,
     pub mouse_play: Option<Frequency>,
     pub ball_play: Option<Frequency>,
@@ -187,13 +187,9 @@ pub struct Effective {
 }
 
 impl Effective {
-    /// Karakterin çizim boyutu (onda bir birim): kendi boyutu ya da genel ölçek, mod yüzdesiyle.
-    pub fn size_for(&self, own: Option<u8>, global_scale: u32) -> u8 {
-        let base = own.map(|s| s as u32).unwrap_or(global_scale * 10);
-        if self.size_pct >= 100 {
-            return snap_size(base);
-        }
-        snap_size(base * self.size_pct as u32 / 100)
+    /// Size of a pet in percent: its own or the general one, less in a mode that makes them smaller.
+    pub fn size_for(&self, own: Option<u16>, general: u16) -> f32 {
+        own.unwrap_or(general) as f32 * self.size_pct.min(100) as f32 / 100.0
     }
 }
 

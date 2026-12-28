@@ -52,7 +52,7 @@ fn main() {
             }
         }
         let refs: Vec<&Cat> = cats.iter().collect();
-        let buf = render_scene_with(&refs, Some(&w), W, H, 3, H as i32 - 15, 100, 30);
+        let buf = render_scene_with(&refs, Some(&w), W, H, 3.0, H as i32 - 15, 100, 30);
         let mut rgb = Vec::with_capacity((W * H * 3) as usize);
         for p in buf.chunks_exact(4) {
             let bg = [44u32, 48, 60];

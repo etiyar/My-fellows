@@ -144,14 +144,14 @@ jobs:
           "Calistirmadan sonra: $($sonra -join ', ')"
           $hata = @()
           if ($p.HasExited) { $hata += "Uygulama kapandi (cikis kodu $($p.ExitCode))." }
-          foreach ($k in 'hanim', 'refik', 'bal', 'ejderya') {
+          foreach ($k in 'hanim', 'refik', 'bal', 'ejderya', 'berk') {
             if (-not (Test-Path (Join-Path $dizin "kediler/$k/paketler/temel/runtime.json"))) { $hata += "kediler/$k acilmadi." }
           }
           if (-not (Test-Path (Join-Path $dizin "kediler/.gomulu_surum"))) { $hata += "Surum damgasi yok." }
           if ((Test-Path $log) -and ((Get-Content $log -Raw) -match 'PANIC|bulunamad')) { $hata += "kedi.log hata iceriyor." }
           if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
           if ($hata) { throw ($hata -join ' ') }
-          "Tamam: temiz klasorde acildi, Hanim, Refik, Bal ve Ejderya kuruldu, uygulama 10 sn boyunca calisti."
+          "Tamam: temiz klasorde acildi, Hanim, Refik, Bal, Ejderya ve Berk kuruldu, uygulama 10 sn boyunca calisti."
 
       - name: Update from the last release keeps settings and pets
         shell: pwsh
@@ -175,7 +175,7 @@ jobs:
           Start-For 10
           # What a user has: changed settings and a pet of their own.
           $settings = Join-Path $dir "kedi_ayarlar.json"
-          Set-Content -Path $settings -Value '{"scale":2}' -Encoding ascii
+          Set-Content -Path $settings -Value '{"opacity":60}' -Encoding ascii
           Copy-Item (Join-Path $dir "kediler/bal") (Join-Path $dir "kediler/mypet") -Recurse
           # Swap the program the way the updater does.
           Rename-Item $exe "MyFellows.exe.old"
@@ -184,7 +184,7 @@ jobs:
           Start-For 10
           $log = Join-Path $dir "kedi.log"
           if (Test-Path $log) { Get-Content $log }
-          if ((Get-Content $settings -Raw | ConvertFrom-Json).scale -ne 2) { throw "The settings were lost." }
+          if ((Get-Content $settings -Raw | ConvertFrom-Json).opacity -ne 60) { throw "The settings were lost." }
           if (Test-Path "$settings.bozuk") { throw "The old settings file was rejected." }
           if (Test-Path "$dir/kediler/mypet/paketler/temel/runtime.json") { "Own pet kept." } else { throw "The user's own pet is gone." }
           if (Test-Path "$exe.old") { throw "The old program was not removed." }

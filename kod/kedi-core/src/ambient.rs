@@ -1,5 +1,5 @@
-//! Weather and night: a small cloud that rains or snows over a pet, a puddle, wet paw prints, falling leaves, fireflies
-//! and a shooting star. The window on the desktop is a low strip, so the weather brings its own little cloud.
+//! Weather and night over the whole width of the screen: clouds drift in from one side, it rains or snows, puddles or snow
+//! stay on the floor, the clouds drift out on the other side. Wet paw prints, falling leaves, fireflies and a shooting star.
 //! One thing at a time, seldom and short. Everything is a function of the time since it began (steps of `STEP_MS`), so
 //! nothing is simulated and a still scene costs nothing. The behaviour of the pets does not depend on it.
 use crate::behavior::Cat;
@@ -11,8 +11,13 @@ const STEP_MS: u64 = 70;
 const FIRST_MIN: (f32, f32) = (4.0, 9.0);
 const GAP_MIN: (f32, f32) = (12.0, 28.0);
 /// Lower edge of the cloud over the floor (game px), and the room everything needs.
-const CLOUD_UP: f32 = 176.0;
-const TOP: f32 = 214.0;
+const CLOUD_UP: f32 = 190.0;
+const TOP: f32 = 250.0;
+/// The clouds take this long to cross the screen when they come and when they go, and hang this far apart (px).
+const DRIFT_MS: f32 = 6_500.0;
+const CLOUD_GAP: f32 = 62.0;
+/// Puddles and heaps of snow are this far apart.
+const PATCH_GAP: (f32, f32) = (230.0, 118.0);
 const DRY_MS: u64 = 45_000;
 const PRINT_MS: u64 = 7_000;
 const MOST_PRINTS: usize = 40;
@@ -31,8 +36,8 @@ impl Show {
 
     fn len_ms(self) -> u64 {
         match self {
-            Show::Rain => 34_000,
-            Show::Snow => 42_000,
+            Show::Rain => 52_000,
+            Show::Snow => 60_000,
             Show::Leaves => 38_000,
             Show::Fireflies => 55_000,
             Show::Star => 1_500,
@@ -91,7 +96,7 @@ pub struct Ambient {
     now: u64,
     next_ms: i64,
     run: Option<Run>,
-    patch: Option<Patch>,
+    patches: Vec<Patch>,
     prints: Vec<Print>,
     wet: Vec<Wet>,
     rng: Rng,
@@ -102,7 +107,7 @@ impl Default for Ambient {
         let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_millis() as u64);
         let mut rng = Rng::new(seed | 1);
         let next_ms = minutes(FIRST_MIN, &mut rng);
-        Ambient { on: true, now: 0, next_ms, run: None, patch: None, prints: Vec::new(), wet: Vec::new(), rng }
+        Ambient { on: true, now: 0, next_ms, run: None, patches: Vec::new(), prints: Vec::new(), wet: Vec::new(), rng }
     }
 }
 
@@ -130,7 +135,8 @@ fn noise(seed: u32, i: u32) -> f32 {
 impl Ambient {
     pub fn set_on(&mut self, on: bool) {
         if !on && self.on {
-            (self.run, self.patch) = (None, None);
+            self.run = None;
+            self.patches.clear();
             self.prints.clear();
             self.wet.clear();
         }
@@ -142,7 +148,7 @@ impl Ambient {
         if !self.on {
             return;
         }
-        self.patch = None;
+        self.patches.clear();
         self.run = Some(Run { show, born: self.now, seed: self.rng.range_u32(1, u32::MAX - 1), x, right: self.rng.next_f32() < 0.5 });
     }
 
@@ -151,7 +157,7 @@ impl Ambient {
     }
 
     pub fn is_quiet(&self) -> bool {
-        self.run.is_none() && self.patch.is_none() && self.prints.is_empty()
+        self.run.is_none() && self.patches.is_empty() && self.prints.is_empty()
     }
 
     /// Room it needs over the floor (game px).
@@ -178,29 +184,29 @@ impl Ambient {
             }
         }
         if let Some(r) = &mut self.run {
-            // The cloud keeps after the nearest pet, slowly.
             if matches!(r.show, Show::Rain | Show::Snow) {
-                let to = pets.iter().map(|c| c.x).min_by(|a, b| (a - r.x).abs().total_cmp(&(b - r.x).abs())).unwrap_or(r.x);
-                let step = 20.0 * dt_ms as f32 / 1000.0;
-                r.x += (to - r.x).clamp(-step, step);
-                let (snow, age) = (r.show == Show::Snow, now - r.born);
-                if age > 2500 && age + 1500 < r.show.len_ms() {
-                    let p = self.patch.get_or_insert(Patch { snow, x: r.x, full: 0.0, dry_from: None });
-                    if (p.x - r.x).abs() < 40.0 {
-                        p.full = (p.full + dt_ms as f32 / 22_000.0).min(1.0);
+                let (snow, age, len) = (r.show == Show::Snow, now - r.born, r.show.len_ms());
+                if self.patches.is_empty() && age > 1500 {
+                    let gap = if snow { PATCH_GAP.1 } else { PATCH_GAP.0 };
+                    let n = ((hi - lo) / gap).ceil().clamp(1.0, 40.0) as u32;
+                    let part = (hi - lo) / n as f32;
+                    let place = |i: u32| lo + part * (i as f32 + 0.2 + 0.6 * noise(r.seed, 900 + i));
+                    self.patches = (0..n).map(|i| Patch { snow, x: place(i), full: 0.0, dry_from: None }).collect();
+                }
+                // A puddle grows as long as there is a cloud over it.
+                let wide = hi + 56.0;
+                for p in &mut self.patches {
+                    if covered(age as f32, len as f32, p.x, wide, r.right) && age + 3000 < len {
+                        p.full = (p.full + dt_ms as f32 / 26_000.0).min(1.0);
                     }
                 }
             }
             if now - r.born >= r.show.len_ms() {
                 self.run = None;
-                if let Some(p) = &mut self.patch {
-                    p.dry_from = Some(now);
-                }
+                self.patches.iter_mut().for_each(|p| p.dry_from = Some(now));
             }
         }
-        if self.patch.as_ref().is_some_and(|p| p.dry_from.is_some_and(|d| now - d > DRY_MS)) {
-            self.patch = None;
-        }
+        self.patches.retain(|p| p.dry_from.is_none_or(|d| now - d <= DRY_MS));
         self.walk_through(&pets);
         self.prints.retain(|p| now - p.born < PRINT_MS);
     }
@@ -233,7 +239,7 @@ impl Ambient {
                     self.wet.len() - 1
                 }
             };
-            if let Some(p) = self.patch.as_ref().filter(|p| p.full > 0.25 && (p.x - c.x).abs() < half(p)) {
+            if let Some(p) = self.patches.iter().find(|p| p.full > 0.25 && (p.x - c.x).abs() < half(p)) {
                 (self.wet[i].2, self.wet[i].3) = (now + 6000, p.snow);
             }
             let step = c.x - self.wet[i].1;
@@ -241,7 +247,7 @@ impl Ambient {
                 continue;
             }
             self.wet[i].1 = c.x;
-            let dry = self.patch.as_ref().is_none_or(|p| (p.x - c.x).abs() > half(p));
+            let dry = self.patches.iter().all(|p| (p.x - c.x).abs() > half(p));
             if step.abs() < 40.0 && now < self.wet[i].2 && dry {
                 if self.prints.len() >= MOST_PRINTS {
                     self.prints.remove(0);
@@ -252,9 +258,16 @@ impl Ambient {
         }
     }
 
+    pub fn scale_x(&mut self, k: f32) {
+        self.run.iter_mut().for_each(|r| r.x *= k);
+        self.patches.iter_mut().for_each(|p| p.x *= k);
+        self.prints.iter_mut().for_each(|p| p.x *= k);
+        self.wet.iter_mut().for_each(|w| w.1 *= k);
+    }
+
     pub fn shift_x(&mut self, d: f32) {
         self.run.iter_mut().for_each(|r| r.x += d);
-        self.patch.iter_mut().for_each(|p| p.x += d);
+        self.patches.iter_mut().for_each(|p| p.x += d);
         self.prints.iter_mut().for_each(|p| p.x += d);
         self.wet.iter_mut().for_each(|w| w.1 += d);
     }
@@ -271,7 +284,7 @@ impl Ambient {
     /// Behind the pets: floor, cloud, stars.
     pub fn draw_back(&self, out: &mut [u8], w: u32, h: u32, s: f32, ground: i32) {
         let g = ground as f32;
-        if let Some(p) = &self.patch {
+        for p in self.patches.iter().filter(|p| p.full > 0.04) {
             let left = p.dry_from.map_or(1.0, |d| 1.0 - (self.now - d) as f32 / DRY_MS as f32);
             let r = (half(p) * left.sqrt()).round();
             let rows: [(f32, f32); 3] = if p.snow { [(1.0, 0.0), (0.86, 1.0), (0.5, 2.0)] } else { [(0.9, 0.0), (1.0, 1.0), (0.7, 2.0)] };
@@ -302,10 +315,24 @@ impl Ambient {
         let Some(r) = &self.run else { return };
         let t = (self.now - r.born) / STEP_MS * STEP_MS;
         let len = r.show.len_ms();
-        // Comes and goes softly.
-        let soft = (t as f32 / 1800.0).min((len.saturating_sub(t)) as f32 / 1800.0).clamp(0.0, 1.0);
         match r.show {
-            Show::Rain | Show::Snow => cloud(out, w, h, r.x.round() * s, g - CLOUD_UP * s, s, r.show == Show::Rain, (soft * 235.0) as u32),
+            Show::Rain | Show::Snow => {
+                let wide = w as f32 / s;
+                let n = (wide / CLOUD_GAP).ceil() as i32 + 1;
+                let shift = drift(t as f32, len as f32, wide, r.right);
+                // Two rows, the far one higher and paler.
+                for (row, a) in [(1, 165), (0, 235)] {
+                    for i in 0..n {
+                        let k = (i * 2 + row) as u32;
+                        let x = (i as f32 + 0.5 * row as f32) * CLOUD_GAP + 26.0 * (noise(r.seed, 300 + k) - 0.5) + shift;
+                        if x < -60.0 || x > wide + 60.0 {
+                            continue;
+                        }
+                        let up = CLOUD_UP + 17.0 * row as f32 + (10.0 * noise(r.seed, 500 + k)).round() + ((t as f32 / 2600.0 + k as f32).sin() * 1.4).round();
+                        cloud(out, w, h, x.round() * s, g - up * s, s, r.show == Show::Rain, a);
+                    }
+                }
+            }
             Show::Star => star(out, w, h, r, t, s, g),
             _ => {}
         }
@@ -319,16 +346,19 @@ impl Ambient {
         let len = r.show.len_ms();
         match r.show {
             Show::Rain => {
-                for i in 0..24 {
+                let wide = w as f32 / s;
+                for i in 0..((wide / 15.0) as u32).clamp(20, 150) {
                     let trip = 560 + (noise(r.seed, i) * 160.0) as u64;
                     let at = t + (noise(r.seed, i + 50) * trip as f32) as u64;
                     let n = (at / trip) as u32;
                     let began = t.saturating_sub(at % trip);
-                    if began < 1500 || began + 1500 > len {
+                    let from = noise(r.seed ^ n, i) * wide;
+                    if !covered(began as f32, len as f32, from, wide, r.right) {
                         continue;
                     }
                     let p = (at % trip) as f32 / trip as f32;
-                    let x = (r.x + (noise(r.seed ^ n, i) - 0.5) * 50.0).round() * s;
+                    // The wind that brought the clouds pushes the drops.
+                    let x = (from + p * if r.right { 14.0 } else { -14.0 }).round() * s;
                     if p < 0.9 {
                         let up = CLOUD_UP * (1.0 - (p / 0.9).powf(1.3));
                         for (k, col) in [(1.0, (206, 232, 250)), (2.0, (120, 172, 222)), (3.0, (104, 156, 212)), (4.0, (120, 172, 222)), (5.0, (156, 200, 238))] {
@@ -342,17 +372,19 @@ impl Ambient {
                 }
             }
             Show::Snow => {
-                for i in 0..20 {
+                let wide = w as f32 / s;
+                for i in 0..((wide / 13.0) as u32).clamp(20, 170) {
                     let trip = 5200 + (noise(r.seed, i) * 2600.0) as u64;
                     let at = t + (noise(r.seed, i + 50) * trip as f32) as u64;
                     let n = (at / trip) as u32;
                     let began = t.saturating_sub(at % trip);
-                    if began < 1500 || began + 2000 > len {
+                    let from = noise(r.seed ^ n, i) * wide;
+                    if !covered(began as f32, len as f32, from, wide, r.right) {
                         continue;
                     }
                     let p = (at % trip) as f32 / trip as f32;
                     let sway = ((at as f32 / 700.0) + i as f32).sin() * 5.0;
-                    let x = (r.x + (noise(r.seed ^ n, i) - 0.5) * 66.0 + sway).round() * s;
+                    let x = (from + sway).round() * s;
                     let y = g - (CLOUD_UP * (1.0 - p)).round().max(1.0) * s;
                     block(out, w, h, x, y, s, (250, 252, 255), 240);
                     if i % 3 == 0 {
@@ -364,7 +396,7 @@ impl Ambient {
             }
             Show::Leaves => {
                 let wide = w as f32 / s;
-                let many = ((wide / 55.0) as u32).clamp(8, 34);
+                let many = ((wide / 55.0) as u32).clamp(8, 90);
                 for i in 0..many {
                     let start = (noise(r.seed, i) * (len as f32 - 15_000.0)) as u64;
                     let fall = 6000 + (noise(r.seed, i + 40) * 2500.0) as u64;
@@ -380,10 +412,13 @@ impl Ambient {
                 }
             }
             Show::Fireflies => {
-                for i in 0..9 {
+                let wide = w as f32 / s;
+                let many = ((wide / 85.0) as u32).clamp(9, 40);
+                for i in 0..many {
+                    let home = (i as f32 + 0.5) / many as f32 * wide;
                     let f = |k: u32| 0.5 + noise(r.seed, i * 7 + k);
                     let sec = t as f32 / 1000.0;
-                    let x = r.x + (sec * 0.31 * f(1) + f(2) * 9.0).sin() * 95.0 + (sec * 0.9 * f(3)).sin() * 14.0;
+                    let x = home + (sec * 0.31 * f(1) + f(2) * 9.0).sin() * 95.0 + (sec * 0.9 * f(3)).sin() * 14.0;
                     let up = 58.0 + (sec * 0.42 * f(4) + f(5) * 9.0).sin() * 34.0 + (sec * 1.3 * f(6)).cos() * 6.0;
                     let ends = (t as f32 / 3000.0).min((len - t.min(len)) as f32 / 3000.0).min(1.0);
                     let glow = ((sec * 1.6 * f(0) + f(1) * 6.0).sin() * 1.4).clamp(0.0, 1.0) * ends;
@@ -400,6 +435,23 @@ impl Ambient {
             Show::Star => {}
         }
     }
+}
+
+/// How far the clouds are from their places: they come in from one side and leave on the other.
+fn drift(t: f32, len: f32, wide: f32, right: bool) -> f32 {
+    let ease = |p: f32| {
+        let q = 1.0 - p.clamp(0.0, 1.0);
+        q * q
+    };
+    let far = wide + 120.0;
+    let d = if t < len / 2.0 { -far * ease(t / DRIFT_MS) } else { far * ease((len - t) / DRIFT_MS) };
+    if right { d } else { -d }
+}
+
+/// Is there a cloud over this place now?
+fn covered(t: f32, len: f32, x: f32, wide: f32, right: bool) -> bool {
+    let d = drift(t, len, wide, right);
+    x >= d + 20.0 && x <= wide + d - 20.0 || d.abs() < 21.0
 }
 
 fn half(p: &Patch) -> f32 {

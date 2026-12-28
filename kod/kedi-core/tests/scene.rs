@@ -24,6 +24,7 @@ fn one_pixel_clip(w: u32, h: u32, ground_y: u32, px: u32, py: u32, rgb: [u8; 3])
         frame_durations: Vec::new(),
         mouth: Vec::new(),
         contact: None,
+        bite: None,
         order: Vec::new(),
         scene: None,
         rgba,
@@ -50,7 +51,7 @@ fn px(buf: &[u8], w: u32, x: u32, y: u32) -> [u8; 4] {
 #[test]
 fn scale_is_integer_nearest() {
     let c = cat_with(one_pixel_clip(8, 8, 6, 3, 2, [200, 100, 50]), 4.0, 1);
-    let buf = render(&[&c], 60, 60, 3, 40);
+    let buf = render(&[&c], 60, 60, 3.0, 40);
     // kaynak (3,2): x0=0, y0=40-6*3=22 -> hedef x 9..12, y 28..31
     for y in 28..31 {
         for x in 9..12 {
@@ -68,10 +69,10 @@ fn later_mover_is_in_front() {
     // last_moved_ms alanı herkese açık: b daha yakın zamanda hareket etti
     a.last_moved_ms = 10;
     b.last_moved_ms = 500;
-    let buf = render(&[&a, &b], 40, 40, 1, 20);
+    let buf = render(&[&a, &b], 40, 40, 1.0, 20);
     let y = 20 - 6 + 2;
     assert_eq!(px(&buf, 40, 3, y as u32), [0, 255, 0, 255]);
-    let buf2 = render(&[&b, &a], 40, 40, 1, 20);
+    let buf2 = render(&[&b, &a], 40, 40, 1.0, 20);
     assert_eq!(px(&buf2, 40, 3, y as u32), [0, 255, 0, 255]);
 }
 
@@ -79,17 +80,17 @@ fn later_mover_is_in_front() {
 fn hit_test_ignores_transparent() {
     let c = cat_with(one_pixel_clip(8, 8, 6, 3, 2, [1, 2, 3]), 4.0, 1);
     // 2x ölçek: kaynak (3,2) -> hedef x 6..8, y (30-12)+4=22..24
-    assert_eq!(hit_test(&[&c], 2, 30, 7, 23), Some(0));
-    assert_eq!(hit_test(&[&c], 2, 30, 0, 0), None);
-    assert_eq!(hit_test(&[&c], 2, 30, 9, 23), None);
-    assert_eq!(hit_test(&[&c], 2, 30, -5, 23), None);
+    assert_eq!(hit_test(&[&c], 2.0, 30, 7, 23), Some(0));
+    assert_eq!(hit_test(&[&c], 2.0, 30, 0, 0), None);
+    assert_eq!(hit_test(&[&c], 2.0, 30, 9, 23), None);
+    assert_eq!(hit_test(&[&c], 2.0, 30, -5, 23), None);
 }
 
 #[test]
 fn ground_alignment_with_different_canvases() {
     let a = cat_with(one_pixel_clip(8, 8, 6, 0, 6, [9, 9, 9]), 4.0, 1);
     let b = cat_with(one_pixel_clip(10, 12, 10, 0, 10, [9, 9, 9]), 30.0, 2);
-    let buf = render(&[&a, &b], 80, 40, 1, 25);
+    let buf = render(&[&a, &b], 80, 40, 1.0, 25);
     // ground_y satırı her iki kedide de ground_px satırına düşer
     assert_eq!(px(&buf, 80, 0, 25)[3], 255);
     assert_eq!(px(&buf, 80, 25, 25)[3], 255);
@@ -98,38 +99,38 @@ fn ground_alignment_with_different_canvases() {
 #[test]
 fn render_clips_offscreen_without_panic() {
     let c = cat_with(one_pixel_clip(8, 8, 6, 3, 2, [1, 2, 3]), -100.0, 1);
-    let _ = render(&[&c], 20, 20, 4, 15);
+    let _ = render(&[&c], 20, 20, 4.0, 15);
 }
 
 #[test]
 fn inactive_cat_is_neither_drawn_nor_hit() {
     let mut c = cat_with(one_pixel_clip(8, 8, 6, 3, 2, [200, 100, 50]), 4.0, 1);
-    let on = render(&[&c], 60, 60, 3, 40);
+    let on = render(&[&c], 60, 60, 3.0, 40);
     assert!(on.iter().any(|&b| b != 0));
-    assert_eq!(hit_test(&[&c], 3, 40, 10, 29), Some(0));
+    assert_eq!(hit_test(&[&c], 3.0, 40, 10, 29), Some(0));
     c.set_active(false);
-    let off = render(&[&c], 60, 60, 3, 40);
+    let off = render(&[&c], 60, 60, 3.0, 40);
     assert!(off.iter().all(|&b| b == 0), "kapali hayvan cizilmez");
-    assert_eq!(hit_test(&[&c], 3, 40, 10, 29), None);
+    assert_eq!(hit_test(&[&c], 3.0, 40, 10, 29), None);
 }
 
 #[test]
 fn render_key_is_stable_until_the_picture_changes() {
     let mut c = cat_with(one_pixel_clip(8, 8, 6, 3, 2, [200, 100, 50]), 4.0, 1);
-    let k0 = render_key(&[&c], 60, 60, 3, 40);
-    assert_eq!(k0, render_key(&[&c], 60, 60, 3, 40));
+    let k0 = render_key(&[&c], 60, 60, 3.0, 40);
+    assert_eq!(k0, render_key(&[&c], 60, 60, 3.0, 40));
     // ölçek, tuval ya da zemin değişince değişir
-    assert_ne!(k0, render_key(&[&c], 60, 60, 4, 40));
-    assert_ne!(k0, render_key(&[&c], 61, 60, 3, 40));
-    assert_ne!(k0, render_key(&[&c], 60, 60, 3, 41));
+    assert_ne!(k0, render_key(&[&c], 60, 60, 4.0, 40));
+    assert_ne!(k0, render_key(&[&c], 61, 60, 3.0, 40));
+    assert_ne!(k0, render_key(&[&c], 60, 60, 3.0, 41));
     // kedi kayınca değişir
     c.x += 5.0;
-    assert_ne!(k0, render_key(&[&c], 60, 60, 3, 40));
+    assert_ne!(k0, render_key(&[&c], 60, 60, 3.0, 40));
     // kapalı kedi sahnede yoksa anahtar boş sahneyle aynıdır
     let mut cs = kedi_core::settings::CatSettings::for_profile(kedi_core::settings::Profile::Dengeli);
     cs.enabled = false;
     c.apply_settings(&cs);
-    assert_eq!(render_key(&[&c], 60, 60, 3, 40), render_key(&[], 60, 60, 3, 40));
+    assert_eq!(render_key(&[&c], 60, 60, 3.0, 40), render_key(&[], 60, 60, 3.0, 40));
 }
 
 /// Yatağa ve kutuya atlarken kedinin başı pencerenin dışına taşmaz.
@@ -162,9 +163,9 @@ fn objeye_atlarken_bas_pencereye_sigar() {
                 if c[0].lift() > tepe {
                     tepe = c[0].lift();
                     let ek = 200u32;
-                    let en = 600 * s.scale;
+                    let en = 1800;
                     // Pencerenin üstünde kalan 200 satırda hiçbir piksel olmamalı.
-                    let buf = kedi_core::scene::render(&[&c[0]], en, h as u32 + ek, s.scale, h + ek as i32 - 4);
+                    let buf = kedi_core::scene::render(&[&c[0]], en, h as u32 + ek, s.world_scale(), h + ek as i32 - 4);
                     assert!(buf[..(en * ek * 4) as usize].iter().all(|v| *v == 0), "{ad} {id} yükseklik {tepe}");
                 }
             }

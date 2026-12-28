@@ -30,7 +30,7 @@ fn main() {
     }
     let refs: Vec<&Cat> = cats.iter().collect();
     let (wpx, hpx, scale) = (1800u32, 420u32, 3u32);
-    let buf = render_scene(&refs, Some(&w), wpx, hpx, scale, hpx as i32 - 20, 100);
+    let buf = render_scene(&refs, Some(&w), wpx, hpx, scale as f32, hpx as i32 - 20, 100);
     let mut rgb = vec![200u8; (wpx * hpx * 3) as usize];
     for i in 0..(wpx * hpx) as usize {
         let a = buf[i * 4 + 3] as u32;

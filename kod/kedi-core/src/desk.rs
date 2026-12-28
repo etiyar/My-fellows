@@ -61,6 +61,8 @@ pub struct Desk {
     /// What the panel has to say about it since the last tick.
     pub note: Option<Note>,
     eff: Effective,
+    /// Screen pixels per game pixel.
+    scale: f32,
     w: i32,
     h: i32,
     ball: Option<Ball>,
@@ -91,12 +93,12 @@ pub fn build_cat(root: &Path, pet: &PetInfo, settings: &Settings, i: usize, seed
     let (pack, _) = Pack::load(&root.join(&pet.key).join("paketler").join("temel"));
     let mut c = Cat::new(&pet.key, Arc::new(pack), Params::from_temperament(&cs.effective_temperament()), Rng::new(seed_for(i) ^ seed), 0.0);
     c.apply_settings(&cs);
-    c.sniffs = pet.sniffs;
+    (c.sniffs, c.proportion) = (pet.sniffs, pet.proportion());
     c
 }
 
 impl Desk {
-    /// `w`, `h`: the work area in screen pixels.
+    /// `w`, `h`: the work area in screen pixels. `settings.screen` says how much the system enlarges.
     pub fn new(root: &Path, mut settings: Settings, w: i32, h: i32, seed: u64) -> Desk {
         let pets = PetInfo::discover(root);
         settings.ensure_pets(&pets);
@@ -104,6 +106,7 @@ impl Desk {
         let eff = settings.effective(&Context { minute: 12 * 60, weekday: 0, app: None });
         let cats = pets.iter().enumerate().map(|(i, p)| build_cat(root, p, &settings, i, seed)).collect();
         let mut d = Desk {
+            scale: settings.world_scale(),
             settings,
             cats,
             world: World::new(),
@@ -148,7 +151,7 @@ impl Desk {
     }
 
     fn sc(&self) -> f32 {
-        self.settings.scale.max(1) as f32
+        self.scale
     }
 
     /// Where pets walk (game px).
@@ -164,8 +167,23 @@ impl Desk {
         }
     }
 
+    /// The system enlarges things more or less from now on (another screen, another display setting).
+    pub fn set_screen_scale(&mut self, k: f32) {
+        if (self.settings.screen - k).abs() > 0.001 {
+            self.settings.screen = k;
+            self.use_settings();
+        }
+    }
+
     /// Hands the present settings to everybody.
     fn use_settings(&mut self) {
+        let k = self.scale / self.settings.world_scale();
+        if (k - 1.0).abs() > 0.001 {
+            self.scale = self.settings.world_scale();
+            self.cats.iter_mut().for_each(|c| c.rescale(k));
+            self.world.rescale(k);
+            self.ball = None; // comes back in the middle
+        }
         let s = &self.settings;
         for c in self.cats.iter_mut() {
             c.apply_settings(&s.cat(&c.name));
@@ -199,7 +217,7 @@ impl Desk {
             e => {
                 let toy = matches!(e, PanelEvent::Toy(_));
                 let extra = settings.festive && !self.settings.festive;
-                self.settings = settings.clone();
+                self.settings = Settings { screen: self.settings.screen, ..settings.clone() };
                 if toy {
                     self.ball = None; // the other one takes its place
                 }
@@ -277,7 +295,7 @@ impl Desk {
             return self.h;
         }
         let base = uygula::overlay_h(&self.cats, &self.settings, &self.eff, self.h);
-        let top = self.world.top_px(self.settings.scale).max((self.sky_top().max(self.world.air_top()) * self.sc()) as i32);
+        let top = self.world.top_px(self.scale).max((self.sky_top().max(self.world.air_top()) * self.sc()) as i32);
         let need = if top > 0 { (top + 8 + (-self.settings.ground_offset).max(0) + 15) / 16 * 16 } else { 0 };
         base.max(need).min(self.h)
     }
@@ -332,6 +350,8 @@ impl Desk {
                     ObjEvent::Consumed(id) => self.world.consume(&id),
                     ObjEvent::Startle(id, x) => self.world.startle(&id, x as f32),
                     ObjEvent::Rise(id, x) => self.world.rise(&id, x as f32),
+                    ObjEvent::Ignite(id) => self.world.ignite(&id),
+                    ObjEvent::Douse(x) => self.world.douse(x as f32),
                 }
             }
         }
@@ -344,7 +364,7 @@ impl Desk {
             b.follow(self.cats.iter().find_map(|c| c.ball_hold()), dt);
         }
         let refs: Vec<&Cat> = self.cats.iter().collect();
-        self.over = hit_test(&refs, self.settings.scale, floor, mx, my);
+        self.over = hit_test(&refs, self.scale, floor, mx, my);
         if self.hover.update(dt, self.over.is_some() && !down, STROKE_MS) {
             if let Some(k) = self.over {
                 self.cats[k].pet();
@@ -386,7 +406,7 @@ impl Desk {
             self.cats.iter_mut().for_each(|c| c.feed_ball(None, false));
             return;
         };
-        let r = objeler::ball_radius(self.settings.ball_size_pct).unwrap_or(12.0);
+        let r = objeler::ball_radius(self.settings.ratio(self.settings.ball_size_pct)).unwrap_or(12.0);
         b.set_radius(r);
         self.over_ball = (gx - b.x()).abs() <= r + 2.0 && (gh - b.h() - r).abs() <= r + 2.0;
         if down && !self.was_down && self.over_ball {
@@ -447,15 +467,15 @@ impl Desk {
         let h = self.strip_h();
         let ground = h - self.pad();
         let refs: Vec<&Cat> = self.cats.iter().collect();
-        let key = render_key_scene(&refs, Some(&self.world), self.w as u32, h as u32, self.settings.scale, ground, self.eff.opacity);
+        let key = render_key_scene(&refs, Some(&self.world), self.w as u32, h as u32, self.scale, ground, self.eff.opacity);
         if self.shock_ms == 0 && self.last_key == Some(key) && self.last_h == h {
             return None;
         }
-        let mut bgra = render_scene_with(&refs, Some(&self.world), self.w as u32, h as u32, self.settings.scale, ground, self.eff.opacity, self.settings.shadow_pct);
+        let mut bgra = render_scene_with(&refs, Some(&self.world), self.w as u32, h as u32, self.scale, ground, self.eff.opacity, self.settings.shadow_pct);
         if self.shock_ms > 0 {
             self.frame += 1;
             let xs: Vec<f32> = refs.iter().filter(|c| c.is_active()).map(|c| c.x).collect();
-            crate::efekt::sparks(&mut bgra, self.w, h, self.settings.scale, ground, &xs, self.frame, self.shock_ms, true);
+            crate::efekt::sparks(&mut bgra, self.w, h, self.scale, ground, &xs, self.frame, self.shock_ms, true);
         }
         // One clean picture after the last spark.
         (self.last_key, self.last_h) = ((self.shock_ms == 0).then_some(key), h);
@@ -465,7 +485,7 @@ impl Desk {
     /// The toy has a small window of its own: it may fly as high as the screen.
     pub fn ball_picture(&self) -> Option<Picture> {
         let b = self.ball.as_ref()?;
-        let p = objeler::ball_image(self.settings.scale, self.settings.ball_size_pct, BallLook::of(b))?;
+        let p = objeler::ball_image(self.scale, self.settings.ratio(self.settings.ball_size_pct), BallLook::of(b))?;
         let (x, up) = ((b.x() * self.sc()) as i32, (b.h() * self.sc()) as i32);
         Some(Picture { x: x - p.w / 2, y: self.h - self.pad() - up - p.h, w: p.w, h: p.h, bgra: p.bgra })
     }

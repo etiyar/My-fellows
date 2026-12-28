@@ -1,0 +1,71 @@
+//! The balloon and everybody who sits on something: whatever happens in between, nobody stays in the air.
+mod common;
+use common::Desk;
+use kedi_core::behavior::together::Together;
+
+fn begin(seed: u64) -> (Desk, Together) {
+    let mut d = Desk::new(1000.0, 20, seed);
+    let show = Together::new(&mut d.cats, "heat", None, 56.0, d.hi).unwrap();
+    (d, show)
+}
+
+fn aboard(d: &Desk) -> usize {
+    d.cats.iter().filter(|c| c.lift() > 5.0).count()
+}
+
+/// Runs on for a minute and a half; then everybody stands on the floor and no balloon is left.
+fn ends_well(d: &mut Desk, what: &str) {
+    for _ in 0..2600 {
+        d.tick(None);
+    }
+    // It may lie in the bed by now, or ride on somebody: but not for ever.
+    let mut down = vec![false; d.cats.len()];
+    for _ in 0..2500 {
+        d.tick(None);
+        d.cats.iter().zip(&mut down).for_each(|(c, ok)| *ok |= c.lift() < 0.5 || c.inside() == Some("yatak"));
+    }
+    for (c, ok) in d.cats.iter().zip(down) {
+        assert!(ok && c.inside() != Some("balloon"), "{what}: {} hangs at {} in {:?}", c.name, c.lift(), c.inside());
+        assert!(c.sky().balloon.is_none(), "{what}: the balloon stays");
+    }
+}
+
+#[test]
+fn it_rises_over_the_screen_and_lets_everybody_out() {
+    for seed in 1..=6 {
+        let (mut d, mut show) = begin(seed);
+        let (mut most, mut high) = (0, 0.0f32);
+        for _ in 0..3600 {
+            d.tick(Some(&mut show));
+            most = most.max(aboard(&d));
+            high = d.cats.iter().fold(high, |h, c| h.max(c.lift()));
+        }
+        assert!(most >= 4 && high > 80.0, "seed {seed}: {most} on board, {high} px high");
+        ends_well(&mut d, &format!("seed {seed}"));
+    }
+}
+
+#[test]
+fn switched_off_or_called_away_at_any_moment_nobody_hangs() {
+    for (n, at) in (0..24).map(|n| (n, 300 + n * 75)) {
+        let (mut d, mut show) = begin(1 + n as u64 % 4);
+        for _ in 0..at {
+            d.tick(Some(&mut show));
+        }
+        let i = n % 5;
+        match n % 3 {
+            0 => {
+                d.cats[3].set_active(false);
+                d.cats[i].set_active(false);
+                for _ in 0..100 {
+                    d.tick(None);
+                }
+                d.cats[i].set_active(true);
+                d.cats[3].set_active(true);
+            }
+            1 => d.cats[i].dene("yawn"),
+            _ => d.cats.iter_mut().for_each(|c| c.shift_x(-40.0)),
+        }
+        ends_well(&mut d, &format!("case {n} at {at}"));
+    }
+}

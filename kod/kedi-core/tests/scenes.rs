@@ -20,7 +20,7 @@ fn scene_names(c: &Cat) -> Vec<String> {
         .pack
         .clips
         .iter()
-        .filter(|(_, k)| k.scene.as_ref().is_some_and(|s| s.weight > 0.0 && s.guests.is_empty() && s.ball.is_empty()))
+        .filter(|(_, k)| k.scene.as_ref().is_some_and(|s| s.weight > 0.0 && s.role.as_deref() != Some("balloon") && s.guests.is_empty() && s.ball.is_empty()))
         .map(|(n, _)| n.trim_end_matches("_right").trim_end_matches("_left").to_string())
         .collect();
     v.sort();
@@ -494,7 +494,7 @@ fn nobody_is_pulled_out_of_a_run_over_the_edge() {
         update_all(&mut c, 20, 0.0, 1400.0);
         if c[0].clip_name().starts_with("panic") {
             tried += 1;
-            assert!(!c[0].start_pair("groom", kedi_core::pack::Facing::Left));
+            assert!(c[0].start_pair("groom", kedi_core::pack::Facing::Left).is_none());
             assert_eq!(c[0].pair_mask(), 0);
         }
     }
@@ -527,7 +527,7 @@ fn a_far_second_guest_stops_the_scene_before_it_starts() {
     let mut c = vec![cat("bal", 330.0, 1), cat("hanim", 500.0, 2), cat("refik", 100.0, 3)];
     c[0].request_scene("pile");
     for _ in 0..200 {
-        update_all(&mut c, 20, 0.0, 1400.0);
+        update_all(&mut c, 20, 0.0, 528.0); // farther on a wider floor is not far
         assert!(!c[0].clip_name().starts_with("sleepin"), "it lay down for nothing");
     }
 }

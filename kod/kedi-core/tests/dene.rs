@@ -31,6 +31,8 @@ fn beklenen(a: &str) -> &'static [&'static str] {
         "scratch" => &["scratch"],
         "bed" | "sun" => &["sleep", "lie"],
         "box" => &["sit_breath", "walk"],
+        "scorch" => &["breath"],
+        "pool" => &["pawdip", "lie"],
         "butterfly" => &["turn", "stalk", "gaze", "walk"],
         _ => &[],
     }
@@ -45,7 +47,7 @@ fn gorunen_her_hareket_oynar() {
         o.enabled = true;
     }
     let mut hata = Vec::new();
-    for ad in ["hanim", "refik", "bal", "ejderya"] {
+    for ad in common::PETS {
         let paket = std::sync::Arc::new(Pack::load(&kok.join(ad).join("paketler/temel")).0);
         s.cat_mut(ad).enabled = true;
         let panel = Panel::new(&s, &[CatInfo::from_pack(ad, ad, &paket)], false);
@@ -92,6 +94,7 @@ fn sirayla_deneme_secilenleri_dolasir() {
         .collect();
     let mut p = Panel::new(&s, &cats, false);
     p.set_tab(Tab::Karakterler);
+    p.scroll(200);
     let c = p.controls().into_iter().find(|c| c.id == "TestCycle").unwrap();
     p.mouse_down(c.x + 2, c.y + 2);
     let ev = p.mouse_up(c.x + 2, c.y + 2);

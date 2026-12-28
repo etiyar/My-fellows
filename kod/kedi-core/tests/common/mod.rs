@@ -1,4 +1,4 @@
-//! A desk with all four pets, as a new user has it.
+//! A desk with all pets, as a new user has it.
 #![allow(dead_code)]
 use kedi_core::ball::Ball;
 use kedi_core::behavior::together::{Status, Together};
@@ -12,7 +12,7 @@ use kedi_core::temperament::{Params, Temperament};
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
-pub const PETS: [&str; 4] = ["hanim", "refik", "bal", "ejderya"];
+pub const PETS: [&str; 5] = ["hanim", "refik", "bal", "ejderya", "berk"];
 
 pub fn packs() -> &'static Vec<Arc<Pack>> {
     static P: OnceLock<Vec<Arc<Pack>>> = OnceLock::new();
@@ -29,7 +29,7 @@ pub struct Desk {
 }
 
 impl Desk {
-    /// All four with the settings of a new user, but this size (30 = as big as the world), after some life of their own.
+    /// All with the settings of a new user, but this size (30 = as big as the world), after some life of their own.
     pub fn new(width: f32, size: u8, seed: u64) -> Desk {
         Desk::made(width, size, seed, false)
     }
@@ -40,14 +40,14 @@ impl Desk {
     }
 
     fn made(width: f32, size: u8, seed: u64, objects: bool) -> Desk {
-        let mut s = Settings::default();
+        let mut s = Settings { screen: 3.0, ..Settings::default() };
         s.ensure_objects();
         for o in s.objects.iter_mut() {
             o.enabled |= objects;
         }
         let mut r = Rng::new(seed * 7919 + 1);
         for p in PETS {
-            s.cats.insert(p.into(), CatSettings { size: Some(size), ..CatSettings::default() });
+            s.cats.insert(p.into(), CatSettings { size_pct: Some((size as f32 * 10.0 / 3.0).round() as u16), ..CatSettings::default() });
         }
         let mut cats: Vec<Cat> = PETS
             .iter()
@@ -98,6 +98,8 @@ impl Desk {
                     ObjEvent::Consumed(id) => self.world.consume(&id),
                     ObjEvent::Startle(id, x) => self.world.startle(&id, x as f32),
                     ObjEvent::Rise(id, x) => self.world.rise(&id, x as f32),
+                    ObjEvent::Ignite(id) => self.world.ignite(&id),
+                    ObjEvent::Douse(x) => self.world.douse(x as f32),
                 }
             }
         }

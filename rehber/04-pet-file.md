@@ -17,7 +17,7 @@ An example to copy by hand is [`sablon/pet.json`](sablon/pet.json).
 | `asymmetric` | `true` if a mark differs left and right |
 | `tur` | the template of the kind |
 | `oturus_cm` | real sitting height ([Chapter 10](10-size.md)) |
-| `size` | the size it starts with, in tenths: `25` is 2.5x. Without it: as big as the others. A size set by the user always wins. |
+| `size` | how big it is beside the others at the same size: `30` as drawn (also without it), `25` is 25/30 of the drawing. The user sees 100 % for both. |
 | `run` | running speed in pixels per second and milliseconds per frame |
 | `canvas` | frame size per clip name (`walk`, `sit`, `run`, ...). `new` fills it in. `new_pet.py list` shows the sizes of each kind. |
 | `duzeltme` | corrections per clip, applied while packing: `sira` (frame order), `kaydir` (shift in pixels), `sure` (milliseconds per frame), `boy` (size factor) |
@@ -36,3 +36,13 @@ A finished character may have a `hat` entry in its `kedi.json`. Without it the c
 ## Where a carried pet hangs
 
 A clip in `runtime.json` may have `grip_px`: `[x, height]`, the point where the hand holds the body, measured from the middle of the frame and from the ground. Without it the app guesses from the height of the drawing. That is fine for a pet seen from the front. A pet seen from the side needs it.
+
+## What the pet is like: the card
+
+A finished character may have a `card` in its `kedi.json`. The engine asks it for meanings and knows no pet by name. Without a card everything works as before.
+
+`"card": {"roles": {"angry": ["honk"], "swim": ["lie"]}, "likes": ["corn"], "avoids": [], "fond": ["hanim"]}`
+
+`roles` says which of its clips (without `_right` and `_left`) stand for a meaning: `angry`, `greet`, `swim`, `peck`. `likes` are the gifts it wants out of a parcel: `fish`, `mouse`, `bone`, `stick`, `corn`, `chili`. `avoids` are actions that it never does by itself. `fond` are the pets that it is friendly with.
+
+A pet that rests sideways turns round over the front if it has the clips `about_right` and `about_left`: from that side to the viewer, in a few frames. The engine plays one forwards and the other one backwards.

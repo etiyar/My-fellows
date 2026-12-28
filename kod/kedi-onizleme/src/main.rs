@@ -49,7 +49,7 @@ fn main() {
     for f in 0..frames {
         kedi_core::behavior::update_all(&mut cats, step, 60.0, w_game as f32 - 60.0);
         let refs: Vec<&Cat> = cats.iter().collect();
-        let mut buf = render(&refs, w, h, scale, ground);
+        let mut buf = render(&refs, w, h, scale as f32, ground);
         // açık gri zemin üstüne bindir, BGRA -> RGB
         let mut rgb = Vec::with_capacity((w * h * 3) as usize);
         for p in buf.chunks_mut(4) {

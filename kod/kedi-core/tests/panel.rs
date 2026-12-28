@@ -28,7 +28,7 @@ fn find(p: &mut Panel, id: &str) -> Option<(i32, i32)> {
         }
     }
     p.scroll(-100_000);
-    for _ in 0..40 {
+    for _ in 0..80 {
         if let Some(c) = p.controls().into_iter().find(|c| c.id == id) {
             return Some((c.x + c.w / 2, c.y + c.h / 2));
         }
@@ -71,12 +71,12 @@ fn panel_has_fixed_size_and_renders_all_pixels() {
 fn tabs_switch_content_and_reset_scroll() {
     let mut p = panel();
     assert_eq!(p.tab(), Tab::Karakterler);
-    assert!(find(&mut p, "Size(0, 15)").is_some());
+    assert!(find(&mut p, "Size(0, Some(150))").is_some());
     assert!(find(&mut p, "Autostart").is_none());
     click(&mut p, "Tab(Genel)");
     assert_eq!(p.tab(), Tab::Genel);
     assert!(find(&mut p, "Autostart").is_some());
-    assert!(find(&mut p, "Size(0, 15)").is_none());
+    assert!(find(&mut p, "Size(0, Some(150))").is_none());
     click(&mut p, "Tab(Karakterler)");
     p.scroll(30);
     assert!(p.scroll_pos().0 > 0);
@@ -108,8 +108,16 @@ fn scroll_is_clamped_and_changes_the_picture() {
 #[test]
 fn size_chip_emits_size_event_and_highlights() {
     let mut p = panel();
-    assert_eq!(click(&mut p, "Size(1, 15)"), vec![PanelEvent::Size(1, 15)]);
-    assert_eq!(click(&mut p, "Size(0, 60)"), vec![PanelEvent::Size(0, 60)]);
+    assert_eq!(click(&mut p, "Size(1, Some(150))"), vec![PanelEvent::Size(1, Some(150))]);
+    assert_eq!(click(&mut p, "Size(0, Some(600))"), vec![PanelEvent::Size(0, Some(600))]);
+    assert_eq!(click(&mut p, "Size(1, None)"), vec![PanelEvent::Size(1, None)]);
+    let own = |p: &Panel| ["hanim", "ejderya"].map(|k| p.settings().cat(k).size_pct);
+    assert_eq!(own(&p), [Some(600), None]);
+    // The general size leaves the ones of their own alone, until everything is told to follow it.
+    assert_eq!(click(&mut p, "GeneralSize(200)"), vec![PanelEvent::GeneralSize(200)]);
+    assert_eq!((p.settings().size_pct, own(&p)), (200, [Some(600), None]));
+    assert_eq!(click(&mut p, "FollowSize"), vec![PanelEvent::FollowSize]);
+    assert_eq!((p.settings().size_pct, own(&p)), (200, [None, None]));
 }
 
 #[test]
@@ -186,7 +194,7 @@ fn remove_needs_two_clicks_and_card_disappears_at_once() {
     let mut p = panel();
     assert!(click(&mut p, "Remove(0)").is_empty());
     // Başka yere tıklamak onayı iptal eder.
-    click(&mut p, "Size(0, 20)");
+    click(&mut p, "Size(0, Some(200))");
     assert!(click(&mut p, "Remove(0)").is_empty());
     assert_eq!(click(&mut p, "Remove(0)"), vec![PanelEvent::Remove(0)]);
     // Kart hemen kayboldu; eski sıra artık Ejderya'ya ait ve onay istiyor.
@@ -345,7 +353,7 @@ fn sync_follows_the_settings_incl_modes_and_rules() {
 #[test]
 fn hover_and_press_change_the_picture() {
     let mut p = panel();
-    let (x, y) = find(&mut p, "Size(0, 40)").unwrap();
+    let (x, y) = find(&mut p, "Size(0, Some(400))").unwrap();
     let base = p.render(1.0).0.to_vec();
     p.mouse_move(x, y);
     let hovered = p.render(1.0).0.to_vec();
@@ -359,7 +367,7 @@ fn hover_and_press_change_the_picture() {
 #[test]
 fn releasing_the_mouse_elsewhere_cancels_the_click() {
     let mut p = panel();
-    let (x, y) = find(&mut p, "Size(0, 40)").unwrap();
+    let (x, y) = find(&mut p, "Size(0, Some(400))").unwrap();
     p.mouse_move(x, y);
     assert!(p.mouse_down(x, y).is_empty());
     assert!(p.mouse_up(1, 1).is_empty());
@@ -450,7 +458,7 @@ fn objects_tab_switches_and_lists_every_placeable_object() {
     p.set_tab(Tab::Ortam);
     assert_eq!(p.tab(), Tab::Ortam);
     assert!(find(&mut p, "EditObjects").is_some());
-    assert!(find(&mut p, "BallStep(1)").is_some());
+    assert!(find(&mut p, "BallSize(None)").is_some());
     for d in kedi_core::objeler::placeable() {
         assert!(find(&mut p, &format!("ObjEnabled({:?})", d.id)).is_some(), "{} yok", d.id);
         if !p.settings().objects.iter().any(|o| o.id == d.id && o.enabled) {
@@ -479,11 +487,10 @@ fn object_events_update_panel_settings() {
     assert_eq!(p.settings().objects.iter().find(|o| o.id == id).unwrap().enabled, !was);
     click(&mut p, &format!("ObjEnabled({id:?})"));
 
-    // Boyut: 100 -> 150 -> 200, geri 150.
-    assert_eq!(click(&mut p, &format!("ObjSizeStep({id:?}, 1)")), vec![PanelEvent::ObjectSize(id.clone(), 150)]);
-    assert_eq!(click(&mut p, &format!("ObjSizeStep({id:?}, 1)")), vec![PanelEvent::ObjectSize(id.clone(), 200)]);
-    assert_eq!(p.settings().objects.iter().find(|o| o.id == id).unwrap().size_pct, 200);
-    assert_eq!(click(&mut p, &format!("ObjSizeStep({id:?}, -1)")), vec![PanelEvent::ObjectSize(id.clone(), 150)]);
+    for own in [Some(200), None] {
+        assert_eq!(click(&mut p, &format!("ObjSize({id:?}, {own:?})")), vec![PanelEvent::ObjectSize(id.clone(), own)]);
+        assert_eq!(p.settings().objects.iter().find(|o| o.id == id).unwrap().size_pct, own);
+    }
 
     // Görünürlük: 10'ar adım, 20..100.
     let cur = p.settings().objects.iter().find(|o| o.id == id).unwrap().opacity;
@@ -496,12 +503,10 @@ fn object_events_update_panel_settings() {
     }
     assert_eq!(p.settings().objects.iter().find(|o| o.id == id).unwrap().opacity, 20);
 
-    // Top boyutu: 100 -> 150, 100'e dönüş.
-    assert_eq!(click(&mut p, "BallStep(1)"), vec![PanelEvent::BallSize(150)]);
-    assert_eq!(p.settings().ball_size_pct, 150);
-    click(&mut p, "BallStep(-1)");
-    assert_eq!(click(&mut p, "BallStep(-1)"), vec![PanelEvent::BallSize(75)]);
-    assert_eq!(p.settings().ball_size_pct, 75);
+    for own in [Some(75), None] {
+        assert_eq!(click(&mut p, &format!("BallSize({own:?})")), vec![PanelEvent::BallSize(own)]);
+        assert_eq!(p.settings().ball_size_pct, own);
+    }
 
     // Objeleri düzenle yalnız olay üretir.
     assert_eq!(click(&mut p, "EditObjects"), vec![PanelEvent::EditObjects]);
@@ -517,7 +522,7 @@ fn object_reset_returns_to_default_position() {
         let o = s.object_mut(&id).unwrap();
         o.x = 0.77;
         o.lift = 33.0;
-        o.size_pct = 200;
+        o.size_pct = Some(200);
     }
     let mut p = Panel::new(&s, &cats(), false);
     p.set_tab(Tab::Ortam);
@@ -525,7 +530,7 @@ fn object_reset_returns_to_default_position() {
     let o = p.settings().objects.iter().find(|o| o.id == id).unwrap();
     assert_eq!((o.x, o.lift), (def.x, def.lift));
     // Boyut ve açık/kapalı değişmez.
-    assert_eq!(o.size_pct, 200);
+    assert_eq!(o.size_pct, Some(200));
 }
 
 #[test]
@@ -692,7 +697,7 @@ fn selected_chip_contrast_is_at_least_4_5() {
         0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
     };
     let mut p = panel();
-    let c = p.controls().into_iter().find(|c| c.id == "Size(0, 30)").unwrap();
+    let c = p.controls().into_iter().find(|c| c.id == "Size(0, None)").unwrap();
     let w = p.size().0;
     let o = (((c.y + 4) * w + c.x + c.w / 2) * 4) as usize;
     let buf = p.render(1.0).0;

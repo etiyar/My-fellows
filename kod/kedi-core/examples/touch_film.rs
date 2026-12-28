@@ -53,7 +53,7 @@ fn main() {
                     apply(&mut c, g);
                 }
             }
-            let buf = render_scene_with(&[&c], None, W, H, SCALE, FLOOR, 100, 30);
+            let buf = render_scene_with(&[&c], None, W, H, SCALE as f32, FLOOR, 100, 30);
             let mut rgb = vec![0u8; (W * H * 3) as usize];
             for (i, p) in buf.chunks_exact(4).enumerate() {
                 for k in 0..3 {

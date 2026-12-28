@@ -14,7 +14,7 @@ Double-click `kod\build.bat`. The result is `kod\dagitim\MyFellows.exe`, with th
 
 Start `MyFellows.exe`. The pets walk along the taskbar and an icon appears in the system tray.
 
-- The tray menu has pause, hide, size, modes, editing objects and the settings.
+- A click on the tray icon opens the settings. A right click opens a small menu: pets, modes, editing objects, pause, hide, update, quit.
 - Rest the cursor on a pet to stroke it. Hold the left button to pick it up.
 - The pets hide while an app is full screen and while the screen is locked.
 - Settings are saved in `kedi_ayarlar.json` next to the app. If something goes wrong, look at `kedi.log` in the same place.

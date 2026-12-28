@@ -35,7 +35,7 @@ fn main() {
         if n % 300 == 200 {
             cats[0].request_action("walk");
         }
-        let buf = render_scene_with(&cats.iter().collect::<Vec<_>>(), Some(&world), W, H, SCALE, H as i32 - 40, 100, 30);
+        let buf = render_scene_with(&cats.iter().collect::<Vec<_>>(), Some(&world), W, H, SCALE as f32, H as i32 - 40, 100, 30);
         let mut rgb = vec![0u8; (W * H * 3) as usize];
         for i in 0..(W * H) as usize {
             let alpha = buf[i * 4 + 3] as u32;

@@ -34,7 +34,7 @@ pub type Adim = Vec<(usize, &'static str)>;
 
 /// These need a place, an object or somebody else, so the pets do them one after the other, each brought to its place first.
 /// The others are done where the pet is, by all of them at once.
-const STAGED: [&str; 14] = ["eat", "drink", "scratch", "bed", "sun", "box", "sleep", "warmbed", "butterfly", "fly", "strafe", "scene", "tease", "ride"];
+const STAGED: [&str; 16] = ["pool", "scorch", "eat", "drink", "scratch", "bed", "sun", "box", "sleep", "warmbed", "butterfly", "fly", "strafe", "scene", "tease", "ride"];
 
 /// How long to watch before the next one starts: at least, and at most.
 const WATCH_MS: (i64, i64) = (1_200, 25_000);
@@ -175,7 +175,7 @@ impl Tryout {
                 Status::Coming => Note::Coming,
                 Status::Playing => Note::Playing,
                 Status::Over => {
-                    let lying = matches!(s.root(), "sleep" | "bed" | "sun" | "warmbed" | "box");
+                    let lying = matches!(s.root(), "sleep" | "bed" | "sun" | "warmbed" | "box" | "pool");
                     self.watch = Some((s.cast().map(str::to_string).collect(), 0, if lying { LYING_MS } else { WATCH_MS.1 }));
                     self.show = None;
                     Note::Playing
@@ -194,7 +194,7 @@ impl Tryout {
                 if c.shows(a) || *left == 0 {
                     return false;
                 }
-                if c.sits_idle() {
+                if c.rests() {
                     *left -= 1;
                     c.try_action(a);
                 }
@@ -259,7 +259,7 @@ pub fn scenes_alone(pack: &Pack) -> Vec<String> {
     let mut v: Vec<String> = pack
         .clips
         .iter()
-        .filter(|(_, c)| c.scene.as_ref().is_some_and(|s| s.weight > 0.0 && s.guests.is_empty() && s.object.is_none() && s.ball.is_empty()))
+        .filter(|(_, c)| c.scene.as_ref().is_some_and(|s| s.weight > 0.0 && s.guests.is_empty() && s.role.as_deref() != Some("balloon") && s.object.is_none() && s.ball.is_empty()))
         .map(|(n, _)| n.trim_end_matches("_right").trim_end_matches("_left").to_string())
         .collect();
     v.sort();

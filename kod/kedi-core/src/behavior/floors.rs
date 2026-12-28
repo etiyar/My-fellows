@@ -33,8 +33,8 @@ const PAD: f32 = 16.0;
 const MIN_UP: f32 = 24.0;
 /// How long a pet stays before it jumps off.
 const STAY_MS: (u32, u32) = (25_000, 70_000);
-/// A window that moves faster than this (game px per ms) is pulled away under the feet.
-const TOO_FAST: f32 = 1.3;
+/// A window that moves faster than this (game px per ms) is pulled away under the feet. A calm hand moves one at less than 2.
+const TOO_FAST: f32 = 2.6;
 /// The jump off the end (px/s).
 const LEAP: (f32, f32) = (150.0, 190.0);
 /// So much of its height has to fit under the top of the screen. The rest of the head is cut off there.
@@ -133,7 +133,7 @@ impl Cat {
         let way = if to < self.x || to == lo { Facing::Left } else { Facing::Right };
         let s = side(way);
         let play = |clip: &str| Step::Play { clip: format!("{clip}_{s}"), reverse: false, hold: false };
-        self.drop_everything();
+        self.settle(None, Vec::new());
         self.facing = way;
         self.pose = Pose::Side;
         self.queue.extend([play("turn"), play("stand")]);

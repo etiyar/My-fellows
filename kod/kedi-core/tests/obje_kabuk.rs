@@ -3,8 +3,8 @@ use kedi_core::settings::Settings;
 
 #[test]
 fn top_resmi_boyutla_buyur() {
-    let a = ball_image(3, 100, kedi_core::objeler::BallLook::DURGUN).unwrap();
-    let b = ball_image(3, 200, kedi_core::objeler::BallLook::DURGUN).unwrap();
+    let a = ball_image(3.0, 1.0, kedi_core::objeler::BallLook::DURGUN).unwrap();
+    let b = ball_image(3.0, 2.0, kedi_core::objeler::BallLook::DURGUN).unwrap();
     assert!(a.w > 0 && b.w >= a.w * 2 - 2);
     assert_eq!(a.bgra.len(), (a.w * a.h * 4) as usize);
     assert!(a.bgra.chunks(4).any(|p| p[3] == 255), "opak piksel olmali");
@@ -16,7 +16,7 @@ fn ust_sinir_acik_objelerle_artar() {
     s.ensure_objects();
     let mut w = World::new();
     w.sync(&s, true, 56.0, 900.0);
-    let a = w.top_px(3);
+    let a = w.top_px(3.0);
     for o in s.objects.iter_mut() {
         if o.id == "kelebek" {
             o.enabled = true;
@@ -24,9 +24,9 @@ fn ust_sinir_acik_objelerle_artar() {
         }
     }
     w.sync(&s, true, 56.0, 900.0);
-    assert!(w.top_px(3) > a);
+    assert!(w.top_px(3.0) > a);
     w.visible = false;
-    assert_eq!(w.top_px(3), 0);
+    assert_eq!(w.top_px(3.0), 0);
 }
 
 #[test]

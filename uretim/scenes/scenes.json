@@ -1,957 +1,5908 @@
 {
- "refik_loaf_knead": {
-  "cells": 8,
-  "pet": "refik",
-  "mirror": true,
-  "clips": {
-   "loaf": {
-    "from": ["lie", 3],
-    "weight": 1.0,
-    "frames": [[1, 250], [2, 200], [3, 4000], [4, 350], [3, 5000], [4, 350], [3, 3000], [2, 200], [1, 200]]
-   },
-   "knead": {
-    "from": ["stand", 2],
-    "weight": 0.7,
-    "frames": [[5, 250], [6, 260], [7, 160], [8, 260], [7, 160], [6, 260], [7, 160], [8, 260], [7, 160], [6, 260], [7, 160], [8, 260], [7, 160], [5, 200]]
-   }
-  }
- },
- "hanim_loaf_knead": {
-  "cells": 8,
-  "pet": "hanim",
-  "clips": {
-   "loaf": {
-    "from": ["lie", 3],
-    "weight": 1.0,
-    "frames": [[1, 250], [2, 200], [3, 4000], [4, 350], [3, 5000], [4, 350], [3, 3000], [2, 200], [1, 200]]
-   },
-   "knead": {
-    "from": ["stand", 2],
-    "weight": 0.7,
-    "frames": [[5, 250], [6, 260], [7, 160], [8, 260], [7, 160], [6, 260], [7, 160], [8, 260], [7, 160], [6, 260], [7, 160], [8, 260], [7, 160], [5, 200]]
-   }
-  }
- },
- "hanim_loaf_knead_left": {
-  "cells": 8,
-  "pet": "hanim",
-  "side": "left",
-  "down": {
-   "3": 6,
-   "4": 6
-  },
-  "clips": {
-   "loaf": {
-    "from": ["lie", 3],
-    "weight": 1.0,
-    "frames": [[1, 250], [2, 200], [3, 4000], [4, 350], [3, 5000], [4, 350], [3, 3000], [2, 200], [1, 200]]
-   },
-   "knead": {
-    "from": ["stand", 2],
-    "weight": 0.7,
-    "frames": [[5, 250], [6, 260], [7, 160], [8, 260], [7, 160], [6, 260], [7, 160], [8, 260], [7, 160], [6, 260], [7, 160], [8, 260], [7, 160], [5, 200]]
-   }
-  }
- },
- "refik_box": {
-  "cells": 8,
-  "pet": "refik",
-  "side": "front",
-  "clips": {
-   "boxpeek": {
-    "from": ["sit_breath", 1],
-    "weight": 0,
-    "object": {
-     "role": "box",
-     "dx": 0
-    },
-    "frames": [[2, 150], [3, 700], [4, 900], [3, 160], [5, 900], [6, 900], [5, 300], [7, 900], [5, 300], [8, 500], [2, 150]]
-   }
-  }
- },
- "hanim_box": {
-  "cells": 8,
-  "pet": "hanim",
-  "side": "front",
-  "clips": {
-   "boxpeek": {
-    "from": ["sit_breath", 1],
-    "weight": 0,
-    "object": {
-     "role": "box",
-     "dx": 0
-    },
-    "frames": [[2, 150], [3, 700], [4, 900], [3, 160], [5, 900], [6, 900], [5, 300], [7, 900], [5, 300], [8, 500], [2, 150]]
-   }
-  }
- },
- "refik_box_walk": {
-  "cells": 6,
-  "pet": "refik",
-  "mirror": true,
-  "clips": {
-   "boxin": {
-    "from": ["stand", 4],
-    "weight": 0,
-    "object": {
-     "role": "box",
-     "dx": 122
-    },
-    "origin": -66,
-    "frames": [[1, 90], [2, 420], [3, 240]]
-   },
-   "boxout": {
-    "from": ["stand", 4],
-    "weight": 0,
-    "object": {
-     "role": "box",
-     "dx": -122
-    },
-    "origin": 66,
-    "frames": [[4, 700], [5, 220], [6, 120]]
-   }
-  }
- },
- "hanim_box_walk": {
-  "cells": 6,
-  "pet": "hanim",
-  "clips": {
-   "boxin": {
-    "from": ["stand", 4],
-    "weight": 0,
-    "object": {
-     "role": "box",
-     "dx": 122
-    },
-    "origin": -66,
-    "frames": [[1, 90], [2, 420], [3, 240]]
-   },
-   "boxout": {
-    "from": ["stand", 4],
-    "weight": 0,
-    "object": {
-     "role": "box",
-     "dx": -122
-    },
-    "origin": 66,
-    "frames": [[4, 700], [5, 220], [6, 120]]
-   }
-  }
- },
- "hanim_box_walk_left": {
-  "cells": 6,
-  "pet": "hanim",
-  "side": "left",
-  "across": {
-   "2": 9
-  },
-  "clips": {
-   "boxin": {
-    "from": ["stand", 4],
-    "weight": 0,
-    "object": {
-     "role": "box",
-     "dx": 122
-    },
-    "origin": 66,
-    "frames": [[2, 90], [1, 420], [3, 240]]
-   },
-   "boxout": {
-    "from": ["stand", 4],
-    "weight": 0,
-    "object": {
-     "role": "box",
-     "dx": -122
-    },
-    "origin": -66,
-    "frames": [[4, 700], [5, 220], [6, 120]]
-   }
-  }
- },
- "pair_yinyang": {
-  "cells": 4,
-  "pet": "hanim",
-  "clips": {
-   "yinyang": {
-    "label": "Yin yang uykusu",
-    "from": ["sleep", 1],
-    "weight": 1.0,
-    "fade": 450,
-    "repeat": [1, 1],
-    "origin": -58,
-    "frames": [[1, 500], [2, 1100], [3, 1100], [2, 1100], [3, 1100], [2, 1100], [3, 1100], [2, 1100], [3, 1100], [2, 1100], [3, 1100], [2, 1100], [3, 1100], [2, 1100], [3, 1100], [2, 1100], [3, 1100], [4, 2500], [2, 1100], [3, 1100], [2, 1100], [3, 1100], [2, 1100], [3, 1100], [2, 1100], [3, 1100], [2, 1100], [3, 1100], [2, 1100], [3, 1100], [2, 1100], [3, 1100], [2, 1100], [3, 1100], [1, 500]],
-    "guests": [
-     {
-      "pet": "refik",
-      "dx": 116,
-      "from": ["sleep", 1]
-     }
-    ]
-   }
-  }
- },
- "refik_edge_stretch": {
-  "cells": 8,
-  "pet": "refik",
-  "mirror": true,
-  "origin": -22,
-  "clips": {
-   "edge": {
-    "from": ["stand", 4],
-    "weight": 0.7,
-    "object": {
-     "role": "edge",
-     "dx": 72
-    },
-    "frames": [[1, 120], [2, 160], [3, 180], [4, 200], [5, 700], [7, 260], [8, 260], [7, 260], [8, 260], [5, 500], [4, 160], [3, 140], [2, 140], [1, 100]]
-   }
-  }
- },
- "refik_butterfly": {
-  "cells": 8,
-  "pet": "refik",
-  "mirror": true,
-  "origin": -8,
-  "down": {
-   "5": 20
-  },
-  "clips": {
-   "catch": {
-    "label": "Kelebeği yakala",
-    "role": "catch",
-    "from": ["turn", 4],
-    "weight": 0,
-    "frames": [[2, 220], [3, 90], [4, 110], [5, 220], [6, 110], [7, 160], [8, 900]]
-   }
-  }
- },
- "hanim_butterfly": {
-  "cells": 8,
-  "pet": "hanim",
-  "origin": -8,
-  "down": {
-   "5": 20
-  },
-  "clips": {
-   "catch": {
-    "label": "Kelebeği yakala",
-    "role": "catch",
-    "from": ["turn", 4],
-    "weight": 0,
-    "frames": [[2, 220], [3, 90], [4, 110], [5, 220], [6, 110], [7, 160], [8, 900]]
-   }
-  }
- },
- "hanim_butterfly_left": {
-  "cells": 8,
-  "pet": "hanim",
-  "side": "left",
-  "origin": 8,
-  "down": {
-   "5": 20
-  },
-  "clips": {
-   "catch": {
-    "label": "Kelebeği yakala",
-    "role": "catch",
-    "from": ["turn", 4],
-    "weight": 0,
-    "frames": [[2, 220], [3, 90], [4, 110], [5, 220], [6, 110], [7, 160], [8, 900]]
-   }
-  }
- },
- "pair_tails": {
-  "cells": 4,
-  "pet": "hanim",
-  "side": "front",
-  "origin": -40,
-  "clips": {
-   "tails": {
-    "label": "Kuyruk kalbi",
-    "from": ["sit_breath", 1],
-    "weight": 0.6,
-    "fade": 320,
-    "guests": [
-     {
-      "pet": "refik",
-      "dx": 80,
-      "from": ["sit_breath", 1]
-     }
-    ],
-    "frames": [[1, 500], [2, 1600], [3, 900], [4, 4200], [3, 600], [2, 900], [1, 500]]
-   }
-  }
- },
- "bal_refik_nap": {
-  "cells": 4,
-  "pet": "bal",
-  "mirror": true,
-  "origin": -50,
-  "clips": {
-   "backnap": {
-    "label": "Sırt sırta uyku",
-    "from": ["sleep", 1],
-    "weight": 0.7,
-    "fade": 450,
-    "guests": [
-     {
-      "pet": "refik",
-      "dx": 155,
-      "from": ["sleep", 1]
-     }
-    ],
-    "frames": [[1, 500], [2, 1300], [3, 1100], [4, 1100], [3, 1100], [4, 1100], [3, 1100], [4, 1100], [3, 1100], [4, 1100], [3, 1100], [4, 1100], [3, 1100], [4, 1100], [3, 1100], [4, 1100], [3, 1100], [4, 1100], [3, 1100], [4, 1100], [3, 1100], [4, 1100], [3, 1100], [4, 1100], [3, 1100], [4, 1100], [3, 1100], [4, 1100], [3, 1100], [4, 1100], [2, 900], [1, 500]]
-   }
-  }
- },
- "bal_hanim_hello": {
-  "cells": 4,
-  "pet": "bal",
-  "side": "left",
-  "origin": 38,
-  "clips": {
-   "hello": {
-    "label": "Burun selamı",
-    "from": ["stand", 4],
-    "weight": 0.7,
-    "fade": 140,
-    "guests": [
-     {
-      "pet": "hanim",
-      "dx": 160,
-      "faces": true,
-      "from": ["stand", 4]
-     }
-    ],
-    "frames": [[1, 350], [2, 1300], [3, 900], [4, 900], [3, 250], [4, 900], [1, 350]]
-   }
-  }
- },
- "bal_roll": {
-  "cells": 6,
-  "pet": "bal",
-  "mirror": true,
-  "origin": 10,
-  "clips": {
-   "bellyroll": {
-    "from": ["lie", 3],
-    "weight": 0.8,
-    "frames": [[1, 250], [2, 260], [3, 420], [4, 420], [3, 420], [4, 420], [3, 600], [6, 420], [1, 250]]
-   }
-  }
- },
- "bal_tilt_paw": {
-  "cells": 8,
-  "pet": "bal",
-  "side": "front",
-  "clips": {
-   "tilt": {
-    "from": ["sit_breath", 1],
-    "weight": 0.7,
-    "frames": [[1, 250], [2, 120], [3, 1100], [2, 120], [1, 300], [4, 1000], [1, 250]]
-   },
-   "paw": {
-    "from": ["sit_breath", 1],
-    "weight": 0.6,
-    "frames": [[5, 250], [6, 170], [7, 1300], [8, 170], [5, 250]]
-   }
-  }
- },
- "bal_fetch": {
-  "cells": 4,
-  "pet": "bal",
-  "mirror": true,
-  "origin": -21,
-  "clips": {
-   "fetch": {
-    "from": ["stand", 4],
-    "weight": 0.7,
-    "role": "fetch",
-    "object": {
-     "role": "ball",
-     "dx": 75
-    },
-    "frames": [[1, 250], [2, 450], [3, 700]],
-    "ball": [null, [75, 2], [68, 92]]
-   },
-   "giveball": {
-    "from": ["stand", 4],
-    "weight": 0,
-    "frames": [[3, 500], [4, 350], [4, 1150], [1, 250]],
-    "ball": [[68, 92], [90, 28], null, null],
-    "walk": [[96, 88], [95, 86], [95, 84], [96, 81], [97, 81], [96, 86], [95, 87], [96, 86]]
-   }
-  }
- },
- "bal_refik_play": {
-  "cells": 4,
-  "pet": "bal",
-  "side": "left",
-  "mirror": true,
-  "origin": 38,
-  "clips": {
-   "rough": {
-    "label": "Güreş",
-    "from": ["stand", 4],
-    "weight": 0.7,
-    "fade": 120,
-    "guests": [
-     {
-      "pet": "refik",
-      "dx": 160,
-      "faces": true,
-      "from": ["stand", 4]
-     }
-    ],
-    "frames": [[1, 300], [2, 700], [3, 300], [2, 350], [3, 300], [2, 250], [3, 300], [4, 1700], [2, 500], [1, 300]]
-   }
-  }
- },
- "pair_box_quarrel": {
-  "cells": 4,
-  "todo": {
-   "quarrel": [[1, 700], [2, 1100], [3, 600], [4, 1300]]
-  },
-  "clips": {}
- },
- "trio_sleep": {
-  "cells": 4,
-  "pet": "bal",
-  "origin": -56,
-  "clips": {
-   "pile": {
-    "label": "Üçlü uyku",
-    "from": ["sleep", 1],
-    "weight": 0.6,
-    "fade": 500,
-    "guests": [
-     {
-      "pet": "hanim",
-      "dx": 92,
-      "from": ["sleep", 1]
-     },
-     {
-      "pet": "refik",
-      "dx": 186,
-      "from": ["sleep", 1]
-     }
-    ],
-    "frames": [[1, 600], [2, 1100], [3, 1100], [2, 1100], [3, 1100], [2, 1100], [3, 1100], [2, 1100], [3, 1100], [2, 1100], [3, 1100], [2, 1100], [3, 1100], [2, 1100], [3, 1100], [2, 1100], [3, 1100], [4, 2600], [2, 1100], [3, 1100], [2, 1100], [3, 1100], [2, 1100], [3, 1100], [2, 1100], [3, 1100], [2, 1100], [3, 1100], [2, 1100], [3, 1100], [2, 1100], [3, 1100], [2, 1100], [3, 1100], [1, 600]]
-   }
-  }
- },
- "refik_tail_chase": {
-  "cells": 8,
-  "pet": "refik",
-  "mirror": true,
-  "clips": {
-   "tailchase": {
-    "from": ["stand", 4],
-    "to": ["sit_breath", 1],
-    "weight": 0.6,
-    "frames": [[1, 200], [2, 420], [3, 95], [4, 95], [5, 95], [6, 95], [3, 95], [4, 95], [5, 95], [6, 95], [3, 95], [4, 95], [5, 95], [6, 95], [7, 700], [8, 1500]]
-   }
-  }
- },
- "refik_fright": {
-  "cells": 8,
-  "pet": "refik",
-  "mirror": true,
-  "clips": {
-   "fright": {
-    "from": ["stand", 4],
-    "weight": 0,
-    "role": "tease",
-    "frames": [[1, 150], [2, 200], [3, 420], [4, 120], [5, 130], [6, 120], [3, 420], [4, 120], [5, 130], [7, 300], [1, 150]]
-   }
-  }
- },
- "ejderya_meal": {
-  "cells": 8,
-  "pet": "ejderya",
-  "mirror": true,
-  "clips": {
-   "eat": {
-    "plain": true,
-    "loop": true,
-    "frames": [[2, 220], [3, 220], [4, 260], [4, 220]]
-   },
-   "drink": {
-    "plain": true,
-    "loop": true,
-    "frames": [[6, 200], [7, 200], [6, 200], [7, 200]]
-   }
-  }
- },
- "ejderya_care_roll": {
-  "cells": 8,
-  "pet": "ejderya",
-  "mirror": true,
-  "clips": {
-   "winglick": {
-    "from": ["stand", 1],
-    "weight": 0.8,
-    "frames": [[1, 250], [2, 450], [3, 280], [4, 280], [3, 280], [4, 280], [3, 280], [2, 350], [1, 250]]
-   },
-   "bellyroll": {
-    "from": ["lie", 4],
-    "weight": 0.7,
-    "frames": [[5, 250], [6, 260], [7, 450], [8, 450], [7, 450], [8, 450], [6, 260], [5, 250]]
-   }
-  }
- },
- "ejderya_melt_snow": {
-  "cells": 8,
-  "pet": "ejderya",
-  "mirror": true,
-  "origin": -28,
-  "down": {"2": -2, "3": -1, "4": -1, "5": -1, "6": -1, "7": -1, "8": -1},
-  "across": {"2": -4, "3": -4, "4": -4, "5": -4, "6": -4, "7": -4, "8": -4},
-  "clips": {
-   "melt": {
-    "from": ["stand", 4],
-    "weight": 0,
-    "role": "melt",
-    "frames": [[1, 160], [2, 680], [3, 110], [4, 90], [5, 130], [6, 120], [5, 120], [6, 140], [5, 120], [6, 160], [7, 420], [8, 520], [1, 160]],
-    "burns": [null, null, null, [67, 15], [72, 28], [70, 34], [72, 28], [70, 34], [72, 28], [70, 34], [70, 24], null, null]
-   }
-  }
- },
- "ejderya_warm_bed": {
-  "cells": 8,
-  "pet": "ejderya",
-  "mirror": true,
-  "down": {"7": -5},
-  "clips": {
-   "warmbed": {
-    "from": ["stand", 4],
-    "weight": 0,
-    "role": "warm",
-    "fade": 120,
-    "frames": [[1, 120], [2, 520], [3, 450], [4, 450], [3, 450], [4, 550], [2, 320], [1, 160]],
-    "breath": [null, null, [45, 12], [44, 5], [45, 12], [44, 5], null, null]
-   },
-   "beddown": {
-    "from": ["stand", 4],
-    "to": ["sleep", 1],
-    "weight": 0,
-    "frames": [[7, 900]]
-   }
-  }
- },
- "bal_frisbee": {
-  "cells": 4,
-  "pet": "bal",
-  "mirror": true,
-  "origin": -21,
-  "clips": {
-   "snatch": {
-    "label": "Frizbi",
-    "from": ["stand", 4],
-    "weight": 0,
-    "role": "snatch",
-    "object": {"role": "ball", "dx": 124},
-    "frames": [[2, 170], [3, 300], [4, 260]],
-    "ball": [null, [124, 158], [113, 74]]
-   }
-  }
- },
- "ejderya_hoard": {
-  "cells": 8,
-  "pet": "ejderya",
-  "origin": 8,
-  "mirror": true,
-  "clips": {
-   "hoard": {
-    "from": ["stand", 4],
-    "weight": 0.6,
-    "fade": 200,
-    "object": {
-     "role": "ball",
-     "dx": 32
-    },
-    "frames": [[2, 300], [3, 700], [4, 500], [5, 2600], [7, 1000], [5, 2600], [4, 500], [3, 500], [2, 300]],
-    "ball": [null, [32, 0], [20, 0], [20, 0], [20, 0], [20, 0], [20, 0], [32, 0], null]
-   }
-  }
- },
- "ejderya_refik_wing": {
-  "cells": 4,
-  "pet": "ejderya",
-  "mirror": true,
-  "origin": -58,
-  "clips": {
-   "underwing": {
-    "label": "Kanat altında uyku",
-    "from": ["sleep", 1],
-    "weight": 0.8,
-    "fade": 450,
-    "guests": [
-     {
-      "pet": "refik",
-      "dx": 116,
-      "from": ["sleep", 1]
-     }
-    ],
-    "frames": [[2, 1200], [3, 1200], [4, 1200], [3, 1200], [4, 1200], [3, 1200], [4, 1200], [3, 1200], [4, 1200], [3, 1200], [4, 1200], [3, 1200], [4, 1200], [3, 1200], [4, 1200], [3, 1200], [4, 1200], [3, 1200], [4, 1200], [3, 1200], [4, 1200], [3, 1200], [4, 1200], [3, 1200], [4, 1200], [3, 1200], [4, 1200], [3, 1200], [4, 1200], [3, 1200], [2, 700]]
-   }
-  }
- },
- "ejderya_hanim_smoke": {
-  "cells": 4,
-  "pet": "ejderya",
-  "side": "left",
-  "origin": 48,
-  "clips": {
-   "smokering": {
-    "label": "Duman halkası",
-    "from": ["stand", 1],
-    "weight": 0.8,
-    "fade": 120,
-    "guests": [
-     {
-      "pet": "hanim",
-      "dx": 106,
-      "faces": true,
-      "from": ["stand", 1]
-     }
-    ],
-    "frames": [[1, 350], [2, 900], [3, 1000], [4, 1300], [1, 350]]
-   }
-  }
- },
- "refik_watch_feather": {
-  "cells": 8,
-  "pet": "refik",
-  "mirror": true,
-  "origin": -20,
-  "clips": {
-   "follow": {
-    "from": ["turn", 4],
-    "weight": 0,
-    "frames": [[6, 400], [7, 400], [8, 400]]
-   }
-  }
- },
- "refik_panic": {
-  "cells": 8,
-  "pet": "refik",
-  "mirror": true,
-  "clips": {
-   "panic": {
-    "from": ["stand", 4],
-    "weight": 0,
-    "loop": true,
-    "frames": [[2, 62], [3, 62], [4, 62], [5, 62], [6, 62]]
-   },
-   "brake": {
-    "from": ["stand", 4],
-    "weight": 0,
-    "frames": [[7, 900]]
-   },
-   "look": {
-    "from": ["turn", 4],
-    "weight": 0,
-    "frames": [[8, 1200]]
-   }
-  }
- },
- "hanim_panic": {
-  "cells": 8,
-  "pet": "hanim",
-  "clips": {
-   "panic": {
-    "from": ["stand", 4],
-    "weight": 0,
-    "loop": true,
-    "frames": [[2, 62], [3, 62], [4, 62], [5, 62], [6, 62]]
-   },
-   "brake": {
-    "from": ["stand", 4],
-    "weight": 0,
-    "frames": [[7, 900]]
-   },
-   "look": {
-    "from": ["turn", 4],
-    "weight": 0,
-    "frames": [[8, 1200]]
-   }
-  }
- },
- "hanim_panic_left": {
-  "cells": 8,
-  "pet": "hanim",
-  "side": "left",
-  "clips": {
-   "panic": {
-    "from": ["stand", 4],
-    "weight": 0,
-    "loop": true,
-    "frames": [[2, 62], [3, 62], [4, 62], [5, 62], [6, 62]]
-   },
-   "brake": {
-    "from": ["stand", 4],
-    "weight": 0,
-    "frames": [[7, 900]]
-   },
-   "look": {
-    "from": ["turn", 4],
-    "weight": 0,
-    "frames": [[8, 1200]]
-   }
-  }
- },
- "ejderya_sneeze": {
-  "cells": 8,
-  "pet": "ejderya",
-  "mirror": true,
-  "clips": {
-   "sneeze": {
-    "from": ["stand", 4],
-    "weight": 0.8,
-    "burst": 3,
-    "frames": [[1, 200], [2, 650], [3, 700], [4, 380], [5, 700], [6, 900], [7, 1100], [8, 350], [1, 200]]
-   }
-  }
- },
- "ejderya_refik_ride": {
-  "cells": 8,
-  "pet": "ejderya",
-  "mirror": true,
-  "origin": 4,
-  "down": {
-   "5": 33,
-   "6": 33,
-   "7": 33,
-   "8": 33
-  },
-  "across": {
-   "2": -10
-  },
-  "clips": {
-   "mount": {
-    "label": "Sırtta uçuş",
-    "from": ["stand", 4],
-    "weight": 0.6,
-    "role": "ride",
-    "guests": [
-     {
-      "pet": "refik",
-      "dx": -80,
-      "from": ["stand", 4]
-     }
-    ],
-    "frames": [[2, 240], [3, 1100], [4, 600]]
-   },
-   "ridefly": {
-    "from": ["stand", 4],
-    "weight": 0,
-    "loop": true,
-    "guests": [
-     {
-      "pet": "refik",
-      "dx": 0,
-      "from": ["stand", 4]
-     }
-    ],
-    "frames": [[5, 120], [6, 90], [7, 140], [6, 90]]
-   },
-   "ridelook": {
-    "from": ["stand", 4],
-    "weight": 0,
-    "guests": [
-     {
-      "pet": "refik",
-      "dx": 0,
-      "from": ["stand", 4]
-     }
-    ],
-    "frames": [[8, 1100]]
-   }
-  }
- },
- "ejderya_refik_throw": {
-  "cells": 8,
-  "pet": "ejderya",
-  "mirror": true,
-  "origin": 4,
-  "down": {
-   "2": -8,
-   "3": 72,
-   "4": 87,
-   "6": 19,
-   "7": 32,
-   "8": 47
-  },
-  "clips": {
-   "rideroll": {
-    "from": ["stand", 4],
-    "weight": 0,
-    "guests": [
-     {
-      "pet": "refik",
-      "dx": 0,
-      "from": ["stand", 4]
-     }
-    ],
-    "drop": [0, -49],
-    "frames": [[2, 220], [3, 520], [4, 120]]
-   },
-   "rollout": {
-    "from": ["stand", 4],
-    "weight": 0,
-    "frames": [[7, 260]]
-   },
-   "laugh": {
-    "from": ["stand", 4],
-    "weight": 0,
-    "frames": [[8, 1100]]
-   },
-   "tumble": {
+  "refik_loaf_knead": {
+    "cells": 8,
     "pet": "refik",
-    "from": ["stand", 4],
-    "weight": 0,
-    "grip": [0, 30],
-    "origin": 4,
-    "frames": [[6, 400]]
-   }
-  }
- },
- "bal_refik_welcome": {
-  "cells": 4,
-  "pet": "bal",
-  "side": "left",
-  "mirror": true,
-  "origin": 38,
-  "clips": {
-   "welcome": {
-    "from": ["stand", 4],
-    "weight": 0.4,
-    "role": "welcome",
-    "fade": 120,
-    "guests": [
-     {
-      "pet": "refik",
-      "dx": 150,
-      "faces": true,
-      "from": ["turn", 4]
-     }
-    ],
-    "frames": [[1, 250], [2, 700], [3, 350], [2, 220], [3, 350], [2, 220], [3, 500], [4, 1500]]
-   }
-  }
- },
- "refik_bazooka": {
-  "cells": 8,
-  "pet": "refik",
-  "mirror": true,
-  "origin": -20,
-  "clips": {
-   "aim": {
-    "label": "Bazuka",
-    "role": "rocket",
-    "from": ["turn", 4],
-    "weight": 0,
-    "fade": 100,
-    "frames": [[2, 900], [3, 900], [4, 900]]
-   },
-   "recoil": {
-    "from": ["turn", 4],
-    "weight": 0,
-    "frames": [[5, 320], [6, 1300]]
-   },
-   "peek": {
-    "from": ["turn", 4],
-    "weight": 0,
-    "loop": true,
-    "frames": [[8, 900], [8, 900]]
-   },
-   "cheer": {
-    "from": ["turn", 4],
-    "weight": 0,
-    "frames": [[7, 650], [8, 220], [7, 650], [8, 220], [7, 900]]
-   }
-  }
- },
- "ejderya_soot": {
-  "cells": 8,
-  "pet": "ejderya",
-  "mirror": true,
-  "down": {
-   "2": 13
+    "mirror": true,
+    "clips": {
+      "loaf": {
+        "from": [
+          "lie",
+          3
+        ],
+        "weight": 1.0,
+        "frames": [
+          [
+            1,
+            250
+          ],
+          [
+            2,
+            200
+          ],
+          [
+            3,
+            4000
+          ],
+          [
+            4,
+            350
+          ],
+          [
+            3,
+            5000
+          ],
+          [
+            4,
+            350
+          ],
+          [
+            3,
+            3000
+          ],
+          [
+            2,
+            200
+          ],
+          [
+            1,
+            200
+          ]
+        ]
+      },
+      "knead": {
+        "from": [
+          "stand",
+          2
+        ],
+        "weight": 0.7,
+        "frames": [
+          [
+            5,
+            250
+          ],
+          [
+            6,
+            260
+          ],
+          [
+            7,
+            160
+          ],
+          [
+            8,
+            260
+          ],
+          [
+            7,
+            160
+          ],
+          [
+            6,
+            260
+          ],
+          [
+            7,
+            160
+          ],
+          [
+            8,
+            260
+          ],
+          [
+            7,
+            160
+          ],
+          [
+            6,
+            260
+          ],
+          [
+            7,
+            160
+          ],
+          [
+            8,
+            260
+          ],
+          [
+            7,
+            160
+          ],
+          [
+            5,
+            200
+          ]
+        ]
+      }
+    }
   },
-  "clips": {
-   "sootfall": {
-    "from": ["stand", 4],
-    "weight": 0,
-    "loop": true,
-    "frames": [[2, 200], [2, 200]]
-   },
-   "sootdown": {
-    "from": ["stand", 4],
-    "weight": 0,
-    "role": "sooty",
-    "frames": [[3, 1700], [4, 320], [3, 260], [4, 420], [3, 700]]
-   },
-   "flag": {
-    "from": ["stand", 4],
-    "weight": 0,
-    "frames": [[5, 380], [6, 380], [5, 380], [6, 380], [5, 380], [6, 380], [5, 900]]
-   },
-   "sootsit": {
-    "from": ["stand", 4],
-    "weight": 0,
-    "frames": [[7, 2200]]
-   },
-   "shake": {
-    "from": ["stand", 4],
-    "weight": 0,
-    "frames": [[8, 700]]
-   }
+  "hanim_loaf_knead": {
+    "cells": 8,
+    "pet": "hanim",
+    "clips": {
+      "loaf": {
+        "from": [
+          "lie",
+          3
+        ],
+        "weight": 1.0,
+        "frames": [
+          [
+            1,
+            250
+          ],
+          [
+            2,
+            200
+          ],
+          [
+            3,
+            4000
+          ],
+          [
+            4,
+            350
+          ],
+          [
+            3,
+            5000
+          ],
+          [
+            4,
+            350
+          ],
+          [
+            3,
+            3000
+          ],
+          [
+            2,
+            200
+          ],
+          [
+            1,
+            200
+          ]
+        ]
+      },
+      "knead": {
+        "from": [
+          "stand",
+          2
+        ],
+        "weight": 0.7,
+        "frames": [
+          [
+            5,
+            250
+          ],
+          [
+            6,
+            260
+          ],
+          [
+            7,
+            160
+          ],
+          [
+            8,
+            260
+          ],
+          [
+            7,
+            160
+          ],
+          [
+            6,
+            260
+          ],
+          [
+            7,
+            160
+          ],
+          [
+            8,
+            260
+          ],
+          [
+            7,
+            160
+          ],
+          [
+            6,
+            260
+          ],
+          [
+            7,
+            160
+          ],
+          [
+            8,
+            260
+          ],
+          [
+            7,
+            160
+          ],
+          [
+            5,
+            200
+          ]
+        ]
+      }
+    }
+  },
+  "hanim_loaf_knead_left": {
+    "cells": 8,
+    "pet": "hanim",
+    "side": "left",
+    "down": {
+      "3": 6,
+      "4": 6
+    },
+    "clips": {
+      "loaf": {
+        "from": [
+          "lie",
+          3
+        ],
+        "weight": 1.0,
+        "frames": [
+          [
+            1,
+            250
+          ],
+          [
+            2,
+            200
+          ],
+          [
+            3,
+            4000
+          ],
+          [
+            4,
+            350
+          ],
+          [
+            3,
+            5000
+          ],
+          [
+            4,
+            350
+          ],
+          [
+            3,
+            3000
+          ],
+          [
+            2,
+            200
+          ],
+          [
+            1,
+            200
+          ]
+        ]
+      },
+      "knead": {
+        "from": [
+          "stand",
+          2
+        ],
+        "weight": 0.7,
+        "frames": [
+          [
+            5,
+            250
+          ],
+          [
+            6,
+            260
+          ],
+          [
+            7,
+            160
+          ],
+          [
+            8,
+            260
+          ],
+          [
+            7,
+            160
+          ],
+          [
+            6,
+            260
+          ],
+          [
+            7,
+            160
+          ],
+          [
+            8,
+            260
+          ],
+          [
+            7,
+            160
+          ],
+          [
+            6,
+            260
+          ],
+          [
+            7,
+            160
+          ],
+          [
+            8,
+            260
+          ],
+          [
+            7,
+            160
+          ],
+          [
+            5,
+            200
+          ]
+        ]
+      }
+    }
+  },
+  "refik_box": {
+    "cells": 8,
+    "pet": "refik",
+    "side": "front",
+    "clips": {
+      "boxpeek": {
+        "from": [
+          "sit_breath",
+          1
+        ],
+        "weight": 0,
+        "object": {
+          "role": "box",
+          "dx": 0
+        },
+        "frames": [
+          [
+            2,
+            150
+          ],
+          [
+            3,
+            700
+          ],
+          [
+            4,
+            900
+          ],
+          [
+            3,
+            160
+          ],
+          [
+            5,
+            900
+          ],
+          [
+            6,
+            900
+          ],
+          [
+            5,
+            300
+          ],
+          [
+            7,
+            900
+          ],
+          [
+            5,
+            300
+          ],
+          [
+            8,
+            500
+          ],
+          [
+            2,
+            150
+          ]
+        ]
+      }
+    }
+  },
+  "hanim_box": {
+    "cells": 8,
+    "pet": "hanim",
+    "side": "front",
+    "clips": {
+      "boxpeek": {
+        "from": [
+          "sit_breath",
+          1
+        ],
+        "weight": 0,
+        "object": {
+          "role": "box",
+          "dx": 0
+        },
+        "frames": [
+          [
+            2,
+            150
+          ],
+          [
+            3,
+            700
+          ],
+          [
+            4,
+            900
+          ],
+          [
+            3,
+            160
+          ],
+          [
+            5,
+            900
+          ],
+          [
+            6,
+            900
+          ],
+          [
+            5,
+            300
+          ],
+          [
+            7,
+            900
+          ],
+          [
+            5,
+            300
+          ],
+          [
+            8,
+            500
+          ],
+          [
+            2,
+            150
+          ]
+        ]
+      }
+    }
+  },
+  "refik_box_walk": {
+    "cells": 6,
+    "pet": "refik",
+    "mirror": true,
+    "clips": {
+      "boxin": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0,
+        "object": {
+          "role": "box",
+          "dx": 122
+        },
+        "origin": -66,
+        "frames": [
+          [
+            1,
+            90
+          ],
+          [
+            2,
+            420
+          ],
+          [
+            3,
+            240
+          ]
+        ]
+      },
+      "boxout": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0,
+        "object": {
+          "role": "box",
+          "dx": -122
+        },
+        "origin": 66,
+        "frames": [
+          [
+            4,
+            700
+          ],
+          [
+            5,
+            220
+          ],
+          [
+            6,
+            120
+          ]
+        ]
+      }
+    }
+  },
+  "hanim_box_walk": {
+    "cells": 6,
+    "pet": "hanim",
+    "clips": {
+      "boxin": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0,
+        "object": {
+          "role": "box",
+          "dx": 122
+        },
+        "origin": -66,
+        "frames": [
+          [
+            1,
+            90
+          ],
+          [
+            2,
+            420
+          ],
+          [
+            3,
+            240
+          ]
+        ]
+      },
+      "boxout": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0,
+        "object": {
+          "role": "box",
+          "dx": -122
+        },
+        "origin": 66,
+        "frames": [
+          [
+            4,
+            700
+          ],
+          [
+            5,
+            220
+          ],
+          [
+            6,
+            120
+          ]
+        ]
+      }
+    }
+  },
+  "hanim_box_walk_left": {
+    "cells": 6,
+    "pet": "hanim",
+    "side": "left",
+    "across": {
+      "2": 9
+    },
+    "clips": {
+      "boxin": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0,
+        "object": {
+          "role": "box",
+          "dx": 122
+        },
+        "origin": 66,
+        "frames": [
+          [
+            2,
+            90
+          ],
+          [
+            1,
+            420
+          ],
+          [
+            3,
+            240
+          ]
+        ]
+      },
+      "boxout": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0,
+        "object": {
+          "role": "box",
+          "dx": -122
+        },
+        "origin": -66,
+        "frames": [
+          [
+            4,
+            700
+          ],
+          [
+            5,
+            220
+          ],
+          [
+            6,
+            120
+          ]
+        ]
+      }
+    }
+  },
+  "pair_yinyang": {
+    "cells": 4,
+    "pet": "hanim",
+    "clips": {
+      "yinyang": {
+        "label": "Yin yang uykusu",
+        "from": [
+          "sleep",
+          1
+        ],
+        "weight": 1.0,
+        "fade": 450,
+        "repeat": [
+          1,
+          1
+        ],
+        "origin": -58,
+        "frames": [
+          [
+            1,
+            500
+          ],
+          [
+            2,
+            1100
+          ],
+          [
+            3,
+            1100
+          ],
+          [
+            2,
+            1100
+          ],
+          [
+            3,
+            1100
+          ],
+          [
+            2,
+            1100
+          ],
+          [
+            3,
+            1100
+          ],
+          [
+            2,
+            1100
+          ],
+          [
+            3,
+            1100
+          ],
+          [
+            2,
+            1100
+          ],
+          [
+            3,
+            1100
+          ],
+          [
+            2,
+            1100
+          ],
+          [
+            3,
+            1100
+          ],
+          [
+            2,
+            1100
+          ],
+          [
+            3,
+            1100
+          ],
+          [
+            2,
+            1100
+          ],
+          [
+            3,
+            1100
+          ],
+          [
+            4,
+            2500
+          ],
+          [
+            2,
+            1100
+          ],
+          [
+            3,
+            1100
+          ],
+          [
+            2,
+            1100
+          ],
+          [
+            3,
+            1100
+          ],
+          [
+            2,
+            1100
+          ],
+          [
+            3,
+            1100
+          ],
+          [
+            2,
+            1100
+          ],
+          [
+            3,
+            1100
+          ],
+          [
+            2,
+            1100
+          ],
+          [
+            3,
+            1100
+          ],
+          [
+            2,
+            1100
+          ],
+          [
+            3,
+            1100
+          ],
+          [
+            2,
+            1100
+          ],
+          [
+            3,
+            1100
+          ],
+          [
+            2,
+            1100
+          ],
+          [
+            3,
+            1100
+          ],
+          [
+            1,
+            500
+          ]
+        ],
+        "guests": [
+          {
+            "pet": "refik",
+            "dx": 116,
+            "from": [
+              "sleep",
+              1
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "refik_edge_stretch": {
+    "cells": 8,
+    "pet": "refik",
+    "mirror": true,
+    "origin": -22,
+    "clips": {
+      "edge": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0.7,
+        "object": {
+          "role": "edge",
+          "dx": 72
+        },
+        "frames": [
+          [
+            1,
+            120
+          ],
+          [
+            2,
+            160
+          ],
+          [
+            3,
+            180
+          ],
+          [
+            4,
+            200
+          ],
+          [
+            5,
+            700
+          ],
+          [
+            7,
+            260
+          ],
+          [
+            8,
+            260
+          ],
+          [
+            7,
+            260
+          ],
+          [
+            8,
+            260
+          ],
+          [
+            5,
+            500
+          ],
+          [
+            4,
+            160
+          ],
+          [
+            3,
+            140
+          ],
+          [
+            2,
+            140
+          ],
+          [
+            1,
+            100
+          ]
+        ]
+      }
+    }
+  },
+  "refik_butterfly": {
+    "cells": 8,
+    "pet": "refik",
+    "mirror": true,
+    "origin": -8,
+    "down": {
+      "5": 20
+    },
+    "clips": {
+      "catch": {
+        "label": "Kelebeği yakala",
+        "role": "catch",
+        "from": [
+          "turn",
+          4
+        ],
+        "weight": 0,
+        "frames": [
+          [
+            2,
+            220
+          ],
+          [
+            3,
+            90
+          ],
+          [
+            4,
+            110
+          ],
+          [
+            5,
+            220
+          ],
+          [
+            6,
+            110
+          ],
+          [
+            7,
+            160
+          ],
+          [
+            8,
+            900
+          ]
+        ]
+      }
+    }
+  },
+  "hanim_butterfly": {
+    "cells": 8,
+    "pet": "hanim",
+    "origin": -8,
+    "down": {
+      "5": 20
+    },
+    "clips": {
+      "catch": {
+        "label": "Kelebeği yakala",
+        "role": "catch",
+        "from": [
+          "turn",
+          4
+        ],
+        "weight": 0,
+        "frames": [
+          [
+            2,
+            220
+          ],
+          [
+            3,
+            90
+          ],
+          [
+            4,
+            110
+          ],
+          [
+            5,
+            220
+          ],
+          [
+            6,
+            110
+          ],
+          [
+            7,
+            160
+          ],
+          [
+            8,
+            900
+          ]
+        ]
+      }
+    }
+  },
+  "hanim_butterfly_left": {
+    "cells": 8,
+    "pet": "hanim",
+    "side": "left",
+    "origin": 8,
+    "down": {
+      "5": 20
+    },
+    "clips": {
+      "catch": {
+        "label": "Kelebeği yakala",
+        "role": "catch",
+        "from": [
+          "turn",
+          4
+        ],
+        "weight": 0,
+        "frames": [
+          [
+            2,
+            220
+          ],
+          [
+            3,
+            90
+          ],
+          [
+            4,
+            110
+          ],
+          [
+            5,
+            220
+          ],
+          [
+            6,
+            110
+          ],
+          [
+            7,
+            160
+          ],
+          [
+            8,
+            900
+          ]
+        ]
+      }
+    }
+  },
+  "pair_tails": {
+    "cells": 4,
+    "pet": "hanim",
+    "side": "front",
+    "origin": -40,
+    "clips": {
+      "tails": {
+        "label": "Kuyruk kalbi",
+        "from": [
+          "sit_breath",
+          1
+        ],
+        "weight": 0.6,
+        "fade": 320,
+        "guests": [
+          {
+            "pet": "refik",
+            "dx": 80,
+            "from": [
+              "sit_breath",
+              1
+            ]
+          }
+        ],
+        "frames": [
+          [
+            1,
+            500
+          ],
+          [
+            2,
+            1600
+          ],
+          [
+            3,
+            900
+          ],
+          [
+            4,
+            4200
+          ],
+          [
+            3,
+            600
+          ],
+          [
+            2,
+            900
+          ],
+          [
+            1,
+            500
+          ]
+        ]
+      }
+    }
+  },
+  "bal_refik_nap": {
+    "cells": 4,
+    "pet": "bal",
+    "mirror": true,
+    "origin": -50,
+    "clips": {
+      "backnap": {
+        "label": "Sırt sırta uyku",
+        "from": [
+          "sleep",
+          1
+        ],
+        "weight": 0.7,
+        "fade": 450,
+        "guests": [
+          {
+            "pet": "refik",
+            "dx": 155,
+            "from": [
+              "sleep",
+              1
+            ]
+          }
+        ],
+        "frames": [
+          [
+            1,
+            500
+          ],
+          [
+            2,
+            1300
+          ],
+          [
+            3,
+            1100
+          ],
+          [
+            4,
+            1100
+          ],
+          [
+            3,
+            1100
+          ],
+          [
+            4,
+            1100
+          ],
+          [
+            3,
+            1100
+          ],
+          [
+            4,
+            1100
+          ],
+          [
+            3,
+            1100
+          ],
+          [
+            4,
+            1100
+          ],
+          [
+            3,
+            1100
+          ],
+          [
+            4,
+            1100
+          ],
+          [
+            3,
+            1100
+          ],
+          [
+            4,
+            1100
+          ],
+          [
+            3,
+            1100
+          ],
+          [
+            4,
+            1100
+          ],
+          [
+            3,
+            1100
+          ],
+          [
+            4,
+            1100
+          ],
+          [
+            3,
+            1100
+          ],
+          [
+            4,
+            1100
+          ],
+          [
+            3,
+            1100
+          ],
+          [
+            4,
+            1100
+          ],
+          [
+            3,
+            1100
+          ],
+          [
+            4,
+            1100
+          ],
+          [
+            3,
+            1100
+          ],
+          [
+            4,
+            1100
+          ],
+          [
+            3,
+            1100
+          ],
+          [
+            4,
+            1100
+          ],
+          [
+            3,
+            1100
+          ],
+          [
+            4,
+            1100
+          ],
+          [
+            2,
+            900
+          ],
+          [
+            1,
+            500
+          ]
+        ]
+      }
+    }
+  },
+  "bal_hanim_hello": {
+    "cells": 4,
+    "pet": "bal",
+    "side": "left",
+    "origin": 38,
+    "clips": {
+      "hello": {
+        "label": "Burun selamı",
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0.7,
+        "fade": 140,
+        "guests": [
+          {
+            "pet": "hanim",
+            "dx": 160,
+            "faces": true,
+            "from": [
+              "stand",
+              4
+            ]
+          }
+        ],
+        "frames": [
+          [
+            1,
+            350
+          ],
+          [
+            2,
+            1300
+          ],
+          [
+            3,
+            900
+          ],
+          [
+            4,
+            900
+          ],
+          [
+            3,
+            250
+          ],
+          [
+            4,
+            900
+          ],
+          [
+            1,
+            350
+          ]
+        ]
+      }
+    }
+  },
+  "bal_roll": {
+    "cells": 6,
+    "pet": "bal",
+    "mirror": true,
+    "origin": 10,
+    "clips": {
+      "bellyroll": {
+        "from": [
+          "lie",
+          3
+        ],
+        "weight": 0.8,
+        "frames": [
+          [
+            1,
+            250
+          ],
+          [
+            2,
+            260
+          ],
+          [
+            3,
+            420
+          ],
+          [
+            4,
+            420
+          ],
+          [
+            3,
+            420
+          ],
+          [
+            4,
+            420
+          ],
+          [
+            3,
+            600
+          ],
+          [
+            6,
+            420
+          ],
+          [
+            1,
+            250
+          ]
+        ]
+      }
+    }
+  },
+  "bal_tilt_paw": {
+    "cells": 8,
+    "pet": "bal",
+    "side": "front",
+    "clips": {
+      "tilt": {
+        "from": [
+          "sit_breath",
+          1
+        ],
+        "weight": 0.7,
+        "frames": [
+          [
+            1,
+            250
+          ],
+          [
+            2,
+            120
+          ],
+          [
+            3,
+            1100
+          ],
+          [
+            2,
+            120
+          ],
+          [
+            1,
+            300
+          ],
+          [
+            4,
+            1000
+          ],
+          [
+            1,
+            250
+          ]
+        ]
+      },
+      "paw": {
+        "from": [
+          "sit_breath",
+          1
+        ],
+        "weight": 0.6,
+        "frames": [
+          [
+            5,
+            250
+          ],
+          [
+            6,
+            170
+          ],
+          [
+            7,
+            1300
+          ],
+          [
+            8,
+            170
+          ],
+          [
+            5,
+            250
+          ]
+        ]
+      }
+    }
+  },
+  "bal_fetch": {
+    "cells": 4,
+    "pet": "bal",
+    "mirror": true,
+    "origin": -21,
+    "clips": {
+      "fetch": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0.7,
+        "role": "fetch",
+        "object": {
+          "role": "ball",
+          "dx": 75
+        },
+        "frames": [
+          [
+            1,
+            250
+          ],
+          [
+            2,
+            450
+          ],
+          [
+            3,
+            700
+          ]
+        ],
+        "ball": [
+          null,
+          [
+            75,
+            2
+          ],
+          [
+            68,
+            92
+          ]
+        ]
+      },
+      "giveball": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0,
+        "frames": [
+          [
+            3,
+            500
+          ],
+          [
+            4,
+            350
+          ],
+          [
+            4,
+            1150
+          ],
+          [
+            1,
+            250
+          ]
+        ],
+        "ball": [
+          [
+            68,
+            92
+          ],
+          [
+            90,
+            28
+          ],
+          null,
+          null
+        ],
+        "walk": [
+          [
+            96,
+            88
+          ],
+          [
+            95,
+            86
+          ],
+          [
+            95,
+            84
+          ],
+          [
+            96,
+            81
+          ],
+          [
+            97,
+            81
+          ],
+          [
+            96,
+            86
+          ],
+          [
+            95,
+            87
+          ],
+          [
+            96,
+            86
+          ]
+        ]
+      }
+    }
+  },
+  "bal_refik_play": {
+    "cells": 4,
+    "pet": "bal",
+    "side": "left",
+    "mirror": true,
+    "origin": 38,
+    "clips": {
+      "rough": {
+        "label": "Güreş",
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0.7,
+        "fade": 120,
+        "guests": [
+          {
+            "pet": "refik",
+            "dx": 160,
+            "faces": true,
+            "from": [
+              "stand",
+              4
+            ]
+          }
+        ],
+        "frames": [
+          [
+            1,
+            300
+          ],
+          [
+            2,
+            700
+          ],
+          [
+            3,
+            300
+          ],
+          [
+            2,
+            350
+          ],
+          [
+            3,
+            300
+          ],
+          [
+            2,
+            250
+          ],
+          [
+            3,
+            300
+          ],
+          [
+            4,
+            1700
+          ],
+          [
+            2,
+            500
+          ],
+          [
+            1,
+            300
+          ]
+        ]
+      }
+    }
+  },
+  "pair_box_quarrel": {
+    "cells": 4,
+    "todo": {
+      "quarrel": [
+        [
+          1,
+          700
+        ],
+        [
+          2,
+          1100
+        ],
+        [
+          3,
+          600
+        ],
+        [
+          4,
+          1300
+        ]
+      ]
+    },
+    "clips": {}
+  },
+  "trio_sleep": {
+    "cells": 4,
+    "pet": "bal",
+    "origin": -56,
+    "clips": {
+      "pile": {
+        "label": "Üçlü uyku",
+        "from": [
+          "sleep",
+          1
+        ],
+        "weight": 0.6,
+        "fade": 500,
+        "guests": [
+          {
+            "pet": "hanim",
+            "dx": 92,
+            "from": [
+              "sleep",
+              1
+            ]
+          },
+          {
+            "pet": "refik",
+            "dx": 186,
+            "from": [
+              "sleep",
+              1
+            ]
+          }
+        ],
+        "frames": [
+          [
+            1,
+            600
+          ],
+          [
+            2,
+            1100
+          ],
+          [
+            3,
+            1100
+          ],
+          [
+            2,
+            1100
+          ],
+          [
+            3,
+            1100
+          ],
+          [
+            2,
+            1100
+          ],
+          [
+            3,
+            1100
+          ],
+          [
+            2,
+            1100
+          ],
+          [
+            3,
+            1100
+          ],
+          [
+            2,
+            1100
+          ],
+          [
+            3,
+            1100
+          ],
+          [
+            2,
+            1100
+          ],
+          [
+            3,
+            1100
+          ],
+          [
+            2,
+            1100
+          ],
+          [
+            3,
+            1100
+          ],
+          [
+            2,
+            1100
+          ],
+          [
+            3,
+            1100
+          ],
+          [
+            4,
+            2600
+          ],
+          [
+            2,
+            1100
+          ],
+          [
+            3,
+            1100
+          ],
+          [
+            2,
+            1100
+          ],
+          [
+            3,
+            1100
+          ],
+          [
+            2,
+            1100
+          ],
+          [
+            3,
+            1100
+          ],
+          [
+            2,
+            1100
+          ],
+          [
+            3,
+            1100
+          ],
+          [
+            2,
+            1100
+          ],
+          [
+            3,
+            1100
+          ],
+          [
+            2,
+            1100
+          ],
+          [
+            3,
+            1100
+          ],
+          [
+            2,
+            1100
+          ],
+          [
+            3,
+            1100
+          ],
+          [
+            2,
+            1100
+          ],
+          [
+            3,
+            1100
+          ],
+          [
+            1,
+            600
+          ]
+        ]
+      }
+    }
+  },
+  "refik_tail_chase": {
+    "cells": 8,
+    "pet": "refik",
+    "mirror": true,
+    "clips": {
+      "tailchase": {
+        "from": [
+          "stand",
+          4
+        ],
+        "to": [
+          "sit_breath",
+          1
+        ],
+        "weight": 0.6,
+        "frames": [
+          [
+            1,
+            200
+          ],
+          [
+            2,
+            420
+          ],
+          [
+            3,
+            95
+          ],
+          [
+            4,
+            95
+          ],
+          [
+            5,
+            95
+          ],
+          [
+            6,
+            95
+          ],
+          [
+            3,
+            95
+          ],
+          [
+            4,
+            95
+          ],
+          [
+            5,
+            95
+          ],
+          [
+            6,
+            95
+          ],
+          [
+            3,
+            95
+          ],
+          [
+            4,
+            95
+          ],
+          [
+            5,
+            95
+          ],
+          [
+            6,
+            95
+          ],
+          [
+            7,
+            700
+          ],
+          [
+            8,
+            1500
+          ]
+        ]
+      }
+    }
+  },
+  "refik_fright": {
+    "cells": 8,
+    "pet": "refik",
+    "mirror": true,
+    "clips": {
+      "fright": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0,
+        "role": "tease",
+        "frames": [
+          [
+            1,
+            150
+          ],
+          [
+            2,
+            200
+          ],
+          [
+            3,
+            420
+          ],
+          [
+            4,
+            120
+          ],
+          [
+            5,
+            130
+          ],
+          [
+            6,
+            120
+          ],
+          [
+            3,
+            420
+          ],
+          [
+            4,
+            120
+          ],
+          [
+            5,
+            130
+          ],
+          [
+            7,
+            300
+          ],
+          [
+            1,
+            150
+          ]
+        ]
+      }
+    }
+  },
+  "ejderya_meal": {
+    "cells": 8,
+    "pet": "ejderya",
+    "mirror": true,
+    "clips": {
+      "eat": {
+        "plain": true,
+        "loop": true,
+        "frames": [
+          [
+            2,
+            220
+          ],
+          [
+            3,
+            220
+          ],
+          [
+            4,
+            260
+          ],
+          [
+            4,
+            220
+          ]
+        ]
+      },
+      "drink": {
+        "plain": true,
+        "loop": true,
+        "frames": [
+          [
+            6,
+            200
+          ],
+          [
+            7,
+            200
+          ],
+          [
+            6,
+            200
+          ],
+          [
+            7,
+            200
+          ]
+        ]
+      }
+    }
+  },
+  "ejderya_care_roll": {
+    "cells": 8,
+    "pet": "ejderya",
+    "mirror": true,
+    "clips": {
+      "winglick": {
+        "from": [
+          "stand",
+          1
+        ],
+        "weight": 0.8,
+        "frames": [
+          [
+            1,
+            250
+          ],
+          [
+            2,
+            450
+          ],
+          [
+            3,
+            280
+          ],
+          [
+            4,
+            280
+          ],
+          [
+            3,
+            280
+          ],
+          [
+            4,
+            280
+          ],
+          [
+            3,
+            280
+          ],
+          [
+            2,
+            350
+          ],
+          [
+            1,
+            250
+          ]
+        ]
+      },
+      "bellyroll": {
+        "from": [
+          "lie",
+          4
+        ],
+        "weight": 0.7,
+        "frames": [
+          [
+            5,
+            250
+          ],
+          [
+            6,
+            260
+          ],
+          [
+            7,
+            450
+          ],
+          [
+            8,
+            450
+          ],
+          [
+            7,
+            450
+          ],
+          [
+            8,
+            450
+          ],
+          [
+            6,
+            260
+          ],
+          [
+            5,
+            250
+          ]
+        ]
+      }
+    }
+  },
+  "ejderya_melt_snow": {
+    "cells": 8,
+    "pet": "ejderya",
+    "mirror": true,
+    "origin": -28,
+    "down": {
+      "2": -2,
+      "3": -1,
+      "4": -1,
+      "5": -1,
+      "6": -1,
+      "7": -1,
+      "8": -1
+    },
+    "across": {
+      "2": -4,
+      "3": -4,
+      "4": -4,
+      "5": -4,
+      "6": -4,
+      "7": -4,
+      "8": -4
+    },
+    "clips": {
+      "melt": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0,
+        "role": "melt",
+        "frames": [
+          [
+            1,
+            160
+          ],
+          [
+            2,
+            680
+          ],
+          [
+            3,
+            110
+          ],
+          [
+            4,
+            90
+          ],
+          [
+            5,
+            130
+          ],
+          [
+            6,
+            120
+          ],
+          [
+            5,
+            120
+          ],
+          [
+            6,
+            140
+          ],
+          [
+            5,
+            120
+          ],
+          [
+            6,
+            160
+          ],
+          [
+            7,
+            420
+          ],
+          [
+            8,
+            520
+          ],
+          [
+            1,
+            160
+          ]
+        ],
+        "burns": [
+          null,
+          null,
+          null,
+          [
+            67,
+            15
+          ],
+          [
+            72,
+            28
+          ],
+          [
+            70,
+            34
+          ],
+          [
+            72,
+            28
+          ],
+          [
+            70,
+            34
+          ],
+          [
+            72,
+            28
+          ],
+          [
+            70,
+            34
+          ],
+          [
+            70,
+            24
+          ],
+          null,
+          null
+        ]
+      }
+    }
+  },
+  "ejderya_warm_bed": {
+    "cells": 8,
+    "pet": "ejderya",
+    "mirror": true,
+    "down": {
+      "7": -5
+    },
+    "clips": {
+      "warmbed": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0,
+        "role": "warm",
+        "fade": 120,
+        "frames": [
+          [
+            1,
+            120
+          ],
+          [
+            2,
+            520
+          ],
+          [
+            3,
+            450
+          ],
+          [
+            4,
+            450
+          ],
+          [
+            3,
+            450
+          ],
+          [
+            4,
+            550
+          ],
+          [
+            2,
+            320
+          ],
+          [
+            1,
+            160
+          ]
+        ],
+        "breath": [
+          null,
+          null,
+          [
+            45,
+            12
+          ],
+          [
+            44,
+            5
+          ],
+          [
+            45,
+            12
+          ],
+          [
+            44,
+            5
+          ],
+          null,
+          null
+        ]
+      },
+      "beddown": {
+        "from": [
+          "stand",
+          4
+        ],
+        "to": [
+          "sleep",
+          1
+        ],
+        "weight": 0,
+        "frames": [
+          [
+            7,
+            900
+          ]
+        ]
+      }
+    }
+  },
+  "bal_frisbee": {
+    "cells": 4,
+    "pet": "bal",
+    "mirror": true,
+    "origin": -21,
+    "clips": {
+      "snatch": {
+        "label": "Frizbi",
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0,
+        "role": "snatch",
+        "object": {
+          "role": "ball",
+          "dx": 124
+        },
+        "frames": [
+          [
+            2,
+            170
+          ],
+          [
+            3,
+            300
+          ],
+          [
+            4,
+            260
+          ]
+        ],
+        "ball": [
+          null,
+          [
+            124,
+            158
+          ],
+          [
+            113,
+            74
+          ]
+        ]
+      }
+    }
+  },
+  "ejderya_hoard": {
+    "cells": 8,
+    "pet": "ejderya",
+    "origin": 8,
+    "mirror": true,
+    "clips": {
+      "hoard": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0.6,
+        "fade": 200,
+        "object": {
+          "role": "ball",
+          "dx": 32
+        },
+        "frames": [
+          [
+            2,
+            300
+          ],
+          [
+            3,
+            700
+          ],
+          [
+            4,
+            500
+          ],
+          [
+            5,
+            2600
+          ],
+          [
+            7,
+            1000
+          ],
+          [
+            5,
+            2600
+          ],
+          [
+            4,
+            500
+          ],
+          [
+            3,
+            500
+          ],
+          [
+            2,
+            300
+          ]
+        ],
+        "ball": [
+          null,
+          [
+            32,
+            0
+          ],
+          [
+            20,
+            0
+          ],
+          [
+            20,
+            0
+          ],
+          [
+            20,
+            0
+          ],
+          [
+            20,
+            0
+          ],
+          [
+            20,
+            0
+          ],
+          [
+            32,
+            0
+          ],
+          null
+        ]
+      }
+    }
+  },
+  "ejderya_refik_wing": {
+    "cells": 4,
+    "pet": "ejderya",
+    "mirror": true,
+    "origin": -58,
+    "clips": {
+      "underwing": {
+        "label": "Kanat altında uyku",
+        "from": [
+          "sleep",
+          1
+        ],
+        "weight": 0.8,
+        "fade": 450,
+        "guests": [
+          {
+            "pet": "refik",
+            "dx": 116,
+            "from": [
+              "sleep",
+              1
+            ]
+          }
+        ],
+        "frames": [
+          [
+            2,
+            1200
+          ],
+          [
+            3,
+            1200
+          ],
+          [
+            4,
+            1200
+          ],
+          [
+            3,
+            1200
+          ],
+          [
+            4,
+            1200
+          ],
+          [
+            3,
+            1200
+          ],
+          [
+            4,
+            1200
+          ],
+          [
+            3,
+            1200
+          ],
+          [
+            4,
+            1200
+          ],
+          [
+            3,
+            1200
+          ],
+          [
+            4,
+            1200
+          ],
+          [
+            3,
+            1200
+          ],
+          [
+            4,
+            1200
+          ],
+          [
+            3,
+            1200
+          ],
+          [
+            4,
+            1200
+          ],
+          [
+            3,
+            1200
+          ],
+          [
+            4,
+            1200
+          ],
+          [
+            3,
+            1200
+          ],
+          [
+            4,
+            1200
+          ],
+          [
+            3,
+            1200
+          ],
+          [
+            4,
+            1200
+          ],
+          [
+            3,
+            1200
+          ],
+          [
+            4,
+            1200
+          ],
+          [
+            3,
+            1200
+          ],
+          [
+            4,
+            1200
+          ],
+          [
+            3,
+            1200
+          ],
+          [
+            4,
+            1200
+          ],
+          [
+            3,
+            1200
+          ],
+          [
+            4,
+            1200
+          ],
+          [
+            3,
+            1200
+          ],
+          [
+            2,
+            700
+          ]
+        ]
+      }
+    }
+  },
+  "ejderya_hanim_smoke": {
+    "cells": 4,
+    "pet": "ejderya",
+    "side": "left",
+    "origin": 48,
+    "clips": {
+      "smokering": {
+        "label": "Duman halkası",
+        "from": [
+          "stand",
+          1
+        ],
+        "weight": 0.8,
+        "fade": 120,
+        "guests": [
+          {
+            "pet": "hanim",
+            "dx": 106,
+            "faces": true,
+            "from": [
+              "stand",
+              1
+            ]
+          }
+        ],
+        "frames": [
+          [
+            1,
+            350
+          ],
+          [
+            2,
+            900
+          ],
+          [
+            3,
+            1000
+          ],
+          [
+            4,
+            1300
+          ],
+          [
+            1,
+            350
+          ]
+        ]
+      }
+    }
+  },
+  "refik_watch_feather": {
+    "cells": 8,
+    "pet": "refik",
+    "mirror": true,
+    "origin": -20,
+    "clips": {
+      "follow": {
+        "from": [
+          "turn",
+          4
+        ],
+        "weight": 0,
+        "frames": [
+          [
+            6,
+            400
+          ],
+          [
+            7,
+            400
+          ],
+          [
+            8,
+            400
+          ]
+        ]
+      }
+    }
+  },
+  "refik_panic": {
+    "cells": 8,
+    "pet": "refik",
+    "mirror": true,
+    "clips": {
+      "panic": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0,
+        "loop": true,
+        "frames": [
+          [
+            2,
+            62
+          ],
+          [
+            3,
+            62
+          ],
+          [
+            4,
+            62
+          ],
+          [
+            5,
+            62
+          ],
+          [
+            6,
+            62
+          ]
+        ]
+      },
+      "brake": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0,
+        "frames": [
+          [
+            7,
+            900
+          ]
+        ]
+      },
+      "look": {
+        "from": [
+          "turn",
+          4
+        ],
+        "weight": 0,
+        "frames": [
+          [
+            8,
+            1200
+          ]
+        ]
+      }
+    }
+  },
+  "hanim_panic": {
+    "cells": 8,
+    "pet": "hanim",
+    "clips": {
+      "panic": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0,
+        "loop": true,
+        "frames": [
+          [
+            2,
+            62
+          ],
+          [
+            3,
+            62
+          ],
+          [
+            4,
+            62
+          ],
+          [
+            5,
+            62
+          ],
+          [
+            6,
+            62
+          ]
+        ]
+      },
+      "brake": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0,
+        "frames": [
+          [
+            7,
+            900
+          ]
+        ]
+      },
+      "look": {
+        "from": [
+          "turn",
+          4
+        ],
+        "weight": 0,
+        "frames": [
+          [
+            8,
+            1200
+          ]
+        ]
+      }
+    }
+  },
+  "hanim_panic_left": {
+    "cells": 8,
+    "pet": "hanim",
+    "side": "left",
+    "clips": {
+      "panic": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0,
+        "loop": true,
+        "frames": [
+          [
+            2,
+            62
+          ],
+          [
+            3,
+            62
+          ],
+          [
+            4,
+            62
+          ],
+          [
+            5,
+            62
+          ],
+          [
+            6,
+            62
+          ]
+        ]
+      },
+      "brake": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0,
+        "frames": [
+          [
+            7,
+            900
+          ]
+        ]
+      },
+      "look": {
+        "from": [
+          "turn",
+          4
+        ],
+        "weight": 0,
+        "frames": [
+          [
+            8,
+            1200
+          ]
+        ]
+      }
+    }
+  },
+  "ejderya_sneeze": {
+    "cells": 8,
+    "pet": "ejderya",
+    "mirror": true,
+    "clips": {
+      "sneeze": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0.8,
+        "burst": 3,
+        "frames": [
+          [
+            1,
+            200
+          ],
+          [
+            2,
+            650
+          ],
+          [
+            3,
+            700
+          ],
+          [
+            4,
+            380
+          ],
+          [
+            5,
+            700
+          ],
+          [
+            6,
+            900
+          ],
+          [
+            7,
+            1100
+          ],
+          [
+            8,
+            350
+          ],
+          [
+            1,
+            200
+          ]
+        ]
+      }
+    }
+  },
+  "ejderya_refik_ride": {
+    "cells": 8,
+    "pet": "ejderya",
+    "mirror": true,
+    "origin": 4,
+    "down": {
+      "5": 33,
+      "6": 33,
+      "7": 33,
+      "8": 33
+    },
+    "across": {
+      "2": -10
+    },
+    "clips": {
+      "mount": {
+        "label": "Sırtta uçuş",
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0.6,
+        "role": "ride",
+        "guests": [
+          {
+            "pet": "refik",
+            "dx": -80,
+            "from": [
+              "stand",
+              4
+            ]
+          }
+        ],
+        "frames": [
+          [
+            2,
+            240
+          ],
+          [
+            3,
+            1100
+          ],
+          [
+            4,
+            600
+          ]
+        ]
+      },
+      "ridefly": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0,
+        "loop": true,
+        "guests": [
+          {
+            "pet": "refik",
+            "dx": 0,
+            "from": [
+              "stand",
+              4
+            ]
+          }
+        ],
+        "frames": [
+          [
+            5,
+            120
+          ],
+          [
+            6,
+            90
+          ],
+          [
+            7,
+            140
+          ],
+          [
+            6,
+            90
+          ]
+        ]
+      },
+      "ridelook": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0,
+        "guests": [
+          {
+            "pet": "refik",
+            "dx": 0,
+            "from": [
+              "stand",
+              4
+            ]
+          }
+        ],
+        "frames": [
+          [
+            8,
+            1100
+          ]
+        ]
+      }
+    }
+  },
+  "ejderya_refik_throw": {
+    "cells": 8,
+    "pet": "ejderya",
+    "mirror": true,
+    "origin": 4,
+    "down": {
+      "2": -8,
+      "3": 72,
+      "4": 87,
+      "6": 19,
+      "7": 32,
+      "8": 47
+    },
+    "clips": {
+      "rideroll": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0,
+        "guests": [
+          {
+            "pet": "refik",
+            "dx": 0,
+            "from": [
+              "stand",
+              4
+            ]
+          }
+        ],
+        "drop": [
+          0,
+          -49
+        ],
+        "frames": [
+          [
+            2,
+            220
+          ],
+          [
+            3,
+            520
+          ],
+          [
+            4,
+            120
+          ]
+        ]
+      },
+      "rollout": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0,
+        "frames": [
+          [
+            7,
+            260
+          ]
+        ]
+      },
+      "laugh": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0,
+        "frames": [
+          [
+            8,
+            1100
+          ]
+        ]
+      },
+      "tumble": {
+        "pet": "refik",
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0,
+        "grip": [
+          0,
+          30
+        ],
+        "origin": 4,
+        "frames": [
+          [
+            6,
+            400
+          ]
+        ]
+      }
+    }
+  },
+  "bal_refik_welcome": {
+    "cells": 4,
+    "pet": "bal",
+    "side": "left",
+    "mirror": true,
+    "origin": 38,
+    "clips": {
+      "welcome": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0.4,
+        "role": "welcome",
+        "fade": 120,
+        "guests": [
+          {
+            "pet": "refik",
+            "dx": 150,
+            "faces": true,
+            "from": [
+              "turn",
+              4
+            ]
+          }
+        ],
+        "frames": [
+          [
+            1,
+            250
+          ],
+          [
+            2,
+            700
+          ],
+          [
+            3,
+            350
+          ],
+          [
+            2,
+            220
+          ],
+          [
+            3,
+            350
+          ],
+          [
+            2,
+            220
+          ],
+          [
+            3,
+            500
+          ],
+          [
+            4,
+            1500
+          ]
+        ]
+      }
+    }
+  },
+  "refik_bazooka": {
+    "cells": 8,
+    "pet": "refik",
+    "mirror": true,
+    "origin": -20,
+    "clips": {
+      "aim": {
+        "label": "Bazuka",
+        "role": "rocket",
+        "from": [
+          "turn",
+          4
+        ],
+        "weight": 0,
+        "fade": 100,
+        "frames": [
+          [
+            2,
+            900
+          ],
+          [
+            3,
+            900
+          ],
+          [
+            4,
+            900
+          ]
+        ]
+      },
+      "recoil": {
+        "from": [
+          "turn",
+          4
+        ],
+        "weight": 0,
+        "frames": [
+          [
+            5,
+            320
+          ],
+          [
+            6,
+            1300
+          ]
+        ]
+      },
+      "peek": {
+        "from": [
+          "turn",
+          4
+        ],
+        "weight": 0,
+        "loop": true,
+        "frames": [
+          [
+            8,
+            900
+          ],
+          [
+            8,
+            900
+          ]
+        ]
+      },
+      "cheer": {
+        "from": [
+          "turn",
+          4
+        ],
+        "weight": 0,
+        "frames": [
+          [
+            7,
+            650
+          ],
+          [
+            8,
+            220
+          ],
+          [
+            7,
+            650
+          ],
+          [
+            8,
+            220
+          ],
+          [
+            7,
+            900
+          ]
+        ]
+      }
+    }
+  },
+  "ejderya_soot": {
+    "cells": 8,
+    "pet": "ejderya",
+    "mirror": true,
+    "down": {
+      "2": 13
+    },
+    "clips": {
+      "sootfall": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0,
+        "loop": true,
+        "frames": [
+          [
+            2,
+            200
+          ],
+          [
+            2,
+            200
+          ]
+        ]
+      },
+      "sootdown": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0,
+        "role": "sooty",
+        "frames": [
+          [
+            3,
+            1700
+          ],
+          [
+            4,
+            320
+          ],
+          [
+            3,
+            260
+          ],
+          [
+            4,
+            420
+          ],
+          [
+            3,
+            700
+          ]
+        ]
+      },
+      "flag": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0,
+        "frames": [
+          [
+            5,
+            380
+          ],
+          [
+            6,
+            380
+          ],
+          [
+            5,
+            380
+          ],
+          [
+            6,
+            380
+          ],
+          [
+            5,
+            380
+          ],
+          [
+            6,
+            380
+          ],
+          [
+            5,
+            900
+          ]
+        ]
+      },
+      "sootsit": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0,
+        "frames": [
+          [
+            7,
+            2200
+          ]
+        ]
+      },
+      "shake": {
+        "from": [
+          "stand",
+          4
+        ],
+        "weight": 0,
+        "frames": [
+          [
+            8,
+            700
+          ]
+        ]
+      }
+    }
+  },
+  "refik_case": {
+    "cells": 8,
+    "pet": "refik",
+    "mirror": true,
+    "origin": -20,
+    "clips": {
+      "button": {
+        "label": "Kırmızı düğme",
+        "role": "raid",
+        "from": [
+          "turn",
+          4
+        ],
+        "weight": 0,
+        "fade": 100,
+        "frames": [
+          [
+            2,
+            900
+          ],
+          [
+            3,
+            900
+          ],
+          [
+            4,
+            1300
+          ],
+          [
+            3,
+            350
+          ],
+          [
+            5,
+            800
+          ],
+          [
+            6,
+            700
+          ]
+        ]
+      },
+      "skyward": {
+        "from": [
+          "turn",
+          4
+        ],
+        "weight": 0,
+        "frames": [
+          [
+            7,
+            1700
+          ]
+        ]
+      },
+      "hide": {
+        "from": [
+          "turn",
+          4
+        ],
+        "weight": 0,
+        "loop": true,
+        "frames": [
+          [
+            8,
+            600
+          ],
+          [
+            8,
+            600
+          ]
+        ]
+      }
+    }
+  },
+  "pair_duel": {
+    "cells": 8,
+    "pet": "hanim",
+    "side": "right",
+    "origin": -46,
+    "clips": {
+      "duel": {
+        "label": "Kılıç düellosu",
+        "from": [
+          "turn",
+          4
+        ],
+        "weight": 0.5,
+        "guests": [
+          {
+            "pet": "refik",
+            "dx": 92,
+            "faces": true,
+            "from": [
+              "turn",
+              4
+            ]
+          }
+        ],
+        "frames": [
+          [
+            1,
+            900
+          ],
+          [
+            2,
+            500
+          ],
+          [
+            2,
+            160
+          ],
+          [
+            2,
+            600
+          ],
+          [
+            2,
+            160
+          ],
+          [
+            2,
+            900
+          ],
+          [
+            3,
+            500
+          ],
+          [
+            2,
+            350
+          ],
+          [
+            4,
+            450
+          ],
+          [
+            3,
+            300
+          ],
+          [
+            5,
+            500
+          ],
+          [
+            3,
+            350
+          ],
+          [
+            4,
+            380
+          ],
+          [
+            5,
+            420
+          ],
+          [
+            6,
+            250
+          ],
+          [
+            6,
+            250
+          ],
+          [
+            6,
+            250
+          ],
+          [
+            6,
+            250
+          ],
+          [
+            6,
+            250
+          ],
+          [
+            6,
+            250
+          ],
+          [
+            2,
+            350
+          ],
+          [
+            5,
+            380
+          ],
+          [
+            3,
+            300
+          ],
+          [
+            4,
+            300
+          ],
+          [
+            2,
+            400
+          ],
+          [
+            6,
+            250
+          ],
+          [
+            6,
+            250
+          ],
+          [
+            6,
+            250
+          ],
+          [
+            7,
+            200
+          ],
+          [
+            7,
+            150
+          ],
+          [
+            7,
+            120
+          ],
+          [
+            7,
+            150
+          ],
+          [
+            7,
+            1400
+          ],
+          [
+            7,
+            900
+          ],
+          [
+            7,
+            300
+          ],
+          [
+            8,
+            2600
+          ]
+        ],
+        "blades": [
+          [],
+          [
+            [
+              1,
+              30,
+              8.9,
+              35.8,
+              0
+            ]
+          ],
+          [
+            [
+              1,
+              30,
+              32.6,
+              53.0,
+              0
+            ]
+          ],
+          [
+            [
+              1,
+              30,
+              53.6,
+              68.3,
+              0
+            ]
+          ],
+          [
+            [
+              1,
+              30,
+              53.6,
+              68.3,
+              0
+            ],
+            [
+              93,
+              30,
+              66.3,
+              48.9,
+              1
+            ]
+          ],
+          [
+            [
+              1,
+              30,
+              53.6,
+              68.3,
+              0
+            ],
+            [
+              93,
+              30,
+              39.7,
+              67.7,
+              1
+            ]
+          ],
+          [
+            [
+              22,
+              38,
+              62.3,
+              100.4,
+              0
+            ],
+            [
+              68.5,
+              38,
+              37.3,
+              104.3,
+              1
+            ]
+          ],
+          [
+            [
+              1,
+              30,
+              53.6,
+              68.3,
+              0
+            ],
+            [
+              93,
+              30,
+              39.7,
+              67.7,
+              1
+            ]
+          ],
+          [
+            [
+              32.5,
+              59,
+              83.2,
+              105.8,
+              0
+            ],
+            [
+              52,
+              67,
+              116.4,
+              85.2,
+              1
+            ]
+          ],
+          [
+            [
+              22,
+              38,
+              62.3,
+              100.4,
+              0
+            ],
+            [
+              68.5,
+              38,
+              37.3,
+              104.3,
+              1
+            ]
+          ],
+          [
+            [
+              31,
+              52,
+              46.6,
+              104.0,
+              0
+            ],
+            [
+              54.5,
+              21,
+              6.4,
+              3.4,
+              1
+            ]
+          ],
+          [
+            [
+              22,
+              38,
+              62.3,
+              100.4,
+              0
+            ],
+            [
+              68.5,
+              38,
+              37.3,
+              104.3,
+              1
+            ]
+          ],
+          [
+            [
+              32.5,
+              59,
+              83.2,
+              105.8,
+              0
+            ],
+            [
+              52,
+              67,
+              116.4,
+              85.2,
+              1
+            ]
+          ],
+          [
+            [
+              31,
+              52,
+              46.6,
+              104.0,
+              0
+            ],
+            [
+              54.5,
+              21,
+              6.4,
+              3.4,
+              1
+            ]
+          ],
+          [
+            [
+              33.5,
+              42,
+              64.0,
+              109.0,
+              0
+            ],
+            [
+              55,
+              42,
+              29.0,
+              109.0,
+              1
+            ]
+          ],
+          [
+            [
+              33.5,
+              42,
+              64.0,
+              109.0,
+              0
+            ],
+            [
+              55,
+              42,
+              29.0,
+              109.0,
+              1
+            ]
+          ],
+          [
+            [
+              33.5,
+              42,
+              64.0,
+              109.0,
+              0
+            ],
+            [
+              55,
+              42,
+              29.0,
+              109.0,
+              1
+            ]
+          ],
+          [
+            [
+              33.5,
+              42,
+              64.0,
+              109.0,
+              0
+            ],
+            [
+              55,
+              42,
+              29.0,
+              109.0,
+              1
+            ]
+          ],
+          [
+            [
+              33.5,
+              42,
+              64.0,
+              109.0,
+              0
+            ],
+            [
+              55,
+              42,
+              29.0,
+              109.0,
+              1
+            ]
+          ],
+          [
+            [
+              33.5,
+              42,
+              64.0,
+              109.0,
+              0
+            ],
+            [
+              55,
+              42,
+              29.0,
+              109.0,
+              1
+            ]
+          ],
+          [
+            [
+              1,
+              30,
+              53.6,
+              68.3,
+              0
+            ],
+            [
+              93,
+              30,
+              39.7,
+              67.7,
+              1
+            ]
+          ],
+          [
+            [
+              31,
+              52,
+              46.6,
+              104.0,
+              0
+            ],
+            [
+              54.5,
+              21,
+              6.4,
+              3.4,
+              1
+            ]
+          ],
+          [
+            [
+              22,
+              38,
+              62.3,
+              100.4,
+              0
+            ],
+            [
+              68.5,
+              38,
+              37.3,
+              104.3,
+              1
+            ]
+          ],
+          [
+            [
+              32.5,
+              59,
+              83.2,
+              105.8,
+              0
+            ],
+            [
+              52,
+              67,
+              116.4,
+              85.2,
+              1
+            ]
+          ],
+          [
+            [
+              1,
+              30,
+              53.6,
+              68.3,
+              0
+            ],
+            [
+              93,
+              30,
+              39.7,
+              67.7,
+              1
+            ]
+          ],
+          [
+            [
+              33.5,
+              42,
+              64.0,
+              109.0,
+              0
+            ],
+            [
+              55,
+              42,
+              29.0,
+              109.0,
+              1
+            ]
+          ],
+          [
+            [
+              33.5,
+              42,
+              64.0,
+              109.0,
+              0
+            ],
+            [
+              55,
+              42,
+              29.0,
+              109.0,
+              1
+            ]
+          ],
+          [
+            [
+              33.5,
+              42,
+              64.0,
+              109.0,
+              0
+            ],
+            [
+              55,
+              42,
+              29.0,
+              109.0,
+              1
+            ]
+          ],
+          [
+            [
+              -9,
+              37,
+              48.2,
+              3.9,
+              0
+            ],
+            [
+              92,
+              32,
+              40.0,
+              69.7,
+              1
+            ]
+          ],
+          [
+            [
+              -9,
+              37,
+              48.2,
+              3.9,
+              0
+            ],
+            [
+              92,
+              32,
+              71.2,
+              47.1,
+              1
+            ]
+          ],
+          [
+            [
+              -9,
+              37,
+              48.2,
+              3.9,
+              0
+            ],
+            [
+              92,
+              32,
+              45.2,
+              65.9,
+              1
+            ]
+          ],
+          [
+            [
+              -9,
+              37,
+              48.2,
+              3.9,
+              0
+            ],
+            [
+              92,
+              32,
+              81.6,
+              39.5,
+              1
+            ]
+          ],
+          [
+            [
+              -9,
+              37,
+              48.2,
+              3.9,
+              0
+            ]
+          ],
+          [
+            [
+              -9,
+              37,
+              19.6,
+              20.4,
+              0
+            ]
+          ],
+          [
+            [
+              -9,
+              37,
+              2.4,
+              30.4,
+              0
+            ]
+          ],
+          []
+        ],
+        "clash": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          [
+            49,
+            72
+          ],
+          null,
+          [
+            62,
+            78
+          ],
+          null,
+          null,
+          [
+            49,
+            72
+          ],
+          [
+            62,
+            78
+          ],
+          null,
+          [
+            45,
+            66
+          ],
+          [
+            45,
+            66
+          ],
+          [
+            45,
+            66
+          ],
+          [
+            45,
+            66
+          ],
+          [
+            45,
+            66
+          ],
+          [
+            45,
+            66
+          ],
+          null,
+          null,
+          [
+            49,
+            72
+          ],
+          [
+            62,
+            78
+          ],
+          null,
+          [
+            45,
+            66
+          ],
+          [
+            45,
+            66
+          ],
+          [
+            45,
+            66
+          ],
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      }
+    }
+  },
+  "berk_hanim_wing": {
+    "cells": 10,
+    "pet": "berk",
+    "mirror": true,
+    "origin": 8,
+    "clips": {
+      "wingnap": {
+        "label": "Kazın kanadı altında uyku",
+        "from": [
+          "lie",
+          5
+        ],
+        "weight": 0.9,
+        "fade": 180,
+        "guests": [
+          {
+            "pet": "hanim",
+            "dx": -16,
+            "from": [
+              "sleep",
+              1
+            ]
+          }
+        ],
+        "frames": [
+          [
+            1,
+            900
+          ],
+          [
+            2,
+            170
+          ],
+          [
+            3,
+            170
+          ],
+          [
+            4,
+            170
+          ],
+          [
+            5,
+            170
+          ],
+          [
+            6,
+            170
+          ],
+          [
+            7,
+            170
+          ],
+          [
+            8,
+            170
+          ],
+          [
+            9,
+            1300
+          ],
+          [
+            10,
+            1300
+          ],
+          [
+            9,
+            1300
+          ],
+          [
+            10,
+            1300
+          ],
+          [
+            9,
+            1300
+          ],
+          [
+            10,
+            1300
+          ],
+          [
+            9,
+            1300
+          ],
+          [
+            10,
+            1300
+          ],
+          [
+            9,
+            1300
+          ],
+          [
+            10,
+            1300
+          ],
+          [
+            9,
+            1300
+          ],
+          [
+            10,
+            1300
+          ],
+          [
+            9,
+            1300
+          ],
+          [
+            10,
+            1300
+          ],
+          [
+            9,
+            1300
+          ],
+          [
+            10,
+            1300
+          ],
+          [
+            9,
+            1300
+          ],
+          [
+            10,
+            1300
+          ],
+          [
+            9,
+            1300
+          ],
+          [
+            10,
+            1300
+          ],
+          [
+            9,
+            1300
+          ],
+          [
+            10,
+            1300
+          ],
+          [
+            9,
+            1300
+          ],
+          [
+            10,
+            1300
+          ],
+          [
+            9,
+            1300
+          ],
+          [
+            10,
+            1300
+          ],
+          [
+            9,
+            1300
+          ],
+          [
+            10,
+            1300
+          ],
+          [
+            9,
+            1300
+          ],
+          [
+            10,
+            1300
+          ],
+          [
+            9,
+            1300
+          ],
+          [
+            10,
+            1300
+          ],
+          [
+            9,
+            1300
+          ],
+          [
+            10,
+            1300
+          ],
+          [
+            9,
+            1300
+          ],
+          [
+            10,
+            1300
+          ],
+          [
+            9,
+            1300
+          ],
+          [
+            10,
+            1300
+          ],
+          [
+            9,
+            1300
+          ],
+          [
+            10,
+            1300
+          ],
+          [
+            9,
+            1300
+          ],
+          [
+            10,
+            1300
+          ],
+          [
+            9,
+            1300
+          ],
+          [
+            10,
+            1300
+          ],
+          [
+            9,
+            1300
+          ],
+          [
+            10,
+            1300
+          ],
+          [
+            9,
+            1300
+          ],
+          [
+            10,
+            1300
+          ],
+          [
+            9,
+            1300
+          ],
+          [
+            10,
+            1300
+          ],
+          [
+            9,
+            1300
+          ],
+          [
+            10,
+            1300
+          ],
+          [
+            9,
+            500
+          ],
+          [
+            8,
+            170
+          ],
+          [
+            7,
+            170
+          ],
+          [
+            6,
+            170
+          ],
+          [
+            5,
+            170
+          ],
+          [
+            4,
+            170
+          ],
+          [
+            3,
+            170
+          ],
+          [
+            2,
+            170
+          ],
+          [
+            1,
+            400
+          ]
+        ]
+      }
+    }
+  },
+  "berk_refik_tail": {
+    "cells": 9,
+    "pet": "berk",
+    "mirror": true,
+    "origin": -45,
+    "clips": {
+      "tailpull": {
+        "label": "Kuyruk çekme",
+        "from": [
+          "eat",
+          5
+        ],
+        "to": [
+          "stand",
+          2
+        ],
+        "weight": 0.7,
+        "guests": [
+          {
+            "pet": "refik",
+            "dx": 102,
+            "from": [
+              "turn",
+              4
+            ],
+            "to": [
+              "stand",
+              4
+            ],
+            "to_dx": 98
+          }
+        ],
+        "frames": [
+          [
+            1,
+            650
+          ],
+          [
+            2,
+            170
+          ],
+          [
+            3,
+            90
+          ],
+          [
+            4,
+            90
+          ],
+          [
+            5,
+            100
+          ],
+          [
+            6,
+            110
+          ],
+          [
+            7,
+            110
+          ],
+          [
+            8,
+            120
+          ],
+          [
+            9,
+            140
+          ],
+          [
+            8,
+            120
+          ],
+          [
+            7,
+            110
+          ],
+          [
+            8,
+            120
+          ],
+          [
+            9,
+            140
+          ],
+          [
+            8,
+            120
+          ],
+          [
+            7,
+            110
+          ],
+          [
+            8,
+            120
+          ],
+          [
+            9,
+            140
+          ],
+          [
+            8,
+            120
+          ],
+          [
+            7,
+            110
+          ],
+          [
+            8,
+            120
+          ],
+          [
+            9,
+            140
+          ],
+          [
+            8,
+            120
+          ],
+          [
+            7,
+            110
+          ],
+          [
+            8,
+            120
+          ],
+          [
+            9,
+            140
+          ],
+          [
+            8,
+            120
+          ],
+          [
+            9,
+            260
+          ]
+        ]
+      }
+    }
+  },
+  "berk_refik_ride": {
+    "cells": 9,
+    "pet": "berk",
+    "mirror": true,
+    "origin": 6,
+    "clips": {
+      "carry": {
+        "label": "Kazın sırtında gezinti",
+        "from": [
+          "stand",
+          2
+        ],
+        "weight": 0.8,
+        "role": "carry",
+        "speed": 62,
+        "guests": [
+          {
+            "pet": "refik",
+            "dx": -84,
+            "from": [
+              "stand",
+              4
+            ],
+            "perch": [
+              -16,
+              46
+            ]
+          }
+        ],
+        "frames": [
+          [
+            1,
+            900
+          ],
+          [
+            2,
+            135
+          ],
+          [
+            3,
+            135
+          ],
+          [
+            4,
+            135
+          ],
+          [
+            5,
+            135
+          ],
+          [
+            6,
+            135
+          ],
+          [
+            7,
+            135
+          ],
+          [
+            8,
+            135
+          ],
+          [
+            9,
+            135
+          ],
+          [
+            2,
+            135
+          ],
+          [
+            3,
+            135
+          ],
+          [
+            4,
+            135
+          ],
+          [
+            5,
+            135
+          ],
+          [
+            6,
+            135
+          ],
+          [
+            7,
+            135
+          ],
+          [
+            8,
+            135
+          ],
+          [
+            9,
+            135
+          ],
+          [
+            2,
+            135
+          ],
+          [
+            3,
+            135
+          ],
+          [
+            4,
+            135
+          ],
+          [
+            5,
+            135
+          ],
+          [
+            6,
+            135
+          ],
+          [
+            7,
+            135
+          ],
+          [
+            8,
+            135
+          ],
+          [
+            9,
+            135
+          ],
+          [
+            1,
+            700
+          ]
+        ]
+      }
+    }
+  },
+  "berk_boxhead": {
+    "cells": 8,
+    "pet": "berk",
+    "mirror": true,
+    "clips": {
+      "boxhead": {
+        "from": [
+          "stand",
+          2
+        ],
+        "weight": 0,
+        "speed": 40,
+        "frames": [
+          [
+            1,
+            170
+          ],
+          [
+            2,
+            170
+          ],
+          [
+            3,
+            170
+          ],
+          [
+            4,
+            170
+          ],
+          [
+            5,
+            170
+          ],
+          [
+            6,
+            170
+          ],
+          [
+            7,
+            170
+          ],
+          [
+            8,
+            170
+          ],
+          [
+            1,
+            170
+          ],
+          [
+            2,
+            170
+          ],
+          [
+            3,
+            170
+          ],
+          [
+            4,
+            170
+          ],
+          [
+            5,
+            170
+          ],
+          [
+            6,
+            170
+          ],
+          [
+            7,
+            170
+          ],
+          [
+            8,
+            170
+          ],
+          [
+            1,
+            170
+          ],
+          [
+            2,
+            170
+          ],
+          [
+            3,
+            170
+          ],
+          [
+            4,
+            170
+          ],
+          [
+            5,
+            170
+          ],
+          [
+            6,
+            170
+          ],
+          [
+            7,
+            170
+          ],
+          [
+            8,
+            170
+          ]
+        ]
+      }
+    }
+  },
+  "berk_box": {
+    "cells": 9,
+    "pet": "berk",
+    "side": "front",
+    "clips": {
+      "boxpeek": {
+        "from": [
+          "sit_breath",
+          1
+        ],
+        "weight": 0,
+        "object": {
+          "role": "box",
+          "dx": 0
+        },
+        "frames": [
+          [
+            5,
+            300
+          ],
+          [
+            4,
+            90
+          ],
+          [
+            3,
+            80
+          ],
+          [
+            2,
+            80
+          ],
+          [
+            1,
+            1600
+          ],
+          [
+            2,
+            90
+          ],
+          [
+            3,
+            900
+          ],
+          [
+            4,
+            130
+          ],
+          [
+            5,
+            700
+          ],
+          [
+            6,
+            160
+          ],
+          [
+            7,
+            2200
+          ],
+          [
+            8,
+            300
+          ],
+          [
+            7,
+            900
+          ],
+          [
+            6,
+            160
+          ],
+          [
+            5,
+            600
+          ]
+        ]
+      }
+    }
+  },
+  "refik_boxslide": {
+    "cells": 9,
+    "pet": "refik",
+    "mirror": true,
+    "clips": {
+      "boxslide": {
+        "from": [
+          "sit_breath",
+          1
+        ],
+        "weight": 0,
+        "role": "boxslide",
+        "frames": [
+          [
+            1,
+            500
+          ],
+          [
+            2,
+            90
+          ],
+          [
+            3,
+            90
+          ],
+          [
+            4,
+            90
+          ],
+          [
+            5,
+            90
+          ],
+          [
+            6,
+            90
+          ],
+          [
+            7,
+            90
+          ],
+          [
+            8,
+            90
+          ],
+          [
+            9,
+            90
+          ],
+          [
+            8,
+            90
+          ],
+          [
+            7,
+            90
+          ],
+          [
+            4,
+            90
+          ],
+          [
+            5,
+            90
+          ],
+          [
+            6,
+            90
+          ],
+          [
+            7,
+            90
+          ],
+          [
+            8,
+            90
+          ],
+          [
+            9,
+            90
+          ],
+          [
+            8,
+            90
+          ],
+          [
+            7,
+            90
+          ],
+          [
+            4,
+            120
+          ],
+          [
+            3,
+            140
+          ],
+          [
+            2,
+            160
+          ],
+          [
+            1,
+            500
+          ]
+        ],
+        "speed": 200
+      }
+    },
+    "origin": -3
+  },
+  "refik_pool": {
+    "cells": 9,
+    "pet": "refik",
+    "mirror": true,
+    "origin": -19,
+    "clips": {
+      "pawdip": {
+        "from": [
+          "turn",
+          4
+        ],
+        "weight": 0,
+        "role": "pawdip",
+        "object": {
+          "role": "pool",
+          "dx": 63
+        },
+        "splash": [
+          29,
+          20
+        ],
+        "frames": [
+          [
+            1,
+            500
+          ],
+          [
+            2,
+            120
+          ],
+          [
+            3,
+            120
+          ],
+          [
+            4,
+            130
+          ],
+          [
+            5,
+            420
+          ],
+          [
+            6,
+            140
+          ],
+          [
+            7,
+            140
+          ],
+          [
+            8,
+            220
+          ],
+          [
+            7,
+            120
+          ],
+          [
+            6,
+            140
+          ],
+          [
+            7,
+            140
+          ],
+          [
+            8,
+            220
+          ],
+          [
+            7,
+            120
+          ],
+          [
+            6,
+            140
+          ],
+          [
+            7,
+            140
+          ],
+          [
+            8,
+            220
+          ],
+          [
+            7,
+            120
+          ],
+          [
+            9,
+            500
+          ],
+          [
+            5,
+            300
+          ],
+          [
+            4,
+            130
+          ],
+          [
+            3,
+            120
+          ],
+          [
+            2,
+            120
+          ],
+          [
+            1,
+            300
+          ]
+        ]
+      }
+    }
+  },
+  "berk_honk": {
+    "cells": 9,
+    "pet": "berk",
+    "mirror": true,
+    "origin": 5,
+    "clips": {
+      "honk": {
+        "label": "HONK",
+        "from": [
+          "stand",
+          2
+        ],
+        "weight": 0.9,
+        "role": "honk",
+        "frames": [
+          [
+            1,
+            90
+          ],
+          [
+            2,
+            90
+          ],
+          [
+            3,
+            90
+          ],
+          [
+            4,
+            80
+          ],
+          [
+            5,
+            80
+          ],
+          [
+            6,
+            80
+          ],
+          [
+            7,
+            80
+          ],
+          [
+            8,
+            80
+          ],
+          [
+            9,
+            320
+          ],
+          [
+            9,
+            160
+          ],
+          [
+            8,
+            120
+          ],
+          [
+            9,
+            320
+          ],
+          [
+            8,
+            90
+          ],
+          [
+            7,
+            90
+          ],
+          [
+            6,
+            100
+          ],
+          [
+            4,
+            110
+          ],
+          [
+            2,
+            110
+          ],
+          [
+            1,
+            140
+          ]
+        ]
+      }
+    }
+  },
+  "berk_fetch": {
+    "cells": 5,
+    "pet": "berk",
+    "mirror": true,
+    "origin": 5,
+    "clips": {
+      "fetch": {
+        "from": [
+          "stand",
+          2
+        ],
+        "weight": 0.7,
+        "role": "fetch",
+        "object": {
+          "role": "ball",
+          "dx": 63
+        },
+        "frames": [
+          [
+            2,
+            110
+          ],
+          [
+            3,
+            130
+          ],
+          [
+            4,
+            150
+          ],
+          [
+            5,
+            280
+          ],
+          [
+            4,
+            130
+          ],
+          [
+            3,
+            120
+          ],
+          [
+            2,
+            110
+          ],
+          [
+            1,
+            500
+          ]
+        ],
+        "ball": [
+          null,
+          null,
+          null,
+          [
+            63,
+            10
+          ],
+          [
+            56,
+            21
+          ],
+          [
+            57,
+            22
+          ],
+          [
+            65,
+            56
+          ],
+          [
+            50,
+            95
+          ]
+        ]
+      },
+      "giveball": {
+        "from": [
+          "stand",
+          2
+        ],
+        "weight": 0,
+        "frames": [
+          [
+            1,
+            500
+          ],
+          [
+            2,
+            110
+          ],
+          [
+            3,
+            130
+          ],
+          [
+            4,
+            150
+          ],
+          [
+            5,
+            200
+          ],
+          [
+            5,
+            350
+          ],
+          [
+            4,
+            130
+          ],
+          [
+            3,
+            120
+          ],
+          [
+            2,
+            110
+          ]
+        ],
+        "ball": [
+          [
+            50,
+            95
+          ],
+          [
+            65,
+            56
+          ],
+          [
+            57,
+            22
+          ],
+          [
+            56,
+            21
+          ],
+          [
+            63,
+            10
+          ],
+          null,
+          null,
+          null,
+          null
+        ],
+        "walk": [
+          [
+            50,
+            95
+          ],
+          [
+            52,
+            95
+          ],
+          [
+            53,
+            96
+          ],
+          [
+            55,
+            96
+          ],
+          [
+            54,
+            97
+          ],
+          [
+            53,
+            97
+          ],
+          [
+            51,
+            96
+          ],
+          [
+            50,
+            94
+          ],
+          [
+            50,
+            92
+          ],
+          [
+            51,
+            95
+          ],
+          [
+            53,
+            96
+          ],
+          [
+            55,
+            98
+          ],
+          [
+            54,
+            100
+          ],
+          [
+            53,
+            100
+          ],
+          [
+            51,
+            99
+          ],
+          [
+            50,
+            97
+          ]
+        ]
+      }
+    }
+  },
+  "ejderya_heat": {
+    "cells": 9,
+    "pet": "ejderya",
+    "mirror": true,
+    "origin": -19,
+    "clips": {
+      "heat": {
+        "label": "Balon yolculuğu",
+        "from": [
+          "turn",
+          4
+        ],
+        "weight": 0.12,
+        "role": "balloon",
+        "flame": [
+          null,
+          null,
+          null,
+          null,
+          [
+            42,
+            90
+          ],
+          [
+            42,
+            90
+          ],
+          [
+            42,
+            90
+          ],
+          [
+            42,
+            90
+          ],
+          null,
+          null,
+          null
+        ],
+        "frames": [
+          [
+            1,
+            420
+          ],
+          [
+            3,
+            160
+          ],
+          [
+            5,
+            300
+          ],
+          [
+            6,
+            90
+          ],
+          [
+            7,
+            420
+          ],
+          [
+            8,
+            420
+          ],
+          [
+            9,
+            420
+          ],
+          [
+            8,
+            380
+          ],
+          [
+            6,
+            130
+          ],
+          [
+            3,
+            130
+          ],
+          [
+            1,
+            260
+          ]
+        ]
+      }
+    }
+  },
+  "rim_bal": {
+    "cells": 9,
+    "pet": "bal",
+    "mirror": true,
+    "side": "right",
+    "clips": {
+      "rim": {
+        "plain": true,
+        "loop": true,
+        "from": [
+          "sit_breath",
+          1
+        ],
+        "frames": [
+          [
+            1,
+            85
+          ],
+          [
+            2,
+            85
+          ],
+          [
+            3,
+            85
+          ],
+          [
+            4,
+            85
+          ],
+          [
+            5,
+            85
+          ],
+          [
+            6,
+            85
+          ],
+          [
+            7,
+            85
+          ],
+          [
+            8,
+            85
+          ],
+          [
+            9,
+            85
+          ],
+          [
+            8,
+            85
+          ],
+          [
+            7,
+            85
+          ],
+          [
+            6,
+            85
+          ],
+          [
+            5,
+            85
+          ],
+          [
+            4,
+            85
+          ],
+          [
+            3,
+            85
+          ],
+          [
+            2,
+            85
+          ]
+        ]
+      }
+    }
+  },
+  "rim_refik": {
+    "cells": 9,
+    "pet": "refik",
+    "mirror": true,
+    "side": "right",
+    "clips": {
+      "rim": {
+        "plain": true,
+        "loop": true,
+        "from": [
+          "sit_breath",
+          1
+        ],
+        "frames": [
+          [
+            1,
+            1400
+          ],
+          [
+            2,
+            200
+          ],
+          [
+            3,
+            160
+          ],
+          [
+            4,
+            140
+          ],
+          [
+            5,
+            150
+          ],
+          [
+            6,
+            150
+          ],
+          [
+            7,
+            900
+          ],
+          [
+            8,
+            700
+          ],
+          [
+            9,
+            1100
+          ],
+          [
+            6,
+            160
+          ],
+          [
+            5,
+            150
+          ],
+          [
+            4,
+            300
+          ],
+          [
+            3,
+            160
+          ]
+        ]
+      }
+    }
+  },
+  "rim_hanim": {
+    "cells": 9,
+    "pet": "hanim",
+    "mirror": false,
+    "side": "front",
+    "clips": {
+      "rim": {
+        "plain": true,
+        "loop": true,
+        "from": [
+          "sit_breath",
+          1
+        ],
+        "frames": [
+          [
+            1,
+            2600
+          ],
+          [
+            2,
+            220
+          ],
+          [
+            3,
+            240
+          ],
+          [
+            4,
+            240
+          ],
+          [
+            5,
+            1100
+          ],
+          [
+            9,
+            1200
+          ],
+          [
+            5,
+            1100
+          ],
+          [
+            9,
+            1200
+          ],
+          [
+            5,
+            900
+          ],
+          [
+            4,
+            240
+          ],
+          [
+            3,
+            260
+          ],
+          [
+            2,
+            240
+          ]
+        ]
+      }
+    }
   }
- },
- "refik_case": {
-  "cells": 8,
-  "pet": "refik",
-  "mirror": true,
-  "origin": -20,
-  "clips": {
-   "button": {
-    "label": "Kırmızı düğme",
-    "role": "raid",
-    "from": ["turn", 4],
-    "weight": 0,
-    "fade": 100,
-    "frames": [[2, 900], [3, 900], [4, 1300], [3, 350], [5, 800], [6, 700]]
-   },
-   "skyward": {
-    "from": ["turn", 4],
-    "weight": 0,
-    "frames": [[7, 1700]]
-   },
-   "hide": {
-    "from": ["turn", 4],
-    "weight": 0,
-    "loop": true,
-    "frames": [[8, 600], [8, 600]]
-   }
-  }
- },
- "pair_duel": {
-  "cells": 8,
-  "pet": "hanim",
-  "side": "right",
-  "origin": -46,
-  "clips": {
-   "duel": {
-    "label": "Kılıç düellosu",
-    "from": ["turn", 4],
-    "weight": 0.5,
-    "guests": [{"pet": "refik", "dx": 92, "faces": true, "from": ["turn", 4]}],
-    "frames": [[1, 900], [2, 500], [2, 160], [2, 600], [2, 160], [2, 900], [3, 500], [2, 350], [4, 450], [3, 300], [5, 500], [3, 350], [4, 380], [5, 420], [6, 250], [6, 250], [6, 250], [6, 250], [6, 250], [6, 250], [2, 350], [5, 380], [3, 300], [4, 300], [2, 400], [6, 250], [6, 250], [6, 250], [7, 200], [7, 150], [7, 120], [7, 150], [7, 1400], [7, 900], [7, 300], [8, 2600]],
-    "blades": [[], [[1, 30, 8.9, 35.8, 0]], [[1, 30, 32.6, 53.0, 0]], [[1, 30, 53.6, 68.3, 0]], [[1, 30, 53.6, 68.3, 0], [93, 30, 66.3, 48.9, 1]], [[1, 30, 53.6, 68.3, 0], [93, 30, 39.7, 67.7, 1]], [[22, 38, 62.3, 100.4, 0], [68.5, 38, 37.3, 104.3, 1]], [[1, 30, 53.6, 68.3, 0], [93, 30, 39.7, 67.7, 1]], [[32.5, 59, 83.2, 105.8, 0], [52, 67, 116.4, 85.2, 1]], [[22, 38, 62.3, 100.4, 0], [68.5, 38, 37.3, 104.3, 1]], [[31, 52, 46.6, 104.0, 0], [54.5, 21, 6.4, 3.4, 1]], [[22, 38, 62.3, 100.4, 0], [68.5, 38, 37.3, 104.3, 1]], [[32.5, 59, 83.2, 105.8, 0], [52, 67, 116.4, 85.2, 1]], [[31, 52, 46.6, 104.0, 0], [54.5, 21, 6.4, 3.4, 1]], [[33.5, 42, 64.0, 109.0, 0], [55, 42, 29.0, 109.0, 1]], [[33.5, 42, 64.0, 109.0, 0], [55, 42, 29.0, 109.0, 1]], [[33.5, 42, 64.0, 109.0, 0], [55, 42, 29.0, 109.0, 1]], [[33.5, 42, 64.0, 109.0, 0], [55, 42, 29.0, 109.0, 1]], [[33.5, 42, 64.0, 109.0, 0], [55, 42, 29.0, 109.0, 1]], [[33.5, 42, 64.0, 109.0, 0], [55, 42, 29.0, 109.0, 1]], [[1, 30, 53.6, 68.3, 0], [93, 30, 39.7, 67.7, 1]], [[31, 52, 46.6, 104.0, 0], [54.5, 21, 6.4, 3.4, 1]], [[22, 38, 62.3, 100.4, 0], [68.5, 38, 37.3, 104.3, 1]], [[32.5, 59, 83.2, 105.8, 0], [52, 67, 116.4, 85.2, 1]], [[1, 30, 53.6, 68.3, 0], [93, 30, 39.7, 67.7, 1]], [[33.5, 42, 64.0, 109.0, 0], [55, 42, 29.0, 109.0, 1]], [[33.5, 42, 64.0, 109.0, 0], [55, 42, 29.0, 109.0, 1]], [[33.5, 42, 64.0, 109.0, 0], [55, 42, 29.0, 109.0, 1]], [[-9, 37, 48.2, 3.9, 0], [92, 32, 40.0, 69.7, 1]], [[-9, 37, 48.2, 3.9, 0], [92, 32, 71.2, 47.1, 1]], [[-9, 37, 48.2, 3.9, 0], [92, 32, 45.2, 65.9, 1]], [[-9, 37, 48.2, 3.9, 0], [92, 32, 81.6, 39.5, 1]], [[-9, 37, 48.2, 3.9, 0]], [[-9, 37, 19.6, 20.4, 0]], [[-9, 37, 2.4, 30.4, 0]], []],
-    "clash": [null, null, null, null, null, null, [49, 72], null, [62, 78], null, null, [49, 72], [62, 78], null, [45, 66], [45, 66], [45, 66], [45, 66], [45, 66], [45, 66], null, null, [49, 72], [62, 78], null, [45, 66], [45, 66], [45, 66], null, null, null, null, null, null, null, null]
-   }
-  }
- }
 }

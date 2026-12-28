@@ -10,20 +10,20 @@ fn draw_order(cats: &[&Cat]) -> Vec<usize> {
 }
 
 /// Karakterin ekran ölçeği: dünya ölçeği x karakterin oranı. Tam sayı olması gerekmez (ör. 1,5).
-fn draw_scale(c: &Cat, world_scale: u32) -> f32 {
-    world_scale.max(1) as f32 * c.size_ratio()
+fn draw_scale(c: &Cat, world_scale: f32) -> f32 {
+    world_scale * c.size_ratio()
 }
 
 /// Karakter `c`'nin çıktı piksel koordinatındaki sol-üst köşesi ve kendi çizim ölçeği.
 /// Yükseklik (`alt`) karakterin kendi sprite pikselidir.
-fn placement(c: &Cat, world_scale: u32, ground_px: i32) -> Option<(i32, i32, f32)> {
+fn placement(c: &Cat, world_scale: f32, ground_px: i32) -> Option<(i32, i32, f32)> {
     place_of(c, c.current_clip()?, world_scale, ground_px)
 }
 
-fn place_of(c: &Cat, clip: &crate::pack::Clip, world_scale: u32, ground_px: i32) -> Option<(i32, i32, f32)> {
+fn place_of(c: &Cat, clip: &crate::pack::Clip, world_scale: f32, ground_px: i32) -> Option<(i32, i32, f32)> {
     let s = draw_scale(c, world_scale);
-    let x0 = (c.x * world_scale.max(1) as f32 - clip.frame_w as f32 * s / 2.0).round() as i32;
-    let y0 = ground_px - ((clip.ground_y as f32 + c.alt()) * s + c.lift() * world_scale.max(1) as f32).round() as i32;
+    let x0 = (c.x * world_scale - clip.frame_w as f32 * s / 2.0).round() as i32;
+    let y0 = ground_px - ((clip.ground_y as f32 + c.alt()) * s + c.shown_lift() * world_scale).round() as i32;
     Some((x0, y0, s))
 }
 
@@ -53,6 +53,18 @@ fn blacken([r, g, b, a]: [u8; 4], x: u32, y: u32, level: u32) -> [u8; 4] {
     [grey, grey, grey + 3, a]
 }
 
+/// The part of the source pixels that one target pixel covers along one axis when a picture gets smaller: (first, shares).
+/// Leaving out rows and columns instead would tear holes into the outlines.
+fn shares(d: i32, s: f32, max: u32) -> (u32, [f32; 8]) {
+    let (a, b) = (d as f32 / s, ((d + 1) as f32 / s).min(max as f32));
+    let first = a.floor();
+    let mut out = [0.0; 8];
+    for (i, v) in out.iter_mut().enumerate() {
+        *v = ((first + i as f32 + 1.0).min(b) - (first + i as f32).max(a)).max(0.0) * s;
+    }
+    (first as u32, out)
+}
+
 /// Hedef boyuttaki bir piksel için kaynak karedeki konum (merkezden örnekleme; tam sayı ölçekte
 /// klasik "her piksel s x s" sonucunu verir, 1,5 gibi ölçeklerde en yakın komşu).
 fn src_index(d: i32, s: f32, max: u32) -> u32 {
@@ -68,7 +80,7 @@ fn blit_tilted(
     c: &Cat,
     clip: &crate::pack::Clip,
     frame: u32,
-    scale: u32,
+    scale: f32,
     ground_px: i32,
     aci: f32,
     [dx, gogus]: [f32; 2],
@@ -82,7 +94,7 @@ fn blit_tilted(
         .fold(0.0, f32::max)
         .ceil();
     let (x0, y0) = (
-        (c.x * scale.max(1) as f32 + (dx - r) * s).round() as i32,
+        (c.x * scale + (dx - r) * s).round() as i32,
         ground_px - ((c.alt() + gogus + r) * s).round() as i32,
     );
     // Artı açı: göğsün altındaki ayaklar sağa savrulur (ekranda saat yönünün tersi).
@@ -101,11 +113,11 @@ fn blit_tilted(
 /// BGRA, önceden çarpılmış alfa, `width * height * 4` bayt.
 /// Sahnenin görüntüsünü belirleyen her şeyin özeti: iki çağrıda aynı çıkarsa `render` aynı
 /// pikselleri üretir, kabuk çizimi ve ekrana vermeyi atlayabilir.
-pub fn render_key(cats: &[&Cat], width: u32, height: u32, scale: u32, ground_px: i32) -> u64 {
+pub fn render_key(cats: &[&Cat], width: u32, height: u32, scale: f32, ground_px: i32) -> u64 {
     render_key_opts(cats, width, height, scale, ground_px, 100)
 }
 
-pub fn render_key_opts(cats: &[&Cat], width: u32, height: u32, scale: u32, ground_px: i32, opacity: u8) -> u64 {
+pub fn render_key_opts(cats: &[&Cat], width: u32, height: u32, scale: f32, ground_px: i32, opacity: u8) -> u64 {
     render_key_scene(cats, None, width, height, scale, ground_px, opacity)
 }
 
@@ -115,13 +127,13 @@ pub fn render_key_scene(
     world: Option<&World>,
     width: u32,
     height: u32,
-    scale: u32,
+    scale: f32,
     ground_px: i32,
     opacity: u8,
 ) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut h = std::collections::hash_map::DefaultHasher::new();
-    (width, height, scale.max(1), ground_px, opacity).hash(&mut h);
+    (width, height, scale.to_bits(), ground_px, opacity).hash(&mut h);
     if let Some(w) = world {
         w.key().hash(&mut h);
         w.edit.hash(&mut h);
@@ -131,7 +143,7 @@ pub fn render_key_scene(
         i.hash(&mut h);
         c.clip_name().hash(&mut h);
         c.frame_index().hash(&mut h);
-        placement(c, scale.max(1), ground_px).map(|(x, y, s)| (x, y, s.to_bits())).hash(&mut h);
+        placement(c, scale, ground_px).map(|(x, y, s)| (x, y, s.to_bits())).hash(&mut h);
         c.inside().hash(&mut h);
         if c.yangin().yaniyor() || c.ates_akisi().is_some() {
             (c.now_ms() / 45).hash(&mut h);
@@ -140,8 +152,8 @@ pub fn render_key_scene(
         c.fade().map(|f| (f.0, (f.1 * 12.0) as u32)).hash(&mut h);
         c.melting().map(|(k, f, p)| (k.name.as_str(), f, p / 12)).hash(&mut h);
         c.glows().hash(&mut h);
-        c.chutes().for_each(|k| k.key(c.now_ms(), scale.max(1) as f32).hash(&mut h));
-        (c.sky().key(c.now_ms(), scale.max(1) as f32), c.soot() / 10).hash(&mut h);
+        c.chutes().for_each(|k| k.key(c.now_ms(), scale).hash(&mut h));
+        (c.sky().key(c.now_ms(), scale), c.soot() / 10).hash(&mut h);
         if c.current_clip().and_then(|k| k.scene.as_ref()).is_some_and(|s| !s.blades.is_empty()) {
             (c.now_ms() / 90).hash(&mut h);
         }
@@ -150,14 +162,14 @@ pub fn render_key_scene(
     h.finish()
 }
 
-pub fn render(cats: &[&Cat], width: u32, height: u32, scale: u32, ground_px: i32) -> Vec<u8> {
+pub fn render(cats: &[&Cat], width: u32, height: u32, scale: f32, ground_px: i32) -> Vec<u8> {
     render_opts(cats, width, height, scale, ground_px, 100)
 }
 
 /// Bir sprite'ı hedef tamponun üstüne bindirir (önceden çarpılmış alfa, en yakın komşu örnekleme).
 /// `rows`: kaynak karede çizilecek satırlar [başla, bit). `amul`: ek saydamlık çarpanı, 0 ile 100.
 #[allow(clippy::too_many_arguments)]
-fn blit(
+pub(crate) fn blit(
     out: &mut [u8],
     width: u32,
     height: u32,
@@ -168,6 +180,9 @@ fn blit(
     amul: u32,
     pix: &dyn Fn(u32, u32) -> [u8; 4],
 ) {
+    if (0.13..0.995).contains(&s) {
+        return blit_smaller(out, width, height, (x0, y0), s, (fw, fh), rows, amul, pix);
+    }
     let dw = (fw as f32 * s).round() as i32;
     let dh = (fh as f32 * s).round() as i32;
     for dy in 0..dh {
@@ -205,24 +220,75 @@ fn blit(
     }
 }
 
+/// `blit` for a picture that is drawn smaller than it is: every target pixel is the mean of what it covers.
+#[allow(clippy::too_many_arguments)]
+fn blit_smaller(
+    out: &mut [u8],
+    width: u32,
+    height: u32,
+    (x0, y0): (i32, i32),
+    s: f32,
+    (fw, fh): (u32, u32),
+    rows: (u32, u32),
+    amul: u32,
+    pix: &dyn Fn(u32, u32) -> [u8; 4],
+) {
+    let (dw, dh) = ((fw as f32 * s).ceil() as i32, (fh as f32 * s).ceil() as i32);
+    let across: Vec<_> = (0..dw).map(|dx| shares(dx, s, fw)).collect();
+    for dy in (-y0).max(0)..dh.min(height as i32 - y0) {
+        let (top, down) = shares(dy, s, fh);
+        for dx in (-x0).max(0)..dw.min(width as i32 - x0) {
+            let (left, along) = across[dx as usize];
+            // Colours weighted by their alpha: blue, green, red, alpha.
+            let mut sum = [0.0f32; 4];
+            for (j, v) in down.iter().enumerate().filter(|v| *v.1 > 0.0) {
+                let y = top + j as u32;
+                if y < rows.0 || y >= rows.1.min(fh) {
+                    continue;
+                }
+                for (i, u) in along.iter().enumerate().filter(|u| *u.1 > 0.0) {
+                    let x = left + i as u32;
+                    if x >= fw {
+                        continue;
+                    }
+                    let [r, g, b, a] = pix(x, y);
+                    let k = u * v * a as f32 / 255.0;
+                    for (t, c) in sum.iter_mut().zip([b, g, r, 255]) {
+                        *t += k * c as f32;
+                    }
+                }
+            }
+            let a = (sum[3] * amul as f32 / 100.0).min(255.0);
+            if a < 1.0 {
+                continue;
+            }
+            let o = (((y0 + dy) as u32 * width + (x0 + dx) as u32) * 4) as usize;
+            for (t, c) in out[o..o + 4].iter_mut().zip(sum) {
+                *t = (c * amul as f32 / 100.0 + *t as f32 * (255.0 - a) / 255.0).round().min(255.0) as u8;
+            }
+        }
+    }
+}
+
 /// Objenin ekrandaki sol-üst köşesi (px) ve çizim ölçeği.
-fn obj_placement(o: &Obj, world_scale: u32, ground_px: i32) -> (i32, i32, f32) {
+fn obj_placement(o: &Obj, world_scale: f32, ground_px: i32) -> (i32, i32, f32) {
     let s = o.draw_scale(world_scale);
     let d = o.def();
-    let ws = world_scale.max(1) as f32;
+    let ws = world_scale;
     let x0 = (o.x * ws - d.frame_w as f32 * s / 2.0).round() as i32;
-    let y0 = ground_px - ((o.lift * ws) + d.frame_h as f32 * s).round() as i32;
+    let lift = o.lift + o.blaze.as_ref().and_then(|b| b.coming).unwrap_or(0.0);
+    let y0 = ground_px - ((lift * ws) + d.frame_h as f32 * s).round() as i32;
     (x0, y0, s)
 }
 
 /// Ekranda objenin kapladığı dikdörtgen: (sol, üst, genişlik, yükseklik).
-pub fn obj_rect(o: &Obj, world_scale: u32, ground_px: i32) -> (i32, i32, i32, i32) {
+pub fn obj_rect(o: &Obj, world_scale: f32, ground_px: i32) -> (i32, i32, i32, i32) {
     let (x0, y0, s) = obj_placement(o, world_scale, ground_px);
     let d = o.def();
     (x0, y0, (d.frame_w as f32 * s).round() as i32, (d.frame_h as f32 * s).round() as i32)
 }
 
-fn draw_obj(out: &mut [u8], width: u32, height: u32, o: &Obj, scale: u32, ground_px: i32, front: bool) {
+fn draw_obj(out: &mut [u8], width: u32, height: u32, o: &Obj, scale: f32, ground_px: i32, front: bool) {
     let d = o.def();
     let (x0, y0, s) = obj_placement(o, scale, ground_px);
     let frame = o.frame().min(d.frame_count - 1);
@@ -259,7 +325,7 @@ fn draw_frame(out: &mut [u8], width: u32, height: u32, r: (i32, i32, i32, i32)) 
 }
 
 /// `opacity`: yüzde (20 ile 100). 100'den azsa tüm sahne bu oranda saydamlaşır (önceden çarpılmış alfa).
-pub fn render_opts(cats: &[&Cat], width: u32, height: u32, scale: u32, ground_px: i32, opacity: u8) -> Vec<u8> {
+pub fn render_opts(cats: &[&Cat], width: u32, height: u32, scale: f32, ground_px: i32, opacity: u8) -> Vec<u8> {
     render_scene(cats, None, width, height, scale, ground_px, opacity)
 }
 
@@ -270,7 +336,7 @@ pub fn render_scene(
     world: Option<&World>,
     width: u32,
     height: u32,
-    scale: u32,
+    scale: f32,
     ground_px: i32,
     opacity: u8,
 ) -> Vec<u8> {
@@ -314,14 +380,14 @@ fn soft_spot(out: &mut [u8], width: u32, height: u32, (cx, cy): (f32, f32), (rx,
 }
 
 /// Ateş geçişinde ağızdan yere uzanan ateş akışı.
-fn draw_stream(out: &mut [u8], width: u32, height: u32, c: &Cat, scale: u32, ground_px: i32) {
+fn draw_stream(out: &mut [u8], width: u32, height: u32, c: &Cat, scale: f32, ground_px: i32) {
     let Some(boy) = c.ates_akisi() else { return };
     let Some(agiz) = c.current_clip().and_then(|k| k.mouth.first()) else { return };
     let yon = if c.facing() == crate::pack::Facing::Left { "left" } else { "right" };
     let Some(akis) = c.pack.get(&format!("stream_{yon}")) else { return };
     let Some(uc) = akis.mouth.first() else { return };
     let s = draw_scale(c, scale);
-    let (mx, my) = (c.x * scale as f32 + agiz[0] * s, ground_px as f32 - (c.alt() + agiz[1]) * s);
+    let (mx, my) = (c.x * scale + agiz[0] * s, ground_px as f32 - (c.alt() + agiz[1]) * s);
     let k = s * boy;
     let frame = ((c.now_ms() / akis.frame_ms as u64) % akis.frame_count as u64) as u32;
     let x0 = mx - (akis.frame_w as f32 / 2.0 + uc[0]) * k;
@@ -336,13 +402,12 @@ pub fn render_scene_with(
     world: Option<&World>,
     width: u32,
     height: u32,
-    scale: u32,
+    scale: f32,
     ground_px: i32,
     opacity: u8,
     shadow_pct: u8,
 ) -> Vec<u8> {
     let mut out = vec![0u8; (width * height * 4) as usize];
-    let scale = scale.max(1);
     use crate::objeler::Role;
     let objs: Vec<&Obj> = match world {
         Some(w) if w.visible => w.objs.iter().collect(),
@@ -355,11 +420,16 @@ pub fn render_scene_with(
         for o in objs.iter().filter(|o| dolu(o)) {
             draw_obj(out, width, height, o, scale, ground_px, true);
         }
+        for c in cats.iter().filter(|c| c.is_active()) {
+            if let Some(b) = &c.sky().balloon {
+                b.draw_front(out, width, height, scale, draw_scale(c, scale), ground_px);
+            }
+        }
     };
     if shadow_pct > 0 {
         let base = shadow_pct.min(100) as f32 * 0.8 * 255.0 / 100.0 * opacity as f32 / 100.0;
-        let ws = scale as f32;
-        for o in objs.iter().filter(|o| matches!(o.def().role, Role::Bed | Role::Box | Role::Scratch | Role::Food | Role::Water)) {
+        let ws = scale;
+        for o in objs.iter().filter(|o| matches!(o.def().role, Role::Bed | Role::Box | Role::Scratch | Role::Food | Role::Water | Role::Pool)) {
             let (ox, _, s) = obj_placement(o, scale, ground_px);
             let rx = o.def().frame_w as f32 * s * 0.5;
             let ry = (rx * 0.16).max(2.0 * ws * 0.5);
@@ -390,14 +460,32 @@ pub fn render_scene_with(
         }
     }
     if let Some(w) = world.filter(|w| w.visible) {
-        w.festive.draw_back(&mut out, width, height, scale as f32, ground_px);
-        w.ambient.draw_back(&mut out, width, height, scale as f32, ground_px);
+        w.festive.draw_back(&mut out, width, height, scale, ground_px);
+        w.ambient.draw_back(&mut out, width, height, scale, ground_px);
     }
     for o in objs.iter().filter(|o| o.def().role != Role::Butterfly) {
         draw_obj(&mut out, width, height, o, scale, ground_px, false);
         // Boş obje bütün hâliyle karakterlerin arkasında kalır; ön kenar yalnız içindekini örter.
         if !dolu(o) {
             draw_obj(&mut out, width, height, o, scale, ground_px, true);
+        }
+    }
+    for o in objs.iter().filter(|o| o.blaze.is_some()) {
+        let (x0, y0, s) = obj_placement(o, scale, ground_px);
+        let (mid, d) = (x0 as f32 + o.def().frame_w as f32 * s / 2.0, o.def());
+        if let Some(b) = &o.blaze {
+            if b.coming.is_some() {
+                crate::props::draw(&mut out, width, height, crate::props::Pic::Canopy, (mid, y0 as f32 + 3.0 * s), s);
+            }
+            b.draw(&mut out, width, height, mid, ground_px as f32 - o.lift * scale, s.max(1.0), d.frame_h as f32 * (s / s.max(1.0)));
+        }
+    }
+    for c in cats.iter().filter(|c| c.is_active() && !c.sky().props.is_empty()) {
+        crate::sky::draw_props(&mut out, width, height, c.sky(), false, scale, draw_scale(c, scale), ground_px);
+    }
+    for c in cats.iter().filter(|c| c.is_active()) {
+        if let Some(b) = &c.sky().balloon {
+            b.draw_back(&mut out, width, height, c.now_ms(), scale, draw_scale(c, scale), ground_px);
         }
     }
     // Kelebek kedilerin yüzünü örtmesin diye arkalarında uçar.
@@ -408,15 +496,15 @@ pub fn render_scene_with(
     for c in cats.iter().filter(|c| c.is_active() && c.glows()) {
         let s = draw_scale(c, scale);
         let breath = if c.frame_index() % 2 == 0 { 1.0 } else { 0.86 };
-        soft_spot(&mut out, width, height, (c.x * scale as f32, ground_px as f32 - 14.0 * s), (150.0 * s, 46.0 * s), 74.0 * breath * opacity as f32 / 100.0, (255, 150, 62));
+        soft_spot(&mut out, width, height, (c.x * scale, ground_px as f32 - 14.0 * s), (150.0 * s, 46.0 * s), 74.0 * breath * opacity as f32 / 100.0, (255, 150, 62));
     }
     for c in cats.iter().filter(|c| c.is_active() && c.yangin().yaniyor()) {
         let s = draw_scale(c, scale);
-        crate::gecis::ciz(&mut out, width, height, &c.pack, c.yangin(), c.now_ms(), scale as f32, s, ground_px);
+        crate::gecis::ciz(&mut out, width, height, &c.pack, c.yangin(), c.now_ms(), scale, s, ground_px);
     }
     for c in cats.iter().filter(|c| c.is_active()) {
         for k in c.chutes() {
-            crate::chute::draw(&mut out, width, height, k, c.now_ms(), scale as f32, ground_px);
+            crate::chute::draw(&mut out, width, height, k, c.now_ms(), scale, ground_px);
         }
     }
     let sira = draw_order(cats);
@@ -457,7 +545,7 @@ pub fn render_scene_with(
         }
         if let Some(list) = clip.scene.as_ref().and_then(|s| s.blades.get(frame as usize)) {
             let d = if clip.facing == crate::pack::Facing::Left { -s } else { s };
-            let at = |x: f32, up: f32| (c.x * scale as f32 + x * d, ground_px as f32 - (up + c.alt()) * s);
+            let at = |x: f32, up: f32| (c.x * scale + x * d, ground_px as f32 - (up + c.alt()) * s);
             for b in list {
                 crate::sky::blade(&mut out, width, height, at(b[0], b[1]), at(b[2], b[3]), s.max(1.0), b[4] > 0.5, c.now_ms());
             }
@@ -474,14 +562,15 @@ pub fn render_scene_with(
         on_kenarlar(&mut out);
     }
     for c in cats.iter().filter(|c| c.is_active()) {
-        crate::fx::draw(&mut out, width, height, c.fx(), c.now_ms(), scale as f32, draw_scale(c, scale), ground_px);
+        crate::fx::draw(&mut out, width, height, c.fx(), c.now_ms(), scale, draw_scale(c, scale), ground_px);
     }
     for c in cats.iter().filter(|c| c.is_active() && !c.sky().is_empty()) {
-        crate::sky::draw(&mut out, width, height, c.sky(), c.now_ms(), scale as f32, draw_scale(c, scale), ground_px);
+        crate::sky::draw_props(&mut out, width, height, c.sky(), true, scale, draw_scale(c, scale), ground_px);
+        crate::sky::draw(&mut out, width, height, c.sky(), c.now_ms(), scale, draw_scale(c, scale), ground_px);
     }
     if let Some(w) = world.filter(|w| w.visible) {
-        w.festive.draw_front(&mut out, width, height, scale as f32, ground_px);
-        w.ambient.draw_front(&mut out, width, height, scale as f32, ground_px);
+        w.festive.draw_front(&mut out, width, height, scale, ground_px);
+        w.ambient.draw_front(&mut out, width, height, scale, ground_px);
     }
     if let Some(w) = world {
         if w.visible && w.edit {
@@ -500,8 +589,7 @@ pub fn render_scene_with(
 }
 
 /// İmleç (px, py) hangi karakterin görünür pikselinin üstünde? Önde olan öncelikli.
-pub fn hit_test(cats: &[&Cat], scale: u32, ground_px: i32, px: i32, py: i32) -> Option<usize> {
-    let scale = scale.max(1);
+pub fn hit_test(cats: &[&Cat], scale: f32, ground_px: i32, px: i32, py: i32) -> Option<usize> {
     for &i in draw_order(cats).iter().rev() {
         let c = cats[i];
         let (Some(clip), Some((x0, y0, s))) = (c.current_clip(), placement(c, scale, ground_px)) else {

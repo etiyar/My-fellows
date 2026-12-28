@@ -28,7 +28,7 @@ impl Cat {
         let (d, way) = if side == "left" { (-1.0, Facing::Left) } else { (1.0, Facing::Right) };
         let at = b.x - reach * d * self.size_ratio.max(0.1);
         let there = (at - self.x).abs() <= 3.0;
-        if at < lo || at > hi || (at - self.x).abs() > FETCH_FAR || !there && (at - self.x) * d < 0.0 {
+        if at < lo || at > hi || (at - self.x).abs() > FETCH_FAR * self.roam || !there && (at - self.x) * d < 0.0 {
             return None;
         }
         // A pet that has run after a disc and stands at it already takes it, even if somebody sits beside it.

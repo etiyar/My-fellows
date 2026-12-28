@@ -57,8 +57,8 @@ fn stroking_begins_within_a_second() {
             let mut d = Desk::new(900.0, 30, seed);
             let c = &d.cats[i];
             let clip = c.clip_name().to_string();
-            // Drawings with others, flights and falls end first.
-            if c.is_hidden() || c.is_airborne() || c.is_carried() || c.current_clip().is_none_or(|k| k.scene.is_some()) {
+            // Drawings with others, flights and falls end first, and nobody is stroked beside a fire.
+            if d.cats.iter().any(|o| o.yangin().yaniyor()) || c.is_hidden() || c.is_airborne() || c.is_carried() || c.current_clip().is_none_or(|k| k.scene.is_some()) {
                 continue;
             }
             n += 1;
@@ -169,7 +169,7 @@ fn two_taps_also_wake_who_is_only_lying_down() {
     for seed in 0..8 {
         let mut d = Desk::new(900.0, 30, seed);
         d.cats[1].dene("sleep");
-        assert!(until(&mut d, 1, "lie_"));
+        assert!(until(&mut d, 1, "lie_"), "seed {seed}");
         let mut taps = Taps::default();
         for t in [0, 200] {
             let g = taps.tap(t);

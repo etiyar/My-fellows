@@ -9,7 +9,7 @@ use kedi_core::temperament::{Params, Temperament};
 use std::path::PathBuf;
 use std::sync::Arc;
 
-const PETS: [&str; 4] = ["hanim", "refik", "bal", "ejderya"];
+const PETS: [&str; 5] = ["hanim", "refik", "bal", "ejderya", "berk"];
 
 fn pack(name: &str) -> Pack {
     Pack::load(&PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!("../../kediler/{name}/paketler/temel"))).0
@@ -26,11 +26,11 @@ fn room(on: bool) -> World {
 }
 
 fn picture(c: &[Cat], w: &World) -> Vec<u8> {
-    render_scene_with(&c.iter().collect::<Vec<_>>(), Some(w), 1512, 440, 2, 436, 100, 0)
+    render_scene_with(&c.iter().collect::<Vec<_>>(), Some(w), 1512, 440, 2.0, 436, 100, 0)
 }
 
 fn key(c: &[Cat], w: &World) -> u64 {
-    render_key_scene(&c.iter().collect::<Vec<_>>(), Some(w), 1512, 440, 2, 436, 100)
+    render_key_scene(&c.iter().collect::<Vec<_>>(), Some(w), 1512, 440, 2.0, 436, 100)
 }
 
 #[test]
@@ -38,14 +38,14 @@ fn it_is_off_by_default_and_the_switch_takes_everything_away() {
     assert!(!Settings::default().festive);
     let off = room(false);
     let mut w = room(true);
-    assert_eq!(off.top_px(2), 0);
-    assert!(w.top_px(2) >= 2 * 133, "the tree needs room");
+    assert_eq!(off.top_px(2.0), 0);
+    assert!(w.top_px(2.0) >= 2 * 133, "the tree needs room");
     assert_ne!(picture(&[], &off), picture(&[], &w));
     w.sync(&Settings { ambient: false, ..Settings::default() }, true, 56.0, 700.0);
     assert_eq!(picture(&[], &off), picture(&[], &w));
     // A mode that hides the objects hides the room as well.
     w.sync(&Settings { festive: true, ambient: false, ..Settings::default() }, false, 56.0, 700.0);
-    assert_eq!((w.top_px(2), key(&[], &w) == key(&[], &w)), (0, true));
+    assert_eq!((w.top_px(2.0), key(&[], &w) == key(&[], &w)), (0, true));
 }
 
 #[test]
@@ -85,11 +85,11 @@ fn turning_it_on_shows_something_at_once_and_midnight_only_once() {
     }
     w.festive.set_date(2027, 1, 1, 0);
     assert!(w.festive.celebrating());
-    let calm = w.top_px(2);
+    let calm = w.top_px(2.0);
     run(&mut w, 100_000);
     w.festive.set_date(2027, 1, 1, 2);
     assert!(!w.festive.celebrating(), "once a year");
-    assert!(w.top_px(2) < calm, "the sky is given back");
+    assert!(w.top_px(2.0) < calm, "the sky is given back");
     let mut off = room(false);
     off.festive.set_date(2027, 1, 1, 0);
     assert!(!off.festive.celebrating());

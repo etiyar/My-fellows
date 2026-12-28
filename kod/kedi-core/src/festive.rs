@@ -317,6 +317,11 @@ impl Festive {
         self.bare.iter().map(|b| ((b.r - (x - b.x).abs()) / 6.0).clamp(0.0, 1.0) * b.step()).fold(0.0, f32::max)
     }
 
+    pub fn scale_x(&mut self, k: f32) {
+        self.bare.iter_mut().for_each(|b| b.x *= k);
+        self.range = (self.range.0 * k, self.range.1 * k);
+    }
+
     pub fn shift_x(&mut self, d: f32) {
         self.bare.iter_mut().for_each(|b| b.x += d);
         self.range = (self.range.0 + d, self.range.1 + d);

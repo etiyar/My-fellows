@@ -8,7 +8,7 @@ use kedi_core::temperament::{Params, Temperament};
 use std::path::Path;
 use std::sync::Arc;
 
-const PETS: [&str; 4] = ["hanim", "refik", "bal", "ejderya"];
+const PETS: [&str; 5] = ["hanim", "refik", "bal", "ejderya", "berk"];
 
 fn cat(name: &str, x: f32, seed: u64) -> Cat {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../kediler").join(name).join("paketler/temel");

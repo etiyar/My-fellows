@@ -1,0 +1,151 @@
+//! The scratching post can catch fire: flames climb up, it turns black, breaks down and is ash in the end, unless somebody
+//! brings water or it rains. Some minutes later a new post comes down on a parachute. Nothing of it is kept: after a start
+//! the post is new, and its place and size stay as the user set them.
+use crate::fx::block;
+
+/// The pictures of the post: whole, singed, half burnt, broken down, ash. It looks so from this time on (ms).
+const STAGES: [i64; 4] = [4_500, 13_000, 24_000, 33_000];
+const CATCH_MS: i64 = 1_800;
+/// Smoke after the fire is out, and the new post comes after so long.
+const SMOKE_MS: i64 = 22_000;
+const NEW_MS: (i64, i64) = (100_000, 150_000);
+/// The new one hangs on its parachute (px/s).
+const SINK: f32 = 70.0;
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Blaze {
+    ms: i64,
+    /// Out since: by water, or because nothing was left.
+    out: Option<i64>,
+    stage: u8,
+    /// The new post is so high up.
+    pub coming: Option<f32>,
+}
+
+impl Blaze {
+    pub fn burning(&self) -> bool {
+        self.out.is_none() && self.coming.is_none()
+    }
+
+    pub fn stage(&self) -> u8 {
+        if self.coming.is_some() { 0 } else { self.stage }
+    }
+
+    /// Water has come. True: there was something to put out.
+    pub fn douse(&mut self) -> bool {
+        let burns = self.burning();
+        if burns {
+            self.out = Some(0);
+        }
+        burns
+    }
+
+    /// How long it has burnt.
+    pub fn age(&self) -> i64 {
+        self.ms
+    }
+
+    /// One tick. True: a new post stands there and all is forgotten.
+    pub fn tick(&mut self, dt: i64) -> bool {
+        if let Some(h) = &mut self.coming {
+            *h -= SINK * dt as f32 / 1000.0;
+            return *h <= 0.0;
+        }
+        self.ms += dt;
+        match &mut self.out {
+            None => {
+                self.stage = STAGES.iter().filter(|t| self.ms >= **t).count() as u8;
+                if self.ms > STAGES[3] + 2_500 {
+                    self.out = Some(0);
+                }
+            }
+            Some(o) => {
+                *o += dt;
+                if *o > if self.stage >= 3 { NEW_MS.1 } else { NEW_MS.0 } {
+                    self.coming = Some(900.0);
+                }
+            }
+        }
+        false
+    }
+
+    /// Changes when the picture does. None: nothing moves.
+    pub fn key(&self) -> Option<u64> {
+        if let Some(h) = self.coming {
+            return Some(h.round() as u64 + 7);
+        }
+        let smokes = self.out.is_none_or(|o| o < SMOKE_MS);
+        smokes.then_some((self.ms + self.out.unwrap_or(0)) as u64 / 80 * 16 + self.stage as u64)
+    }
+
+    /// Flames and smoke. (`x`, `ground`): the foot of the post on the screen, `s`: screen px per px, `high`: height of the post.
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw(&self, out: &mut [u8], w: u32, h: u32, x: f32, ground: f32, s: f32, high: f32) {
+        if self.coming.is_some() {
+            return;
+        }
+        let t = (self.ms + self.out.unwrap_or(0)) / 80;
+        let noise = |a: i64, b: i64| {
+            let mut v = (a.wrapping_mul(0x9E37_79B1) ^ b.wrapping_mul(0x85EB_CA6B)) as u64 & 0xFFFF_FFFF;
+            v = (v ^ (v >> 15)).wrapping_mul(0x2C1B_3C6D) & 0xFFFF_FFFF;
+            ((v ^ (v >> 13)) & 1023) as f32 / 1023.0
+        };
+        // From where to where it burns: at first only the top, then lower and lower.
+        let p = (self.ms as f32 / STAGES[3] as f32).min(1.0);
+        let top = match self.stage {
+            0 | 1 => high,
+            2 => high * 0.94,
+            3 => high * 0.3,
+            _ => high * 0.1,
+        };
+        if self.burning() && self.ms > CATCH_MS {
+            let grow = ((self.ms - CATCH_MS) as f32 / 5_000.0).min(1.0);
+            let low = (top - high * (0.16 + 0.8 * p)).max(0.0);
+            let tongues = (6.0 + 9.0 * grow) as i64;
+            for i in 0..tongues {
+                let side = noise(i, 3) * 2.0 - 1.0;
+                let half = if self.stage >= 3 { 17.0 } else { 10.0 };
+                let foot = low + (top - low) * noise(i, 9);
+                let long = (12.0 + 24.0 * grow * noise(i, t / 2) + 8.0 * (t as f32 * 0.9 + i as f32 * 2.1).sin()).max(5.0);
+                let wide = 3.0 + 4.0 * noise(i, 5);
+                let lean = 3.0 * (t as f32 * 0.35 + i as f32).sin();
+                for y in 0..long as i32 {
+                    let q = y as f32 / long;
+                    // A tongue: round at the foot, pointed at the top.
+                    let r = wide * (1.0 - q).powf(0.8) * (0.55 + 1.6 * q.min(0.3));
+                    let cx = side * half + lean * q * q * 2.0;
+                    for dx in -(r.ceil() as i32)..=r.ceil() as i32 {
+                        let d = (dx as f32).abs() / r.max(0.6);
+                        if d > 1.0 {
+                            continue;
+                        }
+                        let c = if d < 0.4 && q < 0.45 { (255, 244, 170) } else if d < 0.75 && q < 0.75 { (255, 186, 62) } else if q < 0.9 { (242, 112, 40) } else { (206, 62, 40) };
+                        block(out, w, h, x + ((cx + dx as f32).round()) * s, ground - (foot + y as f32 + 1.0).round() * s, s, c, 235);
+                    }
+                }
+            }
+        }
+        // Smoke: puffs that rise, grow and thin out. More of it when the water hits.
+        let left = self.out.map_or(1.0, |o| 1.0 - o as f32 / SMOKE_MS as f32);
+        if left <= 0.0 {
+            return;
+        }
+        for i in 0..9i64 {
+            let trip = 34 + (noise(i, 1) * 16.0) as i64;
+            let at = t + (noise(i, 2) * trip as f32) as i64;
+            let q = (at % trip) as f32 / trip as f32;
+            let r = 2.5 + 7.0 * q;
+            let cx = 8.0 * (noise(i, at / trip) - 0.5) + 9.0 * (q * 5.0 + i as f32).sin() * q;
+            let up = top + 6.0 + 84.0 * q;
+            let a = (120.0 * (1.0 - q) * left.min(1.0)) as u32;
+            let shade = if self.out.is_some_and(|o| o < 2500) { (226, 230, 236) } else { (92, 90, 98) };
+            for dy in -(r as i32)..=r as i32 {
+                for dx in -(r as i32)..=r as i32 {
+                    if ((dx * dx + dy * dy) as f32) <= r * r {
+                        block(out, w, h, x + (cx.round() + dx as f32) * s, ground - (up.round() + dy as f32) * s, s, shade, a);
+                    }
+                }
+            }
+        }
+    }
+}

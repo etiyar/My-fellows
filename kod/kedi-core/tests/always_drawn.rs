@@ -70,6 +70,11 @@ fn nobody_vanishes_full_hd_small() {
 }
 
 #[test]
+fn nobody_vanishes_at_100_percent() {
+    every_button(1920.0, 30);
+}
+
+#[test]
 fn nobody_vanishes_narrow() {
     every_button(455.0, 30);
 }

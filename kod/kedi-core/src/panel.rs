@@ -7,7 +7,7 @@ use crate::dil::{t, tf, Language};
 use crate::modlar::{Mode, Rule, When, ALL_DAYS, NORMAL};
 use crate::objeler::{self, ObjectSettings};
 use crate::pack::Pack;
-use crate::settings::{snap_size, FlightArea, Frequency, Profile, Settings, Toy, SIZE_STEPS};
+use crate::settings::{FlightArea, Frequency, Profile, Settings, Toy, SIZE_STEPS};
 use crate::temperament::Temperament;
 
 pub(crate) mod view;
@@ -27,7 +27,7 @@ pub const ACTION_LIST: [(&str, &str); 6] = [
 pub const ACTION_EXTRA: [(&str, &str); 3] = [("Uçuş", "fly"), ("Kanat çırpma", "flap"), ("Ateş", "fire")];
 
 /// Tepsideki "Eylem başlat" öğeleri: (etiket, eylem adı).
-pub const TRIGGER_LIST: [(&str, &str); 27] = [
+pub const TRIGGER_LIST: [(&str, &str); 29] = [
     ("Yürü", "walk"),
     ("Koş", "run"),
     ("Pati vur", "swat"),
@@ -43,6 +43,7 @@ pub const TRIGGER_LIST: [(&str, &str); 27] = [
     ("Uç", "fly"),
     ("Ateş püskürt", "fire"),
     ("Ateş geçişi", "strafe"),
+    ("Direği tutuştur", "scorch"),
     ("Kanat çırp", "flap"),
     ("Ye", "eat"),
     ("İç", "drink"),
@@ -50,6 +51,7 @@ pub const TRIGGER_LIST: [(&str, &str); 27] = [
     ("Yatakta uyu", "bed"),
     ("Kutuya gir", "box"),
     ("Güneşlen", "sun"),
+    ("Havuza gir", "pool"),
     ("Kelebeği izle", "butterfly"),
     ("Sahne oynat", "scene"),
     ("Kızdır", "tease"),
@@ -72,10 +74,11 @@ pub fn can_do(pack: &Pack, action: &str) -> bool {
     match action {
         "sleep" | "bed" | "sun" => can_sleep(),
         "fly" => has("takeoff") && has("fly") && has("land"),
-        "fire" => has("breath"),
+        "fire" | "scorch" => has("breath"),
         "warmbed" => can_sleep() && SIDES.iter().all(|s| ["warmbed", "beddown", "turn", "stand"].iter().all(|c| pack.has(&format!("{c}_{s}")))),
         "strafe" => can_do(pack, "fly") && SIDES.iter().any(|s| crate::gecis::var(pack, s)),
         "box" => pack.has("sit_breath"),
+        "pool" => SIDES.iter().any(|s| pack.role("swim", s).is_some()) || has_role(pack, "pawdip"),
         "butterfly" => has("turn") || (has("stalk") && has("pounce")),
         // Only scenes the pet starts by itself: object scenes are tried through their object.
         "scene" => pack.clips.values().any(|c| c.scene.as_ref().is_some_and(|s| s.object.is_none() && s.weight > 0.0)),
@@ -89,6 +92,10 @@ pub fn can_do(pack: &Pack, action: &str) -> bool {
         "wake" | "weather" => true,
         a => has(a),
     }
+}
+
+fn has_role(pack: &Pack, role: &str) -> bool {
+    pack.clips.values().any(|c| c.scene.as_ref().is_some_and(|s| s.role.as_deref() == Some(role)))
 }
 
 /// Some pets sniff the ground where others lick a paw (`koklama` in `kedi.json`).
@@ -112,8 +119,6 @@ const FREQ_LIST: [(&str, Frequency); 4] = [
 
 const DAY_LABELS: [&str; 7] = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
 const SIZE_PCT: [u8; 5] = [100, 90, 80, 67, 50];
-/// Obje ve top boyutu adımları (yüzde).
-const OBJ_SIZE_STEPS: [u16; 6] = [50, 75, 100, 150, 200, 300];
 
 /// Panele verilen karakter bilgisi (kabuk `PetInfo`dan doldurur).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -159,7 +164,7 @@ impl CatInfo {
             together: crate::behavior::together::offers(pack),
             tests: {
                 let buyuk = crate::behavior::Cat::new(key, std::sync::Arc::new(pack.clone()), crate::temperament::Params::from_temperament(&crate::temperament::Temperament::dengeli()), crate::rng::Rng::new(1), 0.0).buyuk();
-                triggers_for(pack).into_iter().filter(|t| !(buyuk && matches!(t.1, "bed" | "box"))).collect()
+                triggers_for(pack).into_iter().filter(|t| !(buyuk && (t.1 == "bed" || t.1 == "box" && !pack.has("boxpeek")))).collect()
             },
         }
     }
@@ -202,8 +207,12 @@ pub enum PanelEvent {
     Remove(usize),
     /// "Karakter ekle" düğmesi: kabuk `karakterler` klasörünü açar.
     AddCharacter,
-    /// (kedi sırası, boyut onda bir birim: 15 = 1,5x)
-    Size(usize, u8),
+    /// The general size, percent.
+    GeneralSize(u16),
+    /// Everything follows the general size again.
+    FollowSize,
+    /// (pet, a size of its own in percent; `None`: the general size)
+    Size(usize, Option<u16>),
     /// (kedi sırası, hareket alanı)
     Area(usize, FlightArea),
     /// Genel opaklık, yüzde.
@@ -226,15 +235,15 @@ pub enum PanelEvent {
     CharacterUpdate(String, bool),
     /// (obje kimliği, açık mı)
     ObjectEnabled(String, bool),
-    /// (obje kimliği, boyut yüzdesi 30 ile 300)
-    ObjectSize(String, u16),
+    /// (object, a size of its own in percent; `None`: the general size)
+    ObjectSize(String, Option<u16>),
     /// (obje kimliği, görünürlük yüzdesi 20 ile 100; 100 tam görünür)
     ObjectOpacity(String, u8),
     /// Objeyi varsayılan konuma döndür (obje kimliği). Panel kendi kopyasında x ve lift'i sıfırlar;
     /// kabuk dünyayı ayrıca senkronlar.
     ObjectReset(String),
-    /// Oyun topunun boyutu, yüzde (50 ile 300).
-    BallSize(u16),
+    /// The same for the toy.
+    BallSize(Option<u16>),
     /// Uçan kelebek sayısı.
     Butterflies(u8),
     /// "Objeleri düzenle" düğmesi: kabuk sürükleyerek yerleştirme kipini açar.
@@ -445,7 +454,9 @@ enum Kind {
     AddTimeRule,
     AddAppRule,
     AppPick(String),
-    Size(usize, u8),
+    GeneralSize(u16),
+    FollowSize,
+    Size(usize, Option<u16>),
     Area(usize, FlightArea),
     Enabled(usize),
     Export(usize),
@@ -464,12 +475,11 @@ enum Kind {
     GroundStep(i32),
     Autostart,
     ObjEnabled(String),
-    /// (obje kimliği, yön: -1 küçült, 1 büyüt)
-    ObjSizeStep(String, i8),
+    ObjSize(String, Option<u16>),
     ButterflyStep(i8),
     ObjOpacityStep(String, i8),
     ObjReset(String),
-    BallStep(i8),
+    BallSize(Option<u16>),
     EditObjects,
     UpdateCheck,
     UpdateNow,
@@ -828,10 +838,11 @@ impl Panel {
         let possible = |a: &str| match a {
             "eat" => has(Role::Food),
             "drink" => has(Role::Water),
-            "scratch" => has(Role::Scratch),
+            "scratch" | "scorch" => has(Role::Scratch),
             "bed" => has(Role::Bed),
             "box" => has(Role::Box),
             "sun" => has(Role::Sun),
+            "pool" => has(Role::Pool),
             "butterfly" => has(Role::Butterfly),
             "fly" | "strafe" => self.settings.cat(&cat.key).area != FlightArea::Ground,
             "tease" | "ride" | "weather" => false,
@@ -877,7 +888,10 @@ impl Panel {
                 Some(When::Time { days, .. }) => days & (1 << d) != 0,
                 _ => false,
             },
-            Kind::Size(c, t) => self.cat_size(*c) == *t,
+            Kind::GeneralSize(p) => self.settings.size_pct == *p,
+            Kind::Size(c, p) => self.cat_settings(*c).size_pct == *p,
+            Kind::ObjSize(id, p) => self.obj_settings(id).size_pct == *p,
+            Kind::BallSize(p) => self.settings.ball_size_pct == *p,
             Kind::Area(c, a) => self.cat_settings(*c).area == *a,
             Kind::Enabled(c) => self.cat_settings(*c).enabled,
             Kind::Profile(c, p) => self.cat_settings(*c).profile == *p,
@@ -903,10 +917,6 @@ impl Panel {
 
     fn cat_settings(&self, ci: usize) -> crate::settings::CatSettings {
         self.cats.get(ci).map(|c| self.settings.cat(&c.key)).unwrap_or_default()
-    }
-
-    fn cat_size(&self, ci: usize) -> u8 {
-        snap_size(self.cat_settings(ci).size.map(|s| s as u32).unwrap_or(self.settings.scale * 10))
     }
 
     /// Parçanın ekrandaki sol üst köşesi.
@@ -987,9 +997,11 @@ impl Panel {
                     self.settings.cat_mut(&k).enabled = *on;
                 }
             }
-            PanelEvent::Size(c, t) => {
+            PanelEvent::GeneralSize(p) => self.settings.size_pct = *p,
+            PanelEvent::FollowSize => self.settings.follow_general_size(),
+            PanelEvent::Size(c, p) => {
                 if let Some(k) = key(self, *c) {
-                    self.settings.cat_mut(&k).size = Some(*t);
+                    self.settings.cat_mut(&k).size_pct = *p;
                 }
             }
             PanelEvent::Area(c, a) => {
@@ -1064,7 +1076,7 @@ impl Panel {
             }
             PanelEvent::ObjectSize(id, p) => {
                 if let Some(o) = self.settings.object_mut(id) {
-                    o.size_pct = (*p).clamp(30, 300);
+                    o.size_pct = *p;
                 }
             }
             PanelEvent::ObjectOpacity(id, p) => {
@@ -1080,7 +1092,7 @@ impl Panel {
                 }
             }
             PanelEvent::Butterflies(n) => self.settings.butterflies = *n,
-            PanelEvent::BallSize(p) => self.settings.ball_size_pct = (*p).clamp(50, 300),
+            PanelEvent::BallSize(p) => self.settings.ball_size_pct = *p,
             PanelEvent::UpdateCheck(on) => self.settings.update_check = *on,
             PanelEvent::Extra(x, on) => x.set(&mut self.settings, *on),
             PanelEvent::Language(l) => self.settings.language = *l,
@@ -1377,7 +1389,11 @@ impl Panel {
                 self.app_list_open = false;
                 out.push(PanelEvent::RuleAdd(Rule { when: When::App { exe }, mode, enabled: true }));
             }
-            Kind::Size(c, t) => out.push(PanelEvent::Size(c, t)),
+            Kind::GeneralSize(p) => out.push(PanelEvent::GeneralSize(p)),
+            Kind::FollowSize => out.push(PanelEvent::FollowSize),
+            Kind::Size(c, p) => out.push(PanelEvent::Size(c, p)),
+            Kind::ObjSize(id, p) => out.push(PanelEvent::ObjectSize(id, p)),
+            Kind::BallSize(p) => out.push(PanelEvent::BallSize(p)),
             Kind::Area(c, a) => out.push(PanelEvent::Area(c, a)),
             Kind::Enabled(c) => {
                 let on = !cs(self, c).enabled;
@@ -1419,17 +1435,6 @@ impl Panel {
                 let on = !self.obj_settings(&id).enabled;
                 out.push(PanelEvent::ObjectEnabled(id, on));
             }
-            Kind::ObjSizeStep(id, dir) => {
-                let cur = self.obj_settings(&id).size_pct;
-                let next = if dir > 0 {
-                    OBJ_SIZE_STEPS.iter().copied().find(|s| *s > cur)
-                } else {
-                    OBJ_SIZE_STEPS.iter().copied().rev().find(|s| *s < cur)
-                };
-                if let Some(n) = next {
-                    out.push(PanelEvent::ObjectSize(id, n));
-                }
-            }
             Kind::ObjOpacityStep(id, dir) => {
                 let cur = self.obj_settings(&id).opacity;
                 let n = (cur as i32 + dir as i32 * 10).clamp(20, 100) as u8;
@@ -1441,17 +1446,6 @@ impl Panel {
             Kind::ButterflyStep(dir) => {
                 let n = (self.settings.butterflies as i8 + dir).clamp(1, objeler::MAX_BUTTERFLIES as i8) as u8;
                 out.push(PanelEvent::Butterflies(n));
-            }
-            Kind::BallStep(dir) => {
-                let cur = self.settings.ball_size_pct;
-                let next = if dir > 0 {
-                    OBJ_SIZE_STEPS.iter().copied().find(|s| *s > cur)
-                } else {
-                    OBJ_SIZE_STEPS.iter().copied().rev().find(|s| *s < cur)
-                };
-                if let Some(n) = next {
-                    out.push(PanelEvent::BallSize(n));
-                }
             }
             Kind::EditObjects => out.push(PanelEvent::EditObjects),
             Kind::UpdateCheck => out.push(PanelEvent::UpdateCheck(!self.settings.update_check)),
@@ -1472,14 +1466,6 @@ impl Panel {
 
 /// "Karakter ekle" düğmesinin altındaki yönerge.
 pub const ADD_HINT: &str = "Klasöre .karakter dosyasını at, kendiliğinden kurulur.";
-
-fn size_label(tenths: u8) -> String {
-    if tenths % 10 == 0 {
-        format!("{}x", tenths / 10)
-    } else {
-        format!("{}.{}x", tenths / 10, tenths % 10)
-    }
-}
 
 fn day_text(days: u8) -> String {
     let d = days & ALL_DAYS;

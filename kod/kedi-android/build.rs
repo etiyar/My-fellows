@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 /// (ör. yalnız kendi bilgisayarında duran bir karakter) olsa bile exe'ye girmez.
 const GOMULU: &[&str] = &["hanim", "refik"];
 /// Characters that the app offers for download (`.karakter` files on the release page, made in android.yml).
-const TO_DOWNLOAD: &[&str] = &["bal", "ejderya"];
+const TO_DOWNLOAD: &[&str] = &["bal", "ejderya", "berk"];
 
 fn temel_dosyalar(dir: &Path, rel: &str, out: &mut Vec<(String, PathBuf)>) {
     // Yalnız kedi.json, runtime.json ve sheets/*.png. Fotoğraf, taslak, not gibi hiçbir şey girmez.
