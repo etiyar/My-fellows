@@ -36,7 +36,7 @@ mod tests {
         assert!(r.failed.is_empty(), "{:?}", r.failed);
         assert_eq!(r.installed, vec!["bal", "berk", "ejderya", "hanim", "refik"]);
         let pets = kedi_core::pet::PetInfo::discover(&root);
-        assert_eq!(pets.len(), 4);
+        assert_eq!(pets.len(), r.installed.len());
         // Her klibin sheet'i diskte var mı (runtime.json ile sheets tutarlı)?
         for p in &pets {
             let (_pack, warns) = kedi_core::pack::Pack::load(&root.join(&p.key).join("paketler").join("temel"));
