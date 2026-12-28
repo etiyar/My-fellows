@@ -19,15 +19,20 @@ Sen çalışırken görev çubuğunda gezerler, oturur, gerinir, uyur ve kendi i
 <table>
 <tr>
 <td width="50%" align="center" valign="top"><img src="docs/img/vitrin_av.gif" width="100%" alt="Bir kedi imlece sinsice yaklaşıp atlıyor"><br><b>İmlecini avlarlar</b><br>Refik onu fark eder, sinsice yaklaşır ve atlar.</td>
-<td width="50%" align="center" valign="top"><img src="docs/img/vitrin_yumak.gif" width="100%" alt="Bir kedi yumağa pati atıyor"><br><b>Yumakla oynarlar</b><br>Bir yumak bırak, biri hemen gelir.</td>
+<td width="50%" align="center" valign="top"><img src="docs/img/vitrin_yumak.gif" width="100%" alt="Bir kedi seken topla oynuyor"><br><b>Topla oynarlar</b><br>Topu at, seker, biri hemen koşup gelir.</td>
 </tr>
 <tr>
 <td width="50%" align="center" valign="top"><img src="docs/img/vitrin_ev.gif" width="100%" alt="Bir kedi kıvrılıp uyurken öteki mama yiyor"><br><b>Yer ve uyurlar</b><br>Mama kabını istediğin yere koy. Bulur, yer, sonra kıvrılıp uyurlar.</td>
 <td width="50%" align="center" valign="top"><img src="docs/img/vitrin_dost.gif" width="100%" alt="İki kedi selamlaşıp birbirini yalıyor"><br><b>Birbirlerine arkadaşlık ederler</b><br>Selamlaşır, birbirlerini yalar ve yan yana uyurlar.</td>
 </tr>
+<tr>
+<td colspan="2" align="center" valign="top"><img src="docs/img/vitrin_balon.gif" width="60%" alt="İki kedi, bir köpek ve bir ejderha sıcak hava balonuna binip havalanıyor"><br><b>Yolculuğa çıkarlar</b><br>Bir balon iner, herkes sepete atlar, ateşi ejderha yakar. Kazın sepete ihtiyacı yok.</td>
+</tr>
 </table>
 
-Dahası da var: karton kutu, güneş lekesi, kelebek, uyku saati, fareden kaçtıkları iş odağı modu, her şey için yüzdeyle tek boyut ve istersen her karaktere ve objeye ayrı boyut. Windows'ta ana ekranın yanındaki ekranlara da geçerler; birini bir pencerenin üst kenarına bırakırsan, atlayana kadar orada yaşar. Ayarlarda her hareketin ve her sahnenin bir düğmesi var. Her basış onu oynatır ya da neden oynatamadığını yazar.
+Dahası da var: karton kutu, şişme havuz, güneş lekesi, kelebek, uyku saati, fareden kaçtıkları iş odağı modu, her şey için yüzdeyle tek boyut ve istersen her karaktere ve objeye ayrı boyut. Windows'ta ana ekranın yanındaki ekranlara da geçerler; birini bir pencerenin üst kenarına bırakırsan, atlayana kadar orada yaşar. Ayarlarda her hareketin ve her sahnenin bir düğmesi var. Her basış onu oynatır ya da neden oynatamadığını yazar.
+
+Kaz Berk herkese tıslar, yalnız Hanım'a tıslamaz: onu sırtında taşır, kanadının altında uyutur. Kuyruk çeker, havuzda yüzer, kutuya girip yalnız boynunu çıkarır. Refik kırmızı düğmesine basınca uçaklar herkese hediye paketi atar, biri paketi çalabilir. Ejderha tırmalama direğini tutuşturabilir; Berk havuzdan su atıp söndürür, yağmur da yardım eder.
 
 Hanım ve Refik somun gibi oturur, yoğurur, kutuya girip kenarından bakar ve birbirlerine sarılıp uyur. Küçük efektler toz, hız çizgileri, kalpler, uyku işaretleri, sert inişten sonra yıldızlar ve ateş yakınında tüten kuyruk gösterir. Uygulama açılırken herkes ekranın kenarından gelir, ejderha da inerken bazen ateş püskürtür. Refik ejderhayı kimi yürüyerek kimi dörtnala gelip kızdırır, sonra ateşinden ekranın bir kenarından çıkıp öbüründen girerek kaçabilir. Ejderha hapşırınca alev çıkarır ve kedilerle sahneler paylaşır, Bal'ın da kendi numaraları ve onlarla oyunları var. Yüksekten bırakılan kanatsız karakter çoğu zaman küçük bir paraşüt açar, Bal da yere yeni ineni yüzünü yalayarak karşılar. Refik, ejderha takla atıp onu düşürene kadar sırtında uçar (uçuş yüksekliği en az **Alçak**), ejderha esnerken de dumandan halkalar çıkarır. Arada bir küçük bir buluttan yağmur ya da kar yağar, yapraklar düşer, geceleri ateş böcekleri ve kayan yıldız çıkar. Soğuk gecelerde diğerleri ejderhanın yanında uyur (Windows), Refik de ekranın kenarına doğru gerinir. Çizili sahneler, toz ve duman efektleri, hava ve gece ile duygu işaretlerinin her birinin ayrı anahtarı var. Yılbaşı için bir de **Yılbaşı modu** var (başta kapalı): yerde kar ve ışıklar, hediyeli bir ağaç, oturana ve uyuyana şapka, gece yarısı ya da **Şimdi kutla** düğmesine basınca havai fişek. Bal frizbiyi de getirir, çoğu zaman havada kapar (Windows). Ejderha bazen yatacağı yeri aleviyle ısıtır. Karda ateşini yere üfler, alevin altı yeniden kar yağana kadar açık kalır. Refik arada bir Ejderya'ya oyuncak füze atar; Hanım'la ışıklı kılıçlarla düello da yapar.
 
@@ -54,7 +59,7 @@ Hanım ve Refik somun gibi oturur, yoğurur, kutuya girip kenarından bakar ve b
 
 1. [Zip dosyasını indir](https://github.com/etiyar/My-fellows/releases/latest/download/MyFellows-windows-x64.zip) ve çıkar (sağ tık, **Tümünü ayıkla**).
 2. `MyFellows.exe` dosyasına çift tıkla.
-3. Hanım ve Refik görev çubuğunda belirir. Köpek Bal ve ejderha Ejderya kapalı gelir; ayarlardan açılır. Saatin yanındaki tepsi simgesine tıklayınca ayarlar, sağ tıklayınca küçük menü açılır.
+3. Hanım, Refik ve kaz Berk görev çubuğunda belirir. Köpek Bal ve ejderha Ejderya kapalı gelir; ayarlardan açılır. Saatin yanındaki tepsi simgesine tıklayınca ayarlar, sağ tıklayınca küçük menü açılır.
 
 Kurulum programı yok. Kaldırmak için "Windows ile başlat" açıksa önce onu kapat, sonra klasörü sil.
 

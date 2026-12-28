@@ -1,12 +1,13 @@
 # 12. Objects
 
-The app has desktop objects: a bed, a box, two bowls, a scratching post, a sun patch, a butterfly and a ball of yarn. You do not draw them for your pet. They are built into the app. What you may need to draw is the pet using them.
+The app has desktop objects: a bed, a box, two bowls, a scratching post, a sun patch, a butterfly, a paddling pool and a ball. You do not draw them for your pet. They are built into the app. What you may need to draw is the pet using them.
 
 | Object | What the pet needs |
 |---|---|
 | Bowls, ball | Its own clips, drawn without the object. The app draws the object next to them. |
 | Bed, box | Nothing new yet. The pet hops over the rim and uses its normal clips, so it does not sink into the bed. |
 | Scratching post | Clips drawn against the post: see below. |
+| Pool | `"swim": ["lie"]` in the `roles` of its card, if it can float in its lying pose. A pet that only bends over the edge needs a drawing with the water in it (`pawdip`). |
 
 ## The scratching post
 
